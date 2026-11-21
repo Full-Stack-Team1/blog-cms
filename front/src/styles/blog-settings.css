@@ -1,0 +1,44 @@
+/* Settings (/blog/me/settings, from a Naver blog admin capture 2026-11-21). Only --bs-* / --bm-* / --bl-* / --pe-* tokens. */
+.bl.has-settings { background: var(--pe-surface); }
+.bs { display: grid; grid-template-columns: var(--bs-menu-w) minmax(0, var(--bs-main-w)); column-gap: var(--bs-gap); justify-content: center; padding: var(--pe-s29) var(--bl-side) var(--pe-s40); color: var(--pe-ink); }
+.bs.is-phone { grid-template-columns: minmax(0, 1fr); padding: var(--pe-s16) var(--bl-side) var(--pe-s40); }
+
+/* Left menu: bold group titles with their items, a line between groups */
+.bs-menu { align-self: start; }
+.bs-menu section { padding: var(--pe-s20) 0; border-bottom: 1px solid var(--pe-line); }
+.bs-menu section:first-child { padding-top: var(--pe-s8); }
+.bs-menu h3 { margin: 0 0 var(--pe-s12); font-size: var(--bs-group-fs); }
+.bs-menu ul { display: grid; gap: var(--pe-s10); }
+.bs-menu a { color: var(--pe-muted); font-size: var(--bl-fs-body); }
+.bs-menu a[aria-current="page"] { color: var(--bm-accent); }
+.bs-menu-fold { margin-bottom: var(--pe-s16); border: 1px solid var(--pe-line); }
+.bs-menu-fold summary { padding: var(--pe-s14) var(--pe-s16); cursor: pointer; }
+.bs-menu-fold .bs-menu { padding: 0 var(--pe-s16); }
+
+/* Body: big title over a thick line; each row is label, control, help */
+.bs-main { min-width: 0; }
+.bs-page { display: grid; }
+.bs-title { margin: var(--pe-s16) 0 0; padding-bottom: var(--pe-s24); border-bottom: var(--bl-tab-line) solid var(--pe-ink); font-size: var(--bs-title-fs); font-weight: var(--pe-fw-bold); }
+.bs-row { display: grid; grid-template-columns: var(--bs-label-w) minmax(0, var(--bs-control-w)) minmax(0, 1fr); align-items: start; gap: var(--pe-s24); padding: var(--pe-s29) var(--pe-s6); border-bottom: 1px solid var(--pe-line); }
+.bs.is-phone .bs-row { grid-template-columns: minmax(0, 1fr); gap: var(--pe-s10); padding: var(--pe-s20) 0; }
+.bs-label { padding-top: var(--pe-s12); font-size: var(--bs-label-fs); font-weight: var(--pe-fw-bold); }
+.bs-control { display: grid; gap: var(--pe-s8); }
+.bs-help { margin: 0; padding-top: var(--pe-s12); color: var(--pe-muted); font-size: var(--bl-fs-body); line-height: var(--bl-lh-body); }
+.bs-text { padding-top: var(--pe-s12); word-break: break-all; }
+.bs-input, .bs-select { width: 100%; min-height: var(--bs-input-h); padding: 0 var(--pe-s14); border: 1px solid var(--pe-border); background: var(--pe-surface); color: var(--pe-ink); font-size: var(--bl-fs-body); }
+textarea.bs-input { padding: var(--pe-s12) var(--pe-s14); resize: vertical; }
+textarea.bs-input.is-tall { min-height: var(--bs-textarea-h); }
+.bs-pic { display: flex; align-items: center; gap: var(--pe-s16); }
+.bs-pic img { width: var(--bs-pic); height: var(--bs-pic); border-radius: var(--pe-radius-round); object-fit: cover; }
+.bs-button { min-height: var(--bs-button-h); padding: 0 var(--pe-s20); border: 1px solid var(--pe-border); background: var(--pe-surface); color: var(--pe-ink); font-size: var(--bl-fs-body); }
+.bl .bs-button { border: 1px solid var(--pe-border); padding: 0 var(--pe-s20); }
+.bl .bs-button.is-main { min-width: var(--bs-save-w); border-color: var(--pe-ink); background: var(--pe-ink); color: var(--pe-surface); }
+.bl .bs-button.is-main:disabled { border-color: var(--pe-line); background: var(--pe-hover-bg); color: var(--pe-disabled); }
+.bl .bs-button.is-danger { border-color: var(--pe-error); color: var(--pe-error); }
+.bs-save { display: flex; justify-content: center; padding: var(--pe-s40) 0 0; }
+.bs-note { display: grid; gap: var(--pe-s8); padding: var(--pe-s29) var(--pe-s6); border-bottom: 1px solid var(--pe-line); line-height: var(--bl-lh-body); }
+.bs-empty { padding: var(--pe-s40) 0; color: var(--pe-muted); text-align: center; border-bottom: 1px solid var(--pe-line); }
+
+/* Home edit and neighbour lists inside settings: the phone screens stretched to the body width */
+.bs-main .bl-edit, .bs-main .bl-subpage { max-width: none; margin: var(--pe-s16) 0 0; min-height: 0; }
+.bs-main .bl-edit-bottom { position: static; }

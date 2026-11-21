@@ -1,0 +1,103 @@
+// Root of the blog screens. Phones follow the Naver blog app layout (photos post · mine).
+// Wide: the home, explore and notifications use a top bar + two columns like the Naver blog home (BlogPortal); one person's blog and posts use a Tistory-like left sidebar + body.
+// 블로그 관리 (/blog/manage/..., and 통계 on wide screens) uses the Tistory 관리 layout under the same top bar (ManageScreen).
+// Data is the dummy in dummy/blog.ts. Server hookup: button_action.md section 8.
+import { useEffect, useMemo } from "react";
+import { useBlog } from "@/hooks/use-blog";
+import { useTheme } from "@/contexts/theme";
+import { usePhoneLayout } from "@/hooks/use-phone-layout";
+import { blogHref, parseBlogPath, type ManagePage, type SettingPage } from "@/utils/blog-routes";
+import { ME } from "@/dummy/blog";
+import { BlogContext } from "@/contexts/blog-context";
+import { useSharedBlogState } from "@/contexts/blog-state";
+import { BlogSidebar } from "./components/blog-sidebar";
+import { BlogMenuButtons } from "@/components/blog/blog-menu-buttons";
+import { BlogBottomTabs } from "./components/blog-bottom-tabs";
+import { BlogFeed } from "@/screens/blog-feed";
+import { BlogPortal } from "@/screens/blog-portal";
+import { PortalTopBar } from "./components/portal-top-bar";
+import { BlogHome } from "@/screens/blog-home";
+import { BlogPostPage } from "@/screens/blog-post";
+import { HomeEdit } from "@/screens/blog-home-edit";
+import { NeighborsPage } from "@/screens/blog-neighbors";
+import { StatsPage } from "@/screens/blog-stats";
+import { ManageScreen } from "@/screens/blog-manage";
+import { SettingsScreen } from "@/screens/blog-settings";
+import { PageHead } from "@/components/blog/page-head";
+import { MyComments } from "@/screens/blog-my-comments";
+import { ExplorePage } from "@/screens/blog-explore";
+import { NoticePage } from "@/screens/blog-notice";
+import { MonthlyPage } from "@/screens/blog-monthly";
+import { BookmarksPage } from "@/screens/blog-bookmarks";
+import { CommentSheet } from "./components/comment-sheet";
+import { MoreSheet } from "./components/more-sheet";
+import { CategoryPanel } from "./components/category-panel";
+
+/** How long a "not connected yet" notice stays. */
+const NOTICE_MS = 2600;
+/** Full-screen settings pages have their own top bar and no bottom tabs, as in the app. */
+const NO_TABS = new Set(["edit", "neighbors", "stats", "statsDetail", "comments", "manage", "settings"]);
+/** Wide screens show these like the Naver blog home (top bar, no personal-blog sidebar). */
+const PORTAL = { feed: "home", explore: "topic", notice: "home", monthly: "monthly", bookmarks: null } as const;
+
+export default function BlogApp({ slug, category, me = "나" }: { slug: string[]; category: string | null; me?: string }) {
+  const route = parseBlogPath(slug, category);
+  // The /blog layout's state when there is one (kept across pages); tests and other hosts get their own.
+  const own = useBlog();
+  const b = useSharedBlogState() ?? own;
+  const layout = usePhoneLayout();
+  const phone = layout === true;
+  const [dark, setDark] = useTheme();
+  const ctx = useMemo(() => ({ b, meName: me, phone, dark, setDark }), [b, me, phone, dark, setDark]);
+  const { notice, say } = b;
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => say(""), NOTICE_MS);
+    return () => clearTimeout(t);
+  }, [notice, say]);
+
+  const owner = route.screen === "blog" ? route.owner : null;
+  const inPortal = !phone && route.screen in PORTAL;
+  const portal = inPortal ? PORTAL[route.screen as keyof typeof PORTAL] : null;
+  // Wide 통계 is Tistory's 블로그관리 홈 / 방문 통계 (user 2026-11-20); phones keep the app's tabbed 통계 screen.
+  const manage: ManagePage | null = route.screen === "manage" ? route.page
+    : !phone && route.screen === "stats" ? "" : !phone && route.screen === "statsDetail" ? "statistics/blog" : null;
+  // 설정 (Naver admin layout). On wide screens 홈편집 (/blog/me/edit) opens inside it (user 2026-11-21).
+  const settings: SettingPage | null = route.screen === "settings" ? route.page : !phone && route.screen === "edit" ? "home-edit" : null;
+  const admin = manage !== null || settings !== null;
+  const page = (() => {
+    switch (route.screen) {
+      case "feed": return phone ? <BlogFeed /> : <BlogPortal />;
+      case "blog": return <BlogHome owner={route.owner} category={route.category} />;
+      case "post": return <BlogPostPage id={route.id} />;
+      case "edit": return <HomeEdit />;
+      case "neighbors": return <NeighborsPage />;
+      case "stats": return <StatsPage />;
+      case "statsDetail": return <StatsPage back={blogHref.stats} />;
+      case "comments": return <MyComments />;
+      case "explore": return <ExplorePage />;
+      case "notice": return <NoticePage />;
+      case "monthly": return <MonthlyPage />;
+      case "bookmarks": return <BookmarksPage />;
+      case "manage": case "settings": return null;
+    }
+  })();
+
+  return (
+    <BlogContext.Provider value={ctx}>
+      <div className={`bl${phone ? " is-phone" : inPortal ? " is-portal" : admin ? " is-manage" : " is-wide"}${admin ? " has-manage" : ""}${settings !== null ? " has-settings" : ""}${b.sideOpen ? "" : " is-side-closed"}${layout === null ? " is-measuring" : ""}`}>
+        {(inPortal || (admin && !phone)) && <PortalTopBar current={portal} />}
+        {admin && phone && <PageHead title={settings !== null ? "설정" : "블로그 관리"} back={blogHref.blog(ME)} />}
+        {!phone && !inPortal && !admin && <BlogSidebar route={route} />}
+        {/* Same place as on the blog home: top right (the home has them in its top bar). */}
+        {!phone && !inPortal && !admin && <div className="bl-wide-tools"><BlogMenuButtons /></div>}
+        <main className="bl-main">{manage !== null ? <ManageScreen page={manage} phone={phone} /> : settings !== null ? <SettingsScreen page={settings} phone={phone} /> : page}</main>
+        {phone && !NO_TABS.has(route.screen) && <BlogBottomTabs route={route} />}
+        {b.sheet?.kind === "comments" && <CommentSheet postId={b.sheet.postId} />}
+        {b.sheet?.kind === "more" && <MoreSheet postId={b.sheet.postId} />}
+        {b.sheet?.kind === "category" && <CategoryPanel owner={owner ?? ME} current={route.screen === "blog" ? route.category : null} />}
+        {notice && <p className="bl-notice" role="status">{notice}</p>}
+      </div>
+    </BlogContext.Provider>
+  );
+}

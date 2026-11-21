@@ -1,0 +1,106 @@
+// State of the 글쓰기 screen. Everything stays in the browser tab: nothing here calls a server
+// (what each button must do on the server is in button_action.md).
+import { useCallback, useState } from "react";
+import { newBlock, START_LOOK, type Block, type BlockType, type DocKey, type Look, type MenuKey } from "@/utils/post-editor-config";
+
+export type Popup = "publish" | "temp" | "file" | "place" | "photoEditor" | "oglink" | null;
+export type ViewMode = "pc" | "mobile" | "tablet";
+/** What 발행 chose. Kept in this tab only: the screen then shows the post as readers would (글 보기). */
+export type Published = { category: string; topic: string; visibility: string; tags: string[]; at: Date };
+/** Splits "#여행 #제주, 맛집" into ["여행", "제주", "맛집"]; at most 30, like the measured tag box. */
+export const TAG_MAX = 30;
+export const parseTags = (raw: string) => [...new Set(raw.split(/[s,#]+/).map((t) => t.trim()).filter(Boolean))].slice(0, TAG_MAX);
+/** The next view each press of the view button gives (PC → 모바일 → 태블릿 → PC, NAVER-UI 3-23). */
+const NEXT_VIEW: Record<ViewMode, ViewMode> = { pc: "mobile", mobile: "tablet", tablet: "pc" };
+export type TextMarks = { bold: boolean; italic: boolean; underline: boolean; strike: boolean; docWidth: boolean };
+export type TextStyle = Look;
+
+const NO_MARKS: TextMarks = { bold: false, italic: false, underline: false, strike: false, docWidth: true };
+
+export function usePostEditor() {
+  const [title, setTitle] = useState("");
+  const [blocks, setBlocks] = useState<Block[]>(() => [newBlock("text")]);
+  /** "title", a block id, or null. */
+  const [selected, setSelected] = useState<string | null>(null);
+  const [menu, setMenu] = useState<MenuKey | null>(null);
+  const [popup, setPopup] = useState<Popup>(null);
+  const [view, setView] = useState<ViewMode>("pc");
+  const [spellcheck, setSpellcheck] = useState(false);
+  const [marks, setMarks] = useState<TextMarks>(NO_MARKS);
+  /** Look used when nothing with its own look is selected (the title). */
+  const [titleLook, setTitleLook] = useState<Look>(START_LOOK);
+  const [notice, setNotice] = useState("");
+  /** Time of the last change in this tab; the real autosave is the team's job (button_action.md 1-1). */
+  const [changedAt, setChangedAt] = useState<Date | null>(null);
+  const [published, setPublished] = useState<Published | null>(null);
+
+  const touch = () => setChangedAt(new Date());
+  const current = blocks.find((b) => b.id === selected) ?? null;
+  const selectedType: BlockType | "title" = selected === "title" ? "title" : current?.type ?? "text";
+
+  /** Puts a block after the selected one (or at the end) and selects it, as the measured editor does. */
+  const insert = useCallback((type: BlockType, variant?: string, patch: Partial<Block> = {}) => {
+    const block = { ...newBlock(type, variant), ...patch };
+    setBlocks((now) => {
+      const at = now.findIndex((b) => b.id === selected);
+      const next = [...now];
+      next.splice(at < 0 ? now.length : at + 1, 0, block);
+      // A divider is followed by an empty paragraph so the caret has somewhere to go (NAVER-UI 3-10).
+      if (type === "divider") next.splice(next.indexOf(block) + 1, 0, newBlock("text"));
+      return next;
+    });
+    setSelected(block.id);
+    setMenu(null);
+    touch();
+  }, [selected]);
+
+  const update = (id: string, patch: Partial<Block>) => { setBlocks((now) => now.map((b) => (b.id === id ? { ...b, ...patch } : b))); touch(); };
+  const remove = (id: string) => {
+    setBlocks((now) => { const next = now.filter((b) => b.id !== id); return next.length ? next : [newBlock("text")]; });
+    setSelected(null);
+    touch();
+  };
+  /** Drag and drop: puts the dragged block before the target. */
+  const move = (id: string, beforeId: string) => {
+    if (id === beforeId) return;
+    setBlocks((now) => {
+      const moving = now.find((b) => b.id === id);
+      if (!moving) return now;
+      const rest = now.filter((b) => b.id !== id);
+      const at = rest.findIndex((b) => b.id === beforeId);
+      rest.splice(at < 0 ? rest.length : at, 0, moving);
+      return rest;
+    });
+    setSelected(id);
+    touch();
+  };
+  const style: Look = current ? current.look : titleLook;
+  /** The 2행 toolbar changes the selected block's look (or the title's). */
+  const setStyle = (next: Look) => { if (current) update(current.id, { look: next }); else setTitleLook(next); };
+  const toggleMenu = (key: MenuKey) => setMenu((m) => (m === key ? null : key));
+  const nextView = () => setView((v) => NEXT_VIEW[v]);
+  const say = (text: string) => setNotice(text);
+  /** What an insert tool does (1행 툴바 on PC, ··· panel on phones). 사진 opens a file picker in the component. */
+  const runTool = (key: Exclude<DocKey, "image">) => {
+    setMenu(null);
+    switch (key) {
+      case "quotation": case "divider": case "code": case "table": return insert(key);
+      case "oglink": return setPopup("oglink");
+      case "file": return setPopup("file");
+      case "map": return setPopup("place");
+    }
+  };
+  /** Picked photos become image blocks previewed from this tab only (upload: button_action.md 3-1). */
+  const addImages = (files: FileList | null) => {
+    for (const f of files ? [...files] : []) insert("image", "default", { src: URL.createObjectURL(f), sub: f.name });
+  };
+
+  return {
+    title, setTitle: (t: string) => { setTitle(t); touch(); }, blocks, selected, setSelected, current, selectedType,
+    menu, setMenu, toggleMenu, popup, setPopup, view, nextView,
+    spellcheck, setSpellcheck, marks, setMarks, style, setStyle, titleLook, notice, say, changedAt,
+    insert, update, remove, move, runTool, addImages,
+    published, publish: (p: Omit<Published, "at">) => { setPopup(null); setMenu(null); setSelected(null); setPublished({ ...p, at: new Date() }); }, editAgain: () => setPublished(null),
+  };
+}
+export type PostEditorState = ReturnType<typeof usePostEditor>;

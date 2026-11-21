@@ -1,0 +1,57 @@
+// One person's blog. My blog shows every post; someone else's shows public posts only (visibility is per post, user 2026-11-20).
+// Phone: cover + "게시판 ⌄" + 3 views (photo mine 1·2). Wide: a centred title head + list, like Tistory.
+import { useEffect, useState } from "react";
+import { ChevronDown, ChevronLeft, LayoutList, Menu, ScanSearch } from "lucide-react";
+import { icon } from "@/ui/theme";
+import { ME } from "@/dummy/blog";
+import { blogPosts } from "@/utils/blog-view";
+import { blogHref } from "@/utils/blog-routes";
+import { useBlogCtx, useUser } from "@/contexts/blog-context";
+import { BlogCover } from "./components/blog-cover";
+import { ViewSwitch } from "./components/view-switch";
+import { PostGrid } from "@/components/blog/post-grid";
+import { PostRows } from "@/components/blog/post-rows";
+import { PostCards } from "./components/post-cards";
+
+export function BlogHome({ owner, category }: { owner: string; category: string | null }) {
+  const { b, phone } = useBlogCtx();
+  const u = useUser(owner);
+  const posts = blogPosts(owner, ME, category);
+  // The top bar turns white with the blog name once the cover has scrolled away (사진 mine 2).
+  const [solid, setSolid] = useState(false);
+  useEffect(() => {
+    if (!phone) return;
+    const cover = document.querySelector(".bl-cover");
+    const onScroll = () => setSolid(!!cover && cover.getBoundingClientRect().bottom <= 0);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [phone]);
+
+  return (
+    <div className="bl-home">
+      {phone && (
+        <header className={`bl-top is-blog${solid ? " is-solid" : ""}`}>
+          <button type="button" className="bl-top-icon" aria-label="뒤로" onClick={() => history.length > 1 ? history.back() : location.assign(blogHref.feed)}><ChevronLeft size={icon.xl} aria-hidden /></button>
+          {solid && <span className="bl-top-title"><LayoutList size={icon.lg} aria-hidden /> {u.blogTitle}</span>}
+          <a className="bl-top-icon is-right" href={blogHref.explore} aria-label="블로그 안 검색"><ScanSearch size={icon.xl} aria-hidden /></a>
+          <button type="button" className="bl-top-icon" aria-label="카테고리" onClick={() => b.setSheet({ kind: "category" })}><Menu size={icon.xl} aria-hidden /></button>
+        </header>
+      )}
+      {phone ? <BlogCover owner={owner} /> : (
+        <header className="bl-wide-head">
+          <h1>{category ?? "전체 글"}</h1>
+          <p>{u.blogTitle}</p>
+        </header>
+      )}
+      <div className="bl-board">
+        <button type="button" className="bl-board-name" onClick={() => b.setSheet({ kind: "category" })}>
+          {category ?? "전체글"} <ChevronDown size={icon.lg} aria-hidden />
+        </button>
+        <ViewSwitch />
+      </div>
+      {posts.length === 0 ? <p className="bl-empty">{owner === ME ? "아직 쓴 글이 없어요." : "공개된 글이 없어요."}</p>
+        : b.view === "grid" ? <PostGrid posts={posts} /> : b.view === "list" ? <PostRows posts={posts} /> : <PostCards posts={posts} owner={owner} />}
+    </div>
+  );
+}
