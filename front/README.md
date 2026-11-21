@@ -1,6 +1,6 @@
-# blog-cms
+# blog-cms 프론트엔드
 
-Full Stack Team1의 **블로그 및 콘텐츠 관리 시스템**입니다. 작업 전에 팀 공동작업규칙 [AGENTS.md](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md)를 먼저 읽어 주세요.
+Full Stack Team1의 **블로그 및 콘텐츠 관리 시스템 프론트엔드** 안내입니다. 작업 전에 팀 공동작업규칙 [AGENTS.md](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md)를 먼저 읽어 주세요.
 
 | 폴더 | 내용 | 기술 |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Full Stack Team1의 **블로그 및 콘텐츠 관리 시스템**입니다. 작�
 
 ## front 실행
 
-Node.js 22.14 이상, pnpm 11이 필요합니다.
+Node.js 22.14 이상, pnpm 11이 필요합니다. 아래 명령은 저장소 루트에서 시작합니다. 이미 `front` 폴더에 있다면 `cd front`는 생략합니다.
 
 ```powershell
 cd front
