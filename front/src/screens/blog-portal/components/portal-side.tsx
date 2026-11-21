@@ -1,0 +1,110 @@
+// Right side of the blog home (Naver): my profile card (name, today n visits >), [내 블로그] [✎ 글쓰기], tabs 내 소식 / 내 활동 / 이웃 목록
+// (✕ per row, 모두 삭제 and ‹ › below). Added from Tistory: the views/visitors line, recommended bloggers (subscribe = 이웃추가) and 이달의 블로그.
+import { Link } from "react-router-dom";
+import { useState } from "react";
+import { ChevronLeft, ChevronRight, CornerDownRight, PenLine, Plus, X } from "lucide-react";
+import { icon } from "@/ui/theme";
+import { COMMENTS, DAILY_VIEWS, ME, MONTHLY_BLOGS, MY_NEIGHBORS, NOTICES, POSTS, USERS } from "@/dummy/blog";
+import { relTime } from "@/utils/blog-view";
+import { blogHref } from "@/utils/blog-routes";
+import { useBlogCtx, useUser } from "@/contexts/blog-context";
+import { Segmented } from "@/ui/components/segmented";
+
+/** Rows per page in the 내 소식 box. */
+const BOX_SIZE = 5;
+const NOTICE_TEXT = { like: "님이 내 글에 공감했어요", comment: "님이 댓글을 남겼어요", neighbor: "님이 이웃으로 추가했어요" } as const;
+type Tab = "news" | "mine" | "neighbors";
+
+export function PortalSide() {
+  const { b } = useBlogCtx();
+  const me = useUser(ME);
+  const [tab, setTab] = useState<Tab>("news");
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const [page, setPage] = useState(0);
+  const today = DAILY_VIEWS[DAILY_VIEWS.length - 1];
+  const total = DAILY_VIEWS.reduce((s, n) => s + n, 0);
+
+  const rows = tab === "news"
+    ? NOTICES.filter((n) => !removed.has(n.id)).map((n) => {
+      const p = POSTS.find((x) => x.id === n.postId);
+      return { id: n.id, who: USERS[n.userId].name, what: p ? p.title : NOTICE_TEXT[n.kind], at: n.at, href: p ? blogHref.post(p.id) : blogHref.blog(n.userId), closable: true };
+    })
+    : tab === "mine"
+      ? [...COMMENTS, ...b.added].flatMap((c) => [c, ...c.replies]).filter((c) => c.userId === ME && !removed.has(c.id)).map((c) => ({
+        id: c.id, who: "내", what: `댓글: ${c.text}`, at: c.at, href: blogHref.post(c.postId), closable: true,
+      }))
+      : MY_NEIGHBORS.map((n) => ({ id: n.userId, who: USERS[n.userId].name, what: n.mutual ? "서로이웃" : "이웃", at: "", href: blogHref.blog(n.userId), closable: false }));
+  const pages = Math.max(1, Math.ceil(rows.length / BOX_SIZE));
+  const shown = rows.slice(page * BOX_SIZE, (page + 1) * BOX_SIZE);
+  const recommend = Object.values(USERS).filter((u) => u.id !== ME && !MY_NEIGHBORS.some((n) => n.userId === u.id));
+  const monthly = MONTHLY_BLOGS.map((id) => USERS[id]);
+
+  return (
+    <aside className="bp-side" aria-label="내 블로그">
+      <section className="bp-card">
+        <div className="bp-card-me">
+          <img className="bl-avatar is-cover" src={me.avatar} alt="" />
+          <span><b>{me.name}</b><Link to={blogHref.stats}>오늘 {today}명 방문 <ChevronRight size={icon.xs} aria-hidden /></Link></span>
+        </div>
+        <div className="bp-card-buttons">
+          <Link to={blogHref.blog(ME)} className="is-soft">내 블로그</Link>
+          <Link to={blogHref.write} className="is-solid"><PenLine size={icon.md} aria-hidden /> 글쓰기</Link>
+        </div>
+        <dl className="bp-card-stats">
+          <div><dt>조회수</dt><dd><Link to={blogHref.stats}>{total}회 <ChevronRight size={icon.sm} aria-hidden /></Link></dd></div>
+          <div><dt>방문자</dt><dd><Link to={blogHref.stats}>{today}명 <ChevronRight size={icon.sm} aria-hidden /></Link></dd></div>
+        </dl>
+        <Segmented tabs className="bp-box-tabs" value={tab} onChange={(k) => { setTab(k); setPage(0); }} options={[["news", "내 소식"], ["mine", "내 활동"], ["neighbors", "이웃 목록"]]} />
+        <ul className="bp-box">
+          {shown.length === 0 && <li className="bl-empty">새 소식이 없어요.</li>}
+          {shown.map((r) => (
+            <li key={r.id}>
+              <CornerDownRight size={icon.md} aria-hidden />
+              <Link to={r.href}><span><em>{r.who}</em>{r.who === "내" ? " " : "님 · "}{r.what}</span>{r.at && <small>{relTime(r.at)}</small>}</Link>
+              {r.closable && <button type="button" aria-label="지우기" onClick={() => setRemoved((s) => new Set(s).add(r.id))}><X size={icon.md} aria-hidden /></button>}
+            </li>
+          ))}
+        </ul>
+        <div className="bp-box-foot">
+          {tab !== "neighbors" ? <button type="button" onClick={() => setRemoved((s) => new Set([...s, ...rows.map((r) => r.id)]))}>모두 삭제</button> : <Link to={blogHref.neighbors}>이웃 관리</Link>}
+          <span>
+            <button type="button" aria-label="이전" disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronLeft size={icon.md} aria-hidden /></button>
+            <button type="button" aria-label="다음" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}><ChevronRight size={icon.md} aria-hidden /></button>
+          </span>
+        </div>
+      </section>
+
+      <section className="bp-side-section" aria-label="추천 블로거">
+        <h2>추천 블로거</h2>
+        <ul className="bp-bloggers">
+          {recommend.map((u) => {
+            const on = b.follows.has(u.id);
+            return (
+              <li key={u.id}>
+                <Link to={blogHref.blog(u.id)}>
+                  <img className="bl-avatar is-row" src={u.avatar} alt="" />
+                  <span><b>{u.blogTitle}</b><small>{u.intro}</small></span>
+                </Link>
+                <button type="button" className={`bp-follow${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => b.follow(u.id)}>{on ? "이웃" : <><Plus size={icon.sm} aria-hidden /> 이웃추가</>}</button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className="bp-side-section" aria-label="이달의 블로그">
+        <h2 className="bp-side-head">이달의 블로그 <Link to={blogHref.monthly}>더보기 <ChevronRight size={icon.sm} aria-hidden /></Link></h2>
+        <ul className="bp-monthly">
+          {monthly.map((u) => (
+            <li key={u.id}>
+              <Link to={blogHref.blog(u.id)}>
+                <img className="bl-avatar is-cover" src={u.avatar} alt="" />
+                <b>{u.blogTitle}</b>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </aside>
+  );
+}

@@ -1,0 +1,65 @@
+// Top of the wide blog home (measured on the live Naver blog home 2026-11-20):
+// row 1 = logo, [글 ▾ | query] 🔍, profile name ▾, 🔔, theme, log out and ☰ (blog menu); row 2 = 블로그 홈 · 주제별 보기 · 이달의 블로그 (chosen one underlined).
+// Naver-only services (integrated search, chat, notes, app grid, official blogs, challenges, blog market) were left out.
+import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Bell, ChevronDown, Search } from "lucide-react";
+import { icon } from "@/ui/theme";
+import { ME, NOTICES } from "@/dummy/blog";
+import { blogHref } from "@/utils/blog-routes";
+import { useUser } from "@/contexts/blog-context";
+import { BlogMenuButtons } from "@/components/blog/blog-menu-buttons";
+
+export type PortalTab = "home" | "topic" | "monthly";
+const TABS: { key: PortalTab; label: string; href: string }[] = [
+  { key: "home", label: "블로그 홈", href: blogHref.feed },
+  { key: "topic", label: "주제별 보기", href: blogHref.explore },
+  { key: "monthly", label: "이달의 블로그", href: blogHref.monthly },
+];
+const SCOPES = ["글", "블로그", "별명·아이디"] as const;
+
+export function PortalTopBar({ current }: { current: PortalTab | null }) {
+  const navigate = useNavigate();
+  const me = useUser(ME);
+  const [q, setQ] = useState("");
+  const [scope, setScope] = useState<(typeof SCOPES)[number]>("글");
+  const [menu, setMenu] = useState(false);
+  const unread = NOTICES.some((n) => !n.read);
+  return (
+    <header className="bp-top">
+      <div className="bp-top-row">
+        <Link className="bp-logo" to={blogHref.feed} aria-label="blog 첫 화면"><span className="bp-logo-mark" aria-hidden>b</span>blog</Link>
+        <form className="bp-search" role="search" onSubmit={(e) => { e.preventDefault(); navigate(`${blogHref.explore}${q ? `?q=${encodeURIComponent(q)}` : ""}`); }}>
+          <label className="bp-search-scope">
+            <span className="pe-sr">검색 범위</span>
+            <select value={scope} onChange={(e) => setScope(e.target.value as (typeof SCOPES)[number])}>{SCOPES.map((s) => <option key={s}>{s}</option>)}</select>
+          </label>
+          <input value={q} placeholder="검색어를 입력하세요." aria-label="검색어" onChange={(e) => setQ(e.target.value)} />
+          <button type="submit" aria-label="검색"><Search size={icon.xl} aria-hidden /></button>
+        </form>
+        <div className="bp-top-right">
+          <div className="bp-me">
+            <button type="button" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(!menu)}>
+              <img className="bl-avatar" src={me.avatar} alt="" />
+              <b>{me.name}</b><ChevronDown size={icon.sm} aria-hidden />
+            </button>
+            {menu && (
+              <ul className="bl-menu is-right" role="menu">
+                <li><Link role="menuitem" to={blogHref.blog(ME)}>내 블로그</Link></li>
+                <li><Link role="menuitem" to={blogHref.manage()}>블로그 관리</Link></li>
+                <li><Link role="menuitem" to={blogHref.manage("statistics/blog")}>통계</Link></li>
+              </ul>
+            )}
+          </div>
+          <Link className="bp-icon" to={blogHref.notice} aria-label={unread ? "알림, 새 알림 있음" : "알림"}>
+            <Bell size={icon.xxl} aria-hidden />{unread && <span className="bl-dot" aria-hidden />}
+          </Link>
+          <BlogMenuButtons />
+        </div>
+      </div>
+      <nav className="bp-tabs" aria-label="블로그 메뉴">
+        {TABS.map((t) => <Link key={t.key} to={t.href} aria-current={current === t.key ? "page" : undefined}>{t.label}</Link>)}
+      </nav>
+    </header>
+  );
+}

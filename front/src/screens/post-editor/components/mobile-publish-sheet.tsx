@@ -1,0 +1,108 @@
+// Phone "등록" opens the publish sheet (Naver blog app capture): category >, topic >, 4 visibility options, writing settings >,
+// save as default, edit tags, post as notice, [발행]. Writing settings and topic open as full pages.
+// Real publishing: button_action.md 1-3.
+import { useState } from "react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { icon } from "@/ui/theme";
+import { parseTags, type PostEditorState } from "@/hooks/use-post-editor";
+import { TOPICS } from "@/utils/post-editor-config";
+import { ATTACH_WIDTH, EDITOR_CATEGORIES } from "@/dummy/post-editor";
+
+const VISIBILITY = [
+  { value: "public", label: "전체", hint: "모든 사람이 이 글을 볼 수 있습니다." },
+  { value: "neighbor", label: "이웃", hint: "내 이웃만 이 글을 볼 수 있습니다." },
+  { value: "mutual", label: "서로이웃", hint: "서로이웃만 이 글을 볼 수 있습니다." },
+  { value: "private", label: "비공개", hint: "나만 이 글을 볼 수 있습니다." },
+] as const;
+const OPTIONS = [
+  { key: "comment", label: "댓글 허용" }, { key: "like", label: "공감 허용" }, { key: "search", label: "검색 허용" }, { key: "external", label: "외부 공유 허용" },
+] as const;
+const NO_TOPIC = "주제 선택 안 함";
+/** 외부 공유 sits in its own group under the other three. */
+const EXTERNAL = OPTIONS.find((o) => o.key === "external")!;
+const INNER_OPTIONS = OPTIONS.filter((o) => o !== EXTERNAL);
+/** Every post is the author's only (team decision 2026-11-19), so 비공개 starts selected. */
+const START_VISIBILITY = "private";
+
+export function MobilePublishSheet({ s }: { s: PostEditorState }) {
+  const [page, setPage] = useState<"main" | "settings" | "topic">("main");
+  const [topic, setTopic] = useState(NO_TOPIC);
+  const [visibility, setVisibility] = useState<string>(START_VISIBILITY);
+  const [options, setOptions] = useState<Record<string, boolean>>({ comment: true, like: true, search: true, external: true });
+  const [keepDefault, setKeepDefault] = useState(false);
+  const [notice, setNotice] = useState(false);
+  const [tags, setTags] = useState("");
+  const close = () => s.setPopup(null);
+  const toggle = (label: string, on: boolean, change: (on: boolean) => void) => (
+    <label className="pe-m-row">
+      <span>{label}</span>
+      <input type="checkbox" role="switch" className="pe-m-switch" checked={on} onChange={(e) => change(e.target.checked)} />
+    </label>
+  );
+
+  if (page !== "main") {
+    return (
+      <div className="pe-m-page" role="dialog" aria-label={page === "settings" ? "글쓰기 설정" : "주제"}>
+        <header className="pe-m-page-head">
+          <button type="button" aria-label="뒤로" onClick={() => setPage("main")}><ChevronLeft size={icon.xxl} /></button>
+          <strong>{page === "settings" ? "글쓰기 설정" : "주제"}</strong>
+        </header>
+        {page === "settings" ? (
+          <div className="pe-m-rows">
+            {INNER_OPTIONS.map((o) => toggle(o.label, options[o.key], (on) => setOptions({ ...options, [o.key]: on })))}
+            <button type="button" className="pe-m-row"><span>블로그, 카페 공유</span><span className="pe-m-value">링크만 허용 <ChevronRight size={icon.md} aria-hidden /></span></button>
+            {toggle(EXTERNAL.label, options.external, (on) => setOptions({ ...options, external: on }))}
+            <button type="button" className="pe-m-row"><span>첨부 이미지 크기</span><span className="pe-m-value">가로 크기 {ATTACH_WIDTH} <ChevronRight size={icon.md} aria-hidden /></span></button>
+          </div>
+        ) : (
+          <div className="pe-m-rows">
+            {[NO_TOPIC, ...TOPICS.flat()].map((t) => (
+              <label key={t} className="pe-m-row"><span>{t}</span><input type="radio" name="pe-m-topic" checked={topic === t} onChange={() => { setTopic(t); setPage("main"); }} /></label>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+  const hint = VISIBILITY.find((v) => v.value === visibility)?.hint;
+  const summary = OPTIONS.filter((o) => options[o.key]).map((o) => o.label).join(", ");
+  return (
+    <div className="pe-m-sheet-wrap" role="dialog" aria-modal aria-label="발행 옵션">
+      <div className="pe-m-dim" onClick={close} />
+      <div className="pe-m-sheet">
+        <header className="pe-m-sheet-head">
+          <strong>발행 옵션</strong>
+          <button type="button" aria-label="닫기" onClick={close}><X size={icon.xxl} /></button>
+        </header>
+        <div className="pe-m-rows">
+          <button type="button" className="pe-m-row"><strong>카테고리</strong><span className="pe-m-value">{EDITOR_CATEGORIES[0]} <ChevronRight size={icon.md} aria-hidden /></span></button>
+          <button type="button" className="pe-m-row" onClick={() => setPage("topic")}>
+            <span><strong>주제</strong> <small>선택하면 더 많은 곳에 추천됩니다.</small></span>
+            <span className="pe-m-value">{topic} <ChevronRight size={icon.md} aria-hidden /></span>
+          </button>
+          <div className="pe-m-row is-block">
+            <span><strong>공개 설정</strong> <small>{hint}</small></span>
+            <div className="pe-m-segment" role="radiogroup" aria-label="공개 설정">
+              {VISIBILITY.map((v) => (
+                <button key={v.value} type="button" role="radio" aria-checked={visibility === v.value} className={visibility === v.value ? "is-selected" : ""} onClick={() => setVisibility(v.value)}>{v.label}</button>
+              ))}
+            </div>
+          </div>
+          <button type="button" className="pe-m-row" onClick={() => setPage("settings")}>
+            <span className="pe-m-ellipsis"><strong>글쓰기 설정</strong> <small>{summary}</small></span>
+            <ChevronRight size={icon.md} aria-hidden />
+          </button>
+          {toggle("이 설정을 기본값으로 저장", keepDefault, setKeepDefault)}
+        </div>
+        <div className="pe-m-rows is-second">
+          <label className="pe-m-row">
+            <strong>태그 편집</strong>
+            <input className="pe-m-tag" value={tags} placeholder="#태그 입력" aria-label="태그" onChange={(e) => setTags(e.target.value)} />
+          </label>
+          {toggle("공지사항으로 등록", notice, setNotice)}
+        </div>
+        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category: EDITOR_CATEGORIES[0], topic, visibility, tags: parseTags(tags) })}>발행</button>
+      </div>
+    </div>
+  );
+}

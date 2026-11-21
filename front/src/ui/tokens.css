@@ -1,0 +1,602 @@
+/* Design tokens. Every colour and size used by the stylesheets in src/styles lives here.
+   Values code needs (layout, sizes read with cssLength/cssToken) come from here too, through theme.ts. */
+:root {
+  /* Colours */
+  --bg: #f5f7fa;
+  --surface: #fff;
+  --ink: #1a2535;
+  --muted: #758194;
+  --border: #e7ebf1;
+  --primary: #256ef4;
+  --primary-hover: #155bd8;
+  --soft: #edf3ff;
+  --on-color: #fff;
+  --focus-ring: #79aaff;
+  --backdrop: #10203566;
+  --shadow-soft: #0002;
+  --shadow-strong: #0003;
+  --shadow: 0 0.375rem 1.875rem #1c355514;
+  /* Small boxes and buttons; fully rounded pills. */
+  --radius-control: 0.75rem;
+  --radius-pill: 62.4375rem;
+
+  /* Type */
+  --text-base: 0.8125rem;
+  --tracking-eyebrow: 0.18em;
+  --tracking-title: -0.035em;
+
+  /* Motion */
+  --motion-fast: 0.15s;
+  --motion-panel: 0.25s;
+  --motion-spin: 1.5s;
+
+  /* Layers, bottom to top */
+  --z-panel: 3;
+  --z-sheet: 40;
+  --z-backdrop: 80;
+  --z-drawer: 81;
+
+  --route-w: 0.375rem;
+  /* A folded box becomes a round button of this size. */
+  --map-chip-size: 2.75rem;
+  /* Folding animation: boxes unroll from this width, round buttons grow from this size. */
+  --motion-pop-from: 0.5;
+
+  /* Panel minimums that set where the layout switches — see the "Layouts" note below. */
+  --sidebar-min: 18.4375rem;
+  --detail-min: 18.75rem;
+  /* Read by theme.ts layout(): wide | float | phone. */
+  --layout: wide;
+  /* ☰ menu panel that slides in from the right. */
+  --drawer-w: min(20rem, 85vw);
+
+  /* Gaps, padding, margins and offsets */
+  --space-1: 0.0625rem;
+  --space-2: 0.125rem;
+  --space-3: 0.1875rem;
+  --space-4: 0.25rem;
+  --space-5: 0.3125rem;
+  --space-6: 0.375rem;
+  --space-7: 0.4375rem;
+  --space-8: 0.5rem;
+  --space-9: 0.5625rem;
+  --space-10: 0.625rem;
+  --space-12: 0.75rem;
+  --space-13: 0.8125rem;
+  --space-14: 0.875rem;
+  --space-15: 0.9375rem;
+  --space-16: 1rem;
+  --space-18: 1.125rem;
+  --space-20: 1.25rem;
+  --space-24: 1.5rem;
+  --space-25: 1.5625rem;
+  --space-28: 1.75rem;
+  --space-100: 6.25rem;
+  /* Widths and heights of small controls (icons, buttons, dots, bars) */
+  --size-8: 0.5rem;
+  --size-10: 0.625rem;
+  /* Text sizes (--text-base is the body size) */
+  --text-9: 0.5625rem;
+  --text-10: 0.625rem;
+  --text-11: 0.6875rem;
+  --text-12: 0.75rem;
+  --text-13: 0.8125rem;
+  --text-14: 0.875rem;
+  --text-16: 1rem;
+  --text-19: 1.1875rem;
+  --text-21: 1.3125rem;
+  --text-22: 1.375rem;
+  /* Corner radii besides --radius / --radius-control / --radius-pill */
+  --radius-9: 0.5625rem;
+  --radius-10: 0.625rem;
+  --radius-22: 1.375rem;
+  /* An icon sized to the text around it */
+  --opacity-disabled: 0.45;
+
+  /* Component sizes (one place per size that a component depends on) */
+  --dialog-w: 32.5rem;
+  --sheet-wide-w: 45rem;
+  --textarea-min-h: 5rem;
+
+  /* Warning box colours. */
+  --warn-bg: #fff3d6;
+  --warn-ink: #8a5a00;
+  /* Square thumbnail size. */
+  --thumb: 3rem;
+
+  /* Base black-and-white palette (--dl-*) that the editor (--pe-*) and blog (--bl-*) colours build on. */
+  --dl-bg: #ffffff;
+  --dl-surface: #f1f1f1;
+  --dl-ink: #444444;
+  --dl-body: #222222;
+  --dl-muted: #666666;
+  --dl-faint: #999999;
+  --dl-chip: #efefef;
+  --dl-line: #e6e6e6;
+  --dl-accent: #00bd79;
+  --dl-timeline: #d6d6d6;
+  --dl-primary-bg: #111111;
+  --dl-primary-ink: #ffffff;
+}
+/* Layouts read by theme.ts layout() (usePhoneLayout): phone below the narrower width, float below the wider one.
+   Media conditions cannot read variables, so the sums are written out:
+   - float: --sidebar-min + 21rem + --detail-min
+   - phone: --sidebar-min + 21rem */
+@media (max-width: calc(18.4375rem + 21rem + 18.75rem)) {
+  :root {
+    --layout: float;
+  }
+}
+@media (max-width: calc(18.4375rem + 21rem)) {
+  :root {
+    --layout: phone;
+  }
+}
+[data-theme="dark"] {
+  --bg: #101720;
+  --surface: #192331;
+  --ink: #edf2fa;
+  --muted: #a3b1c6;
+  --border: #2b384b;
+  --soft: #223854;
+  --shadow: 0 0.5rem 1.875rem #0004;
+  --warn-bg: #45391a;
+  --warn-ink: #ffe3a3;
+  /* Base palette, dark. */
+  --dl-bg: #121212;
+  --dl-surface: #222222;
+  --dl-ink: #eeeeee;
+  --dl-body: #ffffff;
+  --dl-muted: #bbbbbb;
+  --dl-faint: #666666;
+  --dl-chip: #303030;
+  --dl-line: #2e2e2e;
+  --dl-accent: #00d287;
+  --dl-timeline: #3d3d3d;
+  --dl-primary-bg: #ffffff;
+  --dl-primary-ink: #121212;
+}
+/* Write screen (the same UI as the Naver blog editor). Values as measured on the Naver editor (CSS px). */
+:root {
+  /* Colours: the base palette (--dl-*), so the screen is black-and-white and follows the light/dark
+     setting. Names keep the measured editor's roles (--pe-green = its main action colour). */
+  --pe-on-primary: var(--dl-primary-ink);
+  /* Text on the always-dark tooltip, notice and video boxes. */
+  --pe-on-dark: #ffffff;
+  --pe-surface: var(--dl-bg);
+  --pe-ink: var(--dl-body);
+  --pe-text: var(--dl-body);
+  --pe-label: var(--dl-ink);
+  --pe-cite: var(--dl-muted);
+  --pe-muted: var(--dl-muted);
+  --pe-faint: var(--dl-faint);
+  --pe-disabled: var(--dl-faint);
+  --pe-green: var(--dl-primary-bg);
+  --pe-green-strong: var(--dl-accent);
+  --pe-line: var(--dl-line);
+  --pe-border: var(--dl-timeline);
+  --pe-border-strong: var(--dl-timeline);
+  --pe-border-option: var(--dl-timeline);
+  --pe-hairline: color-mix(in srgb, var(--dl-body) 12%, transparent);
+  --pe-hover-bg: var(--dl-chip);
+  --pe-dragging-bg: var(--dl-surface);
+  --pe-tooltip-bg: #4a4d51;
+  --pe-tooltip-border: rgba(0, 0, 0, 0.1);
+  --pe-error: #ec3a3a;
+  --pe-sep: var(--dl-timeline);
+  --pe-dim: rgba(255, 255, 255, 0);
+  --pe-dark-code: #1e1e1e;
+  --pe-dark-code-ink: #f1f1f1;
+  --pe-stripe: var(--dl-surface);
+  --pe-thumb-bg: var(--dl-surface);
+  --pe-photo-editor-bg: #1c1c1c;
+  --pe-photo-editor-panel: #2a2a2a;
+  --pe-photo-editor-ink: #e6e6e6;
+  /* Shadows */
+  --pe-shadow-tooltip: 0 2px 2px 0 rgba(0, 0, 0, 0.1);
+  --pe-shadow-option: 1px 1px 2px 0 rgba(0, 0, 0, 0.1);
+  --pe-shadow-layer: 1px 1px 4px 0 rgba(0, 0, 0, 0.12);
+  --pe-shadow-popup: 1px 1px 5px 0 rgba(0, 0, 0, 0.12);
+  --pe-shadow-bar: 0 1px 5px 0 rgba(0, 0, 0, 0.12);
+  --pe-shadow-publish: 0 1px 2px 0 rgba(0, 0, 0, 0.12);
+  --pe-hover-ring: inset 0 0 0 1px #dddddd;
+  /* Type */
+  --pe-font: "PE NanumGothic", "나눔고딕", NanumGothic, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --pe-font-serif: "PE NanumMyeongjo", "나눔명조", NanumMyeongjo, serif;
+  /* Font list (files: public/fonts, @font-face: src/styles/post-editor-fonts.css). 기본서체 is the device font, as measured. */
+  --pe-font-system: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --pe-font-barun: "PE NanumBarunGothic", "나눔바른고딕", var(--pe-font);
+  --pe-font-square: "PE NanumSquare", "나눔스퀘어", var(--pe-font);
+  --pe-font-maruburi: "PE MaruBuri", "마루부리", var(--pe-font-serif);
+  --pe-font-dasi: "PE DaSiSiJagHae", var(--pe-font);
+  --pe-font-hipi: "PE BaReunHiPi", var(--pe-font);
+  --pe-font-uriddal: "PE URiDdarSonGeurSsi", var(--pe-font);
+  --pe-font-ui: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --pe-font-mono: Consolas, "D2Coding", monospace;
+  --pe-fs-label: 11px;
+  --pe-fs-ui: 12px;
+  --pe-fs-small: 13px;
+  --pe-fs-body: 15px;
+  --pe-fs-input: 18px;
+  --pe-fs-popup-title: 24px;
+  --pe-fs-title: 32px;
+  /* Quote marks of the default quote, one above and one below (container ::before and ::after, as measured). */
+  --pe-quote-mark: 44px;
+  --pe-lh-body: 1.75;
+  --pe-lh-label: 1.4;
+  --pe-fw-bold: 700;
+  --pe-fw-heavy: 800;
+  --pe-fw-light: 300;
+  /* Shapes: square thumbnails and 4:3 photos; the ▾ arrow drawn as a turned corner (down / up). */
+  --pe-ratio-square: 1;
+  --pe-ratio-photo: 4 / 3;
+  --pe-chevron-down: 45deg;
+  --pe-chevron-up: 225deg;
+  /* One CSS pixel, for sizes chosen in the toolbar (글자 크기 15 → calc(15 * var(--pe-px))). */
+  --pe-px: 1px;
+  /* Spacing steps */
+  --pe-s3: 3px;
+  --pe-s4: 4px;
+  --pe-s5: 5px;
+  --pe-s6: 6px;
+  --pe-s7: 7px;
+  --pe-s8: 8px;
+  --pe-s10: 10px;
+  --pe-s12: 12px;
+  --pe-s13: 13px;
+  --pe-s14: 14px;
+  --pe-s15: 15px;
+  --pe-s16: 16px;
+  --pe-s18: 18px;
+  --pe-s20: 20px;
+  --pe-s22: 22px;
+  --pe-s24: 24px;
+  --pe-s25: 25px;
+  --pe-s29: 29px;
+  --pe-s30: 30px;
+  --pe-s40: 40px;
+  --pe-s46: 46px;
+  /* Top bar */
+  --pe-topbar-h: 44px;
+  --pe-topbtn-h: 30px;
+  --pe-logo-naver-w: 20px;
+  --pe-save-pad: 0 5px 0 8px;
+  --pe-publish-pad: 0 15px 0 13px;
+  --pe-count-w: 34px;
+  --pe-sep-short: 10px;
+  /* Row 1 document toolbar */
+  --pe-doc-h: 54px;
+  --pe-doc-pad: 3px 21px 3px 6px;
+  --pe-doc-btn-w: 40px;
+  --pe-doc-btn-wide: 44px;
+  --pe-doc-label-top: 37px;
+  --pe-doc-icon-bottom: 17px;
+  --pe-doc-sep-h: 28px;
+  --pe-split-icon-w: 30px;
+  --pe-split-arrow-w: 11px;
+  --pe-split-h: 34px;
+  --pe-caret: 3px;
+  /* Row 2 property toolbar */
+  --pe-prop-h: 33px;
+  --pe-prop-btn: 21px;
+  --pe-prop-btn-h: 25px;
+  --pe-prop-toggle-h: 29px;
+  --pe-prop-select-pad: 0 32px 0 10px;
+  --pe-prop-font-min: 86px;
+  --pe-prop-sep-h: 15px;
+  --pe-prop-sep-slot: 22px;
+  --pe-color-bar-h: 3px;
+  /* Tooltip */
+  --pe-tooltip-pad: 6px 8px;
+  --pe-radius-xs: 1px;
+  --pe-radius-sm: 3px;
+  --pe-radius-md: 6px;
+  --pe-radius-lg: 8px;
+  --pe-radius-round: 50%;
+  /* Canvas */
+  --pe-content-w: 886px;
+  --pe-content-w-tablet: 640px;
+  --pe-content-w-mobile: 360px;
+  --pe-canvas-top: 87px;
+  --pe-title-gap: 40px;
+  --pe-block-gap: 40px;
+  --pe-add-btn: 37px;
+  --pe-title-line: 1px;
+  --pe-hr-w: 220px;
+  --pe-hr-pad: 30px 0 29px;
+  --pe-image-max-w: 640px;
+  --pe-card-w: 450px;
+  --pe-file-h: 60px;
+  --pe-map-h: 300px;
+  --pe-cell-h: 44px;
+  --pe-cell-bar: 11px;
+  --pe-ctx-btn: 25px;
+  --pe-ctx-h: 32px;
+  --pe-rep-pad: 8px 10px 7px 13px;
+  /* Option lists, layers and popups */
+  --pe-option-w: 190px;
+  --pe-option-quote-h: 50px;
+  --pe-option-preview-w: 130px;
+  --pe-option-preview-h: 20px;
+  --pe-list-w: 160px;
+  --pe-list-item-h: 32px;
+  --pe-palette-cell: 18px;
+  --pe-palette-w: 230px;
+  --pe-layer-w: 179px;
+  --pe-util-size: 37px;
+  --pe-util-gap: 14px;
+  --pe-util-right: 30px;
+  --pe-util-bottom: 40px;
+  --pe-overflow-w: 93px;
+  --pe-overflow-item-h: 24px;
+  --pe-temp-w: 542px;
+  --pe-temp-h: 601px;
+  --pe-temp-item-h: 78px;
+  --pe-publish-w: 562px;
+  --pe-publish-layer-pad: 24px 40px 0;
+  --pe-publish-label-w: 90px;
+  --pe-publish-select-w: 390px;
+  --pe-publish-select-h: 36px;
+  --pe-publish-col: 125px;
+  --pe-popup-btn-w: 110px;
+  --pe-popup-btn-h: 40px;
+  --pe-popup-pad: 46px 40px 25px;
+  --pe-schedule-w: 532px;
+  --pe-schedule-input-h: 42px;
+  --pe-wide-popup-w: 820px;
+  --pe-wide-popup-h: 560px;
+  --pe-file-popup-w: 414px;
+  --pe-place-map-w: 570px;
+  --pe-spell-bar-h: 54px;
+  --pe-spell-btn-w: 70px;
+  --pe-photo-tool-gap: 26px;
+  --pe-photo-panel-w: 220px;
+  --pe-photo-list-h: 56px;
+  --pe-check: 13px;
+  --pe-close: 35px;
+  /* Layers */
+  --pe-z-sticky: 10;
+  --pe-z-option: 20;
+  --pe-z-float: 40;
+  --pe-z-popup: 50;
+  --pe-z-tooltip: 60;
+  --pe-z-overlay: 70;
+  /* Motion and opacity */
+  --pe-tooltip-delay: 0.85s;
+  --pe-tooltip-fade: 0.15s;
+  --pe-instant: 0s;
+  --pe-rotate-time: 0.2s;
+  --pe-rotate-ease: cubic-bezier(0.19, 1, 0.22, 1);
+  --pe-hidden: 0;
+  --pe-shown: 1;
+  --pe-drag-source: 0.3;
+  --pe-disabled-opacity: 0.5;
+}
+/* Write screen on phones (Naver blog app captures from the user; 1080 image px = 360 CSS px). */
+:root {
+  --pe-m-header-h: 52px;
+  --pe-m-side: 18px;
+  --pe-m-fs-header: 16px;
+  --pe-m-fs-title: 26px;
+  --pe-m-fs-body: 16px;
+  --pe-m-fs-row: 16px;
+  --pe-m-fs-hint: 13px;
+  --pe-m-fs-label: 13px;
+  --pe-m-title-h: 120px;
+  --pe-m-toolbar-h: 46px;
+  --pe-m-tool-gap: 22px;
+  --pe-m-panel-cell: 84px;
+  --pe-m-panel-max-h: 300px;
+  --pe-m-panel-bg: color-mix(in srgb, var(--dl-surface) 60%, var(--dl-bg));
+  --pe-m-sheet-radius: 16px;
+  --pe-m-sheet-head-h: 50px;
+  --pe-m-row-h: 48px;
+  --pe-m-segment-h: 35px;
+  --pe-m-switch-w: 40px;
+  --pe-m-switch-h: 24px;
+  --pe-m-switch-knob: 18px;
+  --pe-m-sheet-max-h: 86dvh;
+  --pe-m-dim: rgba(0, 0, 0, 0.45);
+  --pe-m-sheet-gap: 8px;
+}
+/* Post view after publishing (as measured on Naver). */
+:root {
+  --pv-head-top: 48px;
+  --pv-bottom-h: 49px;
+}
+
+/* Blog screens (/blog). Phone sizes are scaled from the blog app photos (1080 image px = 393 screen px); wide sizes come from a
+   live Tistory blog (2026-11-20). Colours come from the base palette (--dl-* / --pe-*). */
+:root {
+  --bl-side: 20px;
+  --bl-top-h: 60px;
+  --bl-logo-fs: 28px;
+  --bl-logo-track: -0.02em;
+  --bl-bar-label: 7rem;
+  --bl-icon-hit: 40px;
+  --bl-avatar: 34px;
+  --bl-avatar-row: 40px;
+  --bl-avatar-cover: 50px;
+  --bl-avatar-side: 92px;
+  --bl-avatar-comment: 28px;
+  --bl-fs-title: 19px;
+  --bl-fs-body: 15px;
+  --bl-fs-name: 15px;
+  --bl-fs-meta: 13px;
+  --bl-fs-small: 12px;
+  --bl-fs-board: 17px;
+  --bl-fs-cover: 26px;
+  --bl-fs-sheet: 20px;
+  --bl-fs-big: 40px;
+  --bl-lh-body: 1.55;
+  --bl-photo-radius: 8px;
+  --bl-photo-peek: 28px;
+  --bl-badge-h: 24px;
+  --bl-action-gap: 26px;
+  --bl-tabs-h: 64px;
+  --bl-tabs-radius: 20px;
+  --bl-cover-h: 424px;
+  --bl-cover-btn-h: 40px;
+  --bl-board-h: 56px;
+  --bl-row-thumb: 64px;
+  --bl-sheet-radius: 20px;
+  --bl-sheet-max: 82dvh;
+  --bl-handle-w: 36px;
+  --bl-handle-h: 4px;
+  --bl-chip-h: 30px;
+  --bl-input-h: 56px;
+  --bl-action-item-h: 56px;
+  --bl-action-radius: 14px;
+  --bl-search-h: 40px;
+  --bl-tab-line: 3px;
+  --bl-segment-h: 40px;
+  --bl-new: 18px;
+  --bl-dot: 6px;
+  --bl-progress-h: 3px;
+  /* Wide (Tistory) */
+  --bl-side-w: 15.4375rem;
+  /* The folded sidebar: just the [→] button. */
+  --bl-side-rail: 56px;
+  /* Lines of text before "…": long excerpts, short ones (with a photo), three-line cards. */
+  --bl-clamp-long: 5;
+  --bl-clamp-short: 2;
+  --bl-clamp-mid: 3;
+  --bl-wide-list: 66rem;
+  --bl-wide-post: 43.4375rem;
+  --bl-wide-head-pad: 72px;
+  --bl-wide-title-fs: 28px;
+  --bl-wide-post-fs: 30px;
+  --bl-wide-card-fs: 24px;
+  --bl-wide-thumb-w: 247px;
+  --bl-wide-thumb-h: 180px;
+  --bl-wide-lh: 1.9;
+  --bl-float: 40px;
+  --bl-dialog-w: 30rem;
+  /* Colours: tinted layers over the cover photo and the floating tab bar, from the theme surface. */
+  --bl-shade: rgba(0, 0, 0, 0.28);
+  --bl-glass: color-mix(in srgb, var(--dl-bg) 30%, transparent);
+  --bl-glass-strong: color-mix(in srgb, var(--dl-bg) 88%, transparent);
+  --bl-on-cover: var(--pe-on-dark);
+  --bl-side-bg: var(--pe-hover-bg);
+  --bl-dim: rgba(0, 0, 0, 0.45);
+  --bl-blur: blur(14px);
+}
+
+/* Wide blog home (live Naver blog home 2026-11-20, divided by the 1.5 screen scale). */
+:root {
+  --bp-w: 1000px;
+  --bp-side-w: 260px;
+  --bp-gap: 28px;
+  --bp-top-h: 63px;
+  --bp-tabs-h: 45px;
+  --bp-logo-fs: 26px;
+  --bp-logo-mark: 26px;
+  --bp-search-w: 314px;
+  --bp-search-h: 37px;
+  --bp-scope-w: 85px;
+  --bp-tab-fs: 15px;
+  --bp-tab-gap: 26px;
+  --bp-tab-line: 3px;
+  --bp-band-pad: 26px;
+  --bp-hot-h: 222px;
+  --bp-hot-caption: 72px;
+  --bp-pager-box: 18px;
+  --bp-section-fs: 24px;
+  --bp-row-pad: 28px;
+  --bp-row-title: 17px;
+  --bp-row-text: 13px;
+  --bp-row-lh: 1.5;
+  --bp-thumb: 155px;
+  --bp-btn-h: 37px;
+  --bp-box-tab-h: 40px;
+  --bp-rank-fs: 34px;
+  --bp-popular-thumb: 92px;
+  --bp-popular-thumb-h: 60px;
+  --bp-featured-fs: 22px;
+  --bp-featured-shade: 192px;
+  --bp-caption-shade: rgba(20, 24, 40, 0.62);
+}
+
+/* Blog management (measured on Tistory 관리 2026-11-20, CSS px). Base colours follow our black/white theme;
+   the accent (chart line, chosen menu, numbers in lists) is red on light and neon green on dark (user 2026-11-20). */
+:root {
+  --bm-accent: #ff5544;
+  --bm-on-accent: #ffffff;
+  --bm-page-bg: var(--pe-hover-bg);
+  --bm-box-bg: var(--pe-surface);
+  --bm-line: var(--pe-line);
+  --bm-bar: color-mix(in srgb, var(--pe-muted) 45%, transparent);
+  --bm-bar-on: var(--pe-muted);
+  --bm-toolbar-bg: color-mix(in srgb, var(--pe-hover-bg) 55%, var(--pe-surface));
+  --bm-tone-blue: #2f80ed;
+  --bm-tone-pink: #f2b4c8;
+  --bm-tone-dark: #474747;
+  --bm-tone-grey: #d9dde2;
+  --bm-tone-yellow: #f6d365;
+  --bm-tone-ink: #ffffff;
+  --bm-tone-ink-dark: #333333;
+  --bm-side-w: 216px;
+  --bm-gap: 40px;
+  --bm-main-w: 894px;
+  --bm-pic-h: 206px;
+  --bm-write-h: 42px;
+  --bm-head-h: 50px;
+  --bm-toolbar-h: 56px;
+  --bm-row-pad: 16px;
+  --bm-check: 18px;
+  --bm-select-w: 120px;
+  --bm-select-wide: 240px;
+  --bm-num-w: 76px;
+  --bm-button-h: 32px;
+  --bm-button-wide: 120px;
+  --bm-empty-h: 260px;
+  --bm-empty-icon: 64px;
+  --bm-fs-num: 24px;
+  --bm-fs-home: 16px;
+  --bm-chart-h: 220px;
+  --bm-bars-h: 240px;
+  --bm-bar-w: 8px;
+  --bm-point: 11px;
+  --bm-tip-w: 200px;
+  --bm-filter-h: 350px;
+  --bm-split-side: 294px;
+  --bm-card-pic: 160px;
+  --bm-phone-w: 340px;
+  --bm-blog-pic: 180px;
+  --bm-avatar: 32px;
+  --bm-dialog-w: 780px;
+  --bm-banner-h: 120px;
+  --bm-banner-big: 260px;
+  --bm-lnb-indent: 47px;
+  --bm-grid-dash: 3px 3px;
+  --bm-write-divider: color-mix(in srgb, var(--pe-surface) 25%, transparent);
+  --bm-write-menu-bg: color-mix(in srgb, var(--pe-ink) 82%, var(--pe-surface));
+  /* Measured gaps: boxes 6 apart, a section title 36 below the box above it. */
+  --bm-box-gap: 6px;
+  --bm-title-gap: 30px;
+}
+[data-theme="dark"] {
+  --bm-accent: #39ff14;
+  --bm-on-accent: #000000;
+  --bm-tone-pink: #8a3d57;
+  --bm-tone-grey: #3a3f45;
+  --bm-tone-yellow: #8a6d1d;
+  --bm-tone-ink-dark: #ffffff;
+}
+
+/* Settings (from a Naver blog admin capture 2026-11-21, CSS px). */
+:root {
+  --bs-menu-w: 210px;
+  --bs-main-w: 1012px;
+  --bs-gap: 56px;
+  --bs-group-fs: 18px;
+  --bs-title-fs: 28px;
+  --bs-label-fs: 17px;
+  --bs-label-w: 160px;
+  --bs-control-w: 416px;
+  --bs-input-h: 48px;
+  --bs-textarea-h: 160px;
+  --bs-button-h: 40px;
+  --bs-save-w: 120px;
+  --bs-pic: 72px;
+}
