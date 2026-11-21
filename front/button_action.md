@@ -1,0 +1,769 @@
+# 글쓰기 화면 버튼 동작 명세 (button_action.md)
+
+`/blog/write`(☰ 메뉴 **새 글 쓰기**, 블로그 화면의 **글쓰기**)의 화면은 네이버 블로그 작성기와 같은 UI로 만들어 두었다. 지금은 **화면 안의 상태만 바뀌고 서버에는 아무것도 보내지 않는다.** 이 문서는 버튼마다 서버와 연결할 때 해야 할 일과 Node.js(Express) + MariaDB로 구현하는 방법을 적은 것이다. 실제 구현은 백엔드 담당 팀원이 한다.
+
+- **화면 실측 근거:** 네이버 블로그 작성기를 직접 열어 잰 값(2026-11-19). 크기·색은 `front/src/ui/tokens.css`의 `--pe-*`에 있다.
+- **남긴 기능의 기준(2026-11-20):** 네이버와 티스토리 **둘 다 있는 기능만** 남겼다. 수식·동영상·스티커·일정·라이브러리·크기·줄간격·머리글자·첨자·번역·⋮ 메뉴·도움말은 뺐다. 비교와 티스토리 버튼별 동작은 7절.
+- **프론트 코드:** `front/src/screens/post-editor/`(화면 `index.tsx`, 부품 `components/`), 상태는 `front/src/hooks/use-post-editor.ts`, 스타일은 `front/src/styles/post-editor.css`, 토큰은 `front/src/ui/tokens.css`의 `--pe-*`.
+- **참고 원본:**
+  - 다른 저장소를 열 필요가 없게, 참고한 구현 방법은 이 문서 안에 그대로 풀어 적었다.
+  - 그 밖의 구현 방법은 이 문서 안에 그대로 풀어 적었다(다른 저장소를 열 필요 없음).
+- **"연결 전 안내" 표시:** 연결이 안 된 버튼은 누르면 화면 아래에 "아직 연결되지 않았어요 (button_action.md N-N)"가 뜬다. 괄호 안 번호가 이 문서의 절이다.
+
+---
+
+## 0. 공통 규칙 (모든 API)
+
+| 항목 | 규칙 | 참고 |
+| --- | --- | --- |
+| 스택 | Node.js 22 + Express, MariaDB(`mysql2/promise` 또는 Prisma `provider = "mysql"`), 입력 검증은 `zod` | — |
+| 로그인 | 로그인 후 서명된 세션 쿠키. 사용자 id는 **세션에서만** 꺼낸다(요청 본문의 id·역할은 무시) | 쿠키 값은 `<내용>.<만료시각>.<서명>`. 서명은 서버 비밀 키로 만든 HMAC-SHA256이고, 읽을 때 서명·만료를 확인해 하나라도 틀리면 로그인 안 된 것으로 본다. 쓰는 동안 30일씩 연장 |
+| 권한 | **모든 글은 작성자 본인만** 본다(사용자 결정 2026-11-19). 목록·상세·수정·삭제 쿼리에 `author_id = :me`를 건다. 남의 글은 403이 아니라 **404** | 404를 쓰는 이유: 403이면 "그 글이 있다"는 사실이 드러난다 |
+| 요청 입구 | 순서: 같은 출처 확인(403) → 로그인(401) → 요청 수 제한(429) → 처리 | 같은 출처: `Origin` 헤더가 있으면 서버 주소와 같아야 한다. 요청 수: 사용자마다 1분 창에서 개수를 세고 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." Express 미들웨어 하나로 모든 `/api`에 건다 |
+| 쓰기 중복 방지 | 쓰기 요청은 `Idempotency-Key` 헤더를 받는다. 같은 키로 다시 오면 저장 없이 처음 결과를 돌려준다(키·사용자·응답을 `idempotency_keys` 표에 24시간 보관) | 저장과 키 기록을 한 트랜잭션에서 한다. 같은 키인데 요청 내용이 다르면 409 |
+| 동시 수정 | 글마다 `revision` 숫자를 둔다. 수정 요청은 `If-Match: <revision>`. 다르면 **409**와 최신 revision을 돌려준다 | `UPDATE posts SET …, revision = revision + 1 WHERE id = ? AND author_id = ? AND revision = ?` → 바뀐 줄이 0이면 409 `{ latestRevision }` |
+| 응답 형식 | 성공 `{ data, revision }`, 실패 `{ error: "한국어 문구", code: "NOT_FOUND" }` | 목록은 `{ data, revision, nextCursor }`. 앞단은 `error` 문구를 그대로 화면에 띄운다 |
+| XSS | 본문 글(`text`, `sub`)은 서버에서 **sanitize-html**로 허용 태그만 남긴다(b, i, u, s, sup, sub, a[href^=http], span[style=color/background-color]). 화면에 그릴 때 HTML을 그대로 넣지 않는다 | 저장된 HTML을 거르지 않고 화면에 그대로 넣으면 남이 심은 스크립트가 실행된다. 저장할 때와 그릴 때 모두 막는다 |
+| 비밀 키 | 지도·검색·맞춤법 API 키는 서버 `.env`에만 두고 브라우저로 보내지 않는다 | — |
+
+### 0-1. 글 본문 저장 형식
+
+화면의 블록 배열을 그대로 JSON으로 저장한다. 타입 정의는 `front/src/utils/post-editor-config.ts`의 `Block`이다.
+
+```json
+{
+  "title": "제목",
+  "blocks": [
+    { "id": "uuid", "type": "text", "align": "left", "text": "본문", "sub": "", "variant": "default", "src": "", "arrange": "doc", "rows": [],
+      "look": { "format": "본문", "font": "나눔고딕", "size": "15", "align": "left", "lineHeight": "180%", "list": "목록해제", "fontColor": "", "bgColor": "" } },
+    { "id": "uuid", "type": "image", "src": "photo:<photoId>", "sub": "원본 파일명", "arrange": "doc", "align": "left" }
+  ]
+}
+```
+
+- **블록 종류(`type`):** `text` · `quotation` · `divider` · `image` · `video` · `sticker` · `code` · `table` · `schedule` · `formula` · `place` · `file`
+- **`src` 저장 규칙:** 화면에서는 `blob:` 미리보기 주소다. **서버에는 업로드한 파일의 id(`photo:<id>`, `video:<id>`, `file:<id>`)로 바꿔서** 보낸다. 서버는 그 id가 이 사용자 것인지 확인한다.
+- **검증:** 서버는 `zod`로 검증한다.
+  - 블록 수 최대 300
+  - `text` 최대 10,000자
+  - 제목 최대 100자. 넘으면 400 "제목은 100자까지 쓸 수 있어요."
+  - 본문 JSON 최대 200KB
+- **검색용 글자:** 저장할 때 `blocks[].text`에서 태그를 뺀 글자만 뽑아 `plain_text` 칸에 따로 저장한다(검색·요약·금칙어 검사용). 블록 사이는 줄바꿈으로, 한 블록 안의 글자 조각은 붙여서 잇는다. 굵게 등으로 쪼개진 조각은 원래 한 단어이고, 블록 경계를 지우면 없던 단어가 붙어 생기기 때문이다. 본문 JSON이 깨져 있으면 400 "본문 형식이 올바르지 않습니다."
+
+### 0-2. MariaDB 표 (제안 — 팀 ERD와 맞춰 조정)
+
+```sql
+CREATE TABLE posts (
+  id CHAR(36) PRIMARY KEY,
+  author_id CHAR(36) NOT NULL,
+  title VARCHAR(100) NOT NULL DEFAULT '',
+  content JSON NOT NULL,                 -- 0-1 형식
+  plain_text MEDIUMTEXT NOT NULL,         -- 검색용
+  status ENUM('DRAFT','PUBLISHED') NOT NULL DEFAULT 'DRAFT',
+  visibility ENUM('PRIVATE','NEIGHBOR','MUTUAL','PUBLIC') NOT NULL DEFAULT 'PRIVATE',
+  category_id CHAR(36) NULL,
+  topic VARCHAR(30) NULL,
+  allow_comment TINYINT(1) NOT NULL DEFAULT 1,
+  allow_like TINYINT(1) NOT NULL DEFAULT 1,
+  allow_search TINYINT(1) NOT NULL DEFAULT 1,
+  allow_share TINYINT(1) NOT NULL DEFAULT 1,
+  allow_external TINYINT(1) NOT NULL DEFAULT 1,
+  is_notice TINYINT(1) NOT NULL DEFAULT 0,
+  cover_photo_id CHAR(36) NULL,           -- 대표 사진
+  publish_at DATETIME NULL,               -- 예약 발행
+  published_at DATETIME NULL,
+  revision INT NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at DATETIME NULL,
+  INDEX (author_id, status, updated_at)
+);
+CREATE TABLE post_tags (post_id CHAR(36), tag VARCHAR(30), PRIMARY KEY (post_id, tag));
+CREATE TABLE media (                      -- 사진·동영상·파일 공통
+  id CHAR(36) PRIMARY KEY, owner_id CHAR(36) NOT NULL, post_id CHAR(36) NULL,
+  kind ENUM('IMAGE','VIDEO','FILE') NOT NULL, mime VARCHAR(100) NOT NULL, bytes INT NOT NULL,
+  file_name VARCHAR(180) NOT NULL, storage_key VARCHAR(300) NOT NULL, width INT NULL, height INT NULL,
+  edited_from CHAR(36) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX (owner_id, post_id)
+);
+CREATE TABLE idempotency_keys (user_id CHAR(36), idem_key VARCHAR(80), response JSON, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, idem_key));
+```
+
+- `visibility`는 본인만 보기 결정에 따라 **`PRIVATE`가 기본**이다. 다른 값은 화면에만 있고, 받는 쪽 기능(이웃 등)이 없으면 서버가 `PRIVATE`만 허용한다(아래 1-3).
+
+---
+
+## 1. 상단 바
+
+### 1-1. 자동저장 문구 "자동저장 오후 HH:MM"
+
+- **지금:** 화면에서 내용이 바뀐 시각을 보여 줄 뿐이고, 저장하지는 않는다(`use-post-editor.ts` `changedAt`).
+- **할 일:** 마지막 변경 후 1.5초 동안 입력이 없으면 임시저장 API를 부르고, **성공한 시각**을 문구에 쓴다. 실패하면 문구를 "자동저장 실패"로 바꾼다.
+- **API:** `PUT /api/posts/drafts/:draftId`
+  - 본문: 0-1 JSON. 헤더: `If-Match`, `Idempotency-Key`
+  - 처음 저장이면 `POST /api/posts/drafts`로 id를 받는다.
+- **구현:**
+
+```js
+router.put("/api/posts/drafts/:id", guard, async (req, res) => {
+  const body = PostDocument.parse(req.body);              // zod
+  const rev = Number(req.get("If-Match"));
+  const [r] = await db.execute(
+    "UPDATE posts SET title=?, content=?, plain_text=?, revision=revision+1 WHERE id=? AND author_id=? AND status='DRAFT' AND revision=? AND deleted_at IS NULL",
+    [body.title, JSON.stringify(clean(body)), plain(body), req.params.id, req.user.id, rev]);
+  if (!r.affectedRows) return conflictOrNotFound(req, res);   // 남의 글·없는 글 404, revision 다르면 409
+  res.json({ data: { id: req.params.id }, revision: rev + 1 });
+});
+```
+
+- **자동 저장 흐름:** 입력이 멈춘 뒤 1.5초(`DRAFT_DELAY_MS = 1500`)가 지나면 임시저장 API를 한 번 부른다. 그 사이 또 입력하면 타이머를 다시 시작한다. 같은 글은 같은 임시저장 행을 덮어쓴다.
+
+### 1-2. 저장 버튼 · 저장 개수
+
+- **지금:** 저장을 누르면 안내만 뜬다. 개수는 늘 0이다(`editor-top-bar.tsx` `DRAFT_COUNT`).
+- **할 일:**
+  - 저장을 누르면 1-1과 같은 임시저장을 즉시 실행한다.
+  - 성공하면 개수를 `GET /api/posts/drafts/count` 값으로 갱신한다(실측: 0→1, 알림창 없음).
+- **이미 발행한 글을 고칠 때:** 저장 버튼과 개수를 숨기고 발행만 보인다(실측). 화면에 `postId`가 있으면 `EditorTopBar`에서 두 버튼을 그리지 않게 바꾸면 된다.
+
+### 1-3. 발행 → 발행 설정 창의 [발행]
+
+- **지금:** 창 안의 선택은 화면 상태만 바뀐다. 마지막 [발행]을 누르면 서버에 보내지 않고 **같은 탭에서 글 보기 화면(미리보기)**으로 바뀐다(`post-view.tsx`, 새로고침하면 사라짐). 글 보기의 [수정하기]로 쓰던 내용 그대로 편집기로 돌아온다.
+- **글 보기 화면(연결 후 실제 글 주소 `/blog/p/:id`에서 쓸 모양):**
+  - 위: 카테고리, 제목, "작성자 · 방금 전 · 공개 범위", [URL 복사] [통계] [⋮ 수정하기·삭제하기]
+  - 본문: 편집기 블록을 읽기 전용으로(`post-view-block.tsx`, 글자는 텍스트로만 그려 HTML을 넣지 않음)
+  - 아래: 태그, 고정 줄 "첫 댓글을 남겨보세요" · 공유
+  - 연결할 때: 발행 응답의 id로 `/blog/p/:id`로 이동하고, 그 페이지가 `GET /api/posts/:id`(본인 글만, 아니면 404)로 받은 문서를 `PostView`에 넣는다. 미리보기 안내 줄은 뺀다.
+- **보낼 값:**
+
+  | 필드 | 출처 |
+  | --- | --- |
+  | `categoryId` | 카테고리 선택 상자 |
+  | `topic` | 주제 설정에서 고른 값. "주제 선택 안 함"이면 `null` |
+  | `visibility` | 공개 설정 라디오 |
+  | `options` | 댓글·공감·검색·블로그/카페 공유·외부 공유 체크 |
+  | `keepDefault` | "이 설정을 기본값으로 유지" |
+  | `tags` | 태그 입력. 최대 30개, 쉼표·`#` 구분 |
+  | `publishAt` | "현재"면 `null`, "예약"이면 날짜·시각 |
+  | `isNotice` | "공지사항으로 등록" |
+
+- **API:** `POST /api/posts/:id/publish`(임시저장 글을 발행), `If-Match`, `Idempotency-Key`.
+- **서버 처리 순서:**
+  1. 본인 글인지 확인(아니면 404).
+  2. revision 확인.
+  3. 0-1 검증 + sanitize.
+  4. `visibility`가 `PRIVATE`가 아니면 지금 단계에서는 400 "아직 비공개만 지원합니다" — 팀이 공개 범위를 열기로 정하면 바꾼다.
+  5. 본문 블록의 `photo:`·`video:`·`file:` id가 모두 이 사용자 `media`인지 확인하고 `media.post_id`를 이 글로 묶는다.
+  6. `status='PUBLISHED'`, `published_at=NOW()`(예약이면 `publish_at`만 넣고 스케줄러가 시간이 되면 발행).
+  7. `post_tags` 갈아끼우기.
+  8. 성공 응답에 글 주소 `/blog/p/:id`를 넣고, 화면은 그 주소로 이동한다(실측: 발행 후 글 보기 화면).
+- **"이 설정을 기본값으로 유지":** `user_publish_defaults` 표(사용자당 한 줄)에 저장하고, 다음에 창을 열 때 `GET /api/posts/publish-defaults`로 채운다.
+- **카테고리 목록:** `GET /api/categories`(본인 것만). 지금 화면은 "게시판" 하나만 고정으로 보여 준다.
+
+### 1-4. 저장 개수 → 임시저장 글 목록
+
+- **지금:** 빈 목록 "임시저장된 글이 없습니다."(`temp-save-list.tsx` `DRAFTS`)
+- **API:**
+
+  | 동작 | API |
+  | --- | --- |
+  | 목록 | `GET /api/posts/drafts` → `[{ id, title, savedAt }]`, 최신순, 본인 것만 |
+  | 줄 누르기(그 글 불러오기) | `GET /api/posts/drafts/:id` → 화면 상태 전체 교체 |
+  | [편집] 후 줄마다 X | `DELETE /api/posts/drafts/:id` |
+
+- **삭제:** 연결된 `media` 중 다른 글에 묶이지 않은 것도 지운다.
+  - 영구 삭제라 확인창을 띄운다([팀 공동작업규칙](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md) 6절).
+- **화면에 쓸 값:** `savedAt`은 "2026.11.19 19:20" 형식, 오른쪽 상태 글자 "작성중".
+
+### 1-5. (뺌) ⋮ 더보기 메뉴
+
+티스토리에 없어 화면에서 뺐다(2026-11-20). 만들지 않는다.
+
+### 1-6. 로고 "blog"
+
+`/diary`로 이동한다(이미 연결됨). 작성 중이면 "저장하지 않고 이동할까요?" 확인을 넣는다.
+
+### 1-7. (뺌) 도움말 패널
+
+티스토리에 없어 뺐다(2026-11-20).
+
+---
+
+## 2. 1행·2행 툴바
+
+### 2-1. 블록 넣기 (인용구·구분선·소스코드·표·문단 +)
+
+- **할 일:** 서버 작업 없음. 화면 상태만 바뀌고, 저장(1-1)할 때 함께 간다. 이미 완성됐다.
+- **규칙:**
+  - 넣은 블록은 고른 블록 바로 뒤에 들어가고 선택 상태가 된다.
+  - 구분선 뒤에는 빈 문단이 생긴다.
+  - 표는 3×3으로 시작한다.
+
+### 2-2. 글자 서식 (문단 서식·서체·B/I/U/S·글자색·배경색·정렬·목록·특수문자·본문 링크)
+
+- **지금:**
+  - **블록 단위 값**은 블록의 `look`에 저장된다: 서식·서체·정렬·목록·색.
+  - **글자 단위 표시**(굵게 등)는 브라우저 `document.execCommand`로 화면에만 적용된다.
+- **할 일:** 서버 작업 없음.
+  - 다만 글자 단위 서식을 저장하려면 `text`에 허용 태그만 담은 HTML(`<b>…</b>`)로 저장하고, 서버가 sanitize한다(0절 XSS).
+  - 팀이 Tiptap(리치 텍스트 편집기 라이브러리)을 쓰기로 하면 `TextEditable`을 Tiptap 편집기로 바꾼다. 구성: `StarterKit`(문단·굵게·기울임·취소선·목록·링크) + `Image`(블록 이미지, `loading="lazy"`). 링크는 스킴 없이 쓴 주소에 `https://`를 붙이고, `target="_blank"`와 `rel="noopener noreferrer nofollow"`를 단다(회원이 건 광고·스팸 링크에 사이트 신뢰를 넘기지 않기 위해). 저장 형식은 Tiptap JSON이 되고, 서버는 `type: "doc"`인 JSON만 받는다.
+- **본문 링크:** 서버가 저장할 때 `href`가 `http(s)://`인지 다시 확인한다.
+- **서체 글꼴 파일(완성):** 서체 목록 9개 중 기본서체(기기 글꼴)를 뺀 8개의 woff2 13개를 `front/public/fonts/`에 두었다(네이버 작성기가 쓰는 파일과 같은 것, 약 4.5MB). 연결은 `app/post-editor-fonts.css`, 이름은 토큰 `--pe-font-*`, 서체 이름 → 글꼴 표는 `post-editor-config.ts`의 `FONT_FAMILY`. 서버 작업 없음.
+  - **라이선스 확인 필요:** 파일 안의 저작권 표기는 NAVER(2016~2019)이고 라이선스 문구는 비어 있다. 나눔글꼴·마루부리·나눔손글씨는 무료 공개 글꼴이지만, 배포 전에 네이버 한글한글 아름답게(hangeul.naver.com) 라이선스 원문을 확인하고 `public/fonts/`에 라이선스 파일을 함께 둔다.
+
+### 2-3. 맞춤법
+
+- **지금:** 검사 바만 열리고 "틀린 단어 0개"로 보인다. 취소·완료로 닫힌다(`spellcheck-bar.tsx`).
+- **API:** `POST /api/spellcheck` `{ text }` → `[{ start, end, wrong, suggestion, reason }]`
+- **서버:** 외부 맞춤법 API(예: 부산대 맞춤법 검사기 계열, 사용 약관 확인 필요)를 서버에서 호출한다.
+  - 키는 `.env`.
+  - 사용자당 분당 횟수 제한(`rateLimit`).
+- **화면:**
+  - 결과로 본문 단어에 밑줄(`inset 0 -2px #ec8285`)을 그린다. 지금 보는 단어는 빨간 칠이다.
+  - 오른쪽 상세 창(400×269)도 띄운다. 모양은 네이버 작성기 실측과 같다.
+- **버튼:**
+
+  | 버튼 | 동작 |
+  | --- | --- |
+  | 수정 | 그 단어 교체 |
+  | 제외 | 목록에서 빼기 |
+  | 모두 수정 | 남은 단어 일괄 교체 |
+  | 재검사 | API 다시 호출 |
+  | 완료 | 고친 내용 유지 |
+  | 취소 | 검사 중 고친 것 전부 되돌리기(검사 시작 때 블록 배열을 복사해 두었다가 되돌린다) |
+
+### 2-4. (뺌) 스티커
+
+네이버에만 있어 뺐다(2026-11-20).
+
+### 2-5. (뺌) 라이브러리
+
+네이버에만 있어 뺐다(2026-11-20). 사진을 넣어도 패널이 열리지 않는다.
+
+### 2-6. (뺌) 템플릿
+
+사용자 결정(2026-11-20)으로 템플릿 버튼·사이드바를 화면에서 뺐다. 만들지 않는다.
+
+### 2-7. 링크 카드 (1행 "링크")
+
+- **지금:** 주소 입력 창만 있다(`oglink-layer.tsx`). 측정한 네이버 화면에서는 창이 뜨지 않았다.
+- **API:** `POST /api/link-preview` `{ url }` → `{ title, description, image, siteName }`
+- **서버(링크 미리보기, 남의 서버에 대신 접속하므로 안전 장치가 필수):**
+  - http/https만, 아이디·비밀번호가 든 주소와 80·443 외 포트는 거절한다.
+  - 주소의 IP를 먼저 조회해 사설·내부 주소(10.x, 127.x, 169.254.x, 172.16~31.x, 192.168.x, IPv6 내부 주소 등)면 접속하지 않는다(서버 내부망 노출 방지).
+  - 리다이렉트는 3번까지, 각 단계마다 위 검사를 다시 한다. 5초 넘게 걸리면 끊고, 앞부분 64KB만 읽는다.
+  - `<title>`(100자까지)과 `<meta name="description">`(300자까지)을 글자만 남겨 돌려준다. 실패해도 오류 대신 `{ status: "unavailable" }`로 답해 글쓰기는 계속된다.
+  - **사설 IP 차단**(`publicPreviewAddress`): 서버가 내부망을 대신 열지 못하게 한다(SSRF 방지).
+  - 시간 제한, 크기 제한.
+- **저장:** 결과로 `type: "oglink"` 블록을 하나 더 만들어 저장한다. 프론트에 블록 종류 추가가 필요하다: `post-editor-config.ts`의 `BlockType`, `block-body.tsx`.
+
+### 2-8. (뺌) 일정
+
+네이버에만 있어 뺐다(2026-11-20).
+
+### 2-9. 장소
+
+- **지금:** 검색칸에 쓴 이름이 그대로 장소 블록 이름이 된다. 주소는 "연결 후 채워져요"로 표시된다.
+- **API:**
+  - `GET /api/places/search?q=` → `[{ id, name, address, lat, lng }]`
+  - `GET /api/places/static-map?lat=&lng=` → 지도 이미지
+- **서버:** 네이버 지역 검색 API 또는 카카오 로컬 API를 서버에서 호출한다(키는 `.env`). 사용자당 요청 수를 제한한다.
+- **구현 방향:** 지도·장소 검색 제공처(예: 네이버/카카오 지도 API)는 서버에서만 부르고 비밀 키는 서버 환경 변수에 둔다. 앞단에는 이름·주소·좌표만 돌려준다. 제공처 응답이 없으면 비워 두고 지어내지 않는다(팀 규칙 6).
+- **"지도에 직접 표시":** 지도를 클릭한 좌표로 `{ name: "직접 표시한 위치", lat, lng }`를 만든다.
+
+### 2-10. (뺌) 수식
+
+티스토리에 없고, 지금 화면이 실제 수식 편집기처럼 동작하지 않아 뺐다(사용자 지시 2026-11-20). 다시 넣는다면 KaTeX(`katex`)로 미리보기를 그리고 수식 도구 버튼이 LaTeX 조각을 넣도록 처음부터 만든다.
+
+### 2-11. (뺌) 번역
+
+이번 과제에서 뺐다. 2행에서도 버튼을 없앴다.
+
+---
+
+## 3. 사진 · 파일
+
+### 3-1. 사진 넣기 · 대표 · 교체
+
+- **지금:** 고른 사진을 `blob:` 주소로 미리 본다. 첫 사진에 "대표" 표시가 붙는다.
+- **API:** `POST /api/media/images`(multipart, 필드 `file`) → `{ id, width, height }`
+- **서버 순서:**
+  1. 크기 제한(사진 1장 10MB)
+  2. **파일 앞부분 바이트로 실제 형식 확인**(확장자만 믿지 않기)
+  3. `sharp`로 회전 보정 + 최대 너비 1920 + WebP 변환 + EXIF 위치 정보 제거
+  4. 저장소에 쓰기
+  5. `media` 행 추가(`owner_id = 세션 사용자`)
+- **참고:**
+  - 형식은 파일 이름·브라우저가 보낸 종류를 믿지 말고 **파일 앞부분 바이트**로 판별한다(JPG·PNG·WebP만). HEIC(아이폰 기본)는 "JPG로 바꿔서 올려 주세요" 안내.
+  - 올린 직후의 사진은 아직 어느 글에도 묶이지 않은 상태로 둔다. 일정 시간 안에 글에 쓰이지 않은 사진은 주기적으로 지운다.
+  - **저장 위치는 서버가 정한다:** `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 파일 이름은 공백을 `-`로, 영문·숫자·`._-` 외 글자를 `-`로 바꾸고 96자까지 자른다. 사용자가 경로를 고르게 두면 남의 폴더에 덮어쓰거나 사이트를 파일 호스팅으로 쓸 수 있기 때문이다. 글을 저장할 때 본문 사진의 위치가 `editor-media/<내 id>/`로 시작하는지 확인해 남의 파일을 붙이지 못하게 한다. 클라우드 저장소를 쓰면 이 위치로 서명된 업로드 URL을 발급해 브라우저가 바로 올린다.
+  - 업로드 요청 검증: `byteSize` 1 이상 정수, `fileName` 180자 이하·비어 있지 않음, `mimeType`은 `image/jpeg`·`image/png`·`image/webp`만. 실패 문구: "파일 이름을 확인할 수 없습니다. 다시 선택해 주세요." / "이미지는 10MB 이하만 올릴 수 있습니다." / "JPG·PNG·WebP 이미지만 올릴 수 있습니다." 글을 쓸 수 있는 계정인지 먼저 확인한 뒤 업로드 URL을 준다.
+- **화면 연결:** `document-toolbar.tsx`의 `pickImages`에서 업로드 → 받은 id로 `src: "photo:<id>"`. 미리보기는 `GET /api/media/:id`로 그린다.
+  - 업로드 중에는 블록에 진행 표시, 실패하면 "다시 올리기 / 빼기"를 띄운다.
+- **대표:** 발행 때 `posts.cover_photo_id`. 대표 버튼은 그 사진 id로 바꾼다.
+- **교체(2행 "교체"):** 새 사진 업로드 → 블록 `src` 교체 → 예전 사진은 다른 글에 쓰이지 않으면 삭제.
+- **글에 묶이지 않은 사진:** 하루 지나면 지우는 정리 작업(cron)을 둔다.
+
+### 3-2. 사진 편집기 "SmartEditor"
+
+- **지금:** 화면 전체 편집기와 도구 10개 패널이 있다. 고른 값은 화면 상태만 바뀐다.
+- **API:** `POST /api/media/images/:id/edit` `{ resize?: { width }, crop?: { x, y, w, h }, rotate?, filter?, brightness?, frame?, mosaic? }` → 새 `media` id(`edited_from = 원본`)
+- **서버:** `sharp`로 처리한다.
+
+  | 도구 | sharp 처리 |
+  | --- | --- |
+  | resize | `resize` |
+  | crop | `extract` |
+  | 밝기 | `modulate` |
+  | 필터 | `tint`·`grayscale` |
+  | 액자 | `extend` + 배경 |
+  | 모자이크 | 그 영역만 작게 줄였다 키우기 |
+
+  서명·텍스트·스티커는 SVG를 만들어 `composite`로 합친다.
+- **저장 방식:** 원본은 그대로 두고 편집한 결과를 새 사진으로 저장한다. 새 사진에 `edited_from = 원본 id`와 편집 내용(JSON)을 함께 기록하고, 원본은 마지막 사본이 지워질 때 함께 지운다.
+- **[완료]:** 블록 `src`를 새 id로 바꾼다. **[취소]:** 아무것도 보내지 않는다. 아래 줄의 실행 취소·원본으로는 화면 상태만 바뀐다.
+
+### 3-3. 사진 크기 창 (2행 "크기")
+
+- **W·H:** 화면 표시 크기라 블록에 `width`를 저장한다. 서버는 숫자 범위만 검증(100~1920).
+- **모든사진 적용:** 같은 글의 모든 사진 블록에 같은 값을 넣는다.
+
+### 3-4. (뺌) 동영상
+
+티스토리 툴바에 없어 뺐다(2026-11-20).
+
+### 3-5. 파일
+
+- **지금:** 10MB 넘는 파일은 화면에서 막는다. 넣으면 파일 이름 블록이 들어간다.
+- **API:** `POST /api/media/files`(multipart) → `{ id, fileName, bytes }`
+- **서버:**
+  - 10MB 제한(화면과 같은 상수)
+  - 실행 파일 확장자(`.exe` 등) 거부
+  - 저장 이름은 서버가 정함
+  - 내려받기는 `GET /api/media/:id/download`(본인 글의 파일만, `Content-Disposition: attachment`)
+
+---
+
+## 4. 블록 공통
+
+| 버튼 | 지금 | 할 일 |
+| --- | --- | --- |
+| 떠 있는 툴바 정렬 순환·작게/문서 너비/옆트임·코드 배경·지도 형식 | 블록 값 변경(완성) | 서버 작업 없음. 저장(1-1) 때 함께 간다 |
+| 삭제(휴지통) | 블록 제거(완성) | 사진·동영상·파일이면 글에 묶이기 전 `media`는 정리 작업이 지운다(3-1) |
+| 끌어 옮기기 | 블록 순서 변경, 원래 자리 흐림·편집기 회색 바탕(완성) | 서버 작업 없음 |
+| 표 + (열·행 추가) | 화면에서 추가(완성) | 서버는 표 최대 크기 검증(예: 20×50) |
+| 표 테두리·표 스타일·셀 배경색 | 고른 값이 블록 `variant`/화면에 반영(일부) | 저장 형식에 `rows`와 함께 `border`·`cellBg`를 추가하려면 `Block`에 칸 추가 |
+
+---
+
+## 5. 테마 · 오른쪽 아래
+
+| 버튼 | 지금 | 할 일 |
+| --- | --- | --- |
+| 테마(저장 왼쪽 해·달 버튼) | 라이트/다크를 바꾼다. 블로그 화면과 같은 설정(`contexts/theme.tsx`). 브라우저 저장소를 쓰지 않으므로(팀 규칙 6) 새로고침하면 라이트로 돌아간다 | 계정에 저장: `PATCH /api/me { theme }`, 처음 열 때 `GET /api/me`의 `theme`으로 시작 |
+| 보기 전환(PC → 모바일 → 태블릿) | 글 영역 폭 886 / 360 / 640(완성) | 서버 작업 없음 |
+
+---
+
+## 6. 연결할 때 프론트에서 바꿀 곳 (요약)
+
+| 파일 | 바꿀 것 |
+| --- | --- |
+| `hooks/use-post-editor.ts` | 글 id·revision 상태 추가, 1-1 자동저장 효과, `changedAt` → 성공 시각 |
+| `editor-top-bar.tsx` | 저장(1-2), 개수 API, 발행한 글이면 저장·개수 숨기기 |
+| `publish-layer.tsx` | 카테고리·기본값 불러오기, [발행] API(1-3) |
+| `temp-save-list.tsx` | `DRAFTS` → API 목록·불러오기·삭제(1-4) |
+| `document-toolbar.tsx` · `property-toolbar.tsx` | 사진 업로드·교체(3-1) |
+| `file-popup.tsx` | 업로드 API(3-5) |
+| `photo-editor-overlay.tsx` | 편집 API(3-2) |
+| `place-popup.tsx` · `oglink-layer.tsx` · `spellcheck-bar.tsx` | 검색·미리보기·맞춤법 API(2-9·2-7·2-3) |
+| `mobile-*.tsx` (휴대폰 배치) | 같은 상태·같은 API를 쓴다. 등록 시트(`mobile-publish-sheet.tsx`)는 1-3 발행 API, 아래 줄 저장·개수는 1-2, 사진 버튼은 3-1. 휴대폰 판정은 `hooks/use-phone-layout.ts`(CSS `--layout`) |
+| 새 파일 `lib/post-client.ts` | 모든 API 호출을 한곳에. 공통 함수 하나가: 쓰기 요청이면 새 `Idempotency-Key`(재시도는 같은 키)·`If-Match`(revision)를 붙이고, 응답이 실패면 `error` 문구로 오류를 던지고(연결 실패는 "인터넷 연결을 확인해 주세요."), 409면 `latestRevision`을 함께 넘긴다 |
+
+**테스트:** 화면 동작은 `front/test/post-editor.test.tsx`에 있다. API를 붙이면 같은 파일에 "비로그인 401, 남의 글 404, revision 다르면 409, 같은 Idempotency-Key 두 번이면 한 번만 저장"을 더한다([팀 공동작업규칙](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md) 2절).
+
+---
+
+## 7. 티스토리 작성기 버튼 정리 (2026-11-20 관찰)
+
+아이콘은 티스토리 편집기 묶음(`KEDITOR-0.7.21/image/editor-icons@2x.png`)에서 확인했다. 확인 못 한 아이콘은 "미확인"이라고 적었다.
+
+| 티스토리 버튼 | 아이콘 | 누르면 | 우리 화면 |
+| --- | --- | --- | --- |
+| 첨부 ▾ | 미확인 | 사진 / 파일 / 슬라이드쇼(최대 15장) | 사진·파일 있음. 슬라이드쇼 없음 |
+| 문단모양 ▾ | 글자 "본문2" | 제목1~3, 본문1~3 | 문단 서식 ▾ |
+| 글꼴 ▾ | 글자 "기본서체" | 기본서체·본고딕 R/L·나눔고딕·본명조·궁서 | 서체 ▾ |
+| 굵게·기울임·밑줄·취소선 | B · I · U · S | 글자 꾸미기 | 같음 |
+| 글자색 ▾ / 배경색 ▾ | T+빨간 네모 / 미확인 | 35색 팔레트 + 색상코드 입력 | 같음(팔레트 61색) |
+| 정렬 4개 | 가로줄 묶음 | 왼·가운데·오른쪽·양쪽 | 정렬 ▾ 하나 |
+| 인용 ▾ | 큰따옴표 "66" | 모양 1~3, 해제 | 인용구 ▾(6모양) |
+| 테이블 ▾ | 격자 | 격자에서 크기 골라 표 넣기 | 표(3×3으로 시작) |
+| 링크 | 사슬 | 주소·새창으로 열기·확인 | 링크 |
+| 리스트 ▾ | 미확인 | 점·빈 원·숫자·해제 | 목록 |
+| 구분선 ▾ | 가로선 | 모양 1~8 | 구분선 ▾(8모양) |
+| 더보기 ▾ | ⋮ | 서식·접은글·특수문자·코드블럭·HTML블럭·플러그인·광고·단축키 | 특수문자(2행)·소스코드(1행)만 |
+| 장소 | 지도 핀 | 장소 검색 → 장소 블록 | 장소 |
+| 기본모드 ▾ | 글자 | 기본모드 / 마크다운 / HTML | 없음 |
+| 미리보기 | 글자 | 발행 모양 미리보기 | 없음 |
+| 맞춤법 | 글자 | 틀린 곳 표시, 넘기기·수정·종료 | 맞춤법(2-3) |
+| 임시저장 \| 0 | 글자 | 임시저장 / 목록 | 저장 \| 0 (1-2·1-4) |
+| 완료 | 글자 | 발행 설정 창(제목이 비면 제목 칸이 빨개짐) | 발행(1-3) |
+
+**티스토리에만 있어 아직 안 만든 것:** 슬라이드쇼·접은글·HTML블럭·서식·플러그인·광고·단축키·마크다운/HTML 모드·미리보기. 넣을지는 사용자가 정한다.
+
+---
+
+## 8. 블로그 화면 (/blog, 사이트 첫 화면, 2026-11-20)
+
+지금은 **더미 데이터**(`front/src/dummy/blog.ts`, 사진은 `front/public/dummy/*.svg`로 그린 그림. 글쓰기 화면의 더미는 `front/src/dummy/post-editor.ts`)로 그린다. 공감·댓글·이웃추가·숨기기·보기 방식은 이 탭 안에서만 바뀌고 서버에는 아무것도 보내지 않는다.
+
+- **휴대폰 배치:** 사용자가 찍은 네이버 블로그 앱 사진(글 화면·내 블로그 화면)을 따른다.
+- **넓은 화면:** 티스토리 블로그(왼쪽 사이드바 + 가운데 본문)를 따른다.
+- **색:** 우리 테마(검정)를 쓴다.
+- **화면 코드:** 화면마다 `front/src/screens/blog-*/`(틀은 `screens/blog/`), 여러 화면이 같이 쓰는 부품은 `front/src/components/blog/`, 상태 공유는 `front/src/contexts/blog-context.ts`
+- **규칙 함수:** `front/src/utils/blog-view.ts`(누가 어떤 글을 보나, 피드 순서, 시간 표시)
+- **주소:** `front/src/utils/blog-routes.ts`
+
+### 8-0. 주소
+
+| 주소 | 화면 |
+| --- | --- |
+| `/blog` | 홈 피드(남의 공개 글) |
+| `/blog/me` (`?category=`) | 내 블로그 |
+| `/blog/u/:userId` | 남의 블로그 |
+| `/blog/p/:postId` | 글 하나 |
+| `/blog/me/edit` | 홈편집 |
+| `/blog/me/neighbors` | 이웃목록 |
+| `/blog/me/stats` | 통계 |
+| `/blog/me/comments` | 내 글에 달린 댓글 |
+| `/blog/explore` | 탐색 |
+| `/blog/notice` | 알림 |
+
+### 8-1. 공개/비공개 규칙 (사용자 2026-11-20)
+
+**글마다** 공개/비공개를 정한다.
+
+| 보는 사람 | 보이는 글 |
+| --- | --- |
+| 작성자 본인 | 자기 블로그에서 모든 글 |
+| 다른 사람 | 공개 글만. 전부 비공개면 목록이 비어 있다 |
+
+**서버에서 반드시 같은 규칙으로 거른다.** 화면에서 숨기는 것만으로는 막히지 않는다.
+
+```js
+// GET /api/blogs/:userId/posts?category=&cursor=
+const where = { userId: req.params.userId, ...(req.params.userId === req.user.id ? {} : { visibility: "public" }) };
+// GET /api/posts/:id — 비공개이고 작성자가 아니면 404 (있다는 것도 알리지 않는다)
+```
+
+- 표: `posts.visibility ENUM('public','private') NOT NULL DEFAULT 'private'`(0-2절 표에 칸 추가).
+- 테스트: `front/test/blog.test.tsx` "공개/비공개 규칙" 5개와 같은 경우를 API 테스트로도 넣는다.
+
+### 8-2. 홈 피드 · ♡ · 보내기 · ⋯
+
+| 버튼 | 지금 | 서버 |
+| --- | --- | --- |
+| blog ⌄ | 홈 피드 · 내 블로그 · 글쓰기로 가는 목록(**사진에 없어 임시로 만든 것, 확인 필요**) | 없음 |
+| 🔍 | 탐색 화면으로 | 8-9 |
+| ☰ | 카테고리 창 | 8-5 |
+| ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 새 공감 수 |
+| 💬 | 댓글 창 | 8-3 |
+| 보내기 | 휴대폰은 공유 창(`navigator.share`), PC는 주소 복사 | 공유 수를 세려면 `POST /api/posts/:id/share` |
+| ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { postId, reason }` |
+| ⋯ (내 글) | 수정하기 · 삭제하기 | 수정은 글쓰기 화면에 글 불러오기(1-1), 삭제는 1-4와 같은 확인 후 삭제 |
+| [이웃추가] | 이웃 켜기/끄기 | 8-7 |
+
+**피드 목록:** `GET /api/feed?cursor=`
+
+- 내가 아닌 사람의 **공개 글**을 최신순으로 준다. 내가 숨긴 글과 숨긴 블로그는 뺀다.
+- 내가 이웃으로 추가하지 않은 블로그의 글은 `recommended: true`로 표시한다. 화면은 이 글 위에 "당신을 위한 추천글"을 붙인다.
+
+### 8-3. 댓글
+
+- **창:** "댓글 n" · [글보기] · 목록 · 답글은 회색 들여쓰기 · ↑ 첫 댓글로 이동 · 입력 + [등록](빈 칸이면 비활성).
+- **API:**
+  - `GET /api/posts/:id/comments`
+  - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지)
+  - `POST/DELETE /api/comments/:id/like`
+  - `PATCH/DELETE /api/comments/:id`(작성자 또는 글 주인)
+- **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at)`
+- **지금 차이:** [답글]은 입력칸에 `@이름`을 넣는 데까지만 된다. `parentId`로 실제 답글 달기는 연결할 때 한다.
+- **비공개 글:** 댓글 API도 8-1 규칙으로 막는다.
+
+### 8-4. 글 보기 (/p/:id)
+
+- **넓은 화면(티스토리식) 순서:**
+  - 맨 위에 읽은 만큼 차는 막대
+  - 카테고리 · 제목 · 작성자 · 날짜
+  - 본문(사진은 문단 사이)
+  - 반응 줄
+  - "같은 카테고리의 다른 글" 최대 4개
+  - 작성자 카드
+  - 댓글
+- **휴대폰:** 같은 내용을 한 줄로 쌓고, 댓글은 💬 창으로 연다.
+- **서버:** `GET /api/posts/:id`(8-1) + 읽음 수 `POST /api/posts/:id/read`. 같은 사람이 하루에 여러 번 열어도 1로 센다.
+
+### 8-5. 내 블로그 · 남의 블로그 · 카테고리
+
+- **커버:** 오늘 n · 전체 n · "○○님의 블로그" · 프로필 · n명의 이웃 · 공유.
+  - 내 블로그: [홈편집] · 카테고리 · 댓글 모음 · 이웃 · 통계
+  - 남의 블로그: [이웃추가] · 카테고리
+- **게시판 ⌄ 와 ☰:** 둘 다 카테고리 창을 연다.
+  - 창 구성: X · ⚙(내 블로그만, 홈편집으로) · 전체글 n · 카테고리별 수
+  - 하루 안에 새 글이 있으면 빨간 N을 붙인다.
+- **보기 3개:**
+  - 그리드: 사진만
+  - 목록: 작은 사진 + 제목
+  - 카드: 사진 + 제목 + 내용 3줄 뒤 …
+  - 고른 보기는 지금 탭 안에서만 기억한다. 홈편집의 기본 뷰 타입(8-6)으로 저장한다.
+- **API:**
+  - `GET /api/blogs/:userId` → `{ title, nickname, avatar, cover, intro, neighborCount, todayViews, totalViews, defaultView }`
+  - `GET /api/blogs/:userId/categories` → `[{ name, count, hasNew }]`(남이 보면 공개 글만 센다)
+
+### 8-6. 홈편집
+
+- **항목:**
+  - 이미지 변경(커버 사진 미리보기는 됨), 커버 스타일, 블로그 이름, 별명, 프로필 사진
+  - 소개(소개 글 · 전화번호 · 주소)
+  - 인기글/대표글
+  - 목록 탭 & 뷰 타입
+  - 맨 아래 + (영역 추가) · ⇅ (순서 바꾸기)
+- **뺀 것:** 사용자 결정으로 글감과 클립은 뺐다.
+- **[적용]:** `PATCH /api/blogs/me { title, nickname, intro, phone, address, sections: [{ key, visible, order }], defaultView }`
+  - 커버와 프로필 사진은 3-1과 같은 업로드 API를 쓴다.
+- **개인정보:** 전화번호와 주소는 개인정보라 "개인정보 수집 및 이용 안내" 동의를 받은 뒤 저장한다. 공개 화면에는 사용자가 켠 것만 보인다.
+
+### 8-7. 이웃목록
+
+- **화면:**
+  - 탭: 내가 추가한 / 나를 추가한
+  - 검색(블로그명·별명), n명, 정렬(이웃추가순 ↔ 이름순)
+  - 줄마다 [서로이웃|이웃] · ⋮(이웃 끊기·그룹 이동, 미연결) · [새그룹](미연결)
+- **API:**
+  - `GET /api/neighbors?direction=out|in&q=&sort=`
+  - `POST/DELETE /api/neighbors/:userId`
+  - `POST /api/neighbor-groups`
+- **표:** `neighbors(user_id, target_id, created_at)`
+  - 서로이웃은 양쪽 행이 다 있으면 참이다. 따로 저장하지 않는다.
+
+### 8-8. 통계
+
+- **탭:** 일간현황 · 방문분석(조회수 등 5개) · 사용자분석(유입 등 5개) · 순위(조회수·공감수·댓글수).
+- **공통 조작:** 날짜 ‹ › 와 달력(오늘 이후는 못 고른다), 일간/주간/월간.
+- **화면 요소:** 선 그래프, 표(전체 · 피이웃 · 서로이웃 · 기타).
+- **뺀 것:** 네이버 전용인 Creator Advisor와 파란 안내 띠는 뺐다.
+- **API:** `GET /api/stats?metric=views|visitors|...&period=day|week|month&date=YYYY-MM-DD` → `[{ label, total, follower, mutual, other }]`
+- **원본 자료:** `post_reads(post_id, viewer_id NULL, referrer, device, created_at)`에서 집계한다. 하루 단위 요약 표를 밤마다 만들어 두면 빠르다.
+- **지금 숫자:** `DAILY_VIEWS` 더미다. 사용자분석의 비율도 더미다.
+- **넓은 화면 `/blog/me/stats` = 통계 대시보드** (티스토리 관리 홈 구성, 사용자 2026-11-20). 위의 4탭 화면은 [상세 통계] → `/blog/me/stats/detail`. 휴대폰은 `/blog/me/stats`에서 그대로 4탭 화면.
+  - **숫자 7칸:** 오늘·어제·누적 조회수, 오늘·어제·누적 방문자, 구독자(나를 이웃 추가한 수)
+  - **30일 선 그래프:** 조회수(진한 선) + 방문자(회색 선)
+  - **최근 7일 통계:** 인기글(내 공개 글, 조회수 순, 최대 9개) · 유입 채널(검색·SNS·기타 %) · 유입 키워드(없으면 "유입된 키워드가 없어요.")
+  - **최근 글:** 내 글 최신 4개(비공개 포함, "비공개" 표시), 누르면 글 화면
+  - **API:** `GET /api/stats/summary` → `{ at, views: { today, yesterday, total }, visitors: { today, yesterday, total }, subscribers, daily: [{ date, views, visitors }] (30일), popular: [{ postId, title, reads }], channels: [{ name, percent }], keywords: [{ word, count }], recent: [{ postId, title, photo, excerpt, visibility }] }`. 본인만(남이면 403).
+  - **지금 숫자:** `DAILY_VIEWS` · `DAILY_VISITORS` · `INFLOW_CHANNELS` · `INFLOW_KEYWORDS` 더미.
+- **☰ '기록 분석'**은 이 블로그 통계(`/blog/me/stats`)로 간다.
+
+### 8-9. 탐색 · 알림 · 아래 탭
+
+- **탐색:**
+  - 사진에 없는 화면이다. 검색칸 + 주제 칩 + 공개 글 그리드로 만들었다.
+  - 검색하면 목록형으로 바뀐다.
+  - API: `GET /api/search?q=&topic=`(공개 글만)
+- **알림:**
+  - 사진에 없는 화면이다. 내 글 공감·댓글, 나를 이웃으로 추가한 사람을 이웃목록과 같은 줄 모양으로 보인다.
+  - 안 읽은 알림이 있으면 🔔에 빨간 점을 붙인다.
+  - API: `GET /api/notifications`, `POST /api/notifications/read`
+- **아래 탭:**
+  - 홈 · 탐색 · 글쓰기(+, `/blog/write`) · 알림 · 내 블로그(프로필 사진)
+  - 홈편집 · 이웃목록 · 통계 · 댓글 화면에는 아래 탭이 없다.
+
+### 8-10. 넓은 화면 첫 화면 (/blog, 2026-11-20 사용자: 네이버 기준 + 티스토리에만 있는 것 추가)
+
+**배치:**
+
+- 위 막대: 로고 · 검색(글 ▾ + 검색어) · 프로필 ▾ · 🔔
+- 메뉴: 블로그 홈 · 주제별 보기 · 이달의 블로그
+- 회색 핫토픽 띠: 사진 카드 3장, 페이지 1 2 3
+- 왼쪽: 이웃새글 줄 목록(제목 · 내용 3줄 · 오른쪽 작은 사진 · ♡ · 💬 · 공유, 5개씩 페이지)
+  - 보기 고르기 "전체"는 **휴대폰 피드와 같은 글**(이웃 글 + 추천글, 같은 순서)이다. 추천글에는 "당신을 위한 추천글"과 [이웃추가]가 붙는다. "이웃만" · "서로이웃"으로 줄일 수 있다(사용자 2026-11-20).
+- 오른쪽 카드: 이름 · 오늘 n명 방문 · [내 블로그] [글쓰기] · 탭 내 소식 / 내 활동 / 이웃 목록(✕ · 모두 삭제 · ‹ ›)
+
+탐색·알림도 같은 위 막대를 쓴다. 한 사람의 블로그(/blog/me, /blog/u/:id)와 글 화면은 티스토리 개인 블로그처럼 왼쪽 사이드바를 그대로 쓴다. 휴대폰은 블로그 앱 배치 그대로다.
+
+**티스토리에만 있어서 더한 것:**
+
+- 핫토픽 띠 오른쪽의 "오늘의 블로그" 큰 사진 넘기기(네이버는 이 자리가 광고)
+- 인기글 1~5
+- FOCUS 주제 모아보기
+- 카드 안 조회수 · 방문자 줄
+- 추천 블로거(티스토리 스토리 크리에이터, 구독 = 이웃추가)
+- 이달의 블로그
+
+**뺀 것:** 네이버·티스토리 서비스 전용인 통합검색 · 채팅 · 쪽지 · 앱 모음 · 공식블로그 · 챌린지 · 블로그 마켓 · 광고 · 수익 · 스킨 스토어.
+
+**API:**
+
+| 칸 | API |
+| --- | --- |
+| 핫토픽 | `GET /api/home/hot-topics` → `[{ topic, posts: [{ id, title, photo }] }]` |
+| 오늘의 블로그 | `GET /api/home/featured` |
+| 인기글 | `GET /api/home/popular?limit=5`(공개 글, 최근 7일 공감·읽음 순) |
+| FOCUS | `GET /api/home/focus` |
+| 이웃새글 | `GET /api/feed?scope=all\|neighbors\|mutual&page=` (8-2 피드와 같은 API, `all`이 휴대폰 피드와 같다) |
+| 내 소식 | `GET /api/notifications` · `DELETE /api/notifications/:id` · `DELETE /api/notifications` |
+| 내 활동 | `GET /api/me/activity`(내가 단 댓글·공감) |
+| 추천 블로거 · 이달의 블로그 | `GET /api/home/recommended-blogs` · `GET /api/home/monthly-blogs` |
+
+**운영자 고르기:** 핫토픽·오늘의 블로그·FOCUS·이달의 블로그는 운영자가 고르거나 집계로 만든다. 처음에는 관리자 표(`home_picks(kind, post_id|user_id, order, from, to)`)를 두고 직접 넣는 것을 추천한다.
+
+### 8-11. 이달의 블로그 (/blog/monthly)
+
+- **여는 곳:**
+  - 넓은 화면: 위 메뉴 "이달의 블로그", 오른쪽 "이달의 블로그 더보기 >", 사이드바 메뉴
+  - 휴대폰: "blog ⌄" 메뉴
+- **화면:** 블로그마다 프로필 · 블로그 이름 · 별명 · 글 수 · 소개 · 최근 공개 글 사진 3장 · [이웃추가]. 넓은 화면은 2칸, 휴대폰은 1칸.
+- **API:** `GET /api/home/monthly-blogs?month=YYYY-MM` → `[{ userId, blogTitle, nickname, avatar, intro, postCount, photos: [{ postId, url }] }]`
+  - 사진과 글 수는 공개 글만 센다(8-1).
+- **고르기:** 운영자가 `home_picks(kind='monthly', user_id, order, from, to)`에 넣는다. 지금은 더미 `MONTHLY_BLOGS`.
+
+### 8-12. 관리 화면 위치 (2026-11-20 사용자)
+
+- **넓은 화면 통계 = 티스토리 관리.** `/blog/me/stats`는 블로그관리 홈, `/blog/me/stats/detail`은 방문 통계를 연다. 휴대폰은 앱의 4탭 통계(8-8) 그대로다.
+- **블로그 관리 주소:** `/blog/manage/...`. 경로는 티스토리 관리와 같다(`posts`, `category`, `statistics/blog` …). 목록은 `utils/blog-routes.ts`의 `MANAGE_PAGES`.
+- **위 막대:** 블로그 첫 화면과 같은 막대를 쓴다(테마 · 로그아웃 · ☰ 오른쪽 위). 개인 블로그 화면(왼쪽 사이드바)에서도 세 버튼은 오른쪽 위에 고정한다.
+- **개인 블로그 왼쪽 메뉴 접기 (넓은 화면):** 메뉴 맨 위 [←] → 메뉴가 접혀 얇은 줄에 [→]만 남고 본문이 넓어진다. [→] → 다시 펴진다. 블로그 화면끼리 이동해도 접힌 상태가 유지된다(새로고침하면 펴짐). 서버 작업 없음.
+- **색:** 기본은 우리 흑백 테마. 그래프 선 · 고른 메뉴 · 순위 숫자 같은 강조색만 라이트 빨강(`#ff5544`), 다크 형광 초록(`#39ff14`). 토큰 `--bm-accent`.
+
+### 8-13. 블로그 관리 화면별 버튼 (티스토리 관리 실측 2026-11-20)
+
+**공통**
+- **서버 연결 전:** 모든 변경은 이 탭 안에서만 바뀐다. [변경사항 저장]은 바뀐 것이 있을 때만 켜지고, 누르면 "이 탭에서만 바뀌었어요…" 안내 뒤 다시 꺼진다.
+- **권한:** 모든 관리 API는 블로그 주인만(남이면 403, 비로그인 401). 저장 요청은 `Idempotency-Key`와 `If-Match`(revision)를 지킨다.
+- **더미:** `front/src/dummy/blog-manage.ts` (플러그인 · 사이드바 모듈 · 유입 경로 등), 글·카테고리·댓글은 `dummy/blog.ts`.
+
+**왼쪽 관리 메뉴**
+- 프로필 카드(사진 · "○○님의 블로그" · 주소 ↗ → 내 블로그).
+- **[글쓰기]** → `/blog/write`. **[⌄]** → 글 · 공지 · 서식 · 페이지(각각 `/blog/write?type=notice|template|page`; 글쓰기 화면이 종류를 받는 것은 아직 없음).
+- 블로그관리 홈 · 콘텐츠 6 · 댓글·방명록 3 · 통계 2 · 꾸미기 3 · 플러그인 · 링크 1 · 관리 2. 지금 화면과 그 묶음은 강조색.
+- **뺀 것:** 수익(광고를 만들지 않는다), 스킨 변경 · 스킨 편집 · 메뉴바/구독 설정(사용자 2026-11-20: 메뉴·화면·주소 모두 없음).
+- **휴대폰:** "관리 메뉴"로 접힌다.
+
+**블로그관리 홈** (`/blog/manage`)
+- 숫자 7칸, **[통계 📊]** → 방문 통계.
+- **그래프:** 30일, 점에 마우스를 올리거나 누르면 그날 날짜가 알약 모양이 되고 "일간 조회수 n ▲차이 | 일간 방문자 n ▲차이"가 뜬다.
+- 최근 7일 통계(인기글 → 글, 유입 채널 막대, 유입 키워드), 최근 글 4개(→ 글, 첫 장은 글 요약).
+- API: 8-8의 `GET /api/stats/summary`.
+
+**글 관리** (`posts`)
+- **[글 쓰기 ✎]** → 글쓰기.
+- **☐(머리):** 보이는 글 전체 선택. 체크가 없으면 **[변경 ⌄]**은 꺼져 있다.
+- **[변경 ⌄]:** 상태 변경(공개 · 비공개 · 보호 · 삭제), 카테고리 변경(카테고리 없음 · 각 카테고리). → `PATCH /api/posts/bulk { ids, visibility? , category? }`, 삭제는 `DELETE /api/posts { ids }`.
+- **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별. 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=`.
+- **[검색]:** 칸이 검색 줄로 바뀜. 제목 · 내용 · 태그 고르고 Enter. [닫기]는 검색을 지운다. → 같은 API에 `field=&q=`.
+- **줄에 마우스:** [수정] → 글쓰기(`/blog/write?id=`, 불러오기는 아직), [삭제] → 확인 창 뒤 삭제, [통계] → 방문 통계(티스토리는 글별 통계 `/manage/statistics/entry/:id`; 우리는 아직 블로그 전체 통계), [공개 ⇕] → 그 글 상태만 변경(`PATCH /api/posts/:id { visibility }`).
+- 아래 페이지 번호(‹ 1 ›).
+
+**페이지 관리 · 공지 관리 · 서식 관리** (`pages`, `notices`, `templates`)
+- 비어 있으면 "아직 등록된 ○○가(이) 없습니다." + [새 ○○ 쓰기]. 머리 [○○ 쓰기 ✎] → `/blog/write?type=`.
+- [변경 ⌄](서식은 [삭제 ⌄]) → 체크한 것 삭제. [검색] → 제목.
+- API: `GET/DELETE /api/manage/{pages|notices|templates}`.
+
+**카테고리 관리** (`category`)
+- [전체 펼치기] [전체 접기] → 하위 카테고리 보이기/숨기기. "n / 500"은 카테고리 수.
+- **줄에 마우스:** [추가] → 그 아래 하위 카테고리 입력(Enter 저장, Esc 취소), [수정] → 이름 입력, [관리] → 안내만(티스토리의 주제 연결 · 공개 설정 창은 누르면 "저장하지 않고 나가시겠습니까?"가 떠서 실측하지 않음), [이동] → "끌어서 옮겨 주세요" 안내(줄을 끌면 순서가 바뀜), [삭제] → 글이 있으면 꺼져 있다.
+- **[+ 카테고리 추가]** → 이름 칸 + [취소] [추가].
+- **[변경사항 저장]** → `PUT /api/categories { tree: [{ id?, name, children }] }` (순서 포함). 글이 있는 카테고리 삭제는 서버도 409.
+- **카테고리 설정:** 이름 표시 글자 수, 글 수 표시, 새 글 표시와 기간(1~7일) → `PATCH /api/blog/settings { category: {...} }`.
+
+**콘텐츠 설정** (`setting/contents`)
+- 기본 글 상태(공개 · 보호 · 비공개), 단락 앞뒤 공백(사용 · 사용 안 함), CCL(표시 · 표시 안 함). → `PATCH /api/blog/settings { contents }`. (CCL "표시합니다"를 고른 뒤 나오는 세부 항목은 실측하지 않음.)
+
+**댓글 관리 · 방명록 관리 · 휴지통** (`comments`, `guestbook`, `…/trash`)
+- [보기 ⌄]: 모든 댓글 보기 · 댓글 · 답글 · 고정 · 응원. [댓글 휴지통 >] ↔ [댓글 관리 >].
+- [변경 ⌄]: 관리 화면은 "휴지통으로 이동", 휴지통은 "복구" · "영구 삭제". 줄의 [삭제]/[복구]도 같다.
+- 실측한 블로그에 댓글이 없어 **줄 모양(작성자 · 내용 · 글 제목 · 날짜)과 변경 항목은 우리가 정했다.**
+- API: `GET /api/manage/comments?kind=comment|guestbook&trash=&view=&q=`, `POST /api/manage/comments/trash { ids }`, `POST …/restore`, `DELETE …/comments { ids }`.
+
+**댓글·방명록 설정** (`setting/comments`)
+- 댓글 작성(로그인한 사용자만 · 비로그인 사용자도), 방명록(허용 · 비허용, 허용이면 작성 권한 줄이 보임), 스팸 댓글 휴지통 보내기(사용 · 사용 안 함).
+- **스팸필터 4칸:** IP · 사이트 · 본문 · 이름. 칸에 쓰고 [+]/Enter → 목록에 추가, ✕ → 빼기. 같은 값은 한 번만.
+- API: `PATCH /api/blog/settings { comments }`, `PUT /api/blog/spam-filters { ip[], site[], body[], name[] }`. 서버는 새 댓글이 필터에 걸리면 휴지통으로 보낸다.
+
+**방문 통계** (`statistics/blog`)
+- [조회수|방문자], [일간|주간|월간]. 막대에 마우스/누름 → 그 날짜(주) 제목과 "일간 조회수 n ▲차이". ‹ › → 이전/다음 21칸.
+- 아래 검색 · SNS · 기타 · 디바이스 표, [기타 유입 자세히 보기] → 유입 경로, 인기글, 유입 키워드.
+- API: `GET /api/stats?metric=views|visitors&period=day|week|month&to=YYYY-MM-DD&count=21`, `GET /api/stats/inflow?date=`.
+
+**유입 경로** (`statistics/referrer`)
+- 순위(주소 · 수), 로그 [최신순 ⌄](최신순 · 유입순). 주소를 누르면 새 탭. → `GET /api/stats/referrers?days=3&sort=`.
+
+**사이드바** (`design/sidebar`)
+- 기본 모듈 [+] → 사이드바1로, 사이드바1 [—] → 기본 모듈로. 사이드바1 줄은 끌어서 순서 변경. [↻ 초기화] → 처음 상태. [미리보기 ↗] → 안내만.
+- 사이드바 설정: 최근 글/댓글/공지 개수 · 글자 수, 글 보관함 개월, 링크 글자 수, 태그 개수 · 순서(임의순 · 이름순 · 인기순).
+- API: `PUT /api/blog/sidebar { modules: string[] }`, `PATCH /api/blog/settings { sidebar }`.
+
+**메뉴** (`design/menu`) · **나의 링크** (`link/my`)
+- 줄 끌어서 순서 변경, ✕ → 빼기(티스토리 줄의 마우스 버튼은 실측하지 않아 ✕로 만듦).
+- [+ 메뉴 추가] → 이름, [+ 링크 추가] → "url을 입력해주세요" · "이름" + [취소] [추가](둘 다 써야 켜짐). 링크는 "n / 100".
+- API: `PUT /api/blog/menu { items }`, `PUT /api/blog/links { items: [{ url, name }] }` (http/https만, 100개까지).
+
+**모바일** (`design/mobile`)
+- 모바일웹 자동 연결(사용 · 사용 안 함) + 휴대폰 크기 미리보기.
+- API: `PATCH /api/blog/settings { mobile }`.
+
+**플러그인** (`plugins`)
+- [보기 ⌄](전체 · Best · 글쓰기 · 글보내기 · 꾸미기 · 관리 및 통계 · 스팸/불펌 방지 · 멀티미디어 · PC · 모바일), [검색] → 이름으로 거름.
+- 카드 누름 → 설명 창: [자세히 보기 ↗] → 안내만, [해제](켜진 것만) · [적용] → "사용중" 표시가 바뀐다. → `PUT /api/blog/plugins/:id { on, options }`.
+- 다른 회사 이름이 붙은 플러그인(포털 검색창, 분석 도구)은 넣지 않았고, 배너는 색 상자로 그렸다. 플러그인별 설정 칸(예: 검색창 폭)은 아직 없다.
+
+**블로그 설정** (`setting/blog`)
+- 블로그 사진(+ → 파일 고르기, 이 탭에서 미리보기), 블로그 이름 · 닉네임 · 설명, 아이콘 · 파비콘 [불러오기] → 안내만.
+- 주소 설정: 기본 도메인 · 사이트맵 주소(지금 주소로 표시), 포스트 주소(숫자 · 문자, 예시 주소가 바뀜).
+- [도메인 연결하기] · 데이터 관리하기 > → 안내만(실측하지 않음).
+- 기타 설정: RSS(전체 공개 · 부분 공개, 10~50개), 표시 시간(시간대).
+- API: `PATCH /api/blog { title, nickname, intro, image }`, `PATCH /api/blog/settings { address, rss, timezone }`.
+
+**팀블로그** (`teamblog`)
+- [초대하기] → 안내만. 활동 중인 멤버: 소유자(강조색) · 프로필 · 이름 · "작성글 n · 가입 날짜". [변경 ⌄] → 권한 변경(안내만).
+- API: `GET /api/blog/members`, `POST /api/blog/members/invite { email }`, `PATCH /api/blog/members/:id { role }`.
+
+### 8-14. ☰ 메뉴의 블로그 항목 · 책갈피(북마크) (2026-11-21 사용자)
+
+- **☰ 다이어리 묶음:** 홈 화면 · 마이페이지 · 검색 · 기록 분석 · 북마크 · 설정(→ `/blog/me/settings`, 8-15).
+  - **홈 화면**(옛 "다이어리 홈") → 블로그 첫 화면 `/blog`.
+  - **검색** → 블로그 검색 `/blog/explore`.
+  - **북마크** → 내 북마크 글 `/blog/bookmarks`.
+  - **뺀 것:** 로그 북, 내 장소(메뉴에서만 뺐다. 다이어리 화면 아래 탭의 로그 북은 그대로).
+- **블로그 안에서 ☰ 이동:** `/blog` 주소는 페이지를 새로 불러오지 않고 이동한다. 그래서 공감 · 북마크 · 메뉴 접힘이 블로그 화면끼리 이동해도 유지된다(`app/blog/layout.tsx`의 `BlogStateProvider`). 주소창에서 새로고침하면 처음 상태로 돌아간다(서버 연결 전).
+- **책갈피 버튼:** 글마다 있다. 휴대폰 피드 · 내 블로그 카드 · 글 화면은 반응 줄 오른쪽, 넓은 화면 첫 화면 목록은 공유 옆. 아이콘은 ☰ 북마크와 같은 책갈피.
+  - 누르면 북마크(아이콘이 채워짐, "북마크했어요" 안내), 다시 누르면 해제.
+  - API: `PUT /api/bookmarks/:postId` / `DELETE /api/bookmarks/:postId`. 본인 것만, 읽을 수 없는 글(남의 비공개 글)은 404.
+- **북마크 화면** (`/blog/bookmarks`): 내가 북마크한 글만, 최근에 북마크한 것부터 카드로. 읽을 수 없게 된 글은 빠진다. 비어 있으면 "북마크한 글이 없어요…".
+  - API: `GET /api/bookmarks?cursor=` → `[{ postId, bookmarkedAt, post }]`.
+
+### 8-15. 설정 (/blog/me/settings, 네이버 블로그 관리 화면 기준, 2026-11-21 사용자)
+
+- **들어가는 곳:** 오른쪽 위 ☰ 메뉴의 다이어리 묶음 맨 아래 **설정**(모든 화면 공통). 내 블로그 왼쪽 메뉴에는 넣지 않는다(사용자 2026-11-21). 왼쪽 메뉴의 "홈 피드"는 **홈**으로 이름을 바꿨고, "홈편집"은 그대로다(넓은 화면에서는 설정 > 꾸미기 설정 > 홈편집으로 열림).
+- **실측 범위:** naver.com은 브라우저 안전 제한으로 열 수 없어, 사용자 캡처 1장(기본 설정 탭 · 왼쪽 메뉴 · 블로그 정보 윗부분)만 보고 만들었다. 그 밖의 페이지 줄 · 고르기 항목은 **실측 아님**(우리가 정함). 캡처를 받으면 맞춘다.
+- **탭 없음:** 위 탭(기본 설정 · 꾸미기 설정 · 메뉴·글 관리 · 내 블로그 통계)은 뺐다(사용자 2026-11-21). `/blog/me/settings`는 왼쪽 메뉴 + 본문만 나온다.
+- **왼쪽 메뉴(캡처 기준 + 사용자 요청):**
+  - 기본 정보 관리: **블로그 정보**(블로그 주소 · 블로그명 25자 · 별명 10자 · 소개글 200자 · 프로필 이미지[등록]), 기본 서체 설정(서체 · 글자 크기).
+  - 사생활 보호: 블로그 초기화, 콘텐츠 공유 설정(오른쪽 버튼 금지 · 자동출처 · CCL). 방문집계 보호 설정은 뺐다(사용자 2026-11-21).
+  - **블로그 초기화:** 지금까지 내가 작성한 글과 업로드한 사진 · 동영상을 모두 지우고 블로그를 처음 상태로 되돌린다. [블로그 초기화] → 확인 창 → (서버 연결 전) 안내만. 서버는 내 글 · 첨부 파일(사진 · 동영상) · 댓글 · 카테고리를 지우고 블로그 설정을 기본값으로 돌린다. 되돌릴 수 없다.
+  - 스팸 차단 관리: 차단 설정(스팸 차단 · 차단할 단어 · 차단할 사용자), 차단된 글목록(빈 목록), 댓글·안부글 권한(전체공개 · 이웃 · 서로이웃 · 사용 안 함).
+  - 이웃 관리: 내가 추가한 이웃 · 나를 추가한 이웃(이웃목록 화면을 그 탭으로 연다), 서로이웃 신청(빈 목록).
+  - 메뉴·글 관리 바로가기: 글 관리 · 카테고리 관리 · 댓글 관리(블로그 관리 화면).
+  - 뺀 것: 네이버ID 타입 · 연령그룹(네이버 계정 정보), 공지사항 · 블로그 이용 Tip · 블로그 마켓.
+- **모바일 > 모바일 화면 관리:** 메뉴 맨 아래. 누르면 홈편집 화면(옛 꾸미기 설정 화면)이 본문에 나온다(`/blog/me/settings/home-edit`). 넓은 화면에서 `/blog/me/edit`도 여기로 연다. 휴대폰은 앱처럼 커버의 [홈편집] → 홈편집 화면 그대로(8-6).
+- **[확인]:** 바뀐 것이 있을 때만 켜지고, 누르면 "이 탭에서만 바뀌었어요" 안내.
+- **API:** `GET/PATCH /api/blog/settings { info: { title, nickname, intro, image }, font: { family, size }, share: { rightClick, source, ccl }, block: { spam, words[], users[] }, commentAuth: { comment, guestbook } }`, `GET /api/blog/blocked`, `GET /api/neighbors/requests`, `POST /api/blog/reset`(확인 문구 + 재로그인 확인, 내 글 · 사진 · 동영상 · 댓글 · 카테고리 삭제). 본인만, 남이면 403.
+- **휴대폰 아래 탭:** 탐색 아이콘을 나침반에서 돋보기로 바꿨다(사용자 2026-11-21). 누르면 탐색(검색) 화면.
+
+---
+
+## 9. 로그인 · 로그아웃 · ☰ 메뉴 (React 앞단, 2026-11-21)
+
+- **지금:** 로그인 화면이 없다. 모든 화면이 더미 사용자 "나"(`front/src/dummy/blog.ts`의 `ME`)로 열린다. `/`는 `/blog`로 보낸다.
+- **로그아웃(오른쪽 위 문 모양 버튼):** 누르면 "로그아웃은 백엔드 로그인 연결 후 동작해요." 안내만 뜬다.
+- **할 일(백엔드):** 로그인(팀이 정한 방식) → 세션 쿠키. `GET /api/me`(로그인 사용자·테마), `DELETE /api/session`(로그아웃 → 로그인 화면으로). 로그인 전이면 401을 돌려주고, 앞단은 로그인 화면으로 보낸다.
+- **☰ 메뉴:** 다이어리 묶음 = 홈 화면(`/blog`) · 내 블로그(`/blog/me`, 사용자 2026-11-21: 옛 "마이페이지") · 검색(`/blog/explore`) · 기록 분석(`/blog/me/stats`) · 북마크(`/blog/bookmarks`) · 설정(`/blog/me/settings`), 일기 관리 묶음 = 새 글 쓰기(`/blog/write`). 옛 다이어리 화면으로 가던 캘린더는 뺐다. 서버 작업 없음.

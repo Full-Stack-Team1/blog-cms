@@ -1,0 +1,37 @@
+// The grey band on top of the blog home (Naver): "핫토픽 > topic" on the left, 3 photo cards with titles on them, pages 1 2 3 top right.
+// Naver's ad slot on the right holds Tistory's "오늘의 블로그" photo slider instead (we make no ads).
+import { Link } from "react-router-dom";
+import { useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { icon } from "@/ui/theme";
+import { HOT_TOPICS, POSTS } from "@/dummy/blog";
+import { blogHref } from "@/utils/blog-routes";
+import { FeaturedBlog } from "./featured-blog";
+import { Segmented } from "@/ui/components/segmented";
+
+const post = (id: string) => POSTS.find((p) => p.id === id && p.visibility === "public");
+
+export function PortalHotTopic() {
+  const [page, setPage] = useState(0);
+  const hot = HOT_TOPICS[page];
+  return (
+    <div className="bp-band">
+      <section className="bp-hot" aria-label="핫토픽">
+        <header className="bp-hot-head">
+          <h2><em>핫토픽</em><ChevronRight size={icon.md} aria-hidden />{hot.topic}</h2>
+          <Segmented tabs className="bp-pager-boxes" label="핫토픽 페이지" value={String(page)} onChange={(n) => setPage(Number(n))} options={HOT_TOPICS.map((_, n) => [String(n), n + 1] as const)} />
+        </header>
+        <ul className="bp-hot-cards">
+          {hot.postIds.map(post).filter((p) => !!p).map((p) => (
+            <li key={p.id}>
+              <Link to={blogHref.post(p.id)} style={{ backgroundImage: `url(${p.photos[0] ?? ""})` }}>
+                <span>{p.title}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <FeaturedBlog />
+    </div>
+  );
+}
