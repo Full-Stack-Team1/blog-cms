@@ -1,0 +1,117 @@
+// Publish settings (NAVER-UI 3-28): 562 wide, right under the publish button. Category, topic, visibility, options, tags, time, notice, [발행].
+// "주제 선택 안 함 >" turns the same window into the 4-column topic list. Real publishing: button_action.md 1-3.
+import { useState } from "react";
+import { ChevronDown, CircleHelp, ChevronUp } from "lucide-react";
+import { icon } from "@/ui/theme";
+import { parseTags, TAG_MAX, type PostEditorState } from "@/hooks/use-post-editor";
+import { TOPICS } from "@/utils/post-editor-config";
+import { EDITOR_CATEGORIES } from "@/dummy/post-editor";
+
+const VISIBILITY = [
+  { value: "public", label: "전체공개", hint: "모든 사람이 이 글을 볼 수 있습니다." },
+  { value: "neighbor", label: "이웃공개", hint: "내 이웃만 이 글을 볼 수 있습니다." },
+  { value: "mutual", label: "서로이웃공개", hint: "서로이웃만 이 글을 볼 수 있습니다." },
+  { value: "private", label: "비공개", hint: "이 글을 나만 볼 수 있습니다." },
+] as const;
+const OPTIONS = [
+  { key: "comment", label: "댓글허용" }, { key: "like", label: "공감허용" }, { key: "search", label: "검색허용", help: "검색 허용 도움말" },
+  { key: "share", label: "블로그/카페 공유", link: "링크 허용", help: "링크 허용 도움말" }, { key: "external", label: "외부 공유 허용", help: "외부 공유 허용 도움말" },
+] as const;
+/** Team decision (2026-11-19): every post is visible to its author only, so 비공개 starts selected. */
+const START_VISIBILITY = "private";
+
+export function PublishLayer({ s }: { s: PostEditorState }) {
+  const [screen, setScreen] = useState<"main" | "topic">("main");
+  const [category, setCategory] = useState<string>(EDITOR_CATEGORIES[0]);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [topic, setTopic] = useState("주제 선택 안 함");
+  const [picked, setPicked] = useState(topic);
+  const [visibility, setVisibility] = useState<string>(START_VISIBILITY);
+  const [folded, setFolded] = useState(false);
+  const [options, setOptions] = useState<Record<string, boolean>>({ comment: true, like: true, search: true, share: true, external: true });
+  const [tags, setTags] = useState("");
+  const [when, setWhen] = useState<"now" | "reserve">("now");
+  if (screen === "topic") {
+    return (
+      <div className="pe-publish-layer is-topic" role="dialog" aria-label="주제 설정">
+        <strong className="pe-publish-heading">주제 설정</strong>
+        <p className="pe-publish-guide">주제를 선택하면 내블로그와 블로그 홈에서 주제별로 글을 볼 수 있습니다.<br />주제를 선택하지 않아도 ‘블로그 홈 &gt; 주제별 글보기 &gt; 전체’에서 볼 수 있습니다.</p>
+        <div className="pe-topic-grid">
+          {TOPICS.map((col, c) => (
+            <ul key={c}>
+              {c === 0 && <li className="pe-topic-head">엔터테인먼트·예술</li>}
+              {col.map((t) => <li key={t}><label className="pe-radio"><input type="radio" name="pe-topic" checked={picked === t} onChange={() => setPicked(t)} /> {t}</label></li>)}
+            </ul>
+          ))}
+        </div>
+        <label className="pe-radio pe-topic-none"><input type="radio" name="pe-topic" checked={picked === "주제 선택 안 함"} onChange={() => setPicked("주제 선택 안 함")} /> 주제 선택 안 함</label>
+        <div className="pe-publish-actions">
+          <button type="button" className="pe-popup-button" onClick={() => setScreen("main")}>취소</button>
+          <button type="button" className="pe-popup-button is-primary" onClick={() => { setTopic(picked); setScreen("main"); }}>확인</button>
+        </div>
+      </div>
+    );
+  }
+  const hint = VISIBILITY.find((v) => v.value === visibility)?.hint;
+  return (
+    <div className="pe-publish-layer" role="dialog" aria-label="발행 설정">
+      <div className="pe-publish-row">
+        <span className="pe-publish-label">카테고리</span>
+        <div className="pe-select-box">
+          <button type="button" className="pe-select-button" aria-expanded={categoryOpen} onClick={() => setCategoryOpen(!categoryOpen)}>{category}<ChevronDown size={icon.xs} aria-hidden /></button>
+          {categoryOpen && (
+            <ul className="pe-menu-list" role="listbox">
+              {EDITOR_CATEGORIES.map((c) => <li key={c}><button type="button" role="option" aria-selected={category === c} onClick={() => { setCategory(c); setCategoryOpen(false); }}>{c}</button></li>)}
+            </ul>
+          )}
+        </div>
+      </div>
+      <div className="pe-publish-row">
+        <span className="pe-publish-label">주제</span>
+        <button type="button" className="pe-link-button" onClick={() => { setPicked(topic); setScreen("topic"); }}>{topic} &gt;</button>
+      </div>
+      <div className="pe-publish-row">
+        <span className="pe-publish-label">공개 설정</span>
+        <div>
+          <div className="pe-radio-row">
+            {VISIBILITY.map((v) => <label key={v.value} className="pe-radio"><input type="radio" name="pe-visibility" checked={visibility === v.value} onChange={() => setVisibility(v.value)} /> {v.label}</label>)}
+          </div>
+          <p className="pe-publish-hint">{hint}</p>
+        </div>
+      </div>
+      <div className="pe-publish-row">
+        <span className="pe-publish-label">발행 설정</span>
+        {!folded && (
+          <div className="pe-check-grid">
+            {OPTIONS.map((o) => (
+              <span key={o.key} className="pe-check-item">
+                <label className="pe-check"><input type="checkbox" checked={options[o.key]} onChange={(e) => setOptions({ ...options, [o.key]: e.target.checked })} /> {o.label}</label>
+                {"link" in o && <button type="button" className="pe-link-button">{o.link}</button>}
+                {"help" in o && <button type="button" className="pe-tip-button" aria-label={o.help}><CircleHelp size={icon.sm} /></button>}
+              </span>
+            ))}
+          </div>
+        )}
+        <button type="button" className="pe-fold" aria-label={folded ? "발행 설정 열기" : "발행 설정 닫기"} onClick={() => setFolded(!folded)}>
+          {folded ? <ChevronDown size={icon.md} /> : <ChevronUp size={icon.md} />}
+        </button>
+      </div>
+      <label className="pe-check pe-keep-default"><input type="checkbox" /> 이 설정을 기본값으로 유지</label>
+      <div className="pe-publish-row">
+        <span className="pe-publish-label">태그 편집</span>
+        <input className="pe-tag-input" value={tags} placeholder={`태그 입력 (최대 ${TAG_MAX}개)`} aria-label="태그" onChange={(e) => setTags(e.target.value)} />
+      </div>
+      <div className="pe-publish-row">
+        <span className="pe-publish-label">발행 시간</span>
+        <div className="pe-radio-row">
+          <label className="pe-radio"><input type="radio" name="pe-when" checked={when === "now"} onChange={() => setWhen("now")} /> 현재</label>
+          <label className="pe-radio"><input type="radio" name="pe-when" checked={when === "reserve"} onChange={() => setWhen("reserve")} /> 예약</label>
+        </div>
+      </div>
+      <div className="pe-publish-bottom">
+        <label className="pe-check"><input type="checkbox" /> 공지사항으로 등록</label>
+        <button type="button" className="pe-publish-confirm" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags) })}>발행</button>
+      </div>
+    </div>
+  );
+}

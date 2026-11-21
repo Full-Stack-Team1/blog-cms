@@ -1,0 +1,15 @@
+/* Fonts of the write screen's font list (NAVER-UI 3-32): the same woff2 files the Naver editor uses, in public/fonts.
+   The browser downloads a file only when that font is shown. The 3 handwriting fonts have no bold file, so bold is synthesised. */
+@font-face { font-family: "PE NanumGothic"; src: url("/fonts/nanumgothic-regular.woff2") format("woff2"); font-weight: normal; font-display: swap; }
+@font-face { font-family: "PE NanumGothic"; src: url("/fonts/nanumgothic-bold.woff2") format("woff2"); font-weight: bold; font-display: swap; }
+@font-face { font-family: "PE NanumMyeongjo"; src: url("/fonts/nanummyeongjo-regular.woff2") format("woff2"); font-weight: normal; font-display: swap; }
+@font-face { font-family: "PE NanumMyeongjo"; src: url("/fonts/nanummyeongjo-bold.woff2") format("woff2"); font-weight: bold; font-display: swap; }
+@font-face { font-family: "PE NanumBarunGothic"; src: url("/fonts/nanumbarungothic-regular.woff2") format("woff2"); font-weight: normal; font-display: swap; }
+@font-face { font-family: "PE NanumBarunGothic"; src: url("/fonts/nanumbarungothic-bold.woff2") format("woff2"); font-weight: bold; font-display: swap; }
+@font-face { font-family: "PE NanumSquare"; src: url("/fonts/nanumsquare-regular.woff2") format("woff2"); font-weight: normal; font-display: swap; }
+@font-face { font-family: "PE NanumSquare"; src: url("/fonts/nanumsquare-bold.woff2") format("woff2"); font-weight: bold; font-display: swap; }
+@font-face { font-family: "PE MaruBuri"; src: url("/fonts/nanummaruburi-regular.woff2") format("woff2"); font-weight: normal; font-display: swap; }
+@font-face { font-family: "PE MaruBuri"; src: url("/fonts/nanummaruburi-bold.woff2") format("woff2"); font-weight: bold; font-display: swap; }
+@font-face { font-family: "PE DaSiSiJagHae"; src: url("/fonts/nanumdasisijaghae-regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "PE BaReunHiPi"; src: url("/fonts/nanumbareunhipi-regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "PE URiDdarSonGeurSsi"; src: url("/fonts/nanumuriddalsongeulssi-regular.woff2") format("woff2"); font-display: swap; }
