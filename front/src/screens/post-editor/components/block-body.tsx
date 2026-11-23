@@ -1,4 +1,4 @@
-// What each block type looks like (NAVER-UI 3-6·3-7·3-10~3-18). Photos, videos and stickers preview the chosen file in this tab only.
+// What each block type looks like. Photos, videos and stickers preview the chosen file in this tab only.
 import type { CSSProperties } from "react";
 import { Check, FolderOpen, MapPin, Plus } from "lucide-react";
 import { icon } from "@/ui/theme";

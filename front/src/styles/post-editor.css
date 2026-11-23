@@ -14,11 +14,11 @@
 .pe-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .pe-grow { flex: 1; }
 
-/* Tooltip: dark box under the button, 0.85s after hover (NAVER-UI 2). */
+/* Tooltip: dark box under the button, 0.85s after hover. */
 .pe-tip { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); padding: var(--pe-tooltip-pad); border-radius: var(--pe-radius-sm); border: 1px solid var(--pe-tooltip-border); box-shadow: var(--pe-shadow-tooltip); background: var(--pe-tooltip-bg); color: var(--pe-on-dark); font-size: var(--pe-fs-label); font-weight: var(--pe-fw-bold); line-height: 1; white-space: nowrap; opacity: var(--pe-hidden); z-index: var(--pe-z-tooltip); pointer-events: none; transition: opacity var(--pe-instant); }
 .pe button:hover > .pe-tip { opacity: var(--pe-shown); transition: opacity var(--pe-tooltip-fade) var(--pe-tooltip-delay); }
 
-/* Top bar (NAVER-UI 1) */
+/* Top bar */
 .pe-topbar { position: sticky; top: 0; z-index: var(--pe-z-sticky); display: flex; align-items: center; height: var(--pe-topbar-h); padding: 0 var(--pe-s4) 0 var(--pe-s13); background: var(--pe-surface); }
 .pe-logo { display: flex; align-items: center; gap: var(--pe-s4); color: var(--pe-ink); text-decoration: none; font-weight: var(--pe-fw-bold); font-size: var(--pe-fs-input); }
 .pe-logo-mark { display: grid; place-items: center; width: var(--pe-logo-naver-w); height: var(--pe-logo-naver-w); border-radius: var(--pe-radius-round); background: var(--pe-green); color: var(--pe-on-primary); font-size: var(--pe-fs-ui); }
@@ -35,7 +35,7 @@
 .pe .pe-overflow-menu button { display: block; width: 100%; height: var(--pe-overflow-item-h); padding: 0 var(--pe-s10); text-align: left; white-space: nowrap; }
 .pe .pe-overflow-menu button:hover { color: var(--pe-green); }
 
-/* Row 1 document toolbar (NAVER-UI 2) */
+/* Row 1 document toolbar */
 .pe-header { position: sticky; top: var(--pe-topbar-h); z-index: var(--pe-z-sticky); background: var(--pe-surface); }
 .pe-doc-toolbar { display: flex; margin: 0; padding: var(--pe-doc-pad); list-style: none; border-bottom: 1px solid var(--pe-line); background: var(--pe-surface); }
 .pe-doc-item { display: flex; padding-left: var(--pe-s10); }
@@ -75,7 +75,7 @@
 .pe-preview-divider-line6 .pe-preview-art { border-top: 2px dashed var(--pe-muted); }
 .pe-preview-divider-line7 .pe-preview-art { border-top: 0; height: var(--pe-s6); background: radial-gradient(circle, var(--pe-muted) 1px, transparent 1px) center / var(--pe-s8) var(--pe-s6) repeat-x; }
 
-/* Row 2 property toolbar (NAVER-UI 3·3-1) */
+/* Row 2 property toolbar */
 .pe-prop-toolbar { display: flex; align-items: center; height: var(--pe-prop-h); margin: 0; padding: 0 0 0 var(--pe-s7); list-style: none; border-bottom: 1px solid var(--pe-line); background: var(--pe-surface); }
 .pe-prop-item { position: relative; display: flex; flex: none; align-items: center; padding-right: var(--pe-s7); white-space: nowrap; }
 .pe-prop-sep { display: flex; justify-content: center; width: var(--pe-prop-sep-slot); }
@@ -142,7 +142,7 @@
 .pe .pe-layer input[type="color"] { width: var(--pe-s29); height: var(--pe-s29); padding: 0; border: 1px solid var(--pe-border); }
 .pe .pe-link-button { color: var(--pe-text); text-decoration: underline; white-space: nowrap; }
 
-/* Editing area (NAVER-UI 3-3·3-23) */
+/* Editing area */
 .pe-body { display: flex; align-items: flex-start; }
 .pe-canvas { flex: 1; min-width: 0; padding: var(--pe-canvas-top) var(--pe-s16) calc(var(--pe-canvas-top) * 2); }
 .pe-canvas.is-dragging { background: var(--pe-dragging-bg); }
@@ -167,7 +167,7 @@
 .pe-block.align-right :is(.pe-media, .pe-card), .pe-block.align-right .pe-divider hr { margin-left: auto; }
 .pe-quote { margin: 0; padding: var(--pe-s10) 0; text-align: center; }
 .pe-quote-text { outline: 0; font-family: var(--pe-font-serif); font-style: italic; color: var(--pe-text); }
-/* Default quote: opening mark on top, closing mark centred below (NAVER-UI 3-6, container ::before / ::after). */
+/* Default quote: opening mark on top, closing mark centred below (container ::before / ::after). */
 .pe-quote.is-default::before, .pe-quote.is-default::after { display: block; height: var(--pe-s30); color: var(--pe-faint); font-family: var(--pe-font-serif); font-size: var(--pe-quote-mark); line-height: 1; }
 .pe-quote.is-default::before { content: "“"; }
 .pe-quote.is-default::after { content: "”"; margin-top: var(--pe-s10); }
@@ -216,24 +216,24 @@
 .pe-file-name { flex: 1; font-size: var(--pe-fs-body); }
 .pe-file-check { color: var(--pe-green); }
 
-/* Floating block toolbar (NAVER-UI 3-19) */
+/* Floating block toolbar */
 .pe-context-toolbar { position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, calc(-1 * var(--pe-s10))); z-index: var(--pe-z-float); display: flex; align-items: center; height: var(--pe-ctx-h); margin: 0; padding: 0 var(--pe-s4); list-style: none; background: var(--pe-surface); border: 1px solid var(--pe-border); box-shadow: var(--pe-shadow-option); }
 .pe .pe-ctx-button { position: relative; display: grid; place-items: center; width: var(--pe-ctx-btn); height: var(--pe-ctx-btn); margin: 0 2px; color: var(--pe-label); }
 .pe .pe-ctx-button:hover, .pe .pe-ctx-button.is-selected { color: var(--pe-green); }
 .pe-ctx-sep { width: 1px; height: var(--pe-prop-sep-h); margin: 0 var(--pe-s3); background: var(--pe-line); }
 .pe-group-mapType-text { border-style: dashed; }
 
-/* Right sidebar and help (NAVER-UI 3-7·3-14·3-36) */
+/* Right sidebar and help */
 .pe-panel-empty { color: var(--pe-muted); font-size: var(--pe-fs-small); list-style: none; }
 
-/* Bottom-right button and notices (NAVER-UI 4) */
+/* Bottom-right button and notices */
 .pe-utils { position: fixed; right: var(--pe-util-right); bottom: var(--pe-util-bottom); z-index: var(--pe-z-float); display: grid; gap: var(--pe-util-gap); margin: 0; padding: 0; list-style: none; }
 .pe-utils li { display: flex; align-items: center; justify-content: flex-end; gap: var(--pe-s10); }
 .pe-utils-text { font-size: var(--pe-fs-ui); color: var(--pe-label); }
 .pe .pe-util-button { display: grid; place-items: center; width: var(--pe-util-size); height: var(--pe-util-size); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-round); background: var(--pe-surface); color: var(--pe-text); }
 .pe-notice { position: fixed; left: 50%; bottom: var(--pe-util-bottom); transform: translateX(-50%); z-index: var(--pe-z-overlay); margin: 0; padding: var(--pe-s10) var(--pe-s16); border-radius: var(--pe-radius-md); background: var(--pe-tooltip-bg); color: var(--pe-on-dark); font-size: var(--pe-fs-small); }
 
-/* Spell check bar (NAVER-UI 3-2·3-33) */
+/* Spell check bar */
 .pe-spell-bar { position: sticky; top: var(--pe-topbar-h); z-index: var(--pe-z-sticky); display: flex; align-items: center; gap: var(--pe-s10); height: var(--pe-spell-bar-h); padding: 0 var(--pe-s20) 0 var(--pe-s15); background: var(--pe-surface); box-shadow: var(--pe-shadow-bar); color: var(--pe-text); }
 .pe .pe-spell-recheck { display: inline-flex; align-items: center; gap: var(--pe-s4); padding: 0 var(--pe-s5); height: var(--pe-topbtn-h); }
 .pe-spell-message { margin: 0 0 0 auto; font-size: var(--pe-fs-small); }
@@ -243,7 +243,7 @@
 .pe .pe-spell-button.is-done { color: var(--pe-green); font-weight: var(--pe-fw-bold); }
 .pe .pe-spell-button:disabled { color: var(--pe-disabled); cursor: default; }
 
-/* Shared window frame (NAVER-UI 3-13·3-17·3-20·3-21) */
+/* Shared window frame */
 .pe-popup, .pe-temp { position: fixed; inset: 0; z-index: var(--pe-z-popup); display: grid; place-items: center; }
 .pe-popup-dim, .pe-temp-dim { position: absolute; inset: 0; background: var(--pe-dim); }
 .pe-temp-dim { background: var(--pe-hairline); }
@@ -276,7 +276,7 @@
 .pe .pe-map-zoom button { display: grid; place-items: center; width: var(--pe-s29); height: var(--pe-s29); }
 .pe-map-scale { position: absolute; left: var(--pe-s10); bottom: var(--pe-s10); font-size: var(--pe-fs-label); color: var(--pe-label); }
 
-/* Photo editor (NAVER-UI 3-31·3-36) */
+/* Photo editor */
 .pe-photo-editor { position: fixed; inset: 0; z-index: var(--pe-z-overlay); display: flex; flex-direction: column; background: var(--pe-photo-editor-bg); color: var(--pe-photo-editor-ink); }
 .pe-photo-head { display: flex; align-items: center; gap: var(--pe-s8); height: calc(var(--pe-spell-bar-h) + 1px); padding: 0 var(--pe-s20); }
 .pe .pe-photo-head button { min-width: var(--pe-spell-btn-w); height: var(--pe-s30); border: 1px solid var(--pe-label); }
@@ -300,7 +300,7 @@
 .pe-photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .pe-photo-list button:disabled { opacity: var(--pe-disabled-opacity); cursor: default; }
 
-/* Publish settings (NAVER-UI 3-28) */
+/* Publish settings */
 .pe-publish-layer { position: fixed; top: var(--pe-s40); right: var(--pe-s10); z-index: var(--pe-z-popup); display: grid; gap: var(--pe-s16); width: min(var(--pe-publish-w), calc(100% - var(--pe-s20))); max-height: calc(100dvh - var(--pe-s40) * 2); overflow-x: hidden; overflow-y: auto; padding: var(--pe-publish-layer-pad); background: var(--pe-surface); border: 1px solid var(--pe-border-strong); box-shadow: var(--pe-shadow-layer); font-size: var(--pe-fs-ui); }
 .pe-publish-row { position: relative; display: flex; align-items: flex-start; }
 .pe-publish-label { flex: none; width: var(--pe-publish-label-w); padding-top: var(--pe-s4); font-weight: var(--pe-fw-bold); color: var(--pe-text); }
@@ -324,7 +324,7 @@
 .pe-topic-head { color: var(--pe-muted); }
 .pe-publish-actions { display: flex; justify-content: flex-end; gap: var(--pe-s8); padding-bottom: var(--pe-s30); }
 
-/* Saved drafts (NAVER-UI 3-25·3-36) */
+/* Saved drafts */
 .pe-temp-box { position: relative; display: grid; align-content: start; width: min(var(--pe-temp-w), calc(100% - var(--pe-s20))); height: min(var(--pe-temp-h), calc(100dvh - var(--pe-s40))); padding: var(--pe-s40) 0 0; background: var(--pe-surface); box-shadow: var(--pe-shadow-popup); }
 .pe-temp-head { display: flex; align-items: baseline; gap: var(--pe-s8); padding: 0 var(--pe-s40) var(--pe-s24); }
 .pe-temp-head strong { font-size: var(--pe-fs-input); }

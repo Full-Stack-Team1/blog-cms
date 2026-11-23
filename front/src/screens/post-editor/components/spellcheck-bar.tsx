@@ -1,4 +1,4 @@
-// Spell check bar (NAVER-UI 3-2·3-33): a 54-high bar covers toolbar rows 1 and 2. Checking is server work, so
+// Spell check bar: a 54-high bar covers toolbar rows 1 and 2. Checking is server work, so
 // until it is connected it shows 0 wrong words (button_action.md 2-3).
 import { RotateCw, Check } from "lucide-react";
 import { icon } from "@/ui/theme";

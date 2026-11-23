@@ -1,4 +1,4 @@
-// Row 1 "링크" (link card). The measured Naver screen opened no window (NAVER-UI 3-8); here we take an address and
+// Row 1 "링크" (link card). The measured Naver screen opened no window; here we take an address and
 // keep a slot for the server-made card preview (button_action.md 2-7).
 import { useState } from "react";
 import type { PostEditorState } from "@/hooks/use-post-editor";

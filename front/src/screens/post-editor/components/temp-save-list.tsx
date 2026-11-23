@@ -1,4 +1,4 @@
-// Saved drafts (NAVER-UI 3-25·3-36): 542×601 window, "총N개", one row per draft, [편집] adds delete per row.
+// Saved drafts: 542×601 window, "총N개", one row per draft, [편집] adds delete per row.
 // The list comes from the server, so it is empty until connected (button_action.md 1-4).
 import { useState } from "react";
 import { X } from "lucide-react";

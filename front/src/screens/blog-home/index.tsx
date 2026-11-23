@@ -1,5 +1,6 @@
 // One person's blog. My blog shows every post; someone else's shows public posts only (visibility is per post, user 2026-11-20).
 // Phone: cover + "게시판 ⌄" + 3 views (photo mine 1·2). Wide: a centred title head + list, like Tistory.
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronLeft, LayoutList, Menu, ScanSearch } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -7,6 +8,7 @@ import { ME } from "@/dummy/blog";
 import { blogPosts } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
+import { useGoBack } from "@/hooks/use-go-back";
 import { BlogCover } from "./components/blog-cover";
 import { ViewSwitch } from "./components/view-switch";
 import { PostGrid } from "@/components/blog/post-grid";
@@ -15,6 +17,7 @@ import { PostCards } from "./components/post-cards";
 
 export function BlogHome({ owner, category }: { owner: string; category: string | null }) {
   const { b, phone } = useBlogCtx();
+  const goBack = useGoBack(blogHref.feed);
   const u = useUser(owner);
   const posts = blogPosts(owner, ME, category);
   // The top bar turns white with the blog name once the cover has scrolled away (사진 mine 2).
@@ -32,9 +35,9 @@ export function BlogHome({ owner, category }: { owner: string; category: string 
     <div className="bl-home">
       {phone && (
         <header className={`bl-top is-blog${solid ? " is-solid" : ""}`}>
-          <button type="button" className="bl-top-icon" aria-label="뒤로" onClick={() => history.length > 1 ? history.back() : location.assign(blogHref.feed)}><ChevronLeft size={icon.xl} aria-hidden /></button>
+          <button type="button" className="bl-top-icon" aria-label="뒤로" onClick={goBack}><ChevronLeft size={icon.xl} aria-hidden /></button>
           {solid && <span className="bl-top-title"><LayoutList size={icon.lg} aria-hidden /> {u.blogTitle}</span>}
-          <a className="bl-top-icon is-right" href={blogHref.explore} aria-label="블로그 안 검색"><ScanSearch size={icon.xl} aria-hidden /></a>
+          <Link className="bl-top-icon is-right" to={blogHref.explore} aria-label="블로그 안 검색"><ScanSearch size={icon.xl} aria-hidden /></Link>
           <button type="button" className="bl-top-icon" aria-label="카테고리" onClick={() => b.setSheet({ kind: "category" })}><Menu size={icon.xl} aria-hidden /></button>
         </header>
       )}
