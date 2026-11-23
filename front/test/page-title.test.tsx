@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 // 화면마다 브라우저 탭 제목(document.title)이 바뀐다(이슈 #9). 남의 비공개 글은 제목도 보이지 않는다.
+// 블로그 관리·설정은 세부 화면 이름까지 나온다(PR #10 리뷰).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { render } from "./render";
 import { USERS } from "../src/dummy/blog";
-import { parseBlogPath } from "../src/utils/blog-routes";
-import { pageTitle, POST_FALLBACK } from "../src/utils/page-title";
+import { MANAGE_PAGES, SETTING_PAGES, parseBlogPath } from "../src/utils/blog-routes";
+import { MANAGE_TITLES, pageTitle, POST_FALLBACK, SETTING_TITLES } from "../src/utils/page-title";
 import { SITE_NAME } from "../src/hooks/use-page-title";
 import BlogApp from "../src/screens/blog";
 
@@ -21,14 +22,36 @@ describe("화면 이름", () => {
     expect(title("/blog")).toBe("블로그 홈");
     expect(title("/blog/explore")).toBe("주제별 보기");
     expect(title("/blog/monthly")).toBe("이달의 블로그");
-    expect(title("/blog/manage/posts")).toBe("블로그 관리");
-    expect(title("/blog/me/settings/font")).toBe("설정");
   });
 
   it("블로그는 블로그 이름, 카테고리가 있으면 카테고리를 앞에 붙인다", () => {
     expect(title("/blog/me")).toBe(`${ME_NAME}님의 블로그`);
     expect(title("/blog/u/hana")).toBe(USERS.hana.blogTitle);
     expect(title("/blog/u/hana", "국내여행")).toBe(`국내여행 - ${USERS.hana.blogTitle}`);
+  });
+});
+
+describe("블로그 관리·설정 세부 화면", () => {
+  it("관리 첫 화면은 블로그 관리, 세부 화면은 그 화면 이름이 나온다", () => {
+    expect(title("/blog/manage")).toBe("블로그 관리");
+    expect(title("/blog/manage/posts")).toBe("글 관리");
+    expect(title("/blog/manage/category")).toBe("카테고리 관리");
+    expect(title("/blog/manage/statistics/blog")).toBe("방문 통계");
+  });
+
+  it("설정은 첫 화면(블로그 정보)과 세부 화면 이름이 나온다", () => {
+    expect(title("/blog/me/settings")).toBe("블로그 정보");
+    expect(title("/blog/me/settings/font")).toBe("기본 서체 설정");
+    expect(title("/blog/me/settings/neighbors-mine")).toBe("내가 추가한 이웃");
+  });
+
+  it("주소 목록(blog-routes.ts)의 모든 관리·설정 화면에 서로 다른 이름이 있다", () => {
+    const manage = MANAGE_PAGES.map((p) => MANAGE_TITLES[p]);
+    const settings = SETTING_PAGES.map((p) => SETTING_TITLES[p]);
+    for (const names of [manage, settings]) {
+      expect(names.every((n) => n.length > 0)).toBe(true);
+      expect(new Set(names).size).toBe(names.length);
+    }
   });
 });
 
@@ -45,9 +68,13 @@ describe("글 제목", () => {
 });
 
 describe("화면에 그릴 때", () => {
-  it("열면 탭 제목이 바뀌고, 닫으면 사이트 이름으로 돌아간다", () => {
-    const { unmount } = render(<BlogApp slug={["explore"]} category={null} me={ME_NAME} />);
+  it("열면 탭 제목이 바뀌고, 다른 화면으로 가면 이전 제목이 남지 않으며, 닫으면 사이트 이름으로 돌아간다", () => {
+    const { rerender, unmount } = render(<BlogApp slug={["explore"]} category={null} me={ME_NAME} />);
     expect(document.title).toBe(`주제별 보기 | ${SITE_NAME}`);
+    rerender(<BlogApp slug={["manage", "posts"]} category={null} me={ME_NAME} />);
+    expect(document.title).toBe(`글 관리 | ${SITE_NAME}`);
+    rerender(<BlogApp slug={["me", "settings", "font"]} category={null} me={ME_NAME} />);
+    expect(document.title).toBe(`기본 서체 설정 | ${SITE_NAME}`);
     unmount();
     expect(document.title).toBe(SITE_NAME);
   });
