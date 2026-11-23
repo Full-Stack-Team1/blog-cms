@@ -10,7 +10,7 @@ export type Published = { category: string; topic: string; visibility: string; t
 /** Splits "#여행 #제주, 맛집" into ["여행", "제주", "맛집"]; at most 30, like the measured tag box. */
 export const TAG_MAX = 30;
 export const parseTags = (raw: string) => [...new Set(raw.split(/[s,#]+/).map((t) => t.trim()).filter(Boolean))].slice(0, TAG_MAX);
-/** The next view each press of the view button gives (PC → 모바일 → 태블릿 → PC, NAVER-UI 3-23). */
+/** The next view each press of the view button gives (PC → 모바일 → 태블릿 → PC). */
 const NEXT_VIEW: Record<ViewMode, ViewMode> = { pc: "mobile", mobile: "tablet", tablet: "pc" };
 export type TextMarks = { bold: boolean; italic: boolean; underline: boolean; strike: boolean; docWidth: boolean };
 export type TextStyle = Look;
@@ -45,7 +45,7 @@ export function usePostEditor() {
       const at = now.findIndex((b) => b.id === selected);
       const next = [...now];
       next.splice(at < 0 ? now.length : at + 1, 0, block);
-      // A divider is followed by an empty paragraph so the caret has somewhere to go (NAVER-UI 3-10).
+      // A divider is followed by an empty paragraph so the caret has somewhere to go.
       if (type === "divider") next.splice(next.indexOf(block) + 1, 0, newBlock("text"));
       return next;
     });

@@ -1,4 +1,4 @@
-// The toolbar floating above the chosen block (NAVER-UI 3-9·3-11·3-13~3-19): 25×25 buttons, dividers, delete always last.
+// The toolbar floating above the chosen block: 25×25 buttons, dividers, delete always last.
 // One align button cycles left → centre → right (its tooltip names the next one).
 import { Pencil, Trash2 } from "lucide-react";
 import { icon } from "@/ui/theme";

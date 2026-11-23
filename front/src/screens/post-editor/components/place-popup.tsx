@@ -1,4 +1,4 @@
-// Place search window (NAVER-UI 3-21): 국내▾, search box, results left, map right, "지도에 직접 표시", 확인.
+// Place search window: 국내▾, search box, results left, map right, "지도에 직접 표시", 확인.
 // Search and map are server work (map API), so until then the typed name is added as the place.
 import { useState } from "react";
 import { ChevronDown, MapPin, Minus, Plus, Search } from "lucide-react";

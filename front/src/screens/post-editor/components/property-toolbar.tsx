@@ -1,4 +1,4 @@
-// Row 2 property toolbar (NAVER-UI 3·3-1): buttons for the chosen block type. Lists and windows are PropertyMenu.
+// Row 2 property toolbar: buttons for the chosen block type. Lists and windows are PropertyMenu.
 import { useRef } from "react";
 import { icon } from "@/ui/theme";
 import type { PostEditorState, TextMarks } from "@/hooks/use-post-editor";

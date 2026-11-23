@@ -1,4 +1,4 @@
-// Publish settings (NAVER-UI 3-28): 562 wide, right under the publish button. Category, topic, visibility, options, tags, time, notice, [발행].
+// Publish settings: 562 wide, right under the publish button. Category, topic, visibility, options, tags, time, notice, [발행].
 // "주제 선택 안 함 >" turns the same window into the 4-column topic list. Real publishing: button_action.md 1-3.
 import { useState } from "react";
 import { ChevronDown, CircleHelp, ChevronUp } from "lucide-react";

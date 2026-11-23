@@ -1,4 +1,5 @@
-// Top bar (NAVER-UI 1): logo, autosave time, theme, [save|count], publish. The ⋮ menu was left out (Tistory has none).
+// Top bar: logo, autosave time, theme, [save|count], publish. The ⋮ menu was left out (Tistory has none).
+import { Link } from "react-router-dom";
 import { FileText, Moon, Sun } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";
@@ -12,10 +13,10 @@ const timeLabel = (d: Date) => d.toLocaleTimeString("ko-KR", { hour: "2-digit", 
 export function EditorTopBar({ s, dark, onDark }: { s: PostEditorState; dark: boolean; onDark: (dark: boolean) => void }) {
   return (
     <div className="pe-topbar">
-      <a className="pe-logo" href={blogHref.feed} aria-label="블로그 홈">
+      <Link className="pe-logo" to={blogHref.feed} aria-label="블로그 홈">
         <span className="pe-logo-mark" aria-hidden>b</span>
         <span className="pe-logo-word">blog</span>
-      </a>
+      </Link>
       <div className="pe-topbar-menu">
         {s.changedAt && <span className="pe-autosave">자동저장 {timeLabel(s.changedAt)}</span>}
         {/* Not in the measured editor: the 다이어리 light/dark setting, left of 저장 (user request 2026-11-20). */}

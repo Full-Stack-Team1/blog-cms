@@ -1,4 +1,4 @@
-/* Post view after publishing (NAVER-UI 3-29). Body blocks reuse the editor's classes (.pe-text, .pe-quote …).
+/* Post view after publishing. Body blocks reuse the editor's classes (.pe-text, .pe-quote …).
    Values are --pe-* / --pv-* tokens from tokens.css. */
 .pv { min-height: 100dvh; padding-bottom: calc(var(--pv-bottom-h) + env(safe-area-inset-bottom)); background: var(--pe-surface); }
 .pv-top { position: sticky; top: 0; z-index: var(--pe-z-sticky); display: flex; align-items: center; gap: var(--pe-s8); height: var(--pe-topbar-h); padding: 0 var(--pe-s16); border-bottom: 1px solid var(--pe-line); background: var(--pe-surface); }

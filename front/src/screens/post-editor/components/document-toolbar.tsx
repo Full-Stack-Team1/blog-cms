@@ -1,4 +1,4 @@
-// Row 1 document toolbar (NAVER-UI section 2): 18 buttons with the icon above the label; quote and divider are split [icon|▾].
+// Row 1 document toolbar: 18 buttons with the icon above the label; quote and divider are split [icon|▾].
 import { useRef } from "react";
 import { icon } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";

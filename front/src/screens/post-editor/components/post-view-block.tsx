@@ -1,4 +1,4 @@
-// One block in the post view (NAVER-UI 3-29: same width and look as the editor, no edit marks). Text is drawn as text only (no HTML).
+// One block in the post view (same width and look as the editor, no edit marks). Text is drawn as text only (no HTML).
 import { FolderOpen, MapPin } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { Block } from "@/utils/post-editor-config";
