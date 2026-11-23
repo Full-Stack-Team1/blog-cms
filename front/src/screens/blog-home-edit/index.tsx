@@ -7,6 +7,7 @@ import { COVER, ME, POSTS } from "@/dummy/blog";
 import type { ListView } from "@/hooks/use-blog";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
+import { useGoBack } from "@/hooks/use-go-back";
 import { Segmented } from "@/ui/components/segmented";
 
 const VIEW_LABEL: Record<ListView, string> = { grid: "그리드형", list: "목록형", card: "카드형" };
@@ -24,7 +25,7 @@ export function HomeEdit() {
   const [viewOpen, setViewOpen] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const popular = POSTS.filter((p) => p.userId === ME && p.visibility === "public").sort((a, c) => c.likes - a.likes).slice(0, POPULAR_MAX);
-  const leave = () => (history.length > 1 ? history.back() : location.assign(blogHref.blog(ME)));
+  const leave = useGoBack(blogHref.blog(ME));
   const section = (key: keyof typeof show, name: string, hint: string) => (
     <div className="bl-edit-section-head">
       <span><b>{name}</b><small>{hint}</small></span>

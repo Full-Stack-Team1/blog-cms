@@ -1,4 +1,4 @@
-// Photo editor "SmartEditor" (NAVER-UI 3-31·3-36): covers the screen, top bar (cancel, done), 10 tools down the right,
+// Photo editor "SmartEditor": covers the screen, top bar (cancel, done), 10 tools down the right,
 // a panel per tool, and the image strip at the bottom (undo, redo, original, apply to all, save).
 import { useState } from "react";
 import {

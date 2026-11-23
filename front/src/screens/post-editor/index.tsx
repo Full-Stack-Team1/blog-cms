@@ -47,7 +47,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
   // Hidden until the width is known, so phones never flash the PC editor.
   const root = `pe${phone ? " is-phone" : ""}${layout === null ? " is-measuring" : ""}`;
 
-  // After 발행: the post as readers see it, with 수정하기 back to the editor (NAVER-UI 3-29·3-30).
+  // After 발행: the post as readers see it, with 수정하기 back to the editor.
   if (s.published) {
     return (
       <div className={root}>

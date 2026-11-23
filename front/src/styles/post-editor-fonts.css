@@ -1,4 +1,4 @@
-/* Fonts of the write screen's font list (NAVER-UI 3-32): the same woff2 files the Naver editor uses, in public/fonts.
+/* Fonts of the write screen's font list: the same woff2 files the Naver editor uses, in public/fonts.
    The browser downloads a file only when that font is shown. The 3 handwriting fonts have no bold file, so bold is synthesised. */
 @font-face { font-family: "PE NanumGothic"; src: url("/fonts/nanumgothic-regular.woff2") format("woff2"); font-weight: normal; font-display: swap; }
 @font-face { font-family: "PE NanumGothic"; src: url("/fonts/nanumgothic-bold.woff2") format("woff2"); font-weight: bold; font-display: swap; }

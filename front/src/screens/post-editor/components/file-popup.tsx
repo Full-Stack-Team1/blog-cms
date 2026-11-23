@@ -1,4 +1,4 @@
-// File window (NAVER-UI 3-18): "파일당 10MB까지 첨부 가능합니다." + [내 컴퓨터]. MYBOX was removed (2026-11-20).
+// File window: "파일당 10MB까지 첨부 가능합니다." + [내 컴퓨터]. MYBOX was removed (2026-11-20).
 import { useRef } from "react";
 import { Folder } from "lucide-react";
 import { icon } from "@/ui/theme";

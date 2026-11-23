@@ -1,4 +1,4 @@
-// One block: choosing it shows a green outline and the floating toolbar (NAVER-UI 3-19), and it can be dragged.
+// One block: choosing it shows a green outline and the floating toolbar, and it can be dragged.
 import { Plus } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";

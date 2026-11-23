@@ -1,4 +1,5 @@
 // Phone top bar (Naver blog app capture): [취소]  board · 전체 ▾  [등록]. 등록 turns dark once there is content.
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -14,7 +15,7 @@ export function MobileTopBar({ s }: { s: PostEditorState }) {
   const hasContent = !!s.title.trim() || s.blocks.some((b) => b.type !== "text" || b.text.trim());
   return (
     <header className="pe-m-top">
-      <a className="pe-m-cancel" href={blogHref.feed}>취소</a>
+      <Link className="pe-m-cancel" to={blogHref.feed}>취소</Link>
       <div className="pe-m-category">
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           {category} <span className="pe-m-dot" aria-hidden>·</span> 전체 <ChevronDown size={icon.sm} aria-hidden />

@@ -1,0 +1,18 @@
+// @vitest-environment jsdom
+// 앱 안 이동은 라우터로 해야 한다. 예전에는 글쓰기 로고·취소가 <a href>라서 페이지를 새로 불러와 다크 테마가 풀렸다(2026-11-23).
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { App } from "../src/app";
+
+vi.mock("@/hooks/use-phone-layout", () => ({ usePhoneLayout: () => false }));
+afterEach(cleanup);
+
+it("글쓰기에서 다크로 바꾸고 로고를 누르면 다크 그대로 블로그 첫 화면으로 간다", async () => {
+  render(<MemoryRouter initialEntries={["/blog/write"]}><App /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "다크 테마로 바꾸기" }));
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  fireEvent.click(screen.getByRole("link", { name: "블로그 홈" }));
+  expect(await screen.findByRole("button", { name: "밝은 테마로" })).toBeTruthy();
+  expect(document.documentElement.dataset.theme).toBe("dark");
+});
