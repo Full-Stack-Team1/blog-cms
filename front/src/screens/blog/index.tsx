@@ -6,6 +6,8 @@ import { useEffect, useMemo } from "react";
 import { useBlog } from "@/hooks/use-blog";
 import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
+import { usePageTitle } from "@/hooks/use-page-title";
+import { pageTitle } from "@/utils/page-title";
 import { blogHref, parseBlogPath, type ManagePage, type SettingPage } from "@/utils/blog-routes";
 import { ME } from "@/dummy/blog";
 import { BlogContext } from "@/contexts/blog-context";
@@ -57,6 +59,7 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
   const phone = layout === true;
   const [dark, setDark] = useTheme();
   const ctx = useMemo(() => ({ b, meName: me, phone, dark, setDark }), [b, me, phone, dark, setDark]);
+  usePageTitle(pageTitle(route, me));
   const { notice, say } = b;
   useEffect(() => {
     if (!notice) return;
