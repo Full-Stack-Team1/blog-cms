@@ -1,5 +1,5 @@
-// Editing area (NAVER-UI 3-3): centred 886 wide (tablet 640, mobile 360), a line under the 32px title, 40 between blocks.
-// While a block is dragged the editor turns light grey and the block's old place fades (NAVER-UI 3-35).
+// Editing area: centred 886 wide (tablet 640, mobile 360), a line under the 32px title, 40 between blocks.
+// While a block is dragged the editor turns light grey and the block's old place fades.
 // Phones have "위치 추가" (add a place) under the title (Naver blog app capture).
 import { useState, type CSSProperties } from "react";
 import { MapPin } from "lucide-react";

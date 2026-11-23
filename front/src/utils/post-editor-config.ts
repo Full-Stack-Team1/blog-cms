@@ -7,7 +7,7 @@ import {
   WrapText, type LucideIcon,
 } from "lucide-react";
 
-// Only features both Naver and Tistory have are kept (user decision 2026-11-20; comparison in the editor audit's TISTORY.md).
+// Only features both Naver and Tistory have are kept (user decision 2026-11-20; the comparison is in button_action.md section 7).
 export type BlockType = "text" | "quotation" | "divider" | "image" | "code" | "table" | "place" | "file";
 export type Align = "left" | "center" | "right";
 export type Arrange = "small" | "doc" | "side";
@@ -40,7 +40,7 @@ export type DocItem =
   | { kind: "split"; key: "quotation" | "divider"; label: string; tip: string; optionTip: string; icon: LucideIcon }
   | { kind: "line" };
 
-/** Row 1 document toolbar: Naver's order, shared features only (NAVER-UI section 2 table, TISTORY.md section 1). */
+/** Row 1 document toolbar: Naver's order, shared features only. */
 export const DOC_ITEMS: DocItem[] = [
   { kind: "button", key: "image", label: "사진", tip: "사진 추가", icon: Image },
   { kind: "split", key: "quotation", label: "인용구", tip: "인용구 추가", optionTip: "인용구 선택", icon: Quote },
@@ -82,7 +82,7 @@ const spell: PropItem[] = [sep, { kind: "action", key: "speller", tip: "맞춤�
 const align3: PropItem = { kind: "group", key: "align3" };
 const arrange3: PropItem = { kind: "group", key: "arrange3" };
 
-/** Row 2 property toolbar: differs per chosen block type (NAVER-UI 3·3-1·3-6·3-9·3-11~3-17). */
+/** Row 2 property toolbar: differs per chosen block type. */
 export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
   title: [
     { kind: "select", menu: "font", tip: "서체 변경" }, sep,
@@ -168,7 +168,7 @@ export const SPECIAL_LETTERS: { name: string; chars: string[] }[] = [
   { name: "그리스,라틴어", chars: [..."αβγδεζηθικλμνξοπρστυ"] },
   { name: "일본어", chars: [..."あいうえおかきくけこアイウエオカキクケコ"] },
 ];
-/** Publish topics (NAVER-UI 3-28). Only the first column's heading was measured. */
+/** Publish topics. Only the first column's heading was measured. */
 export const TOPICS: string[][] = [
   ["문학·책", "영화", "미술·디자인", "공연·전시", "음악", "드라마", "스타·연예인", "만화·애니", "방송"],
   ["일상·생각", "육아·결혼", "반려동물", "좋은글·이미지", "패션·미용", "인테리어·DIY", "요리·레시피", "상품리뷰", "원예·재배"],

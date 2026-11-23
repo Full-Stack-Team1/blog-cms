@@ -1,4 +1,4 @@
-// Round button bottom right (NAVER-UI 3-23): switch view (PC → mobile → tablet). Help was left out (Tistory has none).
+// Round button bottom right: switch view (PC → mobile → tablet). Help was left out (Tistory has none).
 import { Monitor, Smartphone, Tablet } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";

@@ -9,11 +9,13 @@ import { ME, POSTS } from "@/dummy/blog";
 import { blogPosts, canRead, dotDateTime } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
+import { useGoBack } from "@/hooks/use-go-back";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
 
 export function BlogPostPage({ id }: { id: string }) {
   const { phone } = useBlogCtx();
+  const goBack = useGoBack(blogHref.feed);
   const post = POSTS.find((p) => p.id === id);
   const author = useUser(post?.userId ?? ME);
   const [progress, setProgress] = useState(0);
@@ -45,7 +47,7 @@ export function BlogPostPage({ id }: { id: string }) {
       <span className="bl-progress" style={{ transform: `scaleX(${progress})` }} aria-hidden />
       {phone && (
         <header className="bl-subhead is-post">
-          <button type="button" className="bl-top-icon" aria-label="뒤로" onClick={() => history.length > 1 ? history.back() : location.assign(blogHref.feed)}><ChevronLeft size={icon.xl} aria-hidden /></button>
+          <button type="button" className="bl-top-icon" aria-label="뒤로" onClick={goBack}><ChevronLeft size={icon.xl} aria-hidden /></button>
           <Link to={blogHref.blog(post.userId)} className="bl-subhead-blog">{author.blogTitle}</Link>
         </header>
       )}

@@ -12,3 +12,6 @@ coverage/
 # Local tool output.
 .omc/
 graphify-out/
+
+# Vite dev cache.
+.vite/

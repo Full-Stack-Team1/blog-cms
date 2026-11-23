@@ -1,5 +1,6 @@
-// Post view after publishing (NAVER-UI 3-29): category, title, "author · 방금 전 · visibility", [URL 복사][통계][⋮],
+// Post view after publishing: category, title, "author · 방금 전 · visibility", [URL 복사][통계][⋮],
 // body blocks (same width and look as the editor), tags, a fixed bottom row (first comment, share). Not saved yet, so it previews this tab.
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { EllipsisVertical, MessageCircle, Moon, Share2, Sun } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -26,12 +27,12 @@ export function PostView({ s, author, dark, onDark }: { s: PostEditorState; auth
   return (
     <div className="pv">
       <header className="pv-top">
-        <a className="pe-logo" href={blogHref.feed} aria-label="블로그 홈"><span className="pe-logo-mark" aria-hidden>b</span><span className="pe-logo-word">blog</span></a>
+        <Link className="pe-logo" to={blogHref.feed} aria-label="블로그 홈"><span className="pe-logo-mark" aria-hidden>b</span><span className="pe-logo-word">blog</span></Link>
         <span className="pe-grow" />
         <button type="button" className="pe-theme-toggle" aria-pressed={dark} aria-label={dark ? "라이트 테마로 바꾸기" : "다크 테마로 바꾸기"} onClick={() => onDark(!dark)}>
           {dark ? <Sun size={icon.md} aria-hidden /> : <Moon size={icon.md} aria-hidden />}
         </button>
-        <a className="pv-write" href={blogHref.write}>글 쓰기</a>
+        <Link className="pv-write" to={blogHref.write}>글 쓰기</Link>
       </header>
       <p className="pv-preview" role="note">
         미리보기예요. 서버에 아직 저장되지 않아 새로고침하면 사라져요 (button_action.md 1-3).

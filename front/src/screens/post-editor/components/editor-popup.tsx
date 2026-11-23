@@ -1,4 +1,4 @@
-// Shared frame of windows over the editor (NAVER-UI 3-13·3-17·3-20·3-21): clear backdrop, white window, close top right.
+// Shared frame of windows over the editor: clear backdrop, white window, close top right.
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { icon } from "@/ui/theme";
