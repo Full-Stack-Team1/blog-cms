@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePostEditor } from "@/hooks/use-post-editor";
 import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
+import { usePageTitle } from "@/hooks/use-page-title";
 import { MobileTopBar } from "./components/mobile-top-bar";
 import { MobileToolBar } from "./components/mobile-tool-bar";
 import { MobilePublishSheet } from "./components/mobile-publish-sheet";
@@ -29,6 +30,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
   const { notice, say } = s;
   // Same light/dark setting as the other 다이어리 screens, saved with the account (⋮ menu).
   const [dark, setDark] = useTheme();
+  usePageTitle("글쓰기");
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => say(""), NOTICE_MS);
