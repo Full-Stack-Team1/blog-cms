@@ -141,7 +141,7 @@
 .bl-cover-profile { display: flex; align-items: center; gap: var(--pe-s14); margin-top: var(--pe-s8); }
 .bl-cover-name { display: grid; flex: 1; min-width: 0; }
 .bl-cover-name b { font-size: var(--bl-fs-board); }
-.bl-cover-name small { opacity: var(--pe-disabled-opacity); font-size: var(--bl-fs-small); }
+.bl-cover-name small { opacity: var(--bl-cover-sub-opacity); font-size: var(--bl-fs-small); }
 .bl-cover .bl-icon-button { color: var(--bl-on-cover); }
 .bl-cover-buttons { display: grid; grid-template-columns: minmax(0, 4fr) repeat(4, minmax(0, 1fr)); gap: var(--pe-s6); margin-top: var(--pe-s8); }
 .bl-cover-buttons > * { display: inline-flex; align-items: center; justify-content: center; gap: var(--pe-s6); height: var(--bl-cover-btn-h); border-radius: var(--pe-radius-md); background: var(--bl-glass); color: var(--bl-on-cover); font-size: var(--bl-fs-body); }

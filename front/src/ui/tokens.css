@@ -106,16 +106,17 @@
 
   /* Base palette (--dl-*) that the editor (--pe-*) and blog (--bl-*) colours build on.
      Team theme "warm coral" (issue: 블로그 테마 색 지정): warm ivory paper, brown-black ink, coral accent.
-     Text pairs keep at least 4.5:1 contrast (body, muted, accent on --dl-bg). */
+     Text colours (body, muted, accent) keep at least 4.5:1 on every light background here (bg, surface, chip, line),
+     and white text keeps 4.5:1 on the accent. --dl-faint (big rank numbers, hints) keeps the 3:1 of large text. */
   --dl-bg: #fffdf9;
   --dl-surface: #f7f1ea;
   --dl-ink: #4a3f37;
   --dl-body: #2b2420;
   --dl-muted: #716257;
-  --dl-faint: #a89a8e;
+  --dl-faint: #8e7f72;
   --dl-chip: #f3ece3;
   --dl-line: #ece3d8;
-  --dl-accent: #c4492f;
+  --dl-accent: #b0402a;
   --dl-timeline: #ddd2c5;
   --dl-primary-bg: #2b2420;
   --dl-primary-ink: #ffffff;
@@ -184,7 +185,8 @@
   --pe-dragging-bg: var(--dl-surface);
   --pe-tooltip-bg: #4a4d51;
   --pe-tooltip-border: rgba(0, 0, 0, 0.1);
-  --pe-error: #ec3a3a;
+  /* Errors and the red 핫토픽 label: 4.5:1 on every light background, white text 4.5:1 on it (lighter in dark mode). */
+  --pe-error: #c62f2f;
   --pe-sep: var(--dl-timeline);
   --pe-dim: rgba(255, 255, 255, 0);
   --pe-dark-code: #1e1e1e;
@@ -481,6 +483,8 @@
   --bl-on-cover: var(--pe-on-dark);
   --bl-side-bg: var(--pe-hover-bg);
   --bl-dim: rgba(0, 0, 0, 0.45);
+  /* Small line under the name on the cover photo ("n명의 이웃"): faded, but still readable white on the photo. */
+  --bl-cover-sub-opacity: 0.85;
   --bl-blur: blur(14px);
 }
 
@@ -530,8 +534,9 @@
   --bm-bar: color-mix(in srgb, var(--pe-muted) 45%, transparent);
   --bm-bar-on: var(--pe-muted);
   --bm-toolbar-bg: color-mix(in srgb, var(--pe-hover-bg) 55%, var(--pe-surface));
-  --bm-tone-blue: #2f80ed;
-  --bm-tone-pink: #f2b4c8;
+  /* Plugin banner tones under white text (--bm-tone-ink): 4.5:1 or more. */
+  --bm-tone-blue: #1f6fd6;
+  --bm-tone-pink: #b44d72;
   --bm-tone-dark: #474747;
   --bm-tone-grey: #d9dde2;
   --bm-tone-yellow: #f6d365;
@@ -578,6 +583,9 @@
   --bm-title-gap: 30px;
 }
 [data-theme="dark"] {
+  /* Lighter error red for dark backgrounds (4.5:1 or more on --dl-bg, --dl-surface, --dl-chip).
+     Here, after the :root block that sets --pe-error, so it wins in dark mode. */
+  --pe-error: #ff6b6b;
   --bm-on-accent: var(--dl-primary-ink);
   --bm-tone-pink: #8a3d57;
   --bm-tone-grey: #3a3f45;
