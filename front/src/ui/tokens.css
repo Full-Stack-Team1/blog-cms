@@ -104,18 +104,20 @@
   /* Square thumbnail size. */
   --thumb: 3rem;
 
-  /* Base black-and-white palette (--dl-*) that the editor (--pe-*) and blog (--bl-*) colours build on. */
-  --dl-bg: #ffffff;
-  --dl-surface: #f1f1f1;
-  --dl-ink: #444444;
-  --dl-body: #222222;
-  --dl-muted: #666666;
-  --dl-faint: #999999;
-  --dl-chip: #efefef;
-  --dl-line: #e6e6e6;
-  --dl-accent: #00bd79;
-  --dl-timeline: #d6d6d6;
-  --dl-primary-bg: #111111;
+  /* Base palette (--dl-*) that the editor (--pe-*) and blog (--bl-*) colours build on.
+     Team theme "warm coral" (issue: 블로그 테마 색 지정): warm ivory paper, brown-black ink, coral accent.
+     Text pairs keep at least 4.5:1 contrast (body, muted, accent on --dl-bg). */
+  --dl-bg: #fffdf9;
+  --dl-surface: #f7f1ea;
+  --dl-ink: #4a3f37;
+  --dl-body: #2b2420;
+  --dl-muted: #716257;
+  --dl-faint: #a89a8e;
+  --dl-chip: #f3ece3;
+  --dl-line: #ece3d8;
+  --dl-accent: #c4492f;
+  --dl-timeline: #ddd2c5;
+  --dl-primary-bg: #2b2420;
   --dl-primary-ink: #ffffff;
 }
 /* Layouts read by theme.ts layout() (usePhoneLayout): phone below the narrower width, float below the wider one.
@@ -142,19 +144,19 @@
   --shadow: 0 0.5rem 1.875rem #0004;
   --warn-bg: #45391a;
   --warn-ink: #ffe3a3;
-  /* Base palette, dark. */
-  --dl-bg: #121212;
-  --dl-surface: #222222;
-  --dl-ink: #eeeeee;
-  --dl-body: #ffffff;
-  --dl-muted: #bbbbbb;
-  --dl-faint: #666666;
-  --dl-chip: #303030;
-  --dl-line: #2e2e2e;
-  --dl-accent: #00d287;
-  --dl-timeline: #3d3d3d;
-  --dl-primary-bg: #ffffff;
-  --dl-primary-ink: #121212;
+  /* Base palette, dark: warm charcoal with a lighter coral accent. */
+  --dl-bg: #171311;
+  --dl-surface: #241e1a;
+  --dl-ink: #efe6de;
+  --dl-body: #fbf6f1;
+  --dl-muted: #bfb1a5;
+  --dl-faint: #74675d;
+  --dl-chip: #2f2823;
+  --dl-line: #2e2722;
+  --dl-accent: #ff8a70;
+  --dl-timeline: #463d36;
+  --dl-primary-bg: #fbf6f1;
+  --dl-primary-ink: #171311;
 }
 /* Write screen (the same UI as the Naver blog editor). Values as measured on the Naver editor (CSS px). */
 :root {
@@ -536,9 +538,9 @@
 }
 
 /* Blog management (measured on Tistory 관리 2026-11-20, CSS px). Base colours follow our black/white theme;
-   the accent (chart line, chosen menu, numbers in lists) is red on light and neon green on dark (user 2026-11-20). */
+   the accent (chart line, chosen menu, numbers in lists) is the theme's coral, as --dl-accent (team theme, was red / neon green). */
 :root {
-  --bm-accent: #ff5544;
+  --bm-accent: var(--dl-accent);
   --bm-on-accent: #ffffff;
   --bm-page-bg: var(--pe-hover-bg);
   --bm-box-bg: var(--pe-surface);
@@ -594,8 +596,7 @@
   --bm-title-gap: 30px;
 }
 [data-theme="dark"] {
-  --bm-accent: #39ff14;
-  --bm-on-accent: #000000;
+  --bm-on-accent: var(--dl-primary-ink);
   --bm-tone-pink: #8a3d57;
   --bm-tone-grey: #3a3f45;
   --bm-tone-yellow: #8a6d1d;
