@@ -18,7 +18,7 @@ export function MoreSheet({ postId }: { postId: string }) {
     : [
       { label: "이 추천 더 보지 않기", run: () => { b.hide(post.id); b.say("이 글을 피드에서 숨겼어요."); } },
       { label: "이 블로그 추천받지 않기", run: () => { b.hide(`blog:${post.userId}`); b.say("이 블로그 글을 피드에서 숨겼어요."); } },
-      { label: "신고하기", danger: true, run: () => b.say("신고는 아직 연결되지 않았어요 (button_action.md 8-4)") },
+      { label: "신고하기", danger: true, run: () => (b.reported.has(`post:${post.id}`) ? b.say("이미 신고한 글이에요.") : b.setReporting({ kind: "post", id: post.id })) },
     ];
   return (
     <div className="bl-dim" onClick={close}>

@@ -10,7 +10,8 @@ export function CommentSheet({ postId }: { postId: string }) {
   const { b } = useBlogCtx();
   const close = () => b.setSheet(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") b.setSheet(null); };
+    // Esc closes the top window only: the report window or comment ⋮ menu first, then this sheet.
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !b.reporting && !b.commentMenu) b.setSheet(null); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [b]);

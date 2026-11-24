@@ -5,8 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { render } from "./render";
 import { ME, POSTS } from "../src/dummy/blog";
-import { blogPosts, canRead, feedItems, relTime } from "../src/utils/blog-view";
+import { blogPosts, canRead, feedItems, notReported, relTime } from "../src/utils/blog-view";
 import { blogHref, parseBlogPath } from "../src/utils/blog-routes";
+import { REPORT_DETAIL_MAX, reportProblem } from "../src/utils/blog-report";
 import BlogApp from "../src/screens/blog";
 
 vi.mock("@/hooks/use-phone-layout", () => ({ usePhoneLayout: () => true }));
@@ -43,6 +44,23 @@ describe("공개/비공개 규칙", () => {
 
   it("카테고리를 고르면 그 카테고리 글만 남는다", () => {
     expect(blogPosts(ME, ME, "여행").every((p) => p.category === "여행")).toBe(true);
+  });
+});
+
+describe("신고 규칙", () => {
+  it("사유가 없거나, 기타인데 내용이 비었거나, 300자를 넘으면 보낼 수 없다", () => {
+    expect(reportProblem(null, "")).toBe("신고 사유를 골라 주세요.");
+    expect(reportProblem("etc", "   ")).toBe("기타 사유를 적어 주세요.");
+    expect(reportProblem("etc", "이유")).toBeNull();
+    expect(reportProblem("spam", "")).toBeNull();
+    expect(reportProblem("spam", "가".repeat(REPORT_DETAIL_MAX + 1))).not.toBeNull();
+  });
+
+  it("신고한 글은 신고한 사람의 목록에서 빠지고, 신고한 댓글 키로는 글이 빠지지 않는다", () => {
+    const seoyeon = blogPosts("seoyeon", ME);
+    const reported = new Set(["post:s1", "comment:s2"]);
+    expect(seoyeon.filter(notReported(reported)).map((p) => p.id)).toEqual(seoyeon.map((p) => p.id).filter((id) => id !== "s1"));
+    expect(notReported(reported)(undefined)).toBe(false);
   });
 });
 
@@ -86,6 +104,97 @@ describe("휴대폰 화면", () => {
     fireEvent.click(within(card).getByRole("button", { name: "더보기" }));
     fireEvent.click(screen.getByRole("button", { name: "이 추천 더 보지 않기" }));
     expect(screen.queryByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).toBeNull();
+  });
+
+  it("⋯ 의 '신고하기'는 사유를 골라야 보낼 수 있고, 보내면 그 글이 피드에서 빠진다", () => {
+    render(<BlogApp slug={[]} category={null} />);
+    const card = screen.getByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" });
+    fireEvent.click(within(card).getByRole("button", { name: "더보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "신고하기" }));
+    const dialog = screen.getByRole("dialog", { name: "글 신고" });
+    expect(dialog.textContent).toContain("10분 만에 만드는 한 그릇 비빔밥");
+    const send = within(dialog).getByRole("button", { name: "신고하기" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    fireEvent.click(within(dialog).getByRole("radio", { name: "스팸·광고" }));
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
+    expect(screen.queryByRole("dialog", { name: "글 신고" })).toBeNull();
+    expect(screen.queryByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("신고가 접수되었어요");
+  });
+
+  it("신고 사유가 '기타'면 내용을 적어야 보낼 수 있다", () => {
+    render(<BlogApp slug={[]} category={null} />);
+    fireEvent.click(within(screen.getByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).getByRole("button", { name: "더보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "신고하기" }));
+    const dialog = screen.getByRole("dialog", { name: "글 신고" });
+    const send = within(dialog).getByRole("button", { name: "신고하기" }) as HTMLButtonElement;
+    fireEvent.click(within(dialog).getByRole("radio", { name: "기타" }));
+    expect(send.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "다른 블로그 글을 그대로 옮겨 왔어요" } });
+    expect(send.disabled).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
+    expect(screen.queryByRole("dialog", { name: "글 신고" })).toBeNull();
+    expect(screen.getByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).toBeTruthy();
+  });
+
+  it("남의 댓글 ⋮ → 신고하기로 신고하면 댓글 창은 열린 채로 그 댓글 글자만 가려진다", () => {
+    render(<BlogApp slug={[]} category={null} />);
+    fireEvent.click(within(screen.getByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).getByRole("button", { name: /^댓글/ }));
+    const sheet = screen.getByRole("dialog", { name: "댓글" });
+    expect(sheet.textContent).toContain("오늘 저녁 메뉴 정해졌네요.");
+    fireEvent.click(within(sheet).getByRole("button", { name: /댓글 메뉴$/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "댓글 메뉴" })).getByRole("button", { name: "신고하기" }));
+    const dialog = screen.getByRole("dialog", { name: "댓글 신고" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "욕설·비방·혐오 표현" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "신고하기" }));
+    expect(screen.getByRole("dialog", { name: "댓글" })).toBe(sheet);
+    expect(sheet.textContent).not.toContain("오늘 저녁 메뉴 정해졌네요.");
+    expect(sheet.textContent).toContain("신고한 댓글이에요.");
+    // A second report of the same comment is refused.
+    fireEvent.click(within(sheet).getByRole("button", { name: /댓글 메뉴$/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "댓글 메뉴" })).getByRole("button", { name: "신고하기" }));
+    expect(screen.queryByRole("dialog", { name: "댓글 신고" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("이미 신고한 댓글이에요.");
+  });
+
+  it("글 보기에서 신고하면 그 글이 닫히고 '신고한 글이라 볼 수 없어요.'가 나온다", () => {
+    render(<BlogApp slug={["p", "s1"]} category={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "더보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "신고하기" }));
+    const dialog = screen.getByRole("dialog", { name: "글 신고" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "저작권 침해" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "신고하기" }));
+    expect(screen.queryByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).toBeNull();
+    expect(screen.getByText("신고한 글이라 볼 수 없어요.")).toBeTruthy();
+  });
+
+  it("피드에서 신고한 글은 그 사람의 블로그 · 탐색 · 글 주소에서도 보이지 않는다", () => {
+    const title = "10분 만에 만드는 한 그릇 비빔밥";
+    // Same BlogApp drawn again with another address keeps its state, like moving between /blog pages.
+    const { rerender } = render(<BlogApp slug={[]} category={null} />);
+    fireEvent.click(within(screen.getByRole("article", { name: title })).getByRole("button", { name: "더보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "신고하기" }));
+    const dialog = screen.getByRole("dialog", { name: "글 신고" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "스팸·광고" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "신고하기" }));
+    rerender(<BlogApp slug={["u", "seoyeon"]} category={null} />);
+    expect(document.querySelectorAll(".bl-card")).toHaveLength(POSTS.filter((p) => p.userId === "seoyeon" && p.visibility === "public").length - 1);
+    expect(document.body.textContent).not.toContain(title);
+    rerender(<BlogApp slug={["explore"]} category={null} />);
+    expect(screen.getAllByRole("link").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: title })).toBeNull();
+    rerender(<BlogApp slug={["p", "s1"]} category={null} />);
+    expect(screen.getByText("신고한 글이라 볼 수 없어요.")).toBeTruthy();
+  });
+
+  it("내 댓글 ⋮ 에는 신고하기가 없다", () => {
+    render(<BlogApp slug={["p", "h1"]} category={null} me="테스트" />);
+    fireEvent.click(screen.getAllByRole("button", { name: /^댓글/ })[0]);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "댓글" })).getByRole("button", { name: "테스트 댓글 메뉴" }));
+    const menu = screen.getByRole("dialog", { name: "댓글 메뉴" });
+    expect(within(menu).queryByRole("button", { name: "신고하기" })).toBeNull();
+    expect(within(menu).getByRole("button", { name: "삭제하기" })).toBeTruthy();
   });
 
   it("내 블로그는 비공개 글도 보이고, 보기 방식 3개(그리드·목록·카드)로 바뀐다", () => {

@@ -3,7 +3,7 @@
 // Below it come the Tistory-only "인기글 1~5" and the topic collections (FOCUS).
 import { useState } from "react";
 import { FOCUS, ME, MY_NEIGHBORS, POSTS } from "@/dummy/blog";
-import { feedItems } from "@/utils/blog-view";
+import { feedItems, notReported } from "@/utils/blog-view";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { PortalPostRow } from "./portal-post-row";
 import { PopularRow } from "./popular-row";
@@ -22,7 +22,8 @@ export function PortalFeed() {
   const neighbors = feedItems(ME, b.hidden).filter(({ recommended, post }) => scope === "all" || (scope === "neighbors" ? !recommended : mutual.has(post.userId)));
   const pages = Math.max(1, Math.ceil(neighbors.length / PAGE_SIZE));
   const shown = neighbors.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-  const popular = POSTS.filter((p) => p.visibility === "public" && p.userId !== ME).sort((a, c) => c.likes - a.likes).slice(0, POPULAR_MAX);
+  const visible = notReported(b.reported);
+  const popular = POSTS.filter((p) => p.visibility === "public" && p.userId !== ME).filter(visible).sort((a, c) => c.likes - a.likes).slice(0, POPULAR_MAX);
 
   return (
     <div className="bp-left">
@@ -53,7 +54,7 @@ export function PortalFeed() {
           <p className="bp-focus-tag">FOCUS</p>
           <h2>{f.title}</h2>
           <p className="bp-focus-lead">{f.lead}</p>
-          {f.postIds.map((id) => POSTS.find((p) => p.id === id && p.visibility === "public")).filter((p) => !!p).map((p) => <PortalPostRow key={p.id} post={p} />)}
+          {f.postIds.map((id) => POSTS.find((p) => p.id === id && p.visibility === "public")).filter(visible).map((p) => <PortalPostRow key={p.id} post={p} />)}
         </section>
       ))}
     </div>

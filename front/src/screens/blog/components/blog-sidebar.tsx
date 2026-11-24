@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUp, Search } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { CATEGORIES, DAILY_VIEWS, ME, POSTS } from "@/dummy/blog";
-import { blogPosts } from "@/utils/blog-view";
+import { blogPosts, notReported } from "@/utils/blog-view";
 import { blogHref, type BlogRoute } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 
@@ -25,12 +25,12 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
   const navigate = useNavigate();
   const owner = route.screen === "blog" ? route.owner : route.screen === "post" ? POSTS.find((p) => p.id === route.id)?.userId ?? ME : ME;
   const u = useUser(owner);
-  const posts = blogPosts(owner, ME);
+  const { b } = useBlogCtx();
+  const posts = blogPosts(owner, ME).filter(notReported(b.reported));
   const current = route.screen === "blog" ? route.category : null;
   const [q, setQ] = useState("");
   const today = owner === ME ? DAILY_VIEWS[DAILY_VIEWS.length - 1] : 0;
   const yesterday = owner === ME ? DAILY_VIEWS[DAILY_VIEWS.length - 2] : 0;
-  const { b } = useBlogCtx();
   if (!b.sideOpen) {
     return (
       <aside className="bl-side is-closed" aria-label="블로그 사이드바">

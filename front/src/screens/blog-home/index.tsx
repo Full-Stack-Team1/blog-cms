@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, ChevronLeft, LayoutList, Menu, ScanSearch } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME } from "@/dummy/blog";
-import { blogPosts } from "@/utils/blog-view";
+import { blogPosts, notReported } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
@@ -19,7 +19,7 @@ export function BlogHome({ owner, category }: { owner: string; category: string 
   const { b, phone } = useBlogCtx();
   const goBack = useGoBack(blogHref.feed);
   const u = useUser(owner);
-  const posts = blogPosts(owner, ME, category);
+  const posts = blogPosts(owner, ME, category).filter(notReported(b.reported));
   // The top bar turns white with the blog name once the cover has scrolled away (사진 mine 2).
   const [solid, setSolid] = useState(false);
   useEffect(() => {

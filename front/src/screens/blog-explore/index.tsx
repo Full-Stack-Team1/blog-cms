@@ -5,6 +5,8 @@ import { Search } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { CATEGORIES, ME, POSTS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
+import { notReported } from "@/utils/blog-view";
+import { useBlogCtx } from "@/contexts/blog-context";
 import { PageHead } from "@/components/blog/page-head";
 import { PostRows } from "@/components/blog/post-rows";
 import { PostGrid } from "@/components/blog/post-grid";
@@ -13,8 +15,10 @@ export function ExplorePage() {
   const [q, setQ] = useState(useSearchParams()[0].get("q") ?? "");
   const [topic, setTopic] = useState<string | null>(null);
   const topics = [...new Set(Object.entries(CATEGORIES).filter(([u]) => u !== ME).flatMap(([, c]) => c))];
+  const { b } = useBlogCtx();
   const posts = POSTS
     .filter((p) => p.visibility === "public" && p.userId !== ME)
+    .filter(notReported(b.reported))
     .filter((p) => !topic || p.category === topic)
     .filter((p) => !q || p.title.includes(q) || p.body.some((t) => t.includes(q)))
     .sort((a, b) => b.likes - a.likes);

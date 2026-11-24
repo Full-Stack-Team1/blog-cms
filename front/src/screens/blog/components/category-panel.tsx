@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { Settings, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { CATEGORIES, ME } from "@/dummy/blog";
-import { blogPosts } from "@/utils/blog-view";
+import { blogPosts, notReported } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx } from "@/contexts/blog-context";
 
@@ -19,7 +19,7 @@ export function CategoryPanel({ owner, current }: { owner: string; current: stri
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [b]);
-  const all = blogPosts(owner, ME);
+  const all = blogPosts(owner, ME).filter(notReported(b.reported));
   const isNew = (cat: string) => all.some((p) => p.category === cat && Date.now() - new Date(p.at).getTime() < DAY_MS);
   return (
     <div className="bl-dim is-panel" onClick={close}>

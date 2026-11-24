@@ -1,5 +1,6 @@
 // Pure rules for the blog screens: who sees which post, feed order, time labels. No React, so tests can call them.
 import { COMMENTS, MY_NEIGHBORS, POSTS, type BlogComment, type BlogPost } from "@/dummy/blog";
+import { reportKey } from "./blog-report";
 
 /** Posts on `owner`'s blog as `viewer` sees them: the owner sees every post, others only 공개 posts. Newest first. */
 export function blogPosts(owner: string, viewer: string, category: string | null = null, posts = POSTS): BlogPost[] {
@@ -18,6 +19,9 @@ export function feedItems(viewer: string, hidden: ReadonlySet<string> = new Set(
     .sort((a, b) => b.at.localeCompare(a.at))
     .map((post) => ({ post, recommended: !added.has(post.userId) }));
 }
+
+/** A post I reported is gone for me everywhere: lists, counts, search and its own address (user 2026-11-24). Use as `.filter(notReported(b.reported))`. */
+export const notReported = (reported: ReadonlySet<string>) => (p: BlogPost | undefined): p is BlogPost => !!p && !reported.has(reportKey({ kind: "post", id: p.id }));
 
 /** A post anyone may open by address: 비공개 posts only for their author. */
 export function canRead(post: BlogPost | undefined, viewer: string): post is BlogPost {
