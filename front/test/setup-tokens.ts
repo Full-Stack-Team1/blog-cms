@@ -14,4 +14,6 @@ if (typeof document !== "undefined") {
   const root = tokens.slice(tokens.indexOf(":root {"), tokens.indexOf("}", tokens.indexOf(":root {")));
   for (const [, name, value] of root.matchAll(/(--[\w-]+):\s*([^;]+);/g)) document.documentElement.style.setProperty(name, value.trim());
   document.documentElement.style.fontSize = "16px";
+  // jsdom has no layout, so window.scrollTo only prints "Not implemented". Pages call it on every route change (app.tsx).
+  window.scrollTo = () => {};
 }

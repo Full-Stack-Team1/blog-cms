@@ -1,5 +1,6 @@
 // Every address of the app. The blog reads the rest of its address itself (utils/blog-routes.ts parseBlogPath).
-import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from "react-router-dom";
+import { useEffect } from "react";
+import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 import BlogApp from "@/screens/blog";
 import PostEditor from "@/screens/post-editor";
 import { BlogStateProvider } from "@/contexts/blog-state";
@@ -11,6 +12,12 @@ import { blogHref } from "@/utils/blog-routes";
 function BlogPage() {
   const rest = useParams()["*"] ?? "";
   const category = useSearchParams()[0].get("category");
+  // A new page opens at its top; BrowserRouter keeps the old scroll position otherwise.
+  // #comments links scroll down to the comments themselves (screens/blog-post).
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) window.scrollTo(0, 0);
+  }, [pathname, hash]);
   return <BlogApp slug={rest.split("/").filter(Boolean).map(decodeURIComponent)} category={category} me={USERS[ME].name} />;
 }
 
