@@ -468,7 +468,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
 | ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 새 공감 수 |
 | 💬 | 댓글 창 | 8-3 |
 | 보내기 | 휴대폰은 공유 창(`navigator.share`), PC는 주소 복사 | 공유 수를 세려면 `POST /api/posts/:id/share` |
-| ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { postId, reason }` |
+| ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports`(8-16) |
 | ⋯ (내 글) | 수정하기 · 삭제하기 | 수정은 글쓰기 화면에 글 불러오기(1-1), 삭제는 1-4와 같은 확인 후 삭제 |
 | [이웃추가] | 이웃 켜기/끄기 | 8-7 |
 
@@ -485,6 +485,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
   - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지)
   - `POST/DELETE /api/comments/:id/like`
   - `PATCH/DELETE /api/comments/:id`(작성자 또는 글 주인)
+  - 신고: `POST /api/reports`(8-16)
 - **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at)`
 - **지금 차이:** [답글]은 입력칸에 `@이름`을 넣는 데까지만 된다. `parentId`로 실제 답글 달기는 연결할 때 한다.
 - **비공개 글:** 댓글 API도 8-1 규칙으로 막는다.
@@ -759,6 +760,68 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
 - **[확인]:** 바뀐 것이 있을 때만 켜지고, 누르면 "이 탭에서만 바뀌었어요" 안내.
 - **API:** `GET/PATCH /api/blog/settings { info: { title, nickname, intro, image }, font: { family, size }, share: { rightClick, source, ccl }, block: { spam, words[], users[] }, commentAuth: { comment, guestbook } }`, `GET /api/blog/blocked`, `GET /api/neighbors/requests`, `POST /api/blog/reset`(확인 문구 + 재로그인 확인, 내 글 · 사진 · 동영상 · 댓글 · 카테고리 삭제). 본인만, 남이면 403.
 - **휴대폰 아래 탭:** 탐색 아이콘을 나침반에서 돋보기로 바꿨다(사용자 2026-11-21). 누르면 탐색(검색) 화면.
+
+### 8-16. 신고 (2026-11-24)
+
+- **들어가는 곳:**
+  - 남의 글 ⋯ → [신고하기]
+  - 남의 댓글·답글 ⋮ → [신고하기]. 내 댓글 ⋮ 에는 [삭제하기]만 있다(삭제는 8-3, 아직 연결 전).
+- **신고 창:** "글 신고" / "댓글 신고" · 신고할 것(작성자 이름 + 글 제목 또는 댓글 내용) · 사유 7개 중 하나 · 자세한 내용(선택, 300자) · 안내 문구 · [취소] [신고하기].
+  - 사유: 스팸·광고(`spam`) · 음란·선정적인 내용(`sexual`) · 욕설·비방·혐오 표현(`abuse`) · 개인정보 노출(`privacy`) · 저작권 침해(`copyright`) · 불법 정보(`illegal`) · 기타(`etc`).
+  - [신고하기]는 사유를 골라야 켜진다. 기타는 내용을 적어야 켜진다.
+  - 규칙은 `front/src/utils/blog-report.ts`의 `REPORT_REASONS`, `REPORT_DETAIL_MAX`, `reportProblem`. 서버도 같은 규칙으로 검사한다.
+- **보낸 뒤(지금, 이 탭 안에서만):**
+  - 글: **신고한 사람에게는 어디서도 보이지 않는다**(사용자 2026-11-24). 피드·이웃새글·인기글·핫토픽·오늘의 블로그·FOCUS·탐색(검색)·북마크·그 사람의 블로그 목록과 글 수·카테고리 글 수·이달의 블로그·"같은 카테고리의 다른 글"에서 빠진다. 글 주소(`/blog/p/:id`)로 열면 "신고한 글이라 볼 수 없어요." + [돌아가기]. 안내: "신고가 접수되었어요. 이 글은 더 이상 보이지 않아요." 다른 사람에게는 그대로 보인다. 앞단 규칙은 `blog-view.ts`의 `notReported`.
+  - 댓글: 목록 자리는 그대로 두고 글자만 "신고한 댓글이에요."로 가린다(답글·개수는 그대로).
+  - 같은 것을 다시 신고하면 창을 열지 않고 "이미 신고한 글이에요." / "이미 신고한 댓글이에요."
+  - 새로고침하면 사라진다(`use-blog.ts`의 `reports`).
+- **API:**
+  - `POST /api/reports { targetType: "post" | "comment", targetId, reason, detail? }`. 헤더 `Idempotency-Key`(0절).
+  - 응답 201 `{ data: { id } }`. 같은 사람이 같은 것을 또 신고하면 409 "이미 신고했어요."
+  - 400: 사유가 목록에 없음, 기타인데 `detail`이 비었음, `detail` 300자 초과.
+  - 404: 대상이 없거나, 내가 읽을 수 없는 글(8-1 비공개 규칙)의 글·댓글. 403이 아니라 404인 이유는 0절과 같다.
+  - 400 "내 글은 신고할 수 없어요.": 내 글·내 댓글.
+  - `GET /api/reports/mine` → 내가 신고한 대상 키 목록. **글 목록을 주는 모든 API**(피드, 블로그 글 목록·글 수, 검색, 인기글, 북마크 등)는 `NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = :me AND r.target_type = 'POST' AND r.target_id = posts.id)`로 신고한 사람에게서 그 글을 뺀다. `GET /api/posts/:id`는 신고한 사람에게 404 대신 410 `{ code: "REPORTED" }`를 돌려주고, 앞단은 "신고한 글이라 볼 수 없어요."를 띄운다. 댓글 목록은 신고한 댓글에 `reported: true`를 붙이고, 앞단은 그 글자를 가린다.
+- **표:**
+
+```sql
+CREATE TABLE reports (
+  id CHAR(36) PRIMARY KEY,
+  reporter_id CHAR(36) NOT NULL,
+  target_type ENUM('POST','COMMENT') NOT NULL,
+  target_id CHAR(36) NOT NULL,
+  target_owner_id CHAR(36) NOT NULL,        -- 신고당한 사람(처리·누적 집계용)
+  reason ENUM('SPAM','SEXUAL','ABUSE','PRIVACY','COPYRIGHT','ILLEGAL','ETC') NOT NULL,
+  detail VARCHAR(300) NOT NULL DEFAULT '',
+  status ENUM('RECEIVED','HIDDEN','DISMISSED') NOT NULL DEFAULT 'RECEIVED',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY one_per_person (reporter_id, target_type, target_id),  -- 중복 신고 → 409
+  INDEX (target_type, target_id, status)
+);
+```
+
+- **구현:**
+
+```js
+router.post("/api/reports", guard, async (req, res) => {
+  const body = ReportBody.parse(req.body);                 // zod: reason 목록, etc면 detail 필수, detail ≤ 300
+  const target = await readableTarget(body.targetType, body.targetId, req.user.id);   // 8-1 규칙. 없거나 못 읽으면 null
+  if (!target) return res.status(404).json({ error: "신고할 글을 찾을 수 없어요.", code: "NOT_FOUND" });
+  if (target.ownerId === req.user.id) return res.status(400).json({ error: "내 글은 신고할 수 없어요.", code: "OWN_TARGET" });
+  try {
+    const id = randomUUID();
+    await db.execute("INSERT INTO reports (id, reporter_id, target_type, target_id, target_owner_id, reason, detail) VALUES (?,?,?,?,?,?,?)",
+      [id, req.user.id, body.targetType.toUpperCase(), body.targetId, target.ownerId, body.reason.toUpperCase(), body.detail ?? ""]);
+    res.status(201).json({ data: { id } });
+  } catch (e) {
+    if (e.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "이미 신고했어요.", code: "ALREADY_REPORTED" });
+    throw e;
+  }
+});
+```
+
+- **연결할 때 앞단에서 바꿀 곳:** `use-blog.ts`의 `report`가 위 API를 부르게 하고, 성공하면 지금처럼 숨기거나 가린다. 409면 "이미 신고한 …" 안내, 그 밖의 실패는 응답의 `error` 문구를 띄운다. 처음 열 때 `GET /api/reports/mine`으로 `reports`를 채운다.
+- **정하지 않은 것(팀 결정 필요):** 신고를 처리하는 운영자 화면, 몇 번 신고되면 자동으로 가릴지.
 
 ---
 
