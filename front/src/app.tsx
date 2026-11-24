@@ -42,6 +42,12 @@ function BlogPage() {
   const owner = first === "u" ? second ?? "" : "";
   // Someone else's blog by address: their real posts (button_action.md 8-5).
   useEffect(() => { if (!usesLocalAuth() && isServerId(owner)) void loadBlog(owner); }, [owner]);
+  // A new page opens at its top; BrowserRouter keeps the old scroll position otherwise.
+  // #comments links scroll down to the comments themselves (screens/blog-post).
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) window.scrollTo(0, 0);
+  }, [pathname, hash]);
   return <BlogApp slug={rest.split("/").filter(Boolean).map(decodeURIComponent)} category={category} me={usesLocalAuth() ? USERS[ME].name : myName()} />;
 }
 
