@@ -31,8 +31,58 @@ pnpm dev
 | --- | --- |
 | `src/index.ts` | 시작 파일. Express 앱을 `cloudflare:node`의 `httpServerHandler`로 Workers에 연결 |
 | `src/app.ts` | Express 앱. 영역별 라우터를 여기에 연결(`app.use("/api/posts", postsRouter)`) |
+| `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한) |
 | `src/routes/` | 영역별 라우터 |
 | `migrations/` | D1 마이그레이션 SQL. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만든다 |
+
+## 응답·오류 만들기 (모든 API 공통)
+
+각자 JSON을 직접 만들지 않고 `src/http/`의 함수만 씁니다. 그래야 프론트가 모든 API를 같은 방식으로 읽습니다.
+
+| 상황 | 쓰는 법 | 응답 |
+| --- | --- | --- |
+| 성공 | `ok(res, data)` | `200 { data }` |
+| 성공(revision 있는 대상) | `ok(res, data, { revision })` | `200 { data, revision }` |
+| 목록 | `ok(res, items, { nextCursor })` | `200 { data, nextCursor }` |
+| 새로 만듦 | `ok(res, data, { status: 201 })` | `201 { data }` |
+| 실패 | `throw new ApiError(404, "NOT_FOUND", "글을 찾을 수 없습니다.")` | `404 { error, code }` |
+| 동시 수정 충돌 | `throw new ApiError(409, "CONFLICT", "다른 곳에서 먼저 고쳤습니다.", { latestRevision })` | `409 { error, code, latestRevision }` |
+| 입력 검증 | `const body = parseInput(스키마, req.body)` (zod) | 틀리면 `400 { error, code: "VALIDATION_FAILED", fields }` |
+
+```ts
+import { Router } from "express";
+import { z } from "zod";
+import { ApiError } from "../http/errors";
+import { ok } from "../http/response";
+import { parseInput } from "../http/validate";
+
+const DraftBody = z.object({ title: z.string().max(100) });
+
+export const postsRouter = Router();
+
+postsRouter.post("/drafts", async (req, res) => {
+  const body = parseInput(DraftBody, req.body);
+  // ... D1 저장 ...
+  ok(res, { id: "새 id" }, { status: 201, revision: 1 });
+});
+
+postsRouter.get("/:id", async (req, res) => {
+  const post = null; // ... D1 조회 ...
+  if (!post) throw new ApiError(404, "NOT_FOUND", "글을 찾을 수 없습니다.");
+  ok(res, post);
+});
+```
+
+- 오류 `error` 문구는 프론트가 그대로 화면에 띄우므로 한국어 문장으로 씁니다. `code` 목록은 `src/http/errors.ts`의 `ErrorCode`에 있습니다.
+- `async` 핸들러에서 던진 오류도 Express 5가 공통 오류 처리(`src/http/error-handler.ts`)로 넘깁니다. 잘못된 JSON은 400, 1MB 넘는 본문은 413, 그 밖의 오류는 500으로 바뀝니다.
+- `GET /api/health`만 연결 확인용이라 `{ ok, db, r2 }` 모양 그대로 둡니다.
+
+### 요청 입구 (모든 `/api`에 자동 적용)
+
+순서: 같은 출처 확인(403) → 로그인(401, `feat/backend-auth-*`에서 `src/app.ts`의 표시된 자리에 추가) → 요청 수 제한(429) → 각 API
+
+- **같은 출처:** `Origin` 헤더가 서버 주소와 다르면 403 `CROSS_ORIGIN`. 프론트 개발 서버처럼 다른 주소를 허용하려면 맨 위 `/.dev.vars`에 `ALLOWED_ORIGINS=http://localhost:5173`처럼 적습니다.
+- **요청 수:** 접속자(로그인 뒤에는 사용자)마다 1분에 120번. 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." 한도는 `/wrangler.jsonc`의 `ratelimits`.
 
 ## 바인딩
 
@@ -43,5 +93,7 @@ pnpm dev
 | `env.DB` | D1(`blog-cms-db`) |
 | `env.MEDIA` | R2(`blog-cms-media`) |
 | `env.ASSETS` | 화면 파일(`front/dist`) |
+| `env.API_RATE_LIMITER` | 요청 수 제한(1분 120번) |
+| `env.ALLOWED_ORIGINS` | 같은 출처 확인에서 추가로 허용할 주소 |
 
 비밀 값은 저장소 맨 위 `/.dev.vars`(커밋 금지)에 둡니다. `/wrangler.jsonc`와 같은 위치여야 wrangler가 읽습니다. 키 이름만 `/.dev.vars.example`에 값 없이 적습니다.
