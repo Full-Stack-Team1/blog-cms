@@ -17,7 +17,7 @@ const OPTIONS = [
   { key: "comment", label: "댓글허용" }, { key: "like", label: "공감허용" }, { key: "search", label: "검색허용", help: "검색 허용 도움말" },
   { key: "share", label: "블로그/카페 공유", link: "링크 허용", help: "링크 허용 도움말" }, { key: "external", label: "외부 공유 허용", help: "외부 공유 허용 도움말" },
 ] as const;
-/** Team decision (2026-11-19): every post is visible to its author only, so 비공개 starts selected. */
+/** A new post starts as 비공개; the server default is also private (button_action.md 0-2, 8-1). */
 const START_VISIBILITY = "private";
 
 export function PublishLayer({ s }: { s: PostEditorState }) {
