@@ -1,6 +1,6 @@
 # 글쓰기 화면 버튼 동작 명세 (button_action.md)
 
-`/blog/write`(☰ 메뉴 **새 글 쓰기**, 블로그 화면의 **글쓰기**)의 화면은 네이버 블로그 작성기와 같은 UI로 만들어 두었다. 지금은 **화면 안의 상태만 바뀌고 서버에는 아무것도 보내지 않는다.** 이 문서는 버튼마다 서버와 연결할 때 해야 할 일과 Node.js(Express) + MariaDB로 구현하는 방법을 적은 것이다. 실제 구현은 백엔드 담당 팀원이 한다.
+`/blog/write`(☰ 메뉴 **새 글 쓰기**, 블로그 화면의 **글쓰기**)의 화면은 네이버 블로그 작성기와 같은 UI로 만들어 두었다. 지금은 **화면 안의 상태만 바뀌고 서버에는 아무것도 보내지 않는다.** 이 문서는 버튼마다 서버와 연결할 때 해야 할 일과 Express on Cloudflare Workers + D1(SQLite)로 구현하는 방법을 적은 것이다. 실제 구현은 백엔드 담당 팀원이 한다.
 
 - **화면 실측 근거:** 네이버 블로그 작성기를 직접 열어 잰 값(2026-11-19). 크기·색은 `front/src/ui/tokens.css`의 `--pe-*`에 있다.
 - **남긴 기능의 기준(2026-11-20):** 네이버와 티스토리 **둘 다 있는 기능만** 남겼다. 수식·동영상·스티커·일정·라이브러리·크기·줄간격·머리글자·첨자·번역·⋮ 메뉴·도움말은 뺐다. 비교와 티스토리 버튼별 동작은 7절.
@@ -16,15 +16,15 @@
 
 | 항목 | 규칙 | 참고 |
 | --- | --- | --- |
-| 스택 | Node.js 22 + Express, MariaDB(`mysql2/promise` 또는 Prisma `provider = "mysql"`), 입력 검증은 `zod` | — |
-| 로그인 | 로그인 후 서명된 세션 쿠키. 사용자 id는 **세션에서만** 꺼낸다(요청 본문의 id·역할은 무시) | 쿠키 값은 `<내용>.<만료시각>.<서명>`. 서명은 서버 비밀 키로 만든 HMAC-SHA256이고, 읽을 때 서명·만료를 확인해 하나라도 틀리면 로그인 안 된 것으로 본다. 쓰는 동안 30일씩 연장 |
-| 권한 | **모든 글은 작성자 본인만** 본다(사용자 결정 2026-11-19). 목록·상세·수정·삭제 쿼리에 `author_id = :me`를 건다. 남의 글은 403이 아니라 **404** | 404를 쓰는 이유: 403이면 "그 글이 있다"는 사실이 드러난다 |
+| 스택 | TypeScript + Express를 Cloudflare Workers에서 실행(`httpServerHandler`, `nodejs_compat`). DB는 Cloudflare D1(SQLite, 바인딩 `env.DB`), 파일은 R2(`env.MEDIA`), 입력 검증은 `zod`. 응답·오류·검증·요청 입구는 `backend/src/http/`의 공통 함수(`ok`, `ApiError`, `parseInput`)를 쓴다 | 설정은 저장소 맨 위 `/wrangler.jsonc`, 표 변경은 `/backend/migrations/`의 D1 마이그레이션. 사용법은 `backend/README.md` |
+| 로그인 | 로그인 후 서명된 세션 쿠키. 사용자 id는 **세션에서만** 꺼낸다(요청 본문의 id·역할은 무시). 로그인 미들웨어가 그 id를 `res.locals.userId`에 넣고, 모든 API는 이 값만 쓴다(2026-11-25 결정) | 쿠키 값은 `<내용>.<만료시각>.<서명>`. 서명은 서버 비밀 키로 만든 HMAC-SHA256이고, 읽을 때 서명·만료를 확인해 하나라도 틀리면 로그인 안 된 것으로 본다. 쓰는 동안 30일씩 연장 |
+| 권한 | **글마다 공개·비공개를 정한다**(8-1절, 사용자 결정 2026-11-20). 작성자는 자기 글을 모두, 다른 사람은 공개 글만 본다. 수정·삭제는 작성자만(`author_id = res.locals.userId`). 읽을 수 없는 글(남의 비공개 글)과 남의 글 수정·삭제는 403이 아니라 **404** | 404를 쓰는 이유: 403이면 "그 글이 있다"는 사실이 드러난다 |
 | 요청 입구 | 순서: 같은 출처 확인(403) → 로그인(401) → 요청 수 제한(429) → 처리 | 같은 출처: `Origin` 헤더가 있으면 서버 주소와 같아야 한다. 요청 수: 사용자마다 1분 창에서 개수를 세고 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." Express 미들웨어 하나로 모든 `/api`에 건다 |
-| 쓰기 중복 방지 | 쓰기 요청은 `Idempotency-Key` 헤더를 받는다. 같은 키로 다시 오면 저장 없이 처음 결과를 돌려준다(키·사용자·응답을 `idempotency_keys` 표에 24시간 보관) | 저장과 키 기록을 한 트랜잭션에서 한다. 같은 키인데 요청 내용이 다르면 409 |
+| 쓰기 중복 방지 | 쓰기 요청은 `Idempotency-Key` 헤더를 받는다. 같은 키로 다시 오면 저장 없이 처음 결과를 돌려준다(키·사용자·응답을 `idempotency_keys` 표에 24시간 보관) | 저장과 키 기록을 `env.DB.batch([...])` 한 번으로 보낸다(D1은 `BEGIN`/`COMMIT` 대신 batch가 전부 성공 또는 전부 실패). 같은 키인데 요청 내용이 다르면 409 |
 | 동시 수정 | 글마다 `revision` 숫자를 둔다. 수정 요청은 `If-Match: <revision>`. 다르면 **409**와 최신 revision을 돌려준다 | `UPDATE posts SET …, revision = revision + 1 WHERE id = ? AND author_id = ? AND revision = ?` → 바뀐 줄이 0이면 409 `{ latestRevision }` |
 | 응답 형식 | 성공 `{ data, revision }`, 실패 `{ error: "한국어 문구", code: "NOT_FOUND" }` | 목록은 `{ data, revision, nextCursor }`. 앞단은 `error` 문구를 그대로 화면에 띄운다 |
 | XSS | 본문 글(`text`, `sub`)은 서버에서 **sanitize-html**로 허용 태그만 남긴다(b, i, u, s, sup, sub, a[href^=http], span[style=color/background-color]). 화면에 그릴 때 HTML을 그대로 넣지 않는다 | 저장된 HTML을 거르지 않고 화면에 그대로 넣으면 남이 심은 스크립트가 실행된다. 저장할 때와 그릴 때 모두 막는다 |
-| 비밀 키 | 지도·검색·맞춤법 API 키는 서버 `.env`에만 두고 브라우저로 보내지 않는다 | — |
+| 비밀 키 | 지도·검색·맞춤법 API 키는 운영은 `wrangler secret`, 로컬은 저장소 맨 위 `/.dev.vars`(커밋 금지)에만 두고 브라우저로 보내지 않는다 | 코드에서는 `import { env } from "cloudflare:workers"`로 꺼낸다 |
 
 ### 0-1. 글 본문 저장 형식
 
@@ -50,45 +50,77 @@
   - 본문 JSON 최대 200KB
 - **검색용 글자:** 저장할 때 `blocks[].text`에서 태그를 뺀 글자만 뽑아 `plain_text` 칸에 따로 저장한다(검색·요약·금칙어 검사용). 블록 사이는 줄바꿈으로, 한 블록 안의 글자 조각은 붙여서 잇는다. 굵게 등으로 쪼개진 조각은 원래 한 단어이고, 블록 경계를 지우면 없던 단어가 붙어 생기기 때문이다. 본문 JSON이 깨져 있으면 400 "본문 형식이 올바르지 않습니다."
 
-### 0-2. MariaDB 표 (제안 — 팀 ERD와 맞춰 조정)
+### 0-2. D1 표 (제안 — 팀 ERD와 맞춰 조정)
+
+D1은 SQLite다. 아래 SQL은 `/backend/migrations/`의 마이그레이션 파일에 넣어 적용한다(`backend` 폴더에서 `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`, 로컬 적용 `pnpm db:migrate:local`).
 
 ```sql
 CREATE TABLE posts (
-  id CHAR(36) PRIMARY KEY,
-  author_id CHAR(36) NOT NULL,
-  title VARCHAR(100) NOT NULL DEFAULT '',
-  content JSON NOT NULL,                 -- 0-1 형식
-  plain_text MEDIUMTEXT NOT NULL,         -- 검색용
-  status ENUM('DRAFT','PUBLISHED') NOT NULL DEFAULT 'DRAFT',
-  visibility ENUM('PRIVATE','NEIGHBOR','MUTUAL','PUBLIC') NOT NULL DEFAULT 'PRIVATE',
-  category_id CHAR(36) NULL,
-  topic VARCHAR(30) NULL,
-  allow_comment TINYINT(1) NOT NULL DEFAULT 1,
-  allow_like TINYINT(1) NOT NULL DEFAULT 1,
-  allow_search TINYINT(1) NOT NULL DEFAULT 1,
-  allow_share TINYINT(1) NOT NULL DEFAULT 1,
-  allow_external TINYINT(1) NOT NULL DEFAULT 1,
-  is_notice TINYINT(1) NOT NULL DEFAULT 0,
-  cover_photo_id CHAR(36) NULL,           -- 대표 사진
-  publish_at DATETIME NULL,               -- 예약 발행
-  published_at DATETIME NULL,
-  revision INT NOT NULL DEFAULT 1,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  deleted_at DATETIME NULL,
-  INDEX (author_id, status, updated_at)
+  id TEXT PRIMARY KEY,                    -- UUID 문자열(crypto.randomUUID())
+  author_id TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '' CHECK (length(title) <= 100),
+  content TEXT NOT NULL CHECK (json_valid(content)),   -- 0-1 형식 JSON 문자열
+  plain_text TEXT NOT NULL,               -- 검색용
+  status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED')),
+  visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('public','neighbor','mutual','private')),  -- 화면 값과 같은 소문자
+  category_id TEXT,
+  topic TEXT CHECK (topic IS NULL OR length(topic) <= 30),
+  allow_comment INTEGER NOT NULL DEFAULT 1 CHECK (allow_comment IN (0,1)),
+  allow_like INTEGER NOT NULL DEFAULT 1 CHECK (allow_like IN (0,1)),
+  allow_search INTEGER NOT NULL DEFAULT 1 CHECK (allow_search IN (0,1)),
+  allow_share INTEGER NOT NULL DEFAULT 1 CHECK (allow_share IN (0,1)),
+  allow_external INTEGER NOT NULL DEFAULT 1 CHECK (allow_external IN (0,1)),
+  is_notice INTEGER NOT NULL DEFAULT 0 CHECK (is_notice IN (0,1)),
+  cover_photo_id TEXT,                    -- 대표 사진
+  publish_at TEXT,                        -- 예약 발행(ISO 8601 UTC)
+  published_at TEXT,
+  revision INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),  -- 수정할 때 UPDATE에서 직접 넣는다
+  deleted_at TEXT
 );
-CREATE TABLE post_tags (post_id CHAR(36), tag VARCHAR(30), PRIMARY KEY (post_id, tag));
-CREATE TABLE media (                      -- 사진·동영상·파일 공통
-  id CHAR(36) PRIMARY KEY, owner_id CHAR(36) NOT NULL, post_id CHAR(36) NULL,
-  kind ENUM('IMAGE','VIDEO','FILE') NOT NULL, mime VARCHAR(100) NOT NULL, bytes INT NOT NULL,
-  file_name VARCHAR(180) NOT NULL, storage_key VARCHAR(300) NOT NULL, width INT NULL, height INT NULL,
-  edited_from CHAR(36) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX (owner_id, post_id)
+CREATE INDEX posts_author_status_updated ON posts (author_id, status, updated_at);
+
+CREATE TABLE post_tags (
+  post_id TEXT NOT NULL,
+  tag TEXT NOT NULL CHECK (length(tag) <= 30),
+  PRIMARY KEY (post_id, tag)
 );
-CREATE TABLE idempotency_keys (user_id CHAR(36), idem_key VARCHAR(80), response JSON, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, idem_key));
+
+CREATE TABLE media (                      -- 사진·동영상·파일 공통(파일 자체는 R2)
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  post_id TEXT,
+  kind TEXT NOT NULL CHECK (kind IN ('IMAGE','VIDEO','FILE')),
+  mime TEXT NOT NULL,
+  bytes INTEGER NOT NULL,
+  file_name TEXT NOT NULL CHECK (length(file_name) <= 180),
+  storage_key TEXT NOT NULL,              -- R2 객체 키
+  width INTEGER,
+  height INTEGER,
+  edited_from TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX media_owner_post ON media (owner_id, post_id);
+
+CREATE TABLE idempotency_keys (
+  user_id TEXT NOT NULL,
+  idem_key TEXT NOT NULL CHECK (length(idem_key) <= 80),
+  response TEXT NOT NULL,                 -- 처음 응답 JSON 문자열
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (user_id, idem_key)
+);
 ```
 
-- `visibility`는 본인만 보기 결정에 따라 **`PRIVATE`가 기본**이다. 다른 값은 화면에만 있고, 받는 쪽 기능(이웃 등)이 없으면 서버가 `PRIVATE`만 허용한다(아래 1-3).
+- **임시저장:** 별도 표(`post_drafts`) 없이 `posts`의 `status='DRAFT'` 행으로 저장한다(2026-11-25 결정). 이미 발행한 글을 고치는 흐름은 `feat/backend-post-publish`에서 정한다.
+- **MariaDB와 다른 점(SQLite):**
+  - `ENUM` 대신 `TEXT` + `CHECK (... IN (...))`, 참·거짓은 `INTEGER` 0/1, JSON은 `TEXT` + `json_valid()`.
+  - 날짜는 ISO 8601 UTC 문자열(`2026-11-25T05:30:00.000Z`)로 저장한다.
+  - `ON UPDATE CURRENT_TIMESTAMP`가 없으므로 수정 쿼리에서 `updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`를 직접 넣는다.
+  - 인덱스는 표 안 `INDEX (...)`가 아니라 `CREATE INDEX`로 따로 만든다.
+  - 여러 쿼리를 함께 성공·실패시키려면 `env.DB.batch([...])`를 쓴다(`BEGIN`/`COMMIT` 직접 사용 불가).
+  - 바뀐 줄 수는 `run()` 결과의 `meta.changes`로 본다.
+- `visibility`는 화면 값과 같은 소문자로 저장하고 **`private`가 기본**이다. 보는 규칙은 8-1절(공개 글은 누구나, 비공개 글은 작성자만). `neighbor`(이웃공개)·`mutual`(서로이웃공개)은 글쓰기 화면에만 있고, 이웃 기능이 생기기 전까지 서버는 `public`·`private`만 받는다(아래 1-3).
 
 ---
 
@@ -103,15 +135,17 @@ CREATE TABLE idempotency_keys (user_id CHAR(36), idem_key VARCHAR(80), response 
   - 처음 저장이면 `POST /api/posts/drafts`로 id를 받는다.
 - **구현:**
 
-```js
-router.put("/api/posts/drafts/:id", guard, async (req, res) => {
-  const body = PostDocument.parse(req.body);              // zod
+```ts
+// backend/src/routes/posts.ts (app.use("/api/posts", postsRouter))
+postsRouter.put("/drafts/:id", async (req, res) => {
+  const body = parseInput(PostDocument, req.body);         // zod
   const rev = Number(req.get("If-Match"));
-  const [r] = await db.execute(
-    "UPDATE posts SET title=?, content=?, plain_text=?, revision=revision+1 WHERE id=? AND author_id=? AND status='DRAFT' AND revision=? AND deleted_at IS NULL",
-    [body.title, JSON.stringify(clean(body)), plain(body), req.params.id, req.user.id, rev]);
-  if (!r.affectedRows) return conflictOrNotFound(req, res);   // 남의 글·없는 글 404, revision 다르면 409
-  res.json({ data: { id: req.params.id }, revision: rev + 1 });
+  const r = await env.DB.prepare(
+    "UPDATE posts SET title=?, content=?, plain_text=?, revision=revision+1, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND author_id=? AND status='DRAFT' AND revision=? AND deleted_at IS NULL")
+    .bind(body.title, JSON.stringify(clean(body)), plain(body), req.params.id, res.locals.userId, rev)
+    .run();
+  if (!r.meta.changes) return conflictOrNotFound(req, res);   // 남의 글·없는 글 404, revision 다르면 409
+  ok(res, { id: req.params.id }, { revision: rev + 1 });
 });
 ```
 
@@ -132,7 +166,7 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
   - 위: 카테고리, 제목, "작성자 · 방금 전 · 공개 범위", [URL 복사] [통계] [⋮ 수정하기·삭제하기]
   - 본문: 편집기 블록을 읽기 전용으로(`post-view-block.tsx`, 글자는 텍스트로만 그려 HTML을 넣지 않음)
   - 아래: 태그, 고정 줄 "첫 댓글을 남겨보세요" · 공유
-  - 연결할 때: 발행 응답의 id로 `/blog/p/:id`로 이동하고, 그 페이지가 `GET /api/posts/:id`(본인 글만, 아니면 404)로 받은 문서를 `PostView`에 넣는다. 미리보기 안내 줄은 뺀다.
+  - 연결할 때: 발행 응답의 id로 `/blog/p/:id`로 이동하고, 그 페이지가 `GET /api/posts/:id`(공개 글이거나 본인 글, 아니면 404)로 받은 문서를 `PostView`에 넣는다. 미리보기 안내 줄은 뺀다.
 - **보낼 값:**
 
   | 필드 | 출처 |
@@ -151,9 +185,9 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
   1. 본인 글인지 확인(아니면 404).
   2. revision 확인.
   3. 0-1 검증 + sanitize.
-  4. `visibility`가 `PRIVATE`가 아니면 지금 단계에서는 400 "아직 비공개만 지원합니다" — 팀이 공개 범위를 열기로 정하면 바꾼다.
+  4. `visibility`는 `public`·`private`만 받는다. `neighbor`·`mutual`은 이웃 기능이 생기기 전까지 400 "이웃 공개는 아직 지원하지 않습니다."
   5. 본문 블록의 `photo:`·`video:`·`file:` id가 모두 이 사용자 `media`인지 확인하고 `media.post_id`를 이 글로 묶는다.
-  6. `status='PUBLISHED'`, `published_at=NOW()`(예약이면 `publish_at`만 넣고 스케줄러가 시간이 되면 발행).
+  6. `status='PUBLISHED'`, `published_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`(예약이면 `publish_at`만 넣고 스케줄러가 시간이 되면 발행).
   7. `post_tags` 갈아끼우기.
   8. 성공 응답에 글 주소 `/blog/p/:id`를 넣고, 화면은 그 주소로 이동한다(실측: 발행 후 글 보기 화면).
 - **"이 설정을 기본값으로 유지":** `user_publish_defaults` 표(사용자당 한 줄)에 저장하고, 다음에 창을 열 때 `GET /api/posts/publish-defaults`로 채운다.
@@ -215,7 +249,7 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 - **지금:** 검사 바만 열리고 "틀린 단어 0개"로 보인다. 취소·완료로 닫힌다(`spellcheck-bar.tsx`).
 - **API:** `POST /api/spellcheck` `{ text }` → `[{ start, end, wrong, suggestion, reason }]`
 - **서버:** 외부 맞춤법 API(예: 부산대 맞춤법 검사기 계열, 사용 약관 확인 필요)를 서버에서 호출한다.
-  - 키는 `.env`.
+  - 키는 `wrangler secret`(로컬은 맨 위 `/.dev.vars`).
   - 사용자당 분당 횟수 제한(`rateLimit`).
 - **화면:**
   - 결과로 본문 단어에 밑줄(`inset 0 -2px #ec8285`)을 그린다. 지금 보는 단어는 빨간 칠이다.
@@ -266,7 +300,7 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 - **API:**
   - `GET /api/places/search?q=` → `[{ id, name, address, lat, lng }]`
   - `GET /api/places/static-map?lat=&lng=` → 지도 이미지
-- **서버:** 네이버 지역 검색 API 또는 카카오 로컬 API를 서버에서 호출한다(키는 `.env`). 사용자당 요청 수를 제한한다.
+- **서버:** 네이버 지역 검색 API 또는 카카오 로컬 API를 서버에서 호출한다(키는 `wrangler secret`, 로컬은 맨 위 `/.dev.vars`). 사용자당 요청 수를 제한한다.
 - **구현 방향:** 지도·장소 검색 제공처(예: 네이버/카카오 지도 API)는 서버에서만 부르고 비밀 키는 서버 환경 변수에 둔다. 앞단에는 이름·주소·좌표만 돌려준다. 제공처 응답이 없으면 비워 두고 지어내지 않는다(팀 규칙 6).
 - **"지도에 직접 표시":** 지도를 클릭한 좌표로 `{ name: "직접 표시한 위치", lat, lng }`를 만든다.
 
@@ -451,11 +485,11 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 
 ```js
 // GET /api/blogs/:userId/posts?category=&cursor=
-const where = { userId: req.params.userId, ...(req.params.userId === req.user.id ? {} : { visibility: "public" }) };
+const where = { userId: req.params.userId, ...(req.params.userId === res.locals.userId ? {} : { visibility: "public" }) };  // 값은 0-2절 표와 같은 소문자
 // GET /api/posts/:id — 비공개이고 작성자가 아니면 404 (있다는 것도 알리지 않는다)
 ```
 
-- 표: `posts.visibility ENUM('public','private') NOT NULL DEFAULT 'private'`(0-2절 표에 칸 추가).
+- 표: 0-2절 `posts.visibility`(소문자, 기본 `private`). 이웃공개·서로이웃공개는 이웃 기능이 생긴 뒤 이 규칙에 더한다.
 - 테스트: `front/test/blog.test.tsx` "공개/비공개 규칙" 5개와 같은 경우를 API 테스트로도 넣는다.
 
 ### 8-2. 홈 피드 · ♡ · 보내기 · ⋯
