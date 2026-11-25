@@ -81,6 +81,8 @@ postsRouter.get("/:id", async (req, res) => {
 
 순서: 같은 출처 확인(403) → 로그인(401, `feat/backend-auth-*`에서 `src/app.ts`의 표시된 자리에 추가) → 요청 수 제한(429) → 각 API
 
+- **로그인 사용자 id:** 로그인 미들웨어가 `res.locals.userId`에 넣고, 모든 API는 이 값만 씁니다(요청 본문·주소의 id로 본인을 판단하지 않음, 2026-11-25 결정). auth가 병합되기 전에는 임시 id를 넣어 개발합니다.
+
 - **같은 출처:** `Origin` 헤더가 서버 주소와 다르면 403 `CROSS_ORIGIN`. 프론트 개발 서버처럼 다른 주소를 허용하려면 맨 위 `/.dev.vars`에 `ALLOWED_ORIGINS=http://localhost:5173`처럼 적습니다.
 - **요청 수:** 접속자(로그인 뒤에는 사용자)마다 1분에 120번. 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." 한도는 `/wrangler.jsonc`의 `ratelimits`.
 
