@@ -34,7 +34,7 @@ pnpm dev
 | `src/app.ts` | Express 앱. 영역별 라우터를 여기에 연결(`app.use("/api/posts", postsRouter)`) |
 | `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match) |
 | `../api/` (저장소 맨 위 `/api`) | 프론트·백엔드 공용 요청·응답 타입 |
-| `src/routes/` | 영역별 라우터 |
+| `src/routes/` | 영역별 라우터. 입력 검사·기본값은 `<영역>-schema.ts`로 나눠 단위 테스트한다 |
 | `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
 | `test/` | 단위 테스트(vitest) |
 | `migrations/` | D1 마이그레이션 SQL. `0001_idempotency_keys.sql`(중복 저장 방지 키)부터 시작. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만든다 |
@@ -152,6 +152,25 @@ import type { DraftSaved } from "@api/posts";
 - 새 오류 코드가 필요하면 `/api/common.ts`의 `ErrorCode`에 추가합니다(백엔드 `src/http/errors.ts`가 이 목록을 씁니다).
 - 타입은 `import type`으로만 가져옵니다. 실행할 때는 사라지므로 Workers 빌드에 영향이 없습니다.
 - 타입을 바꾸는 PR은 그 타입을 쓰는 프론트·백엔드 담당자 모두에게 리뷰를 요청합니다(공동작업규칙 1절).
+
+## 영역별 API
+
+### 블로그 꾸미기·설정 (`src/routes/blog-settings.ts`, 최성원)
+
+`button_action.md` 8-13·8-15절. 사용자마다 `blog_settings` 한 줄(설정 문서 JSON + revision)에 저장합니다. 저장한 적이 없으면 화면의 처음 값과 revision 1을 돌려줍니다.
+
+| API | 본문 | 비고 |
+| --- | --- | --- |
+| `GET /api/blog/settings` | — | `{ data: BlogSettings, revision }` |
+| `PATCH /api/blog/settings` | `{ sidebar?, mobile?, contents?, font?, share?, timezone? }` | 보낸 칸만 합침. 모르는 칸은 400 |
+| `PUT /api/blog/sidebar` | `{ modules }` | 사이드바 1에 놓을 모듈, 순서대로(아는 모듈만, 중복 불가) |
+| `PUT /api/blog/menu` | `{ items }` | 메뉴 이름(1~20자, 30개까지) |
+| `PUT /api/blog/links` | `{ items: [{ url, name }] }` | http·https 주소만, 100개까지 |
+| `PUT /api/blog/plugins/:id` | `{ on }` | 모르는 플러그인은 404 |
+
+- 저장은 모두 `Idempotency-Key`·`If-Match` 필수. 성공하면 바뀐 설정 전체와 새 revision을 돌려줍니다.
+- 값은 화면의 선택지 글자 그대로입니다(예: `"사용 안 함"`, `"임의순"`). 타입은 `/api/blog-settings.ts`, 선택지·한도는 `src/routes/blog-settings-schema.ts`에 있습니다.
+- 다른 담당의 설정 칸(카테고리 표시·댓글·차단·주소·RSS 등)은 같은 문서에 칸을 더합니다: `SettingsPatch`·`withDefaults`·`applyPatch`와 `/api/blog-settings.ts`에 그 칸을 추가합니다.
 
 ## 바인딩
 
