@@ -23,6 +23,7 @@ pnpm dev
 | `pnpm dev` | 로컬 서버 실행 |
 | `pnpm check` | 타입 검사(Workers 타입을 다시 만든 뒤 `tsc`) |
 | `pnpm types` | `wrangler.jsonc`를 바꾼 뒤 Workers 타입 다시 만들기 |
+| `pnpm test` | 단위 테스트(vitest, `test/`) |
 | `pnpm db:migrate:local` | 로컬 D1에 마이그레이션 적용 |
 
 ## 폴더
@@ -31,9 +32,11 @@ pnpm dev
 | --- | --- |
 | `src/index.ts` | 시작 파일. Express 앱을 `cloudflare:node`의 `httpServerHandler`로 Workers에 연결 |
 | `src/app.ts` | Express 앱. 영역별 라우터를 여기에 연결(`app.use("/api/posts", postsRouter)`) |
-| `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한) |
+| `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match) |
 | `src/routes/` | 영역별 라우터 |
-| `migrations/` | D1 마이그레이션 SQL. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만든다 |
+| `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
+| `test/` | 단위 테스트(vitest) |
+| `migrations/` | D1 마이그레이션 SQL. `0001_idempotency_keys.sql`(중복 저장 방지 키)부터 시작. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만든다 |
 
 ## 응답·오류 만들기 (모든 API 공통)
 
@@ -85,6 +88,51 @@ postsRouter.get("/:id", async (req, res) => {
 
 - **같은 출처:** `Origin` 헤더가 서버 주소와 다르면 403 `CROSS_ORIGIN`. 프론트 개발 서버처럼 다른 주소를 허용하려면 맨 위 `/.dev.vars`에 `ALLOWED_ORIGINS=http://localhost:5173`처럼 적습니다.
 - **요청 수:** 접속자(로그인 뒤에는 사용자)마다 1분에 120번. 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." 한도는 `/wrangler.jsonc`의 `ratelimits`.
+
+## 쓰기 API: 중복 저장 방지와 동시 수정 (Idempotency-Key · If-Match)
+
+`front/button_action.md` 0절 규칙입니다. 글 저장처럼 **D1에 쓰는 API는 모두** 아래처럼 만듭니다.
+
+| 헤더 | 뜻 | 없거나 틀리면 |
+| --- | --- | --- |
+| `Idempotency-Key` | 요청마다 프론트가 만드는 키(영문·숫자·`-`·`_` 8~80자). 같은 키로 다시 오면 저장하지 않고 처음 응답을 그대로 돌려준다(24시간) | 없으면 428, 모양이 틀리면 400. 같은 키인데 내용이 다르면 409 |
+| `If-Match` | 고치는 대상의 revision(마지막으로 받은 값) | 없으면 428, 숫자가 아니면 400. DB가 더 새 revision이면 409 `{ latestRevision }` |
+
+```ts
+import { idempotent, saveOnce } from "../http/idempotency";
+import { parseIfMatch, revisionConflict } from "../http/request-guards";
+
+// 새로 만들기: 키만 확인
+postsRouter.post("/drafts", idempotent, async (req, res) => {
+  const body = parseInput(DraftBody, req.body);
+  const id = crypto.randomUUID();
+  await saveOnce(res, [env.DB.prepare("INSERT INTO posts (id, author_id, ...) VALUES (?, ?, ...)").bind(id, res.locals.userId, ...)],
+    { id }, { status: 201, revision: 1 });
+});
+
+// 고치기: 키 + If-Match
+postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
+  const rev = parseIfMatch(req.get("If-Match"));
+  const saved = await saveOnce(res, [env.DB.prepare(
+    "UPDATE posts SET ..., revision = revision + 1 WHERE id = ? AND author_id = ? AND revision = ?",
+  ).bind(..., req.params.id, res.locals.userId, rev)], { id: req.params.id }, { revision: rev + 1 });
+  if (saved) return;
+  // 바뀐 줄이 없음: 남의 글·없는 글이면 404, revision이 다르면 409
+  const row = await env.DB.prepare("SELECT revision FROM posts WHERE id = ? AND author_id = ?").bind(req.params.id, res.locals.userId).first<{ revision: number }>();
+  if (!row) throw new ApiError(404, "NOT_FOUND", "글을 찾을 수 없습니다.");
+  throw revisionConflict(row.revision);
+});
+```
+
+- `idempotent`는 로그인 미들웨어 뒤에서 `res.locals.userId`를 씁니다(키는 사용자마다 따로). 로그인 전에는 임시 id를 넣어 개발합니다.
+- `saveOnce`는 쓰기 문장들과 키 기록을 `env.DB.batch()` 한 번으로 보냅니다. 둘 다 저장되거나 둘 다 안 됩니다. **응답은 `saveOnce`가 보내므로** 따로 `ok()`를 부르지 않습니다.
+- 키는 **마지막 쓰기 문장이 실제로 줄을 바꿨을 때만** 기록됩니다. 바뀐 줄이 없으면 `saveOnce`가 `false`를 돌려주고 아무것도 보내지 않으니, 위 예시처럼 404·409를 직접 던집니다.
+- 같은 요청이 동시에 여러 번 와도 저장은 한 번이고, 나머지는 처음 응답을 받습니다(응답 헤더 `Idempotent-Replayed: true`).
+- 24시간 지난 키는 매시 정각 예약 작업(`src/scheduled.ts`, `/wrangler.jsonc`의 `triggers`)이 지웁니다. 로컬에서 직접 돌려 보려면 `pnpm dev --test-scheduled` 후 아래 요청을 보냅니다.
+
+```powershell
+curl.exe -X POST -H "content-type: application/json" -d '{\"cron\":\"0 * * * *\"}' "http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=blog-cms"
+```
 
 ## 바인딩
 
