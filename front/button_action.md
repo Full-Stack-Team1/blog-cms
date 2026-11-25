@@ -17,7 +17,7 @@
 | 항목 | 규칙 | 참고 |
 | --- | --- | --- |
 | 스택 | TypeScript + Express를 Cloudflare Workers에서 실행(`httpServerHandler`, `nodejs_compat`). DB는 Cloudflare D1(SQLite, 바인딩 `env.DB`), 파일은 R2(`env.MEDIA`), 입력 검증은 `zod`. 응답·오류·검증·요청 입구는 `backend/src/http/`의 공통 함수(`ok`, `ApiError`, `parseInput`)를 쓴다 | 설정은 저장소 맨 위 `/wrangler.jsonc`, 표 변경은 `/backend/migrations/`의 D1 마이그레이션. 사용법은 `backend/README.md` |
-| 로그인 | 로그인 후 서명된 세션 쿠키. 사용자 id는 **세션에서만** 꺼낸다(요청 본문의 id·역할은 무시) | 쿠키 값은 `<내용>.<만료시각>.<서명>`. 서명은 서버 비밀 키로 만든 HMAC-SHA256이고, 읽을 때 서명·만료를 확인해 하나라도 틀리면 로그인 안 된 것으로 본다. 쓰는 동안 30일씩 연장 |
+| 로그인 | 로그인 후 서명된 세션 쿠키. 사용자 id는 **세션에서만** 꺼낸다(요청 본문의 id·역할은 무시). 로그인 미들웨어가 그 id를 `res.locals.userId`에 넣고, 모든 API는 이 값만 쓴다(2026-11-25 결정) | 쿠키 값은 `<내용>.<만료시각>.<서명>`. 서명은 서버 비밀 키로 만든 HMAC-SHA256이고, 읽을 때 서명·만료를 확인해 하나라도 틀리면 로그인 안 된 것으로 본다. 쓰는 동안 30일씩 연장 |
 | 권한 | **모든 글은 작성자 본인만** 본다(사용자 결정 2026-11-19). 목록·상세·수정·삭제 쿼리에 `author_id = :me`를 건다. 남의 글은 403이 아니라 **404** | 404를 쓰는 이유: 403이면 "그 글이 있다"는 사실이 드러난다 |
 | 요청 입구 | 순서: 같은 출처 확인(403) → 로그인(401) → 요청 수 제한(429) → 처리 | 같은 출처: `Origin` 헤더가 있으면 서버 주소와 같아야 한다. 요청 수: 사용자마다 1분 창에서 개수를 세고 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." Express 미들웨어 하나로 모든 `/api`에 건다 |
 | 쓰기 중복 방지 | 쓰기 요청은 `Idempotency-Key` 헤더를 받는다. 같은 키로 다시 오면 저장 없이 처음 결과를 돌려준다(키·사용자·응답을 `idempotency_keys` 표에 24시간 보관) | 저장과 키 기록을 `env.DB.batch([...])` 한 번으로 보낸다(D1은 `BEGIN`/`COMMIT` 대신 batch가 전부 성공 또는 전부 실패). 같은 키인데 요청 내용이 다르면 409 |
@@ -112,6 +112,7 @@ CREATE TABLE idempotency_keys (
 );
 ```
 
+- **임시저장:** 별도 표(`post_drafts`) 없이 `posts`의 `status='DRAFT'` 행으로 저장한다(2026-11-25 결정). 이미 발행한 글을 고치는 흐름은 `feat/backend-post-publish`에서 정한다.
 - **MariaDB와 다른 점(SQLite):**
   - `ENUM` 대신 `TEXT` + `CHECK (... IN (...))`, 참·거짓은 `INTEGER` 0/1, JSON은 `TEXT` + `json_valid()`.
   - 날짜는 ISO 8601 UTC 문자열(`2026-11-25T05:30:00.000Z`)로 저장한다.
@@ -484,7 +485,7 @@ postsRouter.put("/drafts/:id", async (req, res) => {
 
 ```js
 // GET /api/blogs/:userId/posts?category=&cursor=
-const where = { userId: req.params.userId, ...(req.params.userId === req.user.id ? {} : { visibility: "public" }) };
+const where = { userId: req.params.userId, ...(req.params.userId === res.locals.userId ? {} : { visibility: "public" }) };
 // GET /api/posts/:id — 비공개이고 작성자가 아니면 404 (있다는 것도 알리지 않는다)
 ```
 
