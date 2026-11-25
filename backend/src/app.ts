@@ -5,6 +5,8 @@ import { apiNotFound, errorHandler } from "./http/error-handler";
 import { rateLimit } from "./http/rate-limit";
 import { sameOrigin } from "./http/same-origin";
 import { healthRouter } from "./routes/health";
+import { neighborGroupsRouter } from "./routes/neighbor-groups";
+import { neighborsRouter } from "./routes/neighbors";
 
 export const app = express();
 
@@ -15,6 +17,8 @@ app.use(express.json({ limit: "1mb" }));
 
 // 영역별 라우터
 app.use("/api/health", healthRouter);
+app.use("/api/neighbors", neighborsRouter);
+app.use("/api/neighbor-groups", neighborGroupsRouter);
 
 app.use("/api", apiNotFound);
 app.use(errorHandler);
