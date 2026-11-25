@@ -34,7 +34,7 @@ pnpm dev
 | `src/app.ts` | Express 앱. 영역별 라우터를 여기에 연결(`app.use("/api/posts", postsRouter)`) |
 | `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match) |
 | `../api/` (저장소 맨 위 `/api`) | 프론트·백엔드 공용 요청·응답 타입 |
-| `src/routes/` | 영역별 라우터 |
+| `src/routes/` | 영역별 라우터. 입력 검사·페이지 나누기는 `<영역>-schema.ts`로 나눠 단위 테스트한다 |
 | `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
 | `test/` | 단위 테스트(vitest) |
 | `migrations/` | D1 마이그레이션 SQL. `0001_idempotency_keys.sql`(중복 저장 방지 키)부터 시작. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만든다 |
@@ -152,6 +152,24 @@ import type { DraftSaved } from "@api/posts";
 - 새 오류 코드가 필요하면 `/api/common.ts`의 `ErrorCode`에 추가합니다(백엔드 `src/http/errors.ts`가 이 목록을 씁니다).
 - 타입은 `import type`으로만 가져옵니다. 실행할 때는 사라지므로 Workers 빌드에 영향이 없습니다.
 - 타입을 바꾸는 PR은 그 타입을 쓰는 프론트·백엔드 담당자 모두에게 리뷰를 요청합니다(공동작업규칙 1절).
+
+## 영역별 API
+
+### 이웃 (`src/routes/neighbors.ts`, `src/routes/neighbor-groups.ts`, 최성원)
+
+`button_action.md` 8-7·8-15절. `neighbors` 한 줄 = "user_id가 target_id를 이웃으로 추가". **서로이웃은 양쪽 줄이 다 있을 때**이고 따로 저장하지 않습니다.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/neighbors?direction=out\|in&cursor=` | — | `{ items: [{ userId, mutual, addedAt, groupId }], total }` 이웃추가순 50개, `nextCursor` |
+| `GET /api/neighbors/requests` | — | 서로이웃 신청 `[{ userId, requestedAt }]` = 나를 추가했지만 내가 아직 추가하지 않은 사람 |
+| `POST /api/neighbors/:userId` | — | 201 `{ userId, mutual }` (자기 자신 400, 이미 이웃 409) |
+| `DELETE /api/neighbors/:userId` | — | `null` (이웃이 아니면 404) |
+| `POST /api/neighbor-groups` | `{ name }` (1~20자) | 201 `{ id, name }` (같은 이름 409, 50개까지) |
+
+- 쓰기는 `Idempotency-Key` 필수. 타입은 `/api/neighbors.ts`.
+- 이름 검색(`q`)·이름순 정렬은 사용자 표(박세웅)가 생긴 뒤 지원합니다. 그전에는 보내면 400입니다(무시하지 않음).
+- 상대 사용자가 실제로 있는지 확인, 그룹 목록·그룹 이동, 이웃 추가 알림은 이후 작업입니다.
 
 ## 바인딩
 
