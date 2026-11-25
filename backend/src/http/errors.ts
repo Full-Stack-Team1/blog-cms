@@ -10,6 +10,7 @@ export type ErrorCode =
   | "NOT_FOUND" // 404 없음(남의 비공개 글 포함)
   | "CONFLICT" // 409 충돌(revision 불일치·같은 키 다른 내용 등)
   | "PAYLOAD_TOO_LARGE" // 413 본문이 너무 큼
+  | "PRECONDITION_REQUIRED" // 428 Idempotency-Key·If-Match 헤더 없음
   | "TOO_MANY_REQUESTS" // 429 요청 수 초과
   | "INTERNAL"; // 500 서버 오류
 
