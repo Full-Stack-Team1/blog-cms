@@ -2,11 +2,14 @@
 // My posts: edit, delete, cancel (not in the photos; built in the same look).
 import { POSTS, ME } from "@/dummy/blog";
 import { useBlogCtx } from "@/contexts/blog-context";
+import { useModalLayer } from "@/ui/lib/use-modal-layer";
 
 export function MoreSheet({ postId }: { postId: string }) {
   const { b } = useBlogCtx();
   const post = POSTS.find((p) => p.id === postId);
   const close = () => b.setSheet(null);
+  // Focus goes back to the ⋯ that opened it, so the 신고 window opened from here can return there too.
+  const ref = useModalLayer<HTMLDivElement>(close);
   if (!post) return null;
   const mine = post.userId === ME;
   const pick = (fn: () => void) => () => { fn(); close(); };
@@ -22,7 +25,7 @@ export function MoreSheet({ postId }: { postId: string }) {
     ];
   return (
     <div className="bl-dim" onClick={close}>
-      <div className="bl-action-sheet" role="dialog" aria-modal="true" aria-label="글 메뉴" onClick={(e) => e.stopPropagation()}>
+      <div ref={ref} className="bl-action-sheet" role="dialog" aria-modal="true" aria-label="글 메뉴" onClick={(e) => e.stopPropagation()}>
         <ul>
           {items.map((it) => <li key={it.label}><button type="button" className={it.danger ? "is-danger" : undefined} onClick={pick(it.run)}>{it.label}</button></li>)}
         </ul>

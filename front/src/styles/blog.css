@@ -15,6 +15,8 @@
 .bl :where(img) { display: block; }
 .bl.is-phone { padding-bottom: calc(var(--bl-tabs-h) + env(safe-area-inset-bottom)); }
 .bl-main { min-width: 0; }
+/* Focus lands here when a closed window's opener is gone (use-modal-layer.ts); it is not a control, so no ring. */
+.bl-main:focus { outline: none; }
 
 /* Common bits */
 .bl-avatar { flex: none; width: var(--bl-avatar); height: var(--bl-avatar); border-radius: var(--pe-radius-round); object-fit: cover; background: var(--pe-thumb-bg); }
@@ -28,7 +30,8 @@
 .bl-empty { padding: var(--pe-s40) var(--bl-side); color: var(--pe-muted); font-size: var(--bl-fs-body); text-align: center; }
 .bl-empty.is-page { min-height: 60dvh; display: grid; place-items: center; align-content: center; gap: var(--pe-s16); }
 .bl-private { display: inline-flex; align-items: center; gap: var(--pe-s3); color: var(--pe-muted); }
-.bl-notice { position: fixed; left: 50%; bottom: calc(var(--bl-tabs-h) + var(--pe-s16)); transform: translateX(-50%); z-index: var(--pe-z-overlay); max-width: calc(100% - var(--bl-side) * 2); padding: var(--pe-s10) var(--pe-s16); border-radius: var(--pe-radius-md); background: var(--pe-tooltip-bg); color: var(--pe-on-dark); font-size: var(--bl-fs-meta); }
+.bl-notice { position: fixed; left: 50%; bottom: calc(var(--bl-tabs-h) + var(--pe-s16)); transform: translateX(-50%); z-index: var(--pe-z-overlay); max-width: calc(100% - var(--bl-side) * 2); padding: var(--pe-s10) var(--pe-s16); border-radius: var(--pe-radius-md); background: var(--pe-tooltip-bg); color: var(--pe-on-dark); font-size: var(--bl-fs-meta); pointer-events: none; }
+/* The notice is text only and can sit over a bottom sheet's buttons (a long 8-16 notice is several lines), so clicks pass through it. */
 .bl-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--bl-clamp-long); overflow: hidden; color: var(--pe-label); font-size: var(--bl-fs-body); line-height: var(--bl-lh-body); word-break: break-all; }
 .bl-excerpt.is-short { -webkit-line-clamp: var(--bl-clamp-short); }
 .bl-excerpt.is-three { -webkit-line-clamp: var(--bl-clamp-mid); }

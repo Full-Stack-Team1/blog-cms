@@ -120,7 +120,94 @@ describe("휴대폰 화면", () => {
     fireEvent.click(send);
     expect(screen.queryByRole("dialog", { name: "글 신고" })).toBeNull();
     expect(screen.queryByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("신고가 접수되었어요");
+    expect(screen.getByRole("status").textContent).toBe("아직 연결되지 않았어요 (button_action.md 8-16). 서버에 보내지 않고 현재 탭에서만 이 글을 숨겼어요.");
+  });
+
+  it("신고 창은 서버에 보내지 않는 미리보기라고 알리고, 글과 댓글의 결과 차이를 적는다", () => {
+    render(<BlogApp slug={[]} category={null} />);
+    fireEvent.click(within(screen.getByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).getByRole("button", { name: "더보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "신고하기" }));
+    const post = screen.getByRole("dialog", { name: "글 신고" });
+    expect(post.textContent).toContain("신고 기능 미리보기예요. 서버에는 전송되지 않으며, 숨김·가림 상태는 현재 탭에서만 유지되고 새로고침하면 사라져요.");
+    expect(post.textContent).toContain("이 글은 내 목록과 검색에서 숨겨요.");
+    expect(post.textContent).not.toContain("접수");
+    expect(post.textContent).not.toContain("운영 정책");
+    fireEvent.click(within(post).getByRole("button", { name: "취소" }));
+
+    fireEvent.click(within(screen.getByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).getByRole("button", { name: /^댓글/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "댓글" })).getByRole("button", { name: /댓글 메뉴$/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "댓글 메뉴" })).getByRole("button", { name: "신고하기" }));
+    const comment = screen.getByRole("dialog", { name: "댓글 신고" });
+    expect(comment.textContent).toContain("이 댓글은 자리는 두고 글자만 가려요.");
+    fireEvent.click(within(comment).getByRole("radio", { name: "스팸·광고" }));
+    fireEvent.click(within(comment).getByRole("button", { name: "신고하기" }));
+    expect(screen.getByRole("status").textContent).toBe("아직 연결되지 않았어요 (button_action.md 8-16). 서버에 보내지 않고 현재 탭에서만 이 댓글 글자를 가렸어요.");
+  });
+
+  it("Esc는 맨 위 창 하나만 닫는다: 댓글 ⋮ 메뉴 → 신고 창 → 댓글 창 순서", () => {
+    render(<BlogApp slug={[]} category={null} />);
+    fireEvent.click(within(screen.getByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).getByRole("button", { name: /^댓글/ }));
+    const sheet = screen.getByRole("dialog", { name: "댓글" });
+    fireEvent.click(within(sheet).getByRole("button", { name: /댓글 메뉴$/ }));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "댓글 메뉴" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "댓글" })).toBe(sheet);
+
+    fireEvent.click(within(sheet).getByRole("button", { name: /댓글 메뉴$/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "댓글 메뉴" })).getByRole("button", { name: "신고하기" }));
+    expect(screen.getByRole("dialog", { name: "댓글 신고" })).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "댓글 신고" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "댓글" })).toBe(sheet);
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "댓글" })).toBeNull();
+  });
+
+  it("신고 창이 열리면 포커스가 첫 사유로 가고, Tab은 창 안에서만 돌고, 닫으면 연 버튼(⋯)으로 돌아간다", () => {
+    render(<BlogApp slug={[]} category={null} />);
+    const more = within(screen.getByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).getByRole("button", { name: "더보기" });
+    more.focus();
+    fireEvent.click(more);
+    expect(screen.getByRole("dialog", { name: "글 메뉴" }).contains(document.activeElement)).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "신고하기" }));
+    const dialog = screen.getByRole("dialog", { name: "글 신고" });
+    const first = within(dialog).getByRole("radio", { name: "스팸·광고" });
+    expect(document.activeElement).toBe(first);
+    // Before a reason is picked [신고하기] is off, so [취소] is the last stop.
+    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "취소" }));
+    fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+    // A focus that somehow left the window is pulled back on the next Tab.
+    more.focus();
+    fireEvent.keyDown(more, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+    fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
+    expect(screen.queryByRole("dialog", { name: "글 신고" })).toBeNull();
+    expect(document.activeElement).toBe(more);
+  });
+
+  it("댓글 ⋮ 메뉴를 Esc로 닫으면 그 ⋮ 로, 신고로 ⋯ 가 사라지면 화면 본문으로 포커스가 간다", () => {
+    render(<BlogApp slug={[]} category={null} />);
+    fireEvent.click(within(screen.getByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).getByRole("button", { name: /^댓글/ }));
+    const dots = within(screen.getByRole("dialog", { name: "댓글" })).getAllByRole("button", { name: /댓글 메뉴$/ })[0];
+    dots.focus();
+    fireEvent.click(dots);
+    expect(screen.getByRole("dialog", { name: "댓글 메뉴" }).contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(document.activeElement).toBe(dots);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    const more = within(screen.getByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).getByRole("button", { name: "더보기" });
+    more.focus();
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole("button", { name: "신고하기" }));
+    const dialog = screen.getByRole("dialog", { name: "글 신고" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "스팸·광고" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "신고하기" }));
+    expect(more.isConnected).toBe(false);
+    expect(document.activeElement).toBe(document.querySelector("main"));
   });
 
   it("신고 사유가 '기타'면 내용을 적어야 보낼 수 있다", () => {
