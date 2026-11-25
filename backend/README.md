@@ -33,6 +33,7 @@ pnpm dev
 | `src/index.ts` | 시작 파일. Express 앱을 `cloudflare:node`의 `httpServerHandler`로 Workers에 연결 |
 | `src/app.ts` | Express 앱. 영역별 라우터를 여기에 연결(`app.use("/api/posts", postsRouter)`) |
 | `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match) |
+| `../api/` (저장소 맨 위 `/api`) | 프론트·백엔드 공용 요청·응답 타입 |
 | `src/routes/` | 영역별 라우터 |
 | `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
 | `test/` | 단위 테스트(vitest) |
@@ -133,6 +134,24 @@ postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
 ```powershell
 curl.exe -X POST -H "content-type: application/json" -d '{\"cron\":\"0 * * * *\"}' "http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=blog-cms"
 ```
+## 프론트·백엔드 공용 타입 (`/api`)
+
+저장소 맨 위 `/api` 폴더에는 프론트와 백엔드가 함께 쓰는 **요청·응답 TypeScript 타입만** 둡니다(실행 코드·비밀 값 금지, 공동작업규칙 1절).
+
+| 파일 | 내용 | 담당 |
+| --- | --- | --- |
+| `/api/common.ts` | 성공 `ApiOk<T>`(`{ data, revision?, nextCursor? }`), 실패 `ApiFail`(`{ error, code, latestRevision?, fields? }`), `ErrorCode` 목록 | 공통 기반(최성원) |
+| `/api/<영역>.ts` (예: `posts.ts`, `comments.ts`, `users.ts`) | 그 영역 API의 요청 본문과 `data` 모양 | 각 영역 백엔드 담당 |
+
+```ts
+// backend: 별칭 @api/* = 저장소 맨 위 /api/* (backend/tsconfig.json paths)
+import type { ApiOk } from "@api/common";
+import type { DraftSaved } from "@api/posts";
+```
+
+- 새 오류 코드가 필요하면 `/api/common.ts`의 `ErrorCode`에 추가합니다(백엔드 `src/http/errors.ts`가 이 목록을 씁니다).
+- 타입은 `import type`으로만 가져옵니다. 실행할 때는 사라지므로 Workers 빌드에 영향이 없습니다.
+- 타입을 바꾸는 PR은 그 타입을 쓰는 프론트·백엔드 담당자 모두에게 리뷰를 요청합니다(공동작업규칙 1절).
 
 ## 바인딩
 
