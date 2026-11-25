@@ -44,4 +44,4 @@ pnpm dev
 | `env.MEDIA` | R2(`blog-cms-media`) |
 | `env.ASSETS` | 화면 파일(`front/dist`) |
 
-비밀 값은 `backend/.dev.vars`(커밋 금지)에 두고, 키 이름만 `.dev.vars.example`에 적습니다.
+비밀 값은 저장소 맨 위 `/.dev.vars`(커밋 금지)에 둡니다. `/wrangler.jsonc`와 같은 위치여야 wrangler가 읽습니다. 키 이름만 `/.dev.vars.example`에 값 없이 적습니다.
