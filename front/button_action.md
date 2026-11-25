@@ -179,6 +179,7 @@ postsRouter.put("/drafts/:id", async (req, res) => {
   | `tags` | 태그 입력. 최대 30개, 쉼표·`#` 구분 |
   | `publishAt` | "현재"면 `null`, "예약"이면 날짜·시각 |
   | `isNotice` | "공지사항으로 등록" |
+  | `coverPhotoId` | 본문 사진 블록의 [대표](3절) 지정. 본문의 `photo:<id>` 중 하나, 안 고르면 첫 사진, 사진이 없으면 `null`. 서버는 이 글의 사진인지 확인해 `posts.cover_photo_id`에 넣는다(2026-11-25 추가, 정민성) |
 
 - **API:** `POST /api/posts/:id/publish`(임시저장 글을 발행), `If-Match`, `Idempotency-Key`.
 - **서버 처리 순서:**
@@ -535,6 +536,13 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 댓글
 - **휴대폰:** 같은 내용을 한 줄로 쌓고, 댓글은 💬 창으로 연다.
 - **서버:** `GET /api/posts/:id`(8-1) + 읽음 수 `POST /api/posts/:id/read`. 같은 사람이 하루에 여러 번 열어도 1로 센다.
+- **⋯ 메뉴 (2026-11-25 추가):**
+
+  | 버튼 | 지금 | 서버와 연결하면 | 담당 |
+  | --- | --- | --- | --- |
+  | [수정하기] (내 글) | 안내만 | `/blog/write?id=<글 id>`로 이동 → 편집기가 `GET /api/posts/:id?for=edit`(본인 글만, 0-1 본문 형식 + revision)로 불러와 채운다. 저장·발행은 1절과 같다 | 정민성 |
+  | [삭제하기] (내 글) | 안내만 | 확인 창 → `DELETE /api/posts { ids: [id] }`(8-13 글 관리와 같은 API, `Idempotency-Key`) → 성공하면 내 블로그로. 남의 글·없는 글은 404 | 정민성 |
+  | [신고하기] (남의 글) | 안내만 | `POST /api/reports { targetType: "post", targetId, reason }`(8-2와 같은 API) | 박세웅 |
 
 ### 8-5. 내 블로그 · 남의 블로그 · 카테고리
 
@@ -552,6 +560,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **API:**
   - `GET /api/blogs/:userId` → `{ title, nickname, avatar, cover, intro, neighborCount, todayViews, totalViews, defaultView }`
   - `GET /api/blogs/:userId/categories` → `[{ name, count, hasNew }]`(남이 보면 공개 글만 센다)
+- **댓글 모음** (`/blog/me/comments`, 내 블로그 커버의 💬, 2026-11-25 추가): 내 글에 달린 댓글을 최신순으로, 줄을 누르면 그 글의 댓글로 간다.
+  - API: `GET /api/me/comments?cursor=` → `{ data: [{ id, postId, postTitle, userId, text, at }], nextCursor }` 20개씩. 본인만(비로그인 401). 지운 댓글·지운 글은 빠진다.
+  - 담당: 박세웅(댓글)
 
 ### 8-6. 홈편집
 
@@ -562,8 +573,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 목록 탭 & 뷰 타입
   - 맨 아래 + (영역 추가) · ⇅ (순서 바꾸기)
 - **뺀 것:** 사용자 결정으로 글감과 클립은 뺐다.
-- **[적용]:** `PATCH /api/blogs/me { title, nickname, intro, phone, address, sections: [{ key, visible, order }], defaultView }`
+- **[적용]:** `PATCH /api/blog { title, nickname, intro, image, cover, phone, address, sections: [{ key, visible, order }], defaultView }`(보낸 칸만 바꾼다, `Idempotency-Key`·`If-Match`). 블로그 이름·별명·소개·사진은 8-13 블로그 설정, 8-15 블로그 정보와 **같은 API 하나**로 저장한다(2026-11-25 정리, 예전 `PATCH /api/blogs/me`는 쓰지 않는다). 담당: 박세웅(프로필)
   - 커버와 프로필 사진은 3-1과 같은 업로드 API를 쓴다.
+- **미정(팀장 결정 필요, 2026-11-25):**
+  - [커버 스타일]: 고르는 화면(스타일 목록)이 아직 없다. 스타일 종류가 정해지면 `PATCH /api/blog { coverStyle }`을 더한다.
+  - 소개의 [주소 검색]: 주소를 찾는 방법(외부 주소 검색 서비스)이 정해지지 않았다. 정해지기 전에는 주소를 직접 입력한다.
 - **개인정보:** 전화번호와 주소는 개인정보라 "개인정보 수집 및 이용 안내" 동의를 받은 뒤 저장한다. 공개 화면에는 사용자가 켠 것만 보인다.
 
 ### 8-7. 이웃목록
@@ -576,6 +590,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `GET /api/neighbors?direction=out|in&q=&sort=`
   - `POST/DELETE /api/neighbors/:userId`
   - `POST /api/neighbor-groups`
+  - 그룹 목록·그룹 이동(⋮ 메뉴, 2026-11-25 추가): `GET /api/neighbor-groups` → `[{ id, name, count }]`, `PATCH /api/neighbors/:userId { groupId }`(`null`이면 그룹 없음, 내 그룹만). 담당: 최성원
 - **표:** `neighbors(user_id, target_id, created_at)`
   - 서로이웃은 양쪽 행이 다 있으면 참이다. 따로 저장하지 않는다.
 
@@ -703,6 +718,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - API: `GET/DELETE /api/manage/{pages|notices|templates}`.
 
 **카테고리 관리** (`category`)
+- **미정(2026-11-25):** 줄의 [관리](주제 연결 · 공개 설정)는 화면도 API도 아직 없다. 티스토리 실측이 필요하고, 정해지면 `PUT /api/categories`에 칸을 더한다.
 - [전체 펼치기] [전체 접기] → 하위 카테고리 보이기/숨기기. "n / 500"은 카테고리 수.
 - **줄에 마우스:** [추가] → 그 아래 하위 카테고리 입력(Enter 저장, Esc 취소), [수정] → 이름 입력, [관리] → 안내만(티스토리의 주제 연결 · 공개 설정 창은 누르면 "저장하지 않고 나가시겠습니까?"가 떠서 실측하지 않음), [이동] → "끌어서 옮겨 주세요" 안내(줄을 끌면 순서가 바뀜), [삭제] → 글이 있으면 꺼져 있다.
 - **[+ 카테고리 추가]** → 이름 칸 + [취소] [추가].
@@ -722,6 +738,10 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - 댓글 작성(로그인한 사용자만 · 비로그인 사용자도), 방명록(허용 · 비허용, 허용이면 작성 권한 줄이 보임), 스팸 댓글 휴지통 보내기(사용 · 사용 안 함).
 - **스팸필터 4칸:** IP · 사이트 · 본문 · 이름. 칸에 쓰고 [+]/Enter → 목록에 추가, ✕ → 빼기. 같은 값은 한 번만.
 - API: `PATCH /api/blog/settings { comments }`, `PUT /api/blog/spam-filters { ip[], site[], body[], name[] }`. 서버는 새 댓글이 필터에 걸리면 휴지통으로 보낸다.
+- **하나로 합친 저장 위치(2026-11-25 정리):** 8-15의 댓글·안부글 권한과 차단 설정도 이 두 곳에 저장한다.
+  - `comments` = `{ login, guestbook, guestbookWho, spamToTrash, commentAudience, guestAudience }`. `login`(로그인한 사용자만 · 비로그인 사용자도)은 이 화면, `commentAudience`·`guestAudience`(전체공개 · 이웃 · 서로이웃 · 사용 안 함)는 8-15 화면이 바꾼다. 댓글을 쓰려면 두 조건을 모두 통과해야 한다.
+  - 8-15 차단 설정의 "스팸 차단"은 `comments.spamToTrash`, "차단할 단어"는 스팸 필터 `body[]`, "차단할 사용자"는 스팸 필터 `name[]`과 같은 값이다.
+  - 담당: 박세웅
 
 **방문 통계** (`statistics/blog`)
 - [조회수|방문자], [일간|주간|월간]. 막대에 마우스/누름 → 그 날짜(주) 제목과 "일간 조회수 n ▲차이". ‹ › → 이전/다음 21칸.
@@ -755,7 +775,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - 주소 설정: 기본 도메인 · 사이트맵 주소(지금 주소로 표시), 포스트 주소(숫자 · 문자, 예시 주소가 바뀜).
 - [도메인 연결하기] · 데이터 관리하기 > → 안내만(실측하지 않음).
 - 기타 설정: RSS(전체 공개 · 부분 공개, 10~50개), 표시 시간(시간대).
-- API: `PATCH /api/blog { title, nickname, intro, image }`, `PATCH /api/blog/settings { address, rss, timezone }`.
+- API: `PATCH /api/blog { title, nickname, intro, image }`(8-6 홈편집·8-15 블로그 정보와 같은 API), `PATCH /api/blog/settings { address, rss, timezone }`.
+- **아이콘 · 파비콘 [불러오기] (2026-11-25 추가):** 3-1 업로드 API로 올린 뒤 `PATCH /api/blog { icon, favicon }`(사진 id). 담당: 박세웅
+- **미정(팀장 결정 필요, 2026-11-25):** [도메인 연결하기]는 운영 도메인이 정해진 뒤, 데이터 관리하기(블로그 폐쇄 · 백업)는 만들지 여부와 범위가 정해진 뒤 API를 적는다.
 
 **팀블로그** (`teamblog`)
 - [초대하기] → 안내만. 활동 중인 멤버: 소유자(강조색) · 프로필 · 이름 · "작성글 n · 가입 날짜". [변경 ⌄] → 권한 변경(안내만).
@@ -791,7 +813,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 뺀 것: 네이버ID 타입 · 연령그룹(네이버 계정 정보), 공지사항 · 블로그 이용 Tip · 블로그 마켓.
 - **모바일 > 모바일 화면 관리:** 메뉴 맨 아래. 누르면 홈편집 화면(옛 꾸미기 설정 화면)이 본문에 나온다(`/blog/me/settings/home-edit`). 넓은 화면에서 `/blog/me/edit`도 여기로 연다. 휴대폰은 앱처럼 커버의 [홈편집] → 홈편집 화면 그대로(8-6).
 - **[확인]:** 바뀐 것이 있을 때만 켜지고, 누르면 "이 탭에서만 바뀌었어요" 안내.
-- **API:** `GET/PATCH /api/blog/settings { info: { title, nickname, intro, image }, font: { family, size }, share: { rightClick, source, ccl }, block: { spam, words[], users[] }, commentAuth: { comment, guestbook } }`, `GET /api/blog/blocked`, `GET /api/neighbors/requests`, `POST /api/blog/reset`(확인 문구 + 재로그인 확인, 내 글 · 사진 · 동영상 · 댓글 · 카테고리 삭제). 본인만, 남이면 403.
+- **API:** 블로그 정보는 `PATCH /api/blog { title, nickname, intro, image }`(8-6·8-13과 같은 API), 서체·공유는 `GET/PATCH /api/blog/settings { font: { font, size }, share: { rightClick, source, ccl } }`, 댓글·안부글 권한은 `PATCH /api/blog/settings { comments: { commentAudience, guestAudience } }`, 차단 설정은 `PATCH /api/blog/settings { comments: { spamToTrash } }`와 `PUT /api/blog/spam-filters`(8-13 "하나로 합친 저장 위치", 2026-11-25 정리), `GET /api/blog/blocked`, `GET /api/neighbors/requests`, `POST /api/blog/reset`(확인 문구 + 재로그인 확인, 내 글 · 사진 · 동영상 · 댓글 · 카테고리 삭제). 본인만, 남이면 403.
 - **휴대폰 아래 탭:** 탐색 아이콘을 나침반에서 돋보기로 바꿨다(사용자 2026-11-21). 누르면 탐색(검색) 화면.
 
 ---
