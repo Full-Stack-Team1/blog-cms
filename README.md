@@ -8,6 +8,6 @@ Full Stack Team1의 **블로그 및 콘텐츠 관리 시스템**입니다.
 | 폴더 | 내용 | 안내 |
 | --- | --- | --- |
 | `front/` | 화면(React + TypeScript + Vite). 지금은 더미 데이터로 동작 | [front/README.md](front/README.md) — 실행 방법·주소·폴더 구조 |
-| `backend/` | API(Express on Cloudflare Workers) + Cloudflare D1. 백엔드 팀이 채울 예정 | — |
+| `backend/` | API(Express on Cloudflare Workers) + Cloudflare D1·R2 | [backend/README.md](backend/README.md) — 실행 방법·폴더·바인딩 |
 
 버튼마다 지금 동작과 서버와 연결할 때 할 일은 [front/button_action.md](front/button_action.md)에 있습니다.
