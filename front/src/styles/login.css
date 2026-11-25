@@ -1,0 +1,15 @@
+/* Sign-in screen (/login). One centred card like the Harugil sign-in; colours come from the base palette (--dl-*),
+   so it follows the light/dark setting. Sizes are --lg-* / --pe-* / --bl-* tokens from tokens.css. */
+.lg { min-height: 100dvh; display: grid; place-items: center; padding: var(--pe-s24) var(--bl-side); background: var(--dl-surface); color: var(--dl-body); font-family: var(--pe-font-ui); }
+.lg-card { width: min(100%, var(--lg-card-w)); display: grid; gap: var(--pe-s16); padding: var(--lg-card-pad); border: 1px solid var(--dl-line); border-radius: var(--lg-card-radius); background: var(--dl-bg); }
+.lg-eyebrow { color: var(--dl-muted); font-size: var(--bl-fs-small); font-weight: 700; letter-spacing: var(--tracking-eyebrow); }
+.lg-title { margin: 0; font-size: var(--lg-title-fs); line-height: var(--lg-title-lh); letter-spacing: var(--tracking-title); }
+.lg-text, .lg-note { margin: 0; color: var(--dl-ink); font-size: var(--bl-fs-body); line-height: var(--bl-lh-body); }
+.lg-note { color: var(--dl-muted); font-size: var(--bl-fs-meta); }
+.lg-google { display: flex; align-items: center; justify-content: center; gap: var(--pe-s10); min-height: var(--lg-button-h); margin-top: var(--pe-s8); border-radius: var(--pe-radius-lg); background: var(--dl-primary-bg); color: var(--dl-primary-ink); font-size: var(--bl-fs-name); font-weight: 700; text-decoration: none; }
+.lg-google:hover { opacity: var(--lg-hover-opacity); }
+.lg-google:focus-visible, .lg-browse:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* The mark sits on a light disc so Google's colours stay readable on the button in both themes. */
+.lg-google-mark { flex: none; width: var(--lg-mark); height: var(--lg-mark); padding: var(--pe-s3); border-radius: var(--pe-radius-round); background: var(--lg-mark-bg); }
+.lg-error { margin: 0; padding: var(--pe-s10) var(--pe-s12); border-radius: var(--pe-radius-md); background: var(--warn-bg); color: var(--warn-ink); font-size: var(--bl-fs-meta); }
+.lg-browse { justify-self: center; color: var(--dl-muted); font-size: var(--bl-fs-meta); text-decoration: underline; }

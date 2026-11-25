@@ -600,3 +600,17 @@
   --bs-save-w: 120px;
   --bs-pic: 72px;
 }
+
+/* Sign-in screen (/login), sized like the Harugil sign-in card. */
+:root {
+  --lg-card-w: 26rem;
+  --lg-card-pad: 32px;
+  --lg-card-radius: 16px;
+  --lg-title-fs: 30px;
+  --lg-title-lh: 1.25;
+  --lg-button-h: 48px;
+  --lg-mark: 24px;
+  /* Google's mark needs a light disc in both themes. */
+  --lg-mark-bg: #ffffff;
+  --lg-hover-opacity: 0.88;
+}

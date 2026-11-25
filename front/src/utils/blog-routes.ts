@@ -69,4 +69,6 @@ export const blogHref = {
   /** 블로그 관리 pages; no argument is 블로그관리 홈. */
   manage: (page: ManagePage = "") => `${BASE}/manage${page ? `/${page}` : ""}`,
   comments: `${BASE}/me/comments`,
+  /** Google sign-in screen; outside /blog so it opens without the blog's bars. */
+  login: "/login",
 };

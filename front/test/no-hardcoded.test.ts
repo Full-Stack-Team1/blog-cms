@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 const root = join(__dirname, "..");
 // Comments are blanked (line numbers kept) so prose about sizes is not checked.
-// globals.css and every stylesheet it imports (editor, post view, blog, 관리, 설정).
-const css = ["globals.css", "post-editor-fonts.css", "post-editor.css", "post-editor-phone.css", "post-view.css", "blog.css", "blog-manage.css", "blog-settings.css"].map((f) => readFileSync(join(root, "src/styles", f), "utf8")).join("\n")
+// globals.css and every stylesheet it imports (editor, post view, blog, 관리, 설정, 로그인).
+const css = ["globals.css", "post-editor-fonts.css", "post-editor.css", "post-editor-phone.css", "post-view.css", "blog.css", "blog-manage.css", "blog-settings.css", "login.css"].map((f) => readFileSync(join(root, "src/styles", f), "utf8")).join("\n")
   .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
   .split("\n");
 const files = (dir: string): string[] =>
