@@ -38,7 +38,7 @@ pnpm build      # 배포용 빌드 (front/dist)
 ```text
 front/
 ├── index.html, vite.config.ts, tsconfig.json, package.json
-├── button_action.md        # 버튼마다 서버와 연결할 때 할 일(Node.js + MariaDB 구현 방법)
+├── button_action.md        # 버튼마다 서버와 연결할 때 할 일(Express on Workers + D1 구현 방법)
 ├── public/                 # 더미 그림(dummy/), 편집기 글꼴(fonts/)
 ├── src/
 │   ├── main.tsx, app.tsx   # 시작 파일, 주소 → 화면 연결
