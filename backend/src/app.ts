@@ -5,6 +5,7 @@ import { apiNotFound, errorHandler } from "./http/error-handler";
 import { rateLimit } from "./http/rate-limit";
 import { sameOrigin } from "./http/same-origin";
 import { healthRouter } from "./routes/health";
+import { notificationsRouter } from "./routes/notifications";
 
 export const app = express();
 
@@ -15,6 +16,7 @@ app.use(express.json({ limit: "1mb" }));
 
 // 영역별 라우터
 app.use("/api/health", healthRouter);
+app.use("/api/notifications", notificationsRouter);
 
 app.use("/api", apiNotFound);
 app.use(errorHandler);
