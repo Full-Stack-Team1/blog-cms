@@ -34,7 +34,7 @@ pnpm dev
 | `src/app.ts` | Express 앱. 영역별 라우터를 여기에 연결(`app.use("/api/posts", postsRouter)`) |
 | `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match) |
 | `../api/` (저장소 맨 위 `/api`) | 프론트·백엔드 공용 요청·응답 타입 |
-| `src/routes/` | 영역별 라우터 |
+| `src/routes/` | 영역별 라우터. 입력 검사·페이지 나누기는 `<영역>-schema.ts`로 나눠 단위 테스트한다 |
 | `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
 | `test/` | 단위 테스트(vitest) |
 | `migrations/` | D1 마이그레이션 SQL. `0001_idempotency_keys.sql`(중복 저장 방지 키)부터 시작. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만든다 |
@@ -152,6 +152,23 @@ import type { DraftSaved } from "@api/posts";
 - 새 오류 코드가 필요하면 `/api/common.ts`의 `ErrorCode`에 추가합니다(백엔드 `src/http/errors.ts`가 이 목록을 씁니다).
 - 타입은 `import type`으로만 가져옵니다. 실행할 때는 사라지므로 Workers 빌드에 영향이 없습니다.
 - 타입을 바꾸는 PR은 그 타입을 쓰는 프론트·백엔드 담당자 모두에게 리뷰를 요청합니다(공동작업규칙 1절).
+
+## 영역별 API
+
+### 알림 (`src/routes/notifications.ts`, 최성원)
+
+`button_action.md` 8-9·8-10절. 내 알림만 다룹니다(남의 알림은 404).
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/notifications?cursor=` | — | `{ items, unreadCount }` 최신순 20개, `nextCursor`(마지막 장이면 null) |
+| `POST /api/notifications/read` | `{ ids? }` (없으면 전부, 1~100개) | `null` |
+| `DELETE /api/notifications/:id` | — | `null` (내 것이 아니거나 없으면 404) |
+| `DELETE /api/notifications` | — | `null` (모두 삭제) |
+
+- 쓰기는 `Idempotency-Key` 필수(알림은 revision이 없어 `If-Match`는 받지 않음). 읽을 것·지울 것이 없어도 성공(200)입니다.
+- 알림 한 줄: `{ id, kind: "like" | "comment" | "neighbor", actorId, postId, at, read }`. 보낸 사람 이름·사진은 사용자 API가 생기면 붙입니다. 타입은 `/api/notifications.ts`.
+- 알림을 만드는 쪽(댓글·공감·이웃 신청 때)은 `feat/backend-notification-create`에서 만듭니다.
 
 ## 바인딩
 
