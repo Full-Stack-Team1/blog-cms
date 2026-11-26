@@ -779,7 +779,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
 - **구현 상태(2026-11-26):** 위 요구 동작을 모두 구현했다. 남은 것: 없음(제외 범위는 하지 않음).
   - `front/src/hooks/use-scroll-memory.ts`의 `useScrollMemory`를 `front/src/app.tsx`의 `App`에서 한 번 부른다.
   - 방문 기록은 react-router의 `location.key`로 구분하고, 위치는 모듈 안 `Map`(현재 탭 메모리)에 둔다. 새 방문(PUSH·REPLACE)은 맨 위, 뒤로·앞으로(POP)는 저장된 위치로 옮긴다. 브라우저 자체 복원은 React가 화면을 그리기 전에 적용돼 어긋나므로 끈다(`history.scrollRestoration = "manual"`).
-  - 복원 뒤 3초 동안 페이지 높이가 바뀌면 다시 그 위치로 옮긴다(`ResizeObserver`). 휠·터치·키·마우스 누르기가 있으면 바로 멈춘다.
+  - 복원한 방문을 떠나거나 사용자가 휠·터치·키·마우스를 조작하기 전까지 페이지 높이 변화를 관찰한다(`ResizeObserver`). 사진이 3초보다 늦게 떠도 저장된 위치로 복원한다. 사용자 조작 뒤에는 관찰을 중단하여 읽던 위치를 강제로 되돌리지 않는다.
   - 댓글 바로가기는 `front/src/screens/blog-post/index.tsx`가 처리하고, 뒤로·앞으로로 위치를 복원한 방문이면 댓글로 내려가지 않는다(`restoredVisit`).
   - 테스트: `front/test/scroll-memory.test.tsx`(새 방문·뒤로·앞으로·같은 글 재방문·`#comments`·늦게 자라는 페이지).
 - **서버:** 할 일 없음.
