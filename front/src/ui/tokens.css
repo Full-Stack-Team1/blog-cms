@@ -5,7 +5,7 @@
   --bg: #f5f7fa;
   --surface: #fff;
   --ink: #1a2535;
-  --muted: #758194;
+  --muted: var(--dl-muted);
   --border: #e7ebf1;
   --primary: #256ef4;
   --primary-hover: #155bd8;
@@ -105,7 +105,7 @@
   --thumb: 3rem;
 
   /* Base palette (--dl-*) that the editor (--pe-*) and blog (--bl-*) colours build on.
-     Team theme "warm coral" (issue: 블로그 테마 색 지정): warm ivory paper, brown-black ink, coral accent.
+     Team theme "warm coral" (issue #15): warm ivory paper, brown-black ink, coral accent.
      Text colours (body, muted, accent) keep at least 4.5:1 on every light background here (bg, surface, chip, line),
      and white text keeps 4.5:1 on the accent. --dl-faint (big rank numbers, hints) keeps the 3:1 of large text. */
   --dl-bg: #fffdf9;
@@ -139,7 +139,7 @@
   --bg: #101720;
   --surface: #192331;
   --ink: #edf2fa;
-  --muted: #a3b1c6;
+  --muted: var(--dl-muted);
   --border: #2b384b;
   --soft: #223854;
   --shadow: 0 0.5rem 1.875rem #0004;
@@ -151,7 +151,7 @@
   --dl-ink: #efe6de;
   --dl-body: #fbf6f1;
   --dl-muted: #bfb1a5;
-  --dl-faint: #74675d;
+  --dl-faint: #a18f80;
   --dl-chip: #2f2823;
   --dl-line: #2e2722;
   --dl-accent: #ff8a70;
@@ -185,8 +185,9 @@
   --pe-dragging-bg: var(--dl-surface);
   --pe-tooltip-bg: #4a4d51;
   --pe-tooltip-border: rgba(0, 0, 0, 0.1);
-  /* Errors and the red 핫토픽 label: 4.5:1 on every light background, white text 4.5:1 on it (lighter in dark mode). */
-  --pe-error: #c62f2f;
+  /* Error text on light backgrounds; paired with --pe-on-error for filled badges. */
+  --pe-error: #bc2929;
+  --pe-on-error: var(--dl-primary-ink);
   --pe-sep: var(--dl-timeline);
   --pe-dim: rgba(255, 255, 255, 0);
   --pe-dark-code: #1e1e1e;
@@ -375,6 +376,10 @@
   --pe-shown: 1;
   --pe-drag-source: 0.3;
   --pe-disabled-opacity: 0.5;
+}
+/* The specific selector keeps dark error text independent of later token blocks. */
+:root[data-theme="dark"] {
+  --pe-error: #ff6b6b;
 }
 /* Write screen on phones (Naver blog app captures from the user; 1080 image px = 360 CSS px). */
 :root {
@@ -601,9 +606,6 @@
   --bm-title-gap: 30px;
 }
 [data-theme="dark"] {
-  /* Lighter error red for dark backgrounds (4.5:1 or more on --dl-bg, --dl-surface, --dl-chip).
-     Here, after the :root block that sets --pe-error, so it wins in dark mode. */
-  --pe-error: #ff6b6b;
   --bm-on-accent: var(--dl-primary-ink);
   --bm-tone-pink: #8a3d57;
   --bm-tone-grey: #3a3f45;

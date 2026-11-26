@@ -132,7 +132,7 @@
 .bl-categories a { display: flex; align-items: center; justify-content: space-between; height: calc(var(--bl-board-h) - var(--pe-s4)); color: var(--pe-text); font-size: var(--bl-fs-board); }
 .bl-categories .is-all a { font-weight: var(--pe-fw-bold); }
 .bl-categories a[aria-current="page"] { color: var(--pe-green); font-weight: var(--pe-fw-bold); }
-.bl-new { display: inline-grid; place-items: center; width: var(--bl-new); height: var(--bl-new); margin-left: var(--pe-s6); border-radius: var(--pe-radius-round); background: var(--pe-error); color: var(--pe-on-dark); font-size: var(--bl-fs-small); font-style: normal; font-weight: var(--pe-fw-bold); vertical-align: middle; }
+.bl-new { display: inline-grid; place-items: center; width: var(--bl-new); height: var(--bl-new); margin-left: var(--pe-s6); border-radius: var(--pe-radius-round); background: var(--pe-error); color: var(--pe-on-error); font-size: var(--bl-fs-small); font-style: normal; font-weight: var(--pe-fw-bold); vertical-align: middle; }
 
 /* My / their blog (photo mine 1·2) */
 .bl-cover { display: flex; flex-direction: column; justify-content: flex-end; gap: var(--pe-s12); min-height: var(--bl-cover-h); padding: calc(var(--bl-top-h) + var(--pe-s16)) var(--bl-side) var(--pe-s29); background: linear-gradient(var(--bl-shade), var(--bl-shade)), url("/dummy/cover-me.svg") center / cover; color: var(--bl-on-cover); }
