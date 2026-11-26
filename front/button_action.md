@@ -606,6 +606,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 작성자 카드
   - 댓글
 - **휴대폰:** 같은 내용을 한 줄로 쌓고, 댓글은 💬 창으로 연다.
+- **스크롤:** 새로 열면 맨 위, 뒤로·앞으로가기는 그 방문에서 보던 위치(8-17).
 - **서버:** `GET /api/posts/:id`(8-1) + 읽음 수 `POST /api/posts/:id/read`. 같은 사람이 하루에 여러 번 열어도 1로 센다.
 - **#75 응답 모양(정민성, 2026-12-07):**
   - `GET /api/posts/:id` → `{ data: { id, authorId, title, doc, categoryId, topic, visibility, options, tags, isNotice, coverPhotoId, publishedAt, updatedAt } }`. 발행한 글(휴지통 제외)만. 비공개 글은 작성자만, 아니면 404. 임시저장 글은 `/api/posts/drafts/:id`로만 받는다(여기서는 404). 로그인 없어도 된다.
@@ -916,6 +917,29 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **[확인]:** 바뀐 것이 있을 때만 켜지고, 누르면 "이 탭에서만 바뀌었어요" 안내.
 - **API:** 블로그 정보는 `PATCH /api/blog { title, nickname, intro, image }`(8-6·8-13과 같은 API), 서체·공유는 `GET/PATCH /api/blog/settings { font: { font, size }, share: { rightClick, source, ccl } }`, 댓글·안부글 권한은 `PATCH /api/blog/settings { comments: { commentAudience, guestAudience } }`, 차단 설정은 `PATCH /api/blog/settings { comments: { spamToTrash } }`와 `PUT /api/blog/spam-filters`(8-13 "하나로 합친 저장 위치", 2026-11-25 정리), `GET /api/blog/blocked`, `GET /api/neighbors/requests`, `POST /api/blog/reset`(확인 문구 + 재로그인 확인, 내 글 · 사진 · 동영상 · 댓글 · 카테고리 삭제). 본인만, 남이면 403.
 - **휴대폰 아래 탭:** 탐색 아이콘을 나침반에서 돋보기로 바꿨다(사용자 2026-11-21). 누르면 탐색(검색) 화면.
+
+### 8-17. 페이지 이동과 방문 기록별 스크롤 복원 (2026-11-26)
+
+- **대상:** 앱 안의 모든 페이지 이동(`/blog/...`, `/blog/write`). 글 보기(8-4)에서 가장 잘 보인다.
+- **요구 동작:**
+  - **새 방문:** 글 제목·카드·메뉴·검색 등 링크로 새 방문 기록이 생기면 맨 위에서 시작한다. 앞 페이지의 스크롤 위치를 이어받지 않는다.
+  - **뒤로가기:** 그 방문 기록에서 마지막으로 보던 위치로 돌아간다.
+  - **앞으로가기:** 그 방문 기록에서 마지막으로 보던 위치로 돌아간다.
+  - **방문 기록별로 구분한다(주소별이 아님):** 같은 글을 두 번 방문하면 두 기록의 위치는 따로다. 예) 글 A 처음 열기 → 맨 위 / A 중간까지 읽고 글 B 열기 → B 맨 위 / B 끝까지 읽고 뒤로 → A의 읽던 중간 / 다시 앞으로 → B의 읽던 끝.
+  - **댓글 바로가기(`#comments`) 새 방문:** 홈 피드의 💬 등으로 `/blog/p/:id#comments`를 새로 열면 댓글 영역으로 내려간다(넓은 화면. 휴대폰은 💬 창으로 연다, 8-3).
+  - **댓글 주소로 뒤로·앞으로 복귀:** 그 방문 기록에 저장된 위치를 먼저 복원한다. 저장된 위치가 없으면 댓글 영역으로 내려간다.
+  - **저장된 위치가 없는 일반 방문:** 맨 위에서 시작한다(새로고침 뒤 뒤로가기 등).
+  - **위치 기록:** 스크롤할 때마다 지금 방문 기록의 위치를 갱신한다.
+  - **이미지 로딩 후 위치:** 복원한 뒤 사진·목록이 늦게 그려져 페이지 높이가 바뀌어도 복원 위치가 어긋나지 않는다. 사용자가 직접 스크롤하면 그때부터는 사용자 위치를 따른다.
+  - **저장 범위:** 현재 탭의 메모리만 쓴다. 서버 API·DB·`localStorage`·`sessionStorage`를 쓰지 않는다. **서버 연결이 필요 없다.**
+  - **제외 범위:** 새로고침·탭 종료 후 위치 유지, 다른 기기에서 이어 보기, 검색어·필터·목록 페이지 번호 등 스크롤이 아닌 화면 상태 복원.
+- **구현 상태(2026-11-26):** 위 요구 동작을 모두 구현했다. 남은 것: 없음(제외 범위는 하지 않음).
+  - `front/src/hooks/use-scroll-memory.ts`의 `useScrollMemory`를 `front/src/app.tsx`의 `App`에서 한 번 부른다.
+  - 방문 기록은 react-router의 `location.key`로 구분하고, 위치는 모듈 안 `Map`(현재 탭 메모리)에 둔다. 새 방문(PUSH·REPLACE)은 맨 위, 뒤로·앞으로(POP)는 저장된 위치로 옮긴다. 브라우저 자체 복원은 React가 화면을 그리기 전에 적용돼 어긋나므로 끈다(`history.scrollRestoration = "manual"`).
+  - 복원 뒤 3초 동안 페이지 높이가 바뀌면 다시 그 위치로 옮긴다(`ResizeObserver`). 휠·터치·키·마우스 누르기가 있으면 바로 멈춘다.
+  - 댓글 바로가기는 `front/src/screens/blog-post/index.tsx`가 처리하고, 뒤로·앞으로로 위치를 복원한 방문이면 댓글로 내려가지 않는다(`restoredVisit`).
+  - 테스트: `front/test/scroll-memory.test.tsx`(새 방문·뒤로·앞으로·같은 글 재방문·`#comments`·늦게 자라는 페이지).
+- **서버:** 할 일 없음.
 
 ---
 
