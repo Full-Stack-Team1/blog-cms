@@ -8,8 +8,6 @@ import { useLocation, useNavigationType } from "react-router-dom";
 const positions = new Map<string, number>();
 /** The visit on screen and whether its position is being restored (screens/blog-post reads it before jumping to #comments). */
 let shown = { key: "", restored: false };
-/** Pictures and lists can grow the page after it is drawn; a restore keeps the position this long unless the user moves first. */
-const RESTORE_MS = 3000;
 /** Any of these means the user is moving the page: stop holding the restored position. */
 const USER_MOVES = ["wheel", "touchstart", "keydown", "mousedown"] as const;
 
@@ -47,10 +45,8 @@ export function useScrollMemory() {
       if (!holding) return;
       holding = false;
       resized?.disconnect();
-      clearTimeout(timer);
       for (const e of USER_MOVES) window.removeEventListener(e, release);
     };
-    const timer = setTimeout(release, RESTORE_MS);
     for (const e of USER_MOVES) window.addEventListener(e, release, { passive: true });
     resized?.observe(document.body);
     window.scrollTo(0, saved);

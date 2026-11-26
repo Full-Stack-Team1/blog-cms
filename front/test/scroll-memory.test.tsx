@@ -44,8 +44,25 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+it("사진이 3초보다 늦게 떠도 사용자 조작 전까지 저장 위치를 복원한다", () => {
+  vi.useFakeTimers();
+  draw("/blog/p/s1");
+  read(500);
+  visit("/blog/p/j2");
+  back();
+  act(() => { vi.advanceTimersByTime(5000); });
+  Object.defineProperty(window, "scrollY", { value: 120, configurable: true, writable: true });
+  act(() => { grow.forEach((f) => f()); });
+  expect(window.scrollY).toBe(500);
+  act(() => { window.dispatchEvent(new Event("touchstart")); });
+  read(250);
+  act(() => { grow.forEach((f) => f()); });
+  expect(window.scrollY).toBe(250);
 });
 
 it("A 열기 → 맨 위, A 중간에서 B 열기 → 맨 위, B 끝에서 뒤로 → A 중간, 앞으로 → B 끝", () => {
