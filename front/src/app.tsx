@@ -12,6 +12,7 @@ import { ThemeProvider } from "@/contexts/theme";
 import { ME, USERS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
+import { useScrollMemory } from "@/hooks/use-scroll-memory";
 import { isServerId, loadBlog, loadSession, myName, useServerData } from "@/utils/server-data";
 
 /**
@@ -42,16 +43,12 @@ function BlogPage() {
   const owner = first === "u" ? second ?? "" : "";
   // Someone else's blog by address: their real posts (button_action.md 8-5).
   useEffect(() => { if (!usesLocalAuth() && isServerId(owner)) void loadBlog(owner); }, [owner]);
-  // A new page opens at its top; BrowserRouter keeps the old scroll position otherwise.
-  // #comments links scroll down to the comments themselves (screens/blog-post).
-  const { pathname, hash } = useLocation();
-  useEffect(() => {
-    if (!hash) window.scrollTo(0, 0);
-  }, [pathname, hash]);
   return <BlogApp slug={rest.split("/").filter(Boolean).map(decodeURIComponent)} category={category} me={usesLocalAuth() ? USERS[ME].name : myName()} />;
 }
 
 export function App() {
+  // A new visit starts at the top; Back/Forward returns to where that visit was left (hooks/use-scroll-memory.ts).
+  useScrollMemory();
   return (
     <ThemeProvider>
       <Routes>
