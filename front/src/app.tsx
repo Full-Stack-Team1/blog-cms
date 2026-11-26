@@ -6,6 +6,7 @@ import { BlogStateProvider } from "@/contexts/blog-state";
 import { ThemeProvider } from "@/contexts/theme";
 import { ME, USERS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
+import { useScrollMemory } from "@/hooks/use-scroll-memory";
 
 /** /blog/…: the address after /blog becomes the blog's slug (/blog/me/stats → ["me", "stats"]). */
 function BlogPage() {
@@ -15,6 +16,8 @@ function BlogPage() {
 }
 
 export function App() {
+  // A new visit starts at the top; Back/Forward returns to where that visit was left (hooks/use-scroll-memory.ts).
+  useScrollMemory();
   return (
     <ThemeProvider>
       <Routes>
