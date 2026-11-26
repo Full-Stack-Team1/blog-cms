@@ -128,3 +128,29 @@ describe("넓은 화면 블로그 첫 화면", () => {
     expect(screen.queryByRole("search", { name: undefined })?.closest(".bp-top")).toBeFalsy();
   });
 });
+
+describe("넓은 화면 신고: 활동 기록은 남고 본문만 막힌다", () => {
+  it("댓글을 남긴 글을 신고해도 '내 활동'에 그 댓글이 남고, 눌러 들어가면 '신고한 글이라 볼 수 없어요.'가 나온다", () => {
+    const text = "신고 전에 남긴 댓글이에요";
+    // Same BlogApp drawn again with another address keeps its state, like moving between /blog pages.
+    const { rerender } = render(<BlogApp slug={["p", "s1"]} category={null} />);
+    const comments = screen.getByRole("region", { name: "댓글" });
+    fireEvent.change(within(comments).getByRole("textbox", { name: "댓글 입력" }), { target: { value: text } });
+    fireEvent.click(within(comments).getByRole("button", { name: "등록" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "더보기" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "신고하기" }));
+    const dialog = screen.getByRole("dialog", { name: "글 신고" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "스팸·광고" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "신고하기" }));
+    expect(screen.getByText("신고한 글이라 볼 수 없어요.")).toBeTruthy();
+
+    rerender(<BlogApp slug={[]} category={null} />);
+    const side = screen.getByRole("complementary", { name: "내 블로그" });
+    fireEvent.click(within(side).getByRole("tab", { name: "내 활동" }));
+    const row = within(side).getByRole("link", { name: new RegExp(text) });
+    expect(row.getAttribute("href")).toBe("/blog/p/s1");
+    rerender(<BlogApp slug={["p", "s1"]} category={null} />);
+    expect(screen.getByText("신고한 글이라 볼 수 없어요.")).toBeTruthy();
+    expect(screen.queryByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).toBeNull();
+  });
+});

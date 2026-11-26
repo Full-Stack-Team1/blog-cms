@@ -16,11 +16,12 @@ export function CommentItem({ c, reply = false, onReply }: { c: BlogComment; rep
       <div className="bl-comment-body">
         <div className="bl-comment-head">
           <b>{u.name}</b>
-          <button type="button" className="bl-icon-button" aria-label={`${u.name} 댓글 메뉴`} onClick={() => b.say("댓글 메뉴(수정·삭제·신고)는 아직 연결되지 않았어요 (button_action.md 8-3)")}>
+          <button type="button" className="bl-icon-button" aria-label={`${u.name} 댓글 메뉴`} onClick={() => b.setCommentMenu({ id: c.id, postId: c.postId, userId: c.userId })}>
             <EllipsisVertical size={icon.lg} aria-hidden />
           </button>
         </div>
-        <p className="bl-comment-text">{c.text}</p>
+        {/* A comment I reported stays in the list (counts and replies keep their place) but its text is covered. */}
+        {b.reported.has(`comment:${c.id}`) ? <p className="bl-comment-text is-reported">신고한 댓글이에요.</p> : <p className="bl-comment-text">{c.text}</p>}
         <time className="bl-comment-time" dateTime={c.at}>{dotDateTime(c.at)}</time>
         <div className="bl-comment-actions">
           <button type="button" className="bl-chip is-faint" onClick={() => onReply(u.name)}>답글</button>

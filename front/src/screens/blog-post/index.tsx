@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, Lock } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME, POSTS } from "@/dummy/blog";
-import { blogPosts, canRead, dotDateTime } from "@/utils/blog-view";
+import { blogPosts, canRead, dotDateTime, notReported } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
@@ -14,7 +14,7 @@ import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
 
 export function BlogPostPage({ id }: { id: string }) {
-  const { phone } = useBlogCtx();
+  const { b, phone } = useBlogCtx();
   const goBack = useGoBack(blogHref.feed);
   const post = POSTS.find((p) => p.id === id);
   const author = useUser(post?.userId ?? ME);
@@ -37,7 +37,16 @@ export function BlogPostPage({ id }: { id: string }) {
   }, [phone, id]);
 
   if (!canRead(post, ME)) return <p className="bl-empty is-page">글이 없거나 비공개 글이에요.</p>;
-  const others = blogPosts(post.userId, ME, post.category).filter((p) => p.id !== post.id);
+  // A post I reported stays closed to me, also by its address and right after reporting it from this page.
+  if (!notReported(b.reported)(post)) {
+    return (
+      <div className="bl-empty is-page">
+        <p>신고한 글이라 볼 수 없어요.</p>
+        <button type="button" className="bl-outline" onClick={goBack}>돌아가기</button>
+      </div>
+    );
+  }
+  const others = blogPosts(post.userId, ME, post.category).filter((p) => p.id !== post.id).filter(notReported(b.reported));
   // Pictures go between paragraphs: one after each paragraph until they run out, the rest at the end.
   const body = post.body.flatMap((text, i) => [{ kind: "text" as const, text, key: `t${i}` }, ...(post.photos[i] ? [{ kind: "photo" as const, src: post.photos[i], key: `p${i}` }] : [])]);
   const rest = post.photos.slice(post.body.length);

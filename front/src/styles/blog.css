@@ -15,6 +15,8 @@
 .bl :where(img) { display: block; }
 .bl.is-phone { padding-bottom: calc(var(--bl-tabs-h) + env(safe-area-inset-bottom)); }
 .bl-main { min-width: 0; }
+/* Focus lands here when a closed window's opener is gone (use-modal-layer.ts); it is not a control, so no ring. */
+.bl-main:focus { outline: none; }
 
 /* Common bits */
 .bl-avatar { flex: none; width: var(--bl-avatar); height: var(--bl-avatar); border-radius: var(--pe-radius-round); object-fit: cover; background: var(--pe-thumb-bg); }
@@ -26,9 +28,10 @@
 .bl .bl-outline { display: inline-flex; align-items: center; justify-content: center; gap: var(--pe-s4); height: var(--bl-chip-h); padding: 0 var(--pe-s14); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); background: var(--pe-surface); color: var(--pe-text); font-size: var(--bl-fs-meta); white-space: nowrap; }
 .bl .bl-outline.is-small { height: var(--pe-topbtn-h); padding: 0 var(--pe-s10); color: var(--pe-label); }
 .bl-empty { padding: var(--pe-s40) var(--bl-side); color: var(--pe-muted); font-size: var(--bl-fs-body); text-align: center; }
-.bl-empty.is-page { min-height: 60dvh; display: grid; place-items: center; }
+.bl-empty.is-page { min-height: 60dvh; display: grid; place-items: center; align-content: center; gap: var(--pe-s16); }
 .bl-private { display: inline-flex; align-items: center; gap: var(--pe-s3); color: var(--pe-muted); }
-.bl-notice { position: fixed; left: 50%; bottom: calc(var(--bl-tabs-h) + var(--pe-s16)); transform: translateX(-50%); z-index: var(--pe-z-overlay); max-width: calc(100% - var(--bl-side) * 2); padding: var(--pe-s10) var(--pe-s16); border-radius: var(--pe-radius-md); background: var(--pe-tooltip-bg); color: var(--pe-on-dark); font-size: var(--bl-fs-meta); }
+.bl-notice { position: fixed; left: 50%; bottom: calc(var(--bl-tabs-h) + var(--pe-s16)); transform: translateX(-50%); z-index: var(--pe-z-overlay); max-width: calc(100% - var(--bl-side) * 2); padding: var(--pe-s10) var(--pe-s16); border-radius: var(--pe-radius-md); background: var(--pe-tooltip-bg); color: var(--pe-on-dark); font-size: var(--bl-fs-meta); pointer-events: none; }
+/* The notice is text only and can sit over a bottom sheet's buttons (a long 8-16 notice is several lines), so clicks pass through it. */
 .bl-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--bl-clamp-long); overflow: hidden; color: var(--pe-label); font-size: var(--bl-fs-body); line-height: var(--bl-lh-body); word-break: break-all; }
 .bl-excerpt.is-short { -webkit-line-clamp: var(--bl-clamp-short); }
 .bl-excerpt.is-three { -webkit-line-clamp: var(--bl-clamp-mid); }
@@ -120,6 +123,26 @@
 .bl .bl-action-sheet button { width: 100%; height: var(--bl-action-item-h); font-size: var(--bl-fs-board); color: var(--pe-ink); }
 .bl .bl-action-sheet button.is-danger { color: var(--pe-error); }
 .bl .bl-action-cancel { border-radius: var(--bl-action-radius); background: var(--pe-surface); }
+
+/* 신고 window (post ⋯ / comment ⋮ → 신고하기) and a reported comment */
+.bl-comment-text.is-reported { color: var(--pe-muted); font-style: italic; }
+.bl-report { display: grid; gap: var(--pe-s14); padding: var(--pe-s16) var(--pe-s16) calc(var(--pe-s16) + env(safe-area-inset-bottom)); overflow-y: auto; }
+.bl-report-target { display: grid; gap: var(--pe-s4); padding: var(--pe-s12) var(--pe-s14); border-radius: var(--pe-radius-md); background: var(--pe-hover-bg); font-size: var(--bl-fs-meta); }
+.bl-report-target span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--bl-clamp-short); overflow: hidden; color: var(--pe-text); word-break: break-all; }
+.bl-report fieldset { display: grid; border: 0; }
+.bl-report legend { margin-bottom: var(--pe-s6); font-size: var(--bl-fs-body); font-weight: var(--pe-fw-bold); color: var(--pe-ink); }
+.bl-report fieldset label { display: flex; align-items: center; gap: var(--pe-s10); min-height: var(--bl-chip-h); padding: var(--pe-s6) 0; color: var(--pe-text); font-size: var(--bl-fs-body); cursor: pointer; }
+.bl-report fieldset label.is-on { color: var(--pe-ink); font-weight: var(--pe-fw-bold); }
+.bl-report input[type="radio"] { accent-color: var(--pe-error); }
+.bl-report-detail { display: grid; gap: var(--pe-s6); font-size: var(--bl-fs-meta); color: var(--pe-label); }
+.bl .bl-report-detail textarea { padding: var(--pe-s10) var(--pe-s12); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); font-size: var(--bl-fs-body); line-height: var(--bl-lh-body); resize: vertical; }
+.bl-report-detail small { justify-self: end; color: var(--pe-muted); }
+.bl-report-help { color: var(--pe-muted); font-size: var(--bl-fs-small); line-height: var(--bl-lh-body); }
+/* The buttons stay at the bottom of the window while the reasons scroll (they were cut off on short screens). */
+.bl-report-buttons { position: sticky; bottom: calc(-1 * (var(--pe-s16) + env(safe-area-inset-bottom))); display: flex; gap: var(--pe-s8); margin: 0 calc(-1 * var(--pe-s16)); padding: var(--pe-s12) var(--pe-s16) calc(var(--pe-s16) + env(safe-area-inset-bottom)); border-top: 1px solid var(--pe-line); background: var(--pe-surface); }
+.bl .bl-report-buttons button { flex: 1; height: calc(var(--bl-input-h) - var(--pe-s12)); font-size: var(--bl-fs-body); }
+.bl .bl-report-buttons button.is-danger { border-radius: var(--pe-radius-md); background: var(--pe-error); color: var(--pe-on-primary); font-weight: var(--pe-fw-bold); }
+.bl .bl-report-buttons button.is-danger:disabled { background: var(--pe-disabled); color: var(--pe-on-dark); }
 
 /* Category panel (photo mine 3) */
 .bl-dim.is-panel { align-items: stretch; justify-content: flex-start; }

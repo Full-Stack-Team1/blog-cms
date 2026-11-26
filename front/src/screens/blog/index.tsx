@@ -32,6 +32,8 @@ import { BookmarksPage } from "@/screens/blog-bookmarks";
 import { CommentSheet } from "./components/comment-sheet";
 import { MoreSheet } from "./components/more-sheet";
 import { CategoryPanel } from "./components/category-panel";
+import { CommentMenuSheet } from "./components/comment-menu";
+import { ReportSheet } from "./components/report-sheet";
 
 /** How long a "not connected yet" notice stays. */
 const NOTICE_MS = 2600;
@@ -96,6 +98,9 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
         {b.sheet?.kind === "comments" && <CommentSheet postId={b.sheet.postId} />}
         {b.sheet?.kind === "more" && <MoreSheet postId={b.sheet.postId} />}
         {b.sheet?.kind === "category" && <CategoryPanel owner={owner ?? ME} current={route.screen === "blog" ? route.category : null} />}
+        {/* These two open over any sheet (e.g. a comment's ⋮ inside the 💬 sheet), so they come after the sheets. */}
+        {b.commentMenu && <CommentMenuSheet {...b.commentMenu} />}
+        {b.reporting && <ReportSheet target={b.reporting} />}
         {notice && <p className="bl-notice" role="status">{notice}</p>}
       </div>
     </BlogContext.Provider>

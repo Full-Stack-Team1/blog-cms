@@ -1,8 +1,11 @@
 // Screen state for the blog pages. Everything stays in this tab until the server exists (button_action.md 8절).
 import { useCallback, useMemo, useState } from "react";
 import type { BlogComment } from "@/dummy/blog";
+import { reportKey, type BlogReport, type ReportReason, type ReportTarget } from "@/utils/blog-report";
 
 export type ListView = "grid" | "list" | "card";
+/** The ⋮ menu of one comment (mine: 삭제하기, others': 신고하기). */
+export type CommentMenu = { id: string; postId: string; userId: string } | null;
 export type Sheet = { kind: "comments"; postId: string } | { kind: "more"; postId: string } | { kind: "category" } | null;
 
 export function useBlog() {
@@ -17,6 +20,10 @@ export function useBlog() {
   const [sideOpen, setSideOpen] = useState(true);
   // Bookmarked post ids in the order they were added (Set keeps insertion order).
   const [bookmarks, setBookmarks] = useState<ReadonlySet<string>>(new Set());
+  // 신고: what I reported in this tab, the report window being shown, and the comment ⋮ menu. These open over any sheet.
+  const [reports, setReports] = useState<BlogReport[]>([]);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
+  const [commentMenu, setCommentMenu] = useState<CommentMenu>(null);
 
   const toggle = (set: ReadonlySet<string>, key: string) => {
     const next = new Set(set);
@@ -31,7 +38,15 @@ export function useBlog() {
     setAdded((list) => [...list, { id: `new-${list.length + 1}`, postId, userId, text, at: new Date().toISOString(), likes: 0, replies: [] }]);
   }, []);
 
-  return useMemo(() => ({ liked, toggleLike, added, addComment, hidden, hide, follows, follow, view, setView, sheet, setSheet, notice, say: setNotice, sideOpen, setSideOpen, bookmarks, toggleBookmark }),
-    [liked, toggleLike, added, addComment, hidden, hide, follows, follow, view, sheet, notice, sideOpen, bookmarks, toggleBookmark]);
+  const reported = useMemo<ReadonlySet<string>>(() => new Set(reports.map((r) => reportKey(r.target))), [reports]);
+  /** Records the report once per thing; a reported post also leaves my feed. */
+  const report = useCallback((target: ReportTarget, reason: ReportReason, detail: string) => {
+    setReports((list) => (list.some((r) => reportKey(r.target) === reportKey(target)) ? list : [...list, { target, reason, detail: detail.trim(), at: new Date().toISOString() }]));
+    if (target.kind === "post") setHidden((s) => new Set(s).add(target.id));
+  }, []);
+
+  return useMemo(() => ({ liked, toggleLike, added, addComment, hidden, hide, follows, follow, view, setView, sheet, setSheet, notice, say: setNotice, sideOpen, setSideOpen, bookmarks, toggleBookmark,
+    reports, reported, report, reporting, setReporting, commentMenu, setCommentMenu }),
+  [liked, toggleLike, added, addComment, hidden, hide, follows, follow, view, sheet, notice, sideOpen, bookmarks, toggleBookmark, reports, reported, report, reporting, commentMenu]);
 }
 export type BlogState = ReturnType<typeof useBlog>;

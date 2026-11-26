@@ -6,12 +6,15 @@ import { ChevronRight } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { HOT_TOPICS, POSTS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
+import { notReported } from "@/utils/blog-view";
+import { useBlogCtx } from "@/contexts/blog-context";
 import { FeaturedBlog } from "./featured-blog";
 import { Segmented } from "@/ui/components/segmented";
 
 const post = (id: string) => POSTS.find((p) => p.id === id && p.visibility === "public");
 
 export function PortalHotTopic() {
+  const { b } = useBlogCtx();
   const [page, setPage] = useState(0);
   const hot = HOT_TOPICS[page];
   return (
@@ -22,7 +25,7 @@ export function PortalHotTopic() {
           <Segmented tabs className="bp-pager-boxes" label="핫토픽 페이지" value={String(page)} onChange={(n) => setPage(Number(n))} options={HOT_TOPICS.map((_, n) => [String(n), n + 1] as const)} />
         </header>
         <ul className="bp-hot-cards">
-          {hot.postIds.map(post).filter((p) => !!p).map((p) => (
+          {hot.postIds.map(post).filter(notReported(b.reported)).map((p) => (
             <li key={p.id}>
               <Link to={blogHref.post(p.id)} style={{ backgroundImage: `url(${p.photos[0] ?? ""})` }}>
                 <span>{p.title}</span>

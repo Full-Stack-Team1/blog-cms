@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME, MY_NEIGHBORS } from "@/dummy/blog";
-import { blogPosts } from "@/utils/blog-view";
+import { blogPosts, notReported } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 
@@ -13,7 +13,7 @@ const PHOTOS_MAX = 3;
 export function MonthlyBlog({ id }: { id: string }) {
   const { b } = useBlogCtx();
   const u = useUser(id);
-  const posts = blogPosts(id, ME);
+  const posts = blogPosts(id, ME).filter(notReported(b.reported));
   const photos = posts.flatMap((p) => p.photos.map((src) => ({ src, post: p }))).slice(0, PHOTOS_MAX);
   const neighbor = MY_NEIGHBORS.some((n) => n.userId === id) || b.follows.has(id);
   return (
