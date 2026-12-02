@@ -164,11 +164,12 @@ import type { DraftSaved } from "@api/posts";
 | API | 본문 | 응답 `data` |
 | --- | --- | --- |
 | `GET /api/notifications?cursor=` | — | `{ items, unreadCount }` 최신순 20개, `nextCursor`(마지막 장이면 null) |
-| `POST /api/notifications/read` | `{ ids? }` (없으면 전부, 1~100개) | `null` |
+| `POST /api/notifications/read` | `{ ids? }` (없으면 전부, 1~100개. id 목록은 JSON 하나로 묶어 D1에 넘겨 D1의 "쿼리당 값 100개" 한도와 상관없음) | `null` |
 | `DELETE /api/notifications/:id` | — | `null` (내 것이 아니거나 없으면 404) |
 | `DELETE /api/notifications` | — | `null` (모두 삭제) |
 
 - 쓰기는 `Idempotency-Key` 필수(알림은 revision이 없어 `If-Match`는 받지 않음). 읽을 것·지울 것이 없어도 성공(200)입니다.
+- `nextCursor`는 주소에 그대로 붙여도 되는 값입니다(`?cursor=<값>`, base64url).
 - 알림 한 줄: `{ id, kind: "like" | "comment" | "neighbor", actorId, postId, at, read }`. 보낸 사람 이름·사진은 사용자 API가 생기면 붙입니다. 타입은 `/api/notifications.ts`.
 - 알림을 만드는 쪽(댓글·공감·이웃 신청 때)은 `feat/backend-notification-create`에서 만듭니다.
 
