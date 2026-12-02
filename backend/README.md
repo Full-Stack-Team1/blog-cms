@@ -172,7 +172,7 @@ import type { DraftSaved } from "@api/posts";
 
 - 저장은 모두 `Idempotency-Key`·`If-Match` 필수. 성공하면 바뀐 설정 전체와 새 revision을 돌려줍니다.
 - 값은 화면의 선택지 글자 그대로입니다(예: `"사용 안 함"`, `"임의순"`). 타입은 `/api/blog-settings.ts`, 선택지·한도는 `src/routes/blog-settings-schema.ts`에 있습니다.
-- 다른 담당의 설정 칸(카테고리 표시·댓글·차단·주소·RSS 등)은 같은 문서에 칸을 더합니다: `SettingsPatch`·`withDefaults`·`applyPatch`와 `/api/blog-settings.ts`에 그 칸을 추가합니다.
+- 다른 담당의 설정 칸(카테고리 표시·댓글·차단·주소·RSS 등)은 같은 문서에 칸을 더합니다: `SettingsPatch`·`withDefaults`·`applyPatch`와 `/api/blog-settings.ts`에 그 칸을 추가합니다. 아직 추가하지 않은 칸도 이 API로 저장할 때 지워지지 않고 그대로 남습니다(`withDefaults`가 모르는 칸을 보존).
 
 ## 바인딩
 
