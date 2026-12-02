@@ -1,8 +1,10 @@
 // 이웃 목록 입력 검사·페이지 나누기·그룹 이름 (button_action.md 8-7, 8-15).
 import { describe, expect, it } from "vitest";
+import { decodeCursor } from "../src/http/cursor";
 import { ApiError } from "../src/http/errors";
+import { parseInput } from "../src/http/validate";
 import {
-  GROUP_NAME_MAX, GroupBody, PAGE_SIZE, decodeCursor, encodeCursor, parseDirection, parseUserId, refuseUntilUsers, toPage, type NeighborRow,
+  GROUP_NAME_MAX, GroupBody, PAGE_SIZE, parseDirection, parseUserId, refuseUntilUsers, toPage, type NeighborRow,
 } from "../src/routes/neighbors-schema";
 
 const statusOf = (fn: () => unknown) => {
@@ -55,11 +57,6 @@ describe("페이지 나누기", () => {
   it("한 장 이하면 마지막 장", () => {
     expect(toPage([row(0)]).nextCursor).toBeNull();
   });
-
-  it("cursor 왕복과 깨진 cursor 400", () => {
-    expect(decodeCursor(encodeCursor({ at: "t", id: "u" }))).toEqual({ at: "t", id: "u" });
-    expect(statusOf(() => decodeCursor("%%%"))).toBe(400);
-  });
 });
 
 describe("그룹 이름", () => {
@@ -70,3 +67,24 @@ describe("그룹 이름", () => {
     expect(GroupBody.safeParse({ name: "a", color: "red" }).success).toBe(false);
   });
 });
+
+describe("그룹 이름 문구 (리뷰 #55 의견 2)", () => {
+  it("21자·빈 이름·글자가 아닌 값의 문구는 한국어, 20자는 통과", () => {
+    expect(parseInput(GroupBody, { name: "가".repeat(GROUP_NAME_MAX) })).toEqual({ name: "가".repeat(GROUP_NAME_MAX) });
+    for (const body of [{ name: "가".repeat(GROUP_NAME_MAX + 1) }, { name: "  " }, { name: 3 }]) {
+      try {
+        parseInput(GroupBody, body);
+        throw new Error("오류가 나지 않았다");
+      } catch (error) {
+        expect(error).toBeInstanceOf(ApiError);
+        for (const f of (error as ApiError).extra?.fields as { message: string }[]) expect(f.message).toMatch(/[가-힣]/);
+      }
+    }
+    try {
+      parseInput(GroupBody, { name: "가".repeat(GROUP_NAME_MAX + 1) });
+    } catch (error) {
+      expect(((error as ApiError).extra?.fields as { message: string }[])[0].message).toBe(`그룹 이름은 ${GROUP_NAME_MAX}자까지 쓸 수 있습니다.`);
+    }
+  });
+});
+

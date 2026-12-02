@@ -1,11 +1,12 @@
 // Inputs and paging of the 이웃 API (button_action.md 8-7, 8-15). No Workers imports, so it is unit-tested.
 import { z } from "zod";
 import type { NeighborDirection, NeighborItem } from "@api/neighbors";
+import { encodeCursor } from "../http/cursor";
 import { ApiError } from "../http/errors";
 
 /** Neighbors per page. */
 export const PAGE_SIZE = 50;
-/** Group name length shown on the 새그룹 screen. */
+/** Group name length shown on the 새그룹 screen (the table checks the same number). */
 export const GROUP_NAME_MAX = 20;
 /** Groups one user may make. */
 export const GROUPS_MAX = 50;
@@ -32,30 +33,12 @@ export function parseUserId(value: string): string {
 }
 
 export const GroupBody = z.strictObject({
-  name: z.string().trim().min(1, "그룹 이름을 입력해 주세요.").max(GROUP_NAME_MAX),
+  name: z
+    .string({ error: "그룹 이름을 글자로 보내 주세요." })
+    .trim()
+    .min(1, "그룹 이름을 입력해 주세요.")
+    .max(GROUP_NAME_MAX, `그룹 이름은 ${GROUP_NAME_MAX}자까지 쓸 수 있습니다.`),
 });
-
-export interface Cursor {
-  at: string;
-  id: string;
-}
-
-export function encodeCursor(cursor: Cursor): string {
-  return btoa(JSON.stringify([cursor.at, cursor.id])).replace(/=+$/, "");
-}
-
-export function decodeCursor(text: string | undefined): Cursor | null {
-  if (!text) return null;
-  try {
-    const value: unknown = JSON.parse(atob(text));
-    if (Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && typeof value[1] === "string") {
-      return { at: value[0], id: value[1] };
-    }
-  } catch {
-    // fall through to the error below
-  }
-  throw new ApiError(400, "VALIDATION_FAILED", "다음 페이지 위치(cursor)가 올바르지 않습니다.");
-}
 
 export interface NeighborRow {
   other_id: string;
