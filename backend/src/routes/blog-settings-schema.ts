@@ -44,8 +44,12 @@ export const DEFAULT_SETTINGS: BlogSettings = {
   timezone: "Asia/Seoul",
 };
 
-const count = (max: number) => z.number().int().min(1).max(max);
-const useOrNot = z.enum(["사용", "사용 안 함"]);
+/** A count or length on the sidebar screen: a whole number from 1 to max. */
+const count = (max: number) =>
+  z.number({ error: "숫자로 입력해 주세요." }).int("정수로 입력해 주세요.").min(1, "1 이상으로 입력해 주세요.").max(max, `${max} 이하로 입력해 주세요.`);
+/** One of the screen's choices. */
+const choice = <T extends readonly [string, ...string[]]>(values: T) => z.enum(values, { error: "선택지에 없는 값입니다." });
+const useOrNot = choice(["사용", "사용 안 함"]);
 
 const sidebarSetting = z.strictObject({
   posts: count(LIMITS.moduleCount),
@@ -57,7 +61,7 @@ const sidebarSetting = z.strictObject({
   archiveMonths: count(LIMITS.archiveMonths),
   linkLength: count(LIMITS.moduleText),
   tags: count(LIMITS.tags),
-  tagOrder: z.enum(["임의순", "이름순", "인기순"]),
+  tagOrder: choice(["임의순", "이름순", "인기순"]),
 });
 
 /** A time zone the runtime knows (Asia/Seoul, UTC …). */
@@ -73,15 +77,15 @@ const timezone = z.string().refine((value) => {
 export const SettingsPatch = z
   .strictObject({
     sidebar: sidebarSetting.partial(),
-    mobile: z.strictObject({ autoLink: z.enum(["사용합니다.", "사용하지 않습니다."]) }).partial(),
+    mobile: z.strictObject({ autoLink: choice(["사용합니다.", "사용하지 않습니다."]) }).partial(),
     contents: z
       .strictObject({
-        defaultState: z.enum(["공개", "보호", "비공개"]),
-        paragraphSpace: z.enum(["사용합니다", "사용하지 않습니다"]),
-        ccl: z.enum(["표시합니다", "표시하지 않습니다"]),
+        defaultState: choice(["공개", "보호", "비공개"]),
+        paragraphSpace: choice(["사용합니다", "사용하지 않습니다"]),
+        ccl: choice(["표시합니다", "표시하지 않습니다"]),
       })
       .partial(),
-    font: z.strictObject({ font: z.enum(FONTS), size: z.enum(["11", "13", "15", "16", "19", "24"]) }).partial(),
+    font: z.strictObject({ font: choice(FONTS), size: choice(["11", "13", "15", "16", "19", "24"]) }).partial(),
     share: z.strictObject({ rightClick: useOrNot, source: useOrNot, ccl: useOrNot }).partial(),
     timezone,
   })
@@ -90,22 +94,22 @@ export const SettingsPatch = z
 
 export const SidebarModulesBody = z.strictObject({
   modules: z
-    .array(z.enum(SIDEBAR_MODULES))
-    .max(SIDEBAR_MODULES.length)
+    .array(choice(SIDEBAR_MODULES))
+    .max(SIDEBAR_MODULES.length, `모듈은 ${SIDEBAR_MODULES.length}개까지 넣을 수 있습니다.`)
     .refine((list) => new Set(list).size === list.length, "같은 모듈을 두 번 넣을 수 없습니다."),
 });
 
 export const MenuBody = z.strictObject({
   items: z
-    .array(z.string().trim().min(1, "메뉴 이름을 입력해 주세요.").max(LIMITS.menuName))
-    .max(LIMITS.menuItems),
+    .array(z.string().trim().min(1, "메뉴 이름을 입력해 주세요.").max(LIMITS.menuName, `메뉴 이름은 ${LIMITS.menuName}자까지 쓸 수 있습니다.`))
+    .max(LIMITS.menuItems, `메뉴는 ${LIMITS.menuItems}개까지 넣을 수 있습니다.`),
 });
 
 /** Only web links: a javascript: or data: address on the blog page would run in readers' browsers. */
 const webUrl = z
   .string()
   .trim()
-  .max(LIMITS.linkUrl)
+  .max(LIMITS.linkUrl, `주소는 ${LIMITS.linkUrl}자까지 쓸 수 있습니다.`)
   .refine((value) => {
     try {
       const url = new URL(value);
@@ -117,18 +121,25 @@ const webUrl = z
 
 export const LinksBody = z.strictObject({
   items: z
-    .array(z.strictObject({ url: webUrl, name: z.string().trim().min(1, "이름을 입력해 주세요.").max(LIMITS.linkName) }))
+    .array(z.strictObject({ url: webUrl, name: z.string().trim().min(1, "이름을 입력해 주세요.").max(LIMITS.linkName, `링크 이름은 ${LIMITS.linkName}자까지 쓸 수 있습니다.`) }))
     .max(LIMITS.links, `링크는 ${LIMITS.links}개까지 넣을 수 있습니다.`),
 });
 
-export const PluginBody = z.strictObject({ on: z.boolean() });
+export const PluginBody = z.strictObject({ on: z.boolean({ error: "켜기(true)·끄기(false)로 보내 주세요." }) });
 
 export const isPluginId = (id: string): id is (typeof PLUGIN_IDS)[number] => (PLUGIN_IDS as readonly string[]).includes(id);
 
-/** Saved document → full settings: anything missing (older saves, new sections) takes the starting value. */
-export function withDefaults(saved: Partial<BlogSettings> | null): BlogSettings {
-  const s = saved ?? {};
+/** A saved document: my sections (possibly partial) plus sections other areas add (category, comments, address …). */
+export type SavedSettings = Partial<BlogSettings> & Record<string, unknown>;
+
+/**
+ * Saved document → full settings: anything missing (older saves, new sections) takes the starting value.
+ * Sections this file does not know are kept as they are, so saving here never wipes another area's settings.
+ */
+export function withDefaults(saved: SavedSettings | null): BlogSettings & Record<string, unknown> {
+  const s: SavedSettings = saved ?? {};
   return {
+    ...s,
     sidebarModules: s.sidebarModules ?? DEFAULT_SETTINGS.sidebarModules,
     sidebar: { ...DEFAULT_SETTINGS.sidebar, ...s.sidebar },
     menu: s.menu ?? DEFAULT_SETTINGS.menu,
@@ -143,7 +154,7 @@ export function withDefaults(saved: Partial<BlogSettings> | null): BlogSettings 
 }
 
 /** PATCH: each sent section is merged into the saved one; sections not sent stay as they are. */
-export function applyPatch(current: BlogSettings, patch: z.infer<typeof SettingsPatch>): BlogSettings {
+export function applyPatch<T extends BlogSettings>(current: T, patch: z.infer<typeof SettingsPatch>): T {
   return {
     ...current,
     sidebar: { ...current.sidebar, ...patch.sidebar },

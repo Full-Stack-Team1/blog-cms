@@ -1,5 +1,7 @@
 // 블로그 꾸미기·설정 입력 검사와 기본값·합치기 (button_action.md 8-13, 8-15).
 import { describe, expect, it } from "vitest";
+import { ApiError } from "../src/http/errors";
+import { parseInput } from "../src/http/validate";
 import {
   DEFAULT_SETTINGS, LIMITS, LinksBody, MenuBody, SettingsPatch, SidebarModulesBody, applyPatch, isPluginId, withDefaults,
 } from "../src/routes/blog-settings-schema";
@@ -82,3 +84,46 @@ describe("기본값과 합치기", () => {
     expect(next.font).toEqual(DEFAULT_SETTINGS.font);
   });
 });
+
+describe("다른 담당의 설정 칸 보존 (리뷰 #51 의견 1)", () => {
+  it("모르는 칸(category 등)은 기본값을 채울 때 그대로 남는다", () => {
+    const saved = withDefaults({ category: { showCount: true }, comments: { login: "로그인한 사용자만" }, menu: ["홈"] });
+    expect(saved.category).toEqual({ showCount: true });
+    expect(saved.comments).toEqual({ login: "로그인한 사용자만" });
+    expect(saved.menu).toEqual(["홈"]);
+    expect(saved.font).toEqual(DEFAULT_SETTINGS.font);
+  });
+
+  it("PATCH로 내 칸을 바꿔도 모르는 칸은 남는다", () => {
+    const next = applyPatch(withDefaults({ category: { showCount: true } }), { font: { size: "19" } });
+    expect(next.font.size).toBe("19");
+    expect(next.category).toEqual({ showCount: true });
+  });
+});
+
+describe("화면에 갈 오류 문구는 한국어 (리뷰 #55 의견 2)", () => {
+  const messagesOf = (schema: Parameters<typeof parseInput>[0], input: unknown) => {
+    try {
+      parseInput(schema, input);
+    } catch (error) {
+      if (error instanceof ApiError) return (error.extra?.fields as { message: string }[]).map((f) => f.message);
+      throw error;
+    }
+    throw new Error("오류가 나지 않았다");
+  };
+
+  it("범위 밖 숫자·선택지에 없는 값·모르는 칸·너무 긴 글자·너무 많은 개수 모두 한글 문구", () => {
+    const cases: [Parameters<typeof parseInput>[0], unknown][] = [
+      [SettingsPatch, { sidebar: { posts: 0, tags: LIMITS.tags + 1, comments: 1.5, notices: "5" } }],
+      [SettingsPatch, { font: { size: "14", font: "궁서" }, share: { ccl: "yes" }, address: "x" }],
+      [MenuBody, { items: ["가".repeat(LIMITS.menuName + 1)] }],
+      [MenuBody, { items: Array.from({ length: LIMITS.menuItems + 1 }, () => "메뉴") }],
+      [LinksBody, { items: [{ url: "https://a.com/" + "a".repeat(LIMITS.linkUrl), name: "가".repeat(LIMITS.linkName + 1) }] }],
+      [SidebarModulesBody, { modules: ["광고"] }],
+    ];
+    for (const [schema, input] of cases) {
+      for (const message of messagesOf(schema, input)) expect(message).toMatch(/[가-힣]/);
+    }
+  });
+});
+

@@ -4,30 +4,27 @@
 import { Router, type Request, type Response } from "express";
 import { env } from "cloudflare:workers";
 import type { BlogSettings } from "@api/blog-settings";
+import { requireUser } from "../http/auth";
 import { ApiError } from "../http/errors";
 import { idempotent, saveOnce } from "../http/idempotency";
 import { parseIfMatch, revisionConflict } from "../http/request-guards";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
-import { LinksBody, MenuBody, PluginBody, SettingsPatch, SidebarModulesBody, applyPatch, isPluginId, withDefaults } from "./blog-settings-schema";
+import {
+  LinksBody, MenuBody, PluginBody, SettingsPatch, SidebarModulesBody, applyPatch, isPluginId, withDefaults, type SavedSettings,
+} from "./blog-settings-schema";
 
 export const blogSettingsRouter = Router();
 
 /** A user who never saved has the starting values at revision 1 (no row yet). */
 const FIRST_REVISION = 1;
 
-function userOf(res: Response): string {
-  const userId: string | undefined = res.locals.userId;
-  if (!userId) throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.");
-  return userId;
-}
-
 async function load(userId: string): Promise<{ settings: BlogSettings; revision: number; saved: boolean }> {
   const row = await env.DB.prepare("SELECT settings, revision FROM blog_settings WHERE user_id = ?")
     .bind(userId)
     .first<{ settings: string; revision: number }>();
   if (!row) return { settings: withDefaults(null), revision: FIRST_REVISION, saved: false };
-  return { settings: withDefaults(JSON.parse(row.settings) as Partial<BlogSettings>), revision: row.revision, saved: true };
+  return { settings: withDefaults(JSON.parse(row.settings) as SavedSettings), revision: row.revision, saved: true };
 }
 
 /**
@@ -36,7 +33,7 @@ async function load(userId: string): Promise<{ settings: BlogSettings; revision:
  * changes no row, so it gets 409 instead of overwriting.
  */
 async function save(req: Request, res: Response, change: (settings: BlogSettings) => BlogSettings) {
-  const userId = userOf(res);
+  const userId = requireUser(res);
   const expected = parseIfMatch(req.get("If-Match"));
   const current = await load(userId);
   if (current.revision !== expected) throw revisionConflict(current.revision);
@@ -59,7 +56,7 @@ async function save(req: Request, res: Response, change: (settings: BlogSettings
 }
 
 blogSettingsRouter.get("/settings", async (_req, res) => {
-  const { settings, revision } = await load(userOf(res));
+  const { settings, revision } = await load(requireUser(res));
   ok(res, settings, { revision });
 });
 
