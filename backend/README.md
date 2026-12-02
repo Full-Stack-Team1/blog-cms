@@ -76,6 +76,7 @@ postsRouter.get("/:id", async (req, res) => {
 });
 ```
 
+- 입력 검증의 `fields[].message`도 화면에 갈 수 있어서 zod 기본 문구를 한국어로 설정해 두었습니다(`src/http/validate.ts`). 사용자가 자주 만나는 한도(글자 수·개수)에는 `.max(20, "그룹 이름은 20자까지 쓸 수 있습니다.")`처럼 알기 쉬운 문구를 직접 씁니다.
 - 오류 `error` 문구는 프론트가 그대로 화면에 띄우므로 한국어 문장으로 씁니다. `code` 목록은 `src/http/errors.ts`의 `ErrorCode`에 있습니다.
 - `async` 핸들러에서 던진 오류도 Express 5가 공통 오류 처리(`src/http/error-handler.ts`)로 넘깁니다. 잘못된 JSON은 400, 1MB 넘는 본문은 413, 그 밖의 오류는 500으로 바뀝니다.
 - `GET /api/health`만 연결 확인용이라 `{ ok, db, r2 }` 모양 그대로 둡니다.
