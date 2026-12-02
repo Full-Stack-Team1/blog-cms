@@ -1,7 +1,9 @@
-// 알림 목록 페이지 나누기·cursor·읽음 요청 검사 (button_action.md 8-9, 8-10).
+// 알림 목록 페이지 나누기·읽음 요청 검사 (button_action.md 8-9, 8-10). cursor 자체는 http-helpers.test.ts.
 import { describe, expect, it } from "vitest";
+import { decodeCursor } from "../src/http/cursor";
 import { ApiError } from "../src/http/errors";
-import { PAGE_SIZE, READ_IDS_MAX, ReadBody, decodeCursor, encodeCursor, toPage, type NotificationRow } from "../src/routes/notifications-schema";
+import { parseInput } from "../src/http/validate";
+import { PAGE_SIZE, READ_IDS_MAX, ReadBody, toPage, type NotificationRow } from "../src/routes/notifications-schema";
 
 const row = (i: number): NotificationRow => ({
   id: `n${String(i).padStart(3, "0")}`,
@@ -32,26 +34,6 @@ describe("페이지 나누기", () => {
   });
 });
 
-describe("cursor", () => {
-  it("만든 cursor를 그대로 되읽는다", () => {
-    const cursor = { at: "2026-11-25T10:00:00.000Z", id: "abc" };
-    expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
-  });
-
-  it("없으면 첫 장, 깨진 값은 400", () => {
-    expect(decodeCursor(undefined)).toBeNull();
-    for (const bad of ["%%%", btoa("[1,2]"), btoa('{"at":"x"}'), btoa('["only-one"]')]) {
-      try {
-        decodeCursor(bad);
-        throw new Error("오류가 나지 않았다");
-      } catch (error) {
-        expect(error).toBeInstanceOf(ApiError);
-        expect((error as ApiError).status).toBe(400);
-      }
-    }
-  });
-});
-
 describe("읽음 요청", () => {
   it("ids를 빼면 전부, 넣으면 1개 이상 100개까지", () => {
     expect(ReadBody.safeParse({}).success).toBe(true);
@@ -61,3 +43,23 @@ describe("읽음 요청", () => {
     expect(ReadBody.safeParse({ ids: ["n1"], all: true }).success).toBe(false);
   });
 });
+
+describe("읽음 요청 한도와 문구 (리뷰 #53)", () => {
+  it("D1 묶음 값 한도(100)와 상관없이 100개까지 받는다", () => {
+    const ids = Array.from({ length: READ_IDS_MAX }, (_, i) => `n${i}`);
+    expect(ReadBody.safeParse({ ids }).success).toBe(true);
+  });
+
+  it("잘못된 요청의 문구는 한국어", () => {
+    for (const body of [{ ids: [] }, { ids: Array.from({ length: READ_IDS_MAX + 1 }, (_, i) => `n${i}`) }, { ids: [""] }, { ids: ["n1"], all: true }]) {
+      try {
+        parseInput(ReadBody, body);
+        throw new Error("오류가 나지 않았다");
+      } catch (error) {
+        expect(error).toBeInstanceOf(ApiError);
+        for (const f of (error as ApiError).extra?.fields as { message: string }[]) expect(f.message).toMatch(/[가-힣]/);
+      }
+    }
+  });
+});
+

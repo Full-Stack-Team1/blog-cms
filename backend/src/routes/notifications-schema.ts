@@ -1,39 +1,25 @@
 // Inputs and paging of the 알림 API (button_action.md 8-9, 8-10). No Workers imports, so it is unit-tested.
 import { z } from "zod";
 import type { NotificationItem, NotificationKind } from "@api/notifications";
-import { ApiError } from "../http/errors";
+import { encodeCursor } from "../http/cursor";
 
 /** Notifications per page. */
 export const PAGE_SIZE = 20;
-/** Ids one read request may mark. */
+/**
+ * Ids one read request may mark. They go to D1 as one JSON value (json_each), not one bound value each,
+ * so this is not tied to D1's 100 bound values per query.
+ */
 export const READ_IDS_MAX = 100;
+/** Ids are made by the server (crypto.randomUUID); this only rejects absurd values. */
+const ID_MAX = 64;
 
 export const ReadBody = z.strictObject({
-  ids: z.array(z.string().min(1).max(64)).min(1).max(READ_IDS_MAX).optional(),
+  ids: z
+    .array(z.string().min(1, "알림 id가 비어 있습니다.").max(ID_MAX, "알림 id가 올바르지 않습니다."))
+    .min(1, "읽음으로 바꿀 알림을 하나 이상 보내 주세요. 전부 바꾸려면 ids를 빼 주세요.")
+    .max(READ_IDS_MAX, `알림은 한 번에 ${READ_IDS_MAX}개까지 읽음으로 바꿀 수 있습니다.`)
+    .optional(),
 });
-
-/** Where the next page starts: the last item's time and id (ties on time are broken by id). */
-export interface Cursor {
-  at: string;
-  id: string;
-}
-
-export function encodeCursor(cursor: Cursor): string {
-  return btoa(JSON.stringify([cursor.at, cursor.id])).replace(/=+$/, "");
-}
-
-export function decodeCursor(text: string | undefined): Cursor | null {
-  if (!text) return null;
-  try {
-    const value: unknown = JSON.parse(atob(text));
-    if (Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && typeof value[1] === "string") {
-      return { at: value[0], id: value[1] };
-    }
-  } catch {
-    // fall through to the error below
-  }
-  throw new ApiError(400, "VALIDATION_FAILED", "다음 페이지 위치(cursor)가 올바르지 않습니다.");
-}
 
 export interface NotificationRow {
   id: string;
