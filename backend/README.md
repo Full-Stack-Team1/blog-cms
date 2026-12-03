@@ -33,7 +33,8 @@ pnpm dev
 | `src/index.ts` | 시작 파일. Express 앱을 `cloudflare:node`의 `httpServerHandler`로 Workers에 연결 |
 | `src/app.ts` | Express 앱. 영역별 라우터를 여기에 연결(`app.use("/api/posts", postsRouter)`) |
 | `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match), 로그인 사용자(`auth.ts`)·다음 페이지 위치(`cursor.ts`) |
-| `src/routes/` | 영역별 라우터 |
+| `../api/` (저장소 맨 위 `/api`) | 프론트·백엔드 공용 요청·응답 타입 |
+| `src/routes/` | 영역별 라우터. 입력 검사·페이지 나누기·기본값처럼 Workers 없이 돌아가는 부분은 `<영역>-schema.ts`로 나눠 단위 테스트한다 |
 | `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
 | `test/` | 단위 테스트(vitest) |
 | `migrations/` | D1 마이그레이션 SQL. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만들고, **번호를 자기 번호대로 바꾼다**: `0001` 공통 기반(`0001_idempotency_keys.sql`), 정민성 `0002`~`0009`, 박세웅 `0010`~`0019`, 최성원 `0020`~(공동작업규칙 D1 절). 번호대가 다른 표끼리는 외래 키로 참조하지 않는다 |
@@ -136,6 +137,46 @@ postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
 ```powershell
 curl.exe -X POST -H "content-type: application/json" -d '{\"cron\":\"0 * * * *\"}' "http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=blog-cms"
 ```
+
+## 프론트·백엔드 공용 타입 (`/api`)
+
+저장소 맨 위 `/api` 폴더에는 프론트와 백엔드가 함께 쓰는 **요청·응답 TypeScript 타입만** 둡니다(실행 코드·비밀 값 금지, 공동작업규칙 1절).
+
+| 파일 | 내용 | 담당 |
+| --- | --- | --- |
+| `/api/common.ts` | 성공 `ApiOk<T>`(`{ data, revision?, nextCursor? }`), 실패 `ApiFail`(`{ error, code, latestRevision?, fields? }`), `ErrorCode` 목록 | 공통 기반(최성원) |
+| `/api/<영역>.ts` (예: `posts.ts`, `comments.ts`, `users.ts`) | 그 영역 API의 요청 본문과 `data` 모양 | 각 영역 백엔드 담당 |
+
+```ts
+// backend: 별칭 @api/* = 저장소 맨 위 /api/* (backend/tsconfig.json paths)
+import type { ApiOk } from "@api/common";
+import type { DraftSaved } from "@api/posts";
+```
+
+- 새 오류 코드가 필요하면 `/api/common.ts`의 `ErrorCode`에 추가합니다(백엔드 `src/http/errors.ts`가 이 목록을 씁니다).
+- 타입은 `import type`으로만 가져옵니다. 실행할 때는 사라지므로 Workers 빌드에 영향이 없습니다.
+- 타입을 바꾸는 PR은 그 타입을 쓰는 프론트·백엔드 담당자 모두에게 리뷰를 요청합니다(공동작업규칙 1절).
+
+## 영역별 API
+
+각 기능 브랜치(`feat/backend-<영역>`)는 아래 자기 `<!-- [자리] <영역> -->` 줄 바로 밑에만 `### <영역 이름> (파일, 담당)` 절을 쓴다. 자리가 떨어져 있어서 기능 PR들을 어떤 순서로 병합해도 서로 충돌하지 않는다. `src/app.ts`의 import·`app.use`도 같은 방식이다.
+
+<!-- [자리] auth (로그인·사용자 — 박세웅) -->
+<!-- [자리] comment (댓글 — 박세웅) -->
+<!-- [자리] profile (프로필·멤버 — 박세웅) -->
+<!-- [자리] post (글·임시저장) -->
+<!-- [자리] category (카테고리) -->
+<!-- [자리] media (사진·파일) -->
+<!-- [자리] editor (링크 카드·장소·맞춤법) -->
+<!-- [자리] seo (SEO — 최성원) -->
+<!-- [자리] perf (성능 — 최성원) -->
+<!-- [자리] feed (피드 — 최성원) -->
+<!-- [자리] search (검색 — 최성원) -->
+<!-- [자리] reaction (공감·북마크 — 최성원) -->
+<!-- [자리] neighbor (이웃 — 최성원) -->
+<!-- [자리] notification (알림 — 최성원) -->
+<!-- [자리] stats (통계 — 최성원) -->
+<!-- [자리] blog-setting (블로그 설정 — 최성원) -->
 
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
 
