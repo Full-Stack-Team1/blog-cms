@@ -91,6 +91,23 @@ export function sessionCookie(token: string): string {
 }
 
 /** The value of one cookie from a Cookie header, or undefined. */
+/** The configured signing key when it is long enough, otherwise null (not set, or too short to sign safely). */
+export function usableSecret(value: unknown): string | null {
+  return typeof value === "string" && value.length >= SECRET_MIN_LENGTH ? value : null;
+}
+
+/**
+ * The user behind the session cookie in a Cookie header, or null. Without a usable key the cookie is ignored
+ * (treated as signed out) instead of failing, so a missing secret cannot turn every API into a 500.
+ */
+export async function sessionFromCookie(
+  header: string | undefined, secret: string | null, now = Math.floor(Date.now() / 1000),
+): Promise<SessionUser | null> {
+  const token = readCookie(header, SESSION_COOKIE);
+  if (!token || secret === null) return null;
+  return verifySession(token, secret, now);
+}
+
 export function readCookie(header: string | undefined, name: string): string | undefined {
   if (!header) return undefined;
   for (const pair of header.split(";")) {

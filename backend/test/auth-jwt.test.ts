@@ -1,7 +1,8 @@
 // 로그인 JWT 서명·확인과 쿠키 (명세 (2)-필수1, button_action.md 0절 "로그인").
 import { describe, expect, it } from "vitest";
 import {
-  SECRET_MIN_LENGTH, SESSION_COOKIE, SESSION_SECONDS, readCookie, sessionCookie, signSession, verifySession,
+  SECRET_MIN_LENGTH, SESSION_COOKIE, SESSION_SECONDS, readCookie, sessionCookie, sessionFromCookie, signSession, usableSecret,
+  verifySession,
 } from "../src/routes/auth-jwt";
 
 const SECRET = "test-secret-0123456789-abcdefghijklmnop";
@@ -78,5 +79,25 @@ describe("쿠키", () => {
     expect(readCookie("my_session=x; session2=y", SESSION_COOKIE)).toBeUndefined();
     expect(readCookie(undefined, SESSION_COOKIE)).toBeUndefined();
     expect(readCookie("", SESSION_COOKIE)).toBeUndefined();
+  });
+});
+
+describe("로그인 미들웨어가 쓰는 키·쿠키 확인", () => {
+  it("키는 32자 이상 문자열일 때만 쓴다(없음·짧음·문자열 아님은 null)", () => {
+    expect(usableSecret(SECRET)).toBe(SECRET);
+    expect(usableSecret("x".repeat(SECRET_MIN_LENGTH))).toBe("x".repeat(SECRET_MIN_LENGTH));
+    for (const bad of [undefined, null, "", "x".repeat(SECRET_MIN_LENGTH - 1), 123]) expect(usableSecret(bad)).toBeNull();
+  });
+
+  it("맞는 쿠키면 사용자, 쿠키가 없거나 틀리면 null", async () => {
+    const token = await signSession(user, SECRET, NOW);
+    expect(await sessionFromCookie(`a=1; ${SESSION_COOKIE}=${token}`, SECRET, NOW)).toEqual(user);
+    expect(await sessionFromCookie(undefined, SECRET, NOW)).toBeNull();
+    expect(await sessionFromCookie(`${SESSION_COOKIE}=x.y.z`, SECRET, NOW)).toBeNull();
+  });
+
+  it("키가 없으면 쿠키가 있어도 오류 없이 비로그인(null) — 모든 API가 500이 되지 않게", async () => {
+    const token = await signSession(user, SECRET, NOW);
+    await expect(sessionFromCookie(`${SESSION_COOKIE}=${token}`, null, NOW)).resolves.toBeNull();
   });
 });
