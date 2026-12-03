@@ -174,6 +174,7 @@ import type { DraftSaved } from "@api/posts";
 
 - 이메일은 앞뒤 공백을 지우고 소문자로 바꿔 저장합니다(254자까지). 비밀번호는 가입 때 8자 이상, 72바이트까지(bcrypt가 읽는 길이)입니다.
 - 없는 이메일도 가짜 해시로 bcrypt 비교를 한 번 해서, 응답 시간으로 가입 여부가 드러나지 않게 합니다.
+- bcrypt cost는 `src/routes/auth-password.ts`의 `BCRYPT_COST` 하나로 정합니다. 지금은 **7**입니다(Workers 무료 요금제가 요청 1번에 CPU 10ms까지라서. 권장값 10보다 낮고, 유료로 바꾸면 10으로 올림, #78). 로그인에 성공했을 때 저장된 해시의 cost가 이보다 낮으면 새 cost로 다시 저장하므로, cost를 올리면 기존 사용자도 다음 로그인 때 따라 올라갑니다. 올릴 때는 `DUMMY_HASH`도 같은 cost로 다시 만듭니다(테스트가 확인).
 - 로그인 전이라 `Idempotency-Key`는 받지 않습니다. 같은 가입이 두 번 저장되는 것은 `users.email`의 UNIQUE가 막습니다.
 - **로그인 미들웨어(`readLogin`)**: 모든 `/api` 요청에서 쿠키의 JWT 서명·만료를 확인해, 맞으면 `res.locals.userId`(문자열 id)와 `res.locals.role`을 넣습니다. 없거나 틀리면 아무것도 넣지 않고 지나가고, 로그인이 필요한 API가 `requireUser`로 401을 냅니다.
 - JWT는 7일 뒤 끝나고 갱신하지 않습니다(다시 로그인). 서명 키는 `JWT_SECRET`(32자 이상)이고 로컬은 맨 위 `/.dev.vars`, 운영은 `wrangler secret put JWT_SECRET`으로 넣습니다. 키 이름은 `/.dev.vars.example`에 있습니다.
