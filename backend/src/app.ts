@@ -7,6 +7,8 @@ import { rateLimit } from "./http/rate-limit";
 import { sameOrigin } from "./http/same-origin";
 import { healthRouter } from "./routes/health";
 // [자리] auth
+import { authRouter } from "./routes/auth";
+import { readLogin } from "./routes/auth-session";
 // [자리] comment
 // [자리] profile
 // [자리] post
@@ -31,12 +33,14 @@ export const app = express();
 
 app.use("/api", sameOrigin);
 // 로그인 미들웨어(feat/backend-auth-*)는 여기, sameOrigin과 rateLimit 사이에 넣는다.
+app.use("/api", readLogin);
 app.use("/api", rateLimit);
 app.use(express.json({ limit: "1mb" }));
 
 // 영역별 라우터
 app.use("/api/health", healthRouter);
 // [자리] auth
+app.use("/api/auth", authRouter);
 // [자리] comment
 // [자리] profile
 // [자리] post
