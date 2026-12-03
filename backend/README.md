@@ -178,6 +178,24 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] stats (통계 — 최성원) -->
 <!-- [자리] blog-setting (블로그 설정 — 최성원) -->
 
+### 블로그 꾸미기·설정 (`src/routes/blog-settings.ts`, 최성원)
+
+`button_action.md` 8-13·8-15절. 사용자마다 `blog_settings` 한 줄(설정 문서 JSON + revision)에 저장합니다. 저장한 적이 없으면 화면의 처음 값과 revision 1을 돌려줍니다.
+
+| API | 본문 | 비고 |
+| --- | --- | --- |
+| `GET /api/blog/settings` | — | `{ data: BlogSettings, revision }` |
+| `PATCH /api/blog/settings` | `{ sidebar?, mobile?, contents?, font?, share?, timezone? }` | 보낸 칸만 합침. 모르는 칸은 400 |
+| `PUT /api/blog/sidebar` | `{ modules }` | 사이드바 1에 놓을 모듈, 순서대로(아는 모듈만, 중복 불가) |
+| `PUT /api/blog/menu` | `{ items }` | 메뉴 이름(1~20자, 30개까지) |
+| `PUT /api/blog/links` | `{ items: [{ url, name }] }` | http·https 주소만, 100개까지 |
+| `PUT /api/blog/plugins/:id` | `{ on }` | 모르는 플러그인은 404 |
+
+- 저장은 모두 `Idempotency-Key`·`If-Match` 필수. 성공하면 바뀐 설정 전체와 새 revision을 돌려줍니다.
+- 값은 화면의 선택지 글자 그대로입니다(예: `"사용 안 함"`, `"임의순"`). 타입은 `/api/blog-settings.ts`, 선택지·한도는 `src/routes/blog-settings-schema.ts`에 있습니다.
+- 다른 담당의 설정 칸(댓글·차단 — 박세웅, 카테고리 표시 — 정민성 등)은 같은 문서에 칸을 더합니다. `blog-settings-schema.ts`의 `SettingsPatch`·`DEFAULT_SETTINGS`·`withDefaults`·`applyPatch`와 `/api/blog-settings.ts`의 `BlogSettings`·`BlogSettingsPatch`에 있는 **자기 `// [자리] <영역>` 줄 바로 밑에만** 그 칸을 씁니다(`app.ts`와 같은 방식, 어떤 순서로 병합해도 충돌 없음). 자리가 없는 영역은 이 파일 담당(최성원)에게 자리 추가를 요청합니다. 아직 추가하지 않은 칸도 이 API로 저장할 때 지워지지 않고 그대로 남습니다(`withDefaults`가 모르는 칸을 보존).
+
+
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
 
 [공동작업규칙 1절 "과제 명세"](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md)의 필수 항목 중 백엔드 몫입니다. 필수는 반드시 만들고, 자세한 API·표는 `front/button_action.md`의 해당 절에 있습니다(이름은 제안, 담당자가 확정).

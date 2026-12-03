@@ -22,6 +22,7 @@ import { healthRouter } from "./routes/health";
 // [자리] notification
 // [자리] stats
 // [자리] blog-setting
+import { blogSettingsRouter } from "./routes/blog-settings";
 
 export const app = express();
 
@@ -48,6 +49,7 @@ app.use("/api/health", healthRouter);
 // [자리] notification
 // [자리] stats
 // [자리] blog-setting
+app.use("/api/blog", blogSettingsRouter);
 
 app.use("/api", apiNotFound);
 app.use(errorHandler);
