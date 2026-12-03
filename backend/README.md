@@ -173,6 +173,19 @@ import type { DraftSaved } from "@api/posts";
 - 임시저장 글은 완전 삭제하고, `posts.deleted_at`은 발행한 글의 휴지통용입니다(`button_action.md` 0-2).
 - 임시저장은 `posts` 표의 `status='DRAFT'` 행입니다(`migrations/0002_posts.sql`). API는 `button_action.md` 1-1·1-2·1-4절.
 
+### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
+
+`button_action.md` 1-3 "태그". 글 하나의 태그는 `post_tags` 표(`migrations/0003_post_tags.sql`)에 한 줄씩 있습니다.
+
+| API | 본문·주소 | 비고 |
+| --- | --- | --- |
+| `GET /api/tags` | `?sort=popular\|name` | 내 블로그 태그와 글 수 `[{ tag, count }]`. 로그인 필요 |
+| `GET /api/blogs/:userId/tags` | `?sort=popular\|name` | 그 블로그의 태그. 남이 보면 공개 글만 셉니다. 로그인 없어도 됨 |
+
+- 발행한 글(`status='PUBLISHED'`, `deleted_at IS NULL`)만 셉니다. `popular`(기본)는 글 수가 많은 순, `name`은 이름순이고 100개까지입니다.
+- 태그 입력 검사는 `Tags`(zod): 앞의 `#`·앞뒤 공백을 지우고 같은 태그는 하나로 합칩니다. 30개까지, 한 개 1~30자, 안에 띄어쓰기·쉼표·`#`가 있으면 400.
+- 발행·수정 API는 `replaceTagWrites(postId, tags)`가 주는 문장 2개(지우기·넣기)를 `saveOnce` 묶음 **앞쪽**에 넣고, 글 주인·revision을 확인하는 `UPDATE posts`를 마지막에 둡니다. 태그 수와 상관없이 값 3개만 묶습니다(`json_each`, D1 쿼리당 값 100개 한도). 없는 글이면 태그를 넣지 않으므로 외래 키 오류(500) 대신 마지막 `UPDATE`가 0줄이 되어 404가 됩니다.
+
 <!-- [자리] category (카테고리) -->
 <!-- [자리] media (사진·파일) -->
 <!-- [자리] editor (링크 카드·장소·맞춤법) -->

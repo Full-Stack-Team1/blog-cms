@@ -121,11 +121,12 @@ CREATE INDEX posts_author_status_updated ON posts (author_id, status, updated_at
 CREATE UNIQUE INDEX posts_slug ON posts (slug) WHERE slug IS NOT NULL;     -- 글 주소는 사이트 전체에서 하나
 CREATE INDEX posts_author_status_published ON posts (author_id, status, published_at);  -- 글 목록 정렬(최신순·오래된순)
 
-CREATE TABLE post_tags (
-  post_id TEXT NOT NULL,
-  tag TEXT NOT NULL CHECK (length(tag) <= 30),
+CREATE TABLE post_tags (                  -- 0003_post_tags.sql(정민성, #74)
+  post_id TEXT NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+  tag TEXT NOT NULL CHECK (length(tag) BETWEEN 1 AND 30),
   PRIMARY KEY (post_id, tag)
 );
+CREATE INDEX post_tags_tag ON post_tags (tag, post_id);                   -- 태그별 글·태그 목록 집계
 
 CREATE TABLE media (                      -- 사진·동영상·파일 공통(파일 자체는 R2)
   id TEXT PRIMARY KEY,
@@ -229,6 +230,10 @@ CREATE TABLE idempotency_keys (
 - **"이 설정을 기본값으로 유지":** `user_publish_defaults` 표(사용자당 한 줄)에 저장하고, 다음에 창을 열 때 `GET /api/posts/publish-defaults`로 채운다.
 - **수정 이력(명세 선택):** 발행한 글을 고칠 때마다 이전 내용을 `post_revisions`(0-2)에 남긴다. 필수를 끝낸 뒤 한다(정민성).
 - **카테고리 목록:** `GET /api/categories`(본인 것만). 지금 화면은 "게시판" 하나만 고정으로 보여 준다.
+- **태그(#74, 명세 (1)-필수2):**
+  - 보낼 모양: `tags: string[]`(화면이 쉼표·`#`·띄어쓰기로 나눈 결과). 서버는 앞의 `#`와 앞뒤 공백을 지우고, 같은 태그는 하나로 합친다. 30개까지, 한 개 1~30자, 태그 안에 띄어쓰기·쉼표·`#`가 있으면 400.
+  - 발행·수정 때 그 글의 `post_tags`를 통째로 갈아끼운다(`routes/tags.ts`의 `replaceTagWrites`). 같은 `saveOnce` 묶음의 **앞쪽**에 넣고, 글 주인·revision을 확인하는 `UPDATE posts`를 마지막에 둔다(실패하면 태그도 되돌려진다).
+  - 태그 목록(사이드바 태그 모듈·발행 창 추천): `GET /api/tags?sort=popular|name`(내 블로그, 로그인 필요) · `GET /api/blogs/:userId/tags?sort=`(남이 보면 공개 글의 태그만, 로그인 없어도 됨) → `{ data: [{ tag, count }] }`. 발행한 글(`status='PUBLISHED'`, `deleted_at IS NULL`)만 센다. `popular`(기본)는 글 수가 많은 순, `name`은 이름순, 100개까지. 사이드바의 "임의순"은 화면이 섞는다.
 
 ### 1-4. 저장 개수 → 임시저장 글 목록
 
