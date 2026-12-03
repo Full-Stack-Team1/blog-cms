@@ -21,7 +21,7 @@ const NO_TOPIC = "주제 선택 안 함";
 /** 외부 공유 sits in its own group under the other three. */
 const EXTERNAL = OPTIONS.find((o) => o.key === "external")!;
 const INNER_OPTIONS = OPTIONS.filter((o) => o !== EXTERNAL);
-/** Every post is the author's only (team decision 2026-11-19), so 비공개 starts selected. */
+/** A new post starts as 비공개; the server default is also private (button_action.md 0-2, 8-1). */
 const START_VISIBILITY = "private";
 
 export function MobilePublishSheet({ s }: { s: PostEditorState }) {

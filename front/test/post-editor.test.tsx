@@ -53,7 +53,7 @@ describe("글쓰기 화면", () => {
     expect(document.querySelector(".pe-divider")?.className).toContain("is-line3");
   });
 
-  it("발행을 누르면 설정 창이 열리고 공개 설정은 '비공개'로 시작한다(본인만 보기 결정)", () => {
+  it("발행을 누르면 설정 창이 열리고 공개 설정은 '비공개'로 시작한다(새 글 기본값)", () => {
     render(<PostEditor />);
     fireEvent.click(screen.getByRole("button", { name: /발행/ }));
     const layer = screen.getByRole("dialog", { name: "발행 설정" });
