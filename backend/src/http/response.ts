@@ -13,11 +13,16 @@ export interface OkOptions {
   status?: number;
 }
 
-export function ok<T>(res: Response, data: T, options: OkOptions = {}) {
+/** The success body; saveOnce() stores the same body so a repeated request gets an identical answer. */
+export function okBody<T>(data: T, options: OkOptions = {}) {
   const body: { data: T; revision?: number; nextCursor?: string | null } = { data };
   if (options.revision !== undefined) body.revision = options.revision;
   if (options.nextCursor !== undefined) body.nextCursor = options.nextCursor;
-  return res.status(options.status ?? 200).json(body);
+  return body;
+}
+
+export function ok<T>(res: Response, data: T, options: OkOptions = {}) {
+  return res.status(options.status ?? 200).json(okBody(data, options));
 }
 
 export function fail(
