@@ -84,9 +84,10 @@ postsRouter.get("/:id", async (req, res) => {
 
 ### 요청 입구 (모든 `/api`에 자동 적용)
 
-순서: 같은 출처 확인(403) → 로그인(401, `feat/backend-auth-*`에서 `src/app.ts`의 표시된 자리에 추가) → 요청 수 제한(429) → 각 API
+순서: 같은 출처 확인(403) → 로그인(401, **JWT** 확인. `feat/backend-auth-*`에서 `src/app.ts`의 표시된 자리에 추가) → 요청 수 제한(429) → 각 API
 
-- **로그인 사용자 id:** 로그인 미들웨어가 `res.locals.userId`에 넣고, 모든 API는 `requireUser(res)`(`src/http/auth.ts`)로만 꺼냅니다. 로그인 안 했으면 401입니다(요청 본문·주소의 id로 본인을 판단하지 않음, 2026-11-25 결정). auth가 병합되기 전에는 임시 id를 넣어 개발합니다.
+- **로그인 방식(과제 명세 필수, 2026-12-03):** 이메일·비밀번호 회원가입·로그인(비밀번호는 bcrypt 해시로만 저장)과 Google 로그인 모두 성공하면 서버가 **JWT**를 발급해 HttpOnly 쿠키로 보냅니다. 세션 쿠키·`sessions` 표는 쓰지 않습니다. 자세한 내용은 `front/button_action.md` 0절·9절.
+- **로그인 사용자 id:** 로그인 미들웨어가 JWT를 확인해 `res.locals.userId`에 넣고, 모든 API는 `requireUser(res)`(`src/http/auth.ts`)로만 꺼냅니다. 로그인 안 했으면 401입니다(요청 본문·주소의 id로 본인을 판단하지 않음, 2026-11-25 결정). auth가 병합되기 전에는 임시 id를 넣어 개발합니다.
 - **목록 다음 페이지:** `nextCursor`는 `src/http/cursor.ts`의 `encodeCursor`로 만들고, `?cursor=`는 `cursorParam(req.query.cursor)`로 읽습니다. 주소에 그대로 넣을 수 있는 base64url이라 프론트가 따로 인코딩하지 않아도 됩니다.
 
 - **같은 출처:** `Origin` 헤더가 서버 주소와 다르면 403 `CROSS_ORIGIN`. 프론트 개발 서버처럼 다른 주소를 허용하려면 맨 위 `/.dev.vars`에 `ALLOWED_ORIGINS=http://localhost:5173`처럼 적습니다.
@@ -136,6 +137,7 @@ postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
 ```powershell
 curl.exe -X POST -H "content-type: application/json" -d '{\"cron\":\"0 * * * *\"}' "http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=blog-cms"
 ```
+
 ## 프론트·백엔드 공용 타입 (`/api`)
 
 저장소 맨 위 `/api` 폴더에는 프론트와 백엔드가 함께 쓰는 **요청·응답 TypeScript 타입만** 둡니다(실행 코드·비밀 값 금지, 공동작업규칙 1절).
@@ -157,6 +159,25 @@ import type { DraftSaved } from "@api/posts";
 
 ## 영역별 API
 
+각 기능 브랜치(`feat/backend-<영역>`)는 아래 자기 `<!-- [자리] <영역> -->` 줄 바로 밑에만 `### <영역 이름> (파일, 담당)` 절을 쓴다. 자리가 떨어져 있어서 기능 PR들을 어떤 순서로 병합해도 서로 충돌하지 않는다. `src/app.ts`의 import·`app.use`도 같은 방식이다.
+
+<!-- [자리] auth (로그인·사용자 — 박세웅) -->
+<!-- [자리] comment (댓글 — 박세웅) -->
+<!-- [자리] profile (프로필·멤버 — 박세웅) -->
+<!-- [자리] post (글·임시저장) -->
+<!-- [자리] category (카테고리) -->
+<!-- [자리] media (사진·파일) -->
+<!-- [자리] editor (링크 카드·장소·맞춤법) -->
+<!-- [자리] seo (SEO — 최성원) -->
+<!-- [자리] perf (성능 — 최성원) -->
+<!-- [자리] feed (피드 — 최성원) -->
+<!-- [자리] search (검색 — 최성원) -->
+<!-- [자리] reaction (공감·북마크 — 최성원) -->
+<!-- [자리] neighbor (이웃 — 최성원) -->
+<!-- [자리] notification (알림 — 최성원) -->
+<!-- [자리] stats (통계 — 최성원) -->
+<!-- [자리] blog-setting (블로그 설정 — 최성원) -->
+
 ### 블로그 꾸미기·설정 (`src/routes/blog-settings.ts`, 최성원)
 
 `button_action.md` 8-13·8-15절. 사용자마다 `blog_settings` 한 줄(설정 문서 JSON + revision)에 저장합니다. 저장한 적이 없으면 화면의 처음 값과 revision 1을 돌려줍니다.
@@ -173,6 +194,24 @@ import type { DraftSaved } from "@api/posts";
 - 저장은 모두 `Idempotency-Key`·`If-Match` 필수. 성공하면 바뀐 설정 전체와 새 revision을 돌려줍니다.
 - 값은 화면의 선택지 글자 그대로입니다(예: `"사용 안 함"`, `"임의순"`). 타입은 `/api/blog-settings.ts`, 선택지·한도는 `src/routes/blog-settings-schema.ts`에 있습니다.
 - 다른 담당의 설정 칸(카테고리 표시·댓글·차단·주소·RSS 등)은 같은 문서에 칸을 더합니다: `SettingsPatch`·`withDefaults`·`applyPatch`와 `/api/blog-settings.ts`에 그 칸을 추가합니다. 아직 추가하지 않은 칸도 이 API로 저장할 때 지워지지 않고 그대로 남습니다(`withDefaults`가 모르는 칸을 보존).
+
+
+## 과제 명세로 백엔드가 할 일 (2026-12-03)
+
+[공동작업규칙 1절 "과제 명세"](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md)의 필수 항목 중 백엔드 몫입니다. 필수는 반드시 만들고, 자세한 API·표는 `front/button_action.md`의 해당 절에 있습니다(이름은 제안, 담당자가 확정).
+
+| 할 일 | 명세 | 담당 | `button_action.md` |
+| --- | --- | --- | --- |
+| 이메일·비밀번호 회원가입·로그인(**bcrypt** 해시), Google 로그인, **JWT** 발급·확인(HttpOnly 쿠키), 로그아웃. bcrypt 반복 횟수는 Workers CPU 제한 안에서 직접 재서 정함 | (2)-필수1 | 박세웅 | 0, 9 |
+| 프로필 수정 `PATCH /api/blog`·`PATCH /api/me` | (2)-필수1 | 박세웅 | 8-6, 8-13 |
+| 사용자 역할 `user`·`admin`, 작성자·관리자 권한 구분 | (2)-필수2 | 박세웅 | 0 |
+| 댓글·답글(`parentId`) 작성·삭제(작성자·글 주인·관리자), 댓글 신고 | (2)-필수2 | 박세웅 | 8-3 |
+| 글 CRUD, 목록 페이지 나누기·**정렬 `sort`** | (1)-필수1 | 정민성 | 8-5, 8-13 |
+| **TipTap JSON** 본문 저장·검증·렌더링용 응답, 카테고리·태그 연결 | (1)-필수2 | 정민성 | 0-1, 1-3 |
+| **슬러그** 글 주소, 메타 태그(title·description·Open Graph), `sitemap.xml` | (3)-필수2 | 최성원(`posts.slug`는 정민성과 협의) | 0-2, 1-3, 8-0 |
+| 스키마·인덱스 최적화, 캐싱, **개선 전후 응답 시간 비교**(PR 검증 절에 표) | (3)-필수1 | 최성원 | 0-2 |
+
+- 선택 항목(예약 발행·수정 이력, 관리자 페이지 API, Lighthouse 보고)은 필수를 끝낸 뒤 합니다.
 
 ## 바인딩
 
