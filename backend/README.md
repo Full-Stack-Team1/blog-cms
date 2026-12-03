@@ -184,7 +184,7 @@ import type { DraftSaved } from "@api/posts";
 
 - 발행한 글(`status='PUBLISHED'`, `deleted_at IS NULL`)만 셉니다. `popular`(기본)는 글 수가 많은 순, `name`은 이름순이고 100개까지입니다.
 - 태그 입력 검사는 `Tags`(zod): 앞의 `#`·앞뒤 공백을 지우고 같은 태그는 하나로 합칩니다. 30개까지, 한 개 1~30자, 안에 띄어쓰기·쉼표·`#`가 있으면 400.
-- 발행·수정 API는 `replaceTagWrites(postId, tags)`가 주는 문장 2개(지우기·넣기)를 `saveOnce` 묶음 **앞쪽**에 넣고, 글 주인·revision을 확인하는 `UPDATE posts`를 마지막에 둡니다. 태그 수와 상관없이 값 2개만 묶습니다(`json_each`, D1 쿼리당 값 100개 한도).
+- 발행·수정 API는 `replaceTagWrites(postId, tags)`가 주는 문장 2개(지우기·넣기)를 `saveOnce` 묶음 **앞쪽**에 넣고, 글 주인·revision을 확인하는 `UPDATE posts`를 마지막에 둡니다. 태그 수와 상관없이 값 3개만 묶습니다(`json_each`, D1 쿼리당 값 100개 한도). 없는 글이면 태그를 넣지 않으므로 외래 키 오류(500) 대신 마지막 `UPDATE`가 0줄이 되어 404가 됩니다.
 
 <!-- [자리] category (카테고리) -->
 <!-- [자리] media (사진·파일) -->

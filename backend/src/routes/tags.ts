@@ -11,12 +11,15 @@ import { TAG_LIST_MAX, parseBlogUserId, parseTagSort } from "./tags-schema";
 /**
  * The two statements that replace a post's tags. Put them before the post's own UPDATE in the same saveOnce batch:
  * the UPDATE (author and revision checked) must be last, so a failed save undoes the tags too.
- * The tags travel as one JSON value read by json_each, so any number of tags binds 2 values (D1 allows 100 per query).
+ * The tags travel as one JSON value read by json_each, so any number of tags binds 3 values (D1 allows 100 per query).
+ * The INSERT adds nothing when the post does not exist, so a missing post is the UPDATE's 0 rows (404), not a foreign key error (500).
  */
 export function replaceTagWrites(postId: string, tags: string[]): D1PreparedStatement[] {
   return [
     env.DB.prepare("DELETE FROM post_tags WHERE post_id = ?").bind(postId),
-    env.DB.prepare("INSERT INTO post_tags (post_id, tag) SELECT ?, value FROM json_each(?)").bind(postId, JSON.stringify(tags)),
+    env.DB.prepare(
+      "INSERT INTO post_tags (post_id, tag) SELECT ?, value FROM json_each(?) WHERE EXISTS (SELECT 1 FROM posts WHERE id = ?)",
+    ).bind(postId, JSON.stringify(tags), postId),
   ];
 }
 
