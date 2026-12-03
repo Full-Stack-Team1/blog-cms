@@ -168,8 +168,9 @@ import type { DraftSaved } from "@api/posts";
 
 ### 글·임시저장 (`src/routes/posts.ts`, `post-document.ts`, `posts-schema.ts`, 최성원 — #31 인계)
 
-- 글 본문은 `src/routes/post-document.ts`의 `PostDocument`(zod)로 검증합니다. 임시저장(`posts.ts`)과 발행·수정(`feat/backend-post-publish`)이 같은 함수를 씁니다. 허용하는 노드·마크와 한도는 `front/button_action.md` 0-1절입니다.
+- 글 본문은 `src/routes/post-document.ts`의 `PostDocument`(zod)로 검증합니다. 노드·마크 종류뿐 아니라 **노드·마크마다 받는 값(attrs) 이름과 모양**도 정해 두었습니다(`ATTRS`, `button_action.md` 0-1 표). 새 값을 쓰는 에디터 기능을 넣으면 이 표와 `ATTRS`를 함께 고칩니다. 임시저장(`posts.ts`)과 발행·수정(`feat/backend-post-publish`)이 같은 함수를 씁니다. 허용하는 노드·마크와 한도는 `front/button_action.md` 0-1절입니다.
 - 같은 파일의 `plainText(doc)`가 검색용 `plain_text`를 만듭니다.
+- 임시저장 글은 완전 삭제하고, `posts.deleted_at`은 발행한 글의 휴지통용입니다(`button_action.md` 0-2).
 - 임시저장은 `posts` 표의 `status='DRAFT'` 행입니다(`migrations/0002_posts.sql`). API는 `button_action.md` 1-1·1-2·1-4절.
 
 <!-- [자리] category (카테고리) -->

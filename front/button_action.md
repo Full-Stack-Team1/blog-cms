@@ -56,6 +56,25 @@
 | 글자 서식(굵게·기울임·밑줄·취소선·위/아래 첨자·글자색·배경색·서체·본문 링크) | 마크 `bold`·`italic`·`underline`·`strike`·`superscript`·`subscript`·`textStyle`(색·서체)·`highlight`·`link` | `StarterKit`, `TextStyle`, `Highlight`, `Superscript`, `Subscript` |
 
 - 뺀 블록(동영상·스티커·일정·수식)은 노드로 만들지 않는다.
+- **노드·마크마다 받는 값(attrs)도 정해 둔다(2026-12-03, 리뷰 반영).** 표에 없는 이름은 400이고, 모든 값은 `null`도 된다(TipTap이 정하지 않은 값을 `null`로 보낸다). 값이 `style`에 그대로 들어가는 칸(정렬·색·서체·크기)은 모양까지 검사해 CSS를 끼워 넣지 못하게 한다(예: `textAlign: "left;position:fixed"`는 400).
+
+  | 노드·마크 | 받는 값 |
+  | --- | --- |
+  | `paragraph` | `textAlign`: left·center·right·justify |
+  | `heading` | `level`: 1~6(필수), `textAlign` |
+  | `orderedList` | `start`: 1~10000, `type`: 1·a·A·i·I |
+  | `blockquote`·`horizontalRule`·`codeBlock`·`table` | `align`: left·center·right, `variant`: 영문 소문자·숫자·`-` 30자(화면의 인용구·구분선·코드·표 스타일), `codeBlock`은 `language`(영문·숫자·`+#-` 30자), `table`은 `border`(`variant`와 같은 모양) |
+  | `tableHeader`·`tableCell` | `colspan`·`rowspan`: 1~100, `colwidth`: 0~5000 숫자 목록, `cellBg`: 색 |
+  | `image` | `src`: `photo:<id>`(필수), `alt`·`title`: 180자, `width`·`height`: 1~10000, `align`, `arrange`: small·doc·side |
+  | `file` | `src`: `file:<id>`(필수), `name`: 180자, `size`: 0 이상, `align` |
+  | `place` | `id`: 100자, `name`: 100자, `address`: 200자, `lat`: -90~90, `lng`: -180~180, `provider`: naver·google, `mapType`: image·text, `align` |
+  | `listItem`·`tableRow`·`hardBreak`·`text` | 없음 |
+  | 마크 `bold`·`italic`·`underline`·`strike`·`superscript`·`subscript` | 없음 |
+  | 마크 `textStyle` | `color`·`backgroundColor`: 색(`#fff`·`rgb()`·영문 색 이름), `fontFamily`: 글자·숫자·공백·`,'"-` 100자, `fontSize`: 숫자 + px·pt·em·rem·%, `lineHeight`: 숫자 + %·px·em 또는 숫자만 |
+  | 마크 `highlight` | `color`: 색 |
+  | 마크 `link` | `href`: `http(s)://`(필수), `target`: `_blank`, `rel`: 영문 소문자·공백 60자 |
+
+- **글자로만 그린다:** 장소 이름·주소, 사진 `alt`, 파일 이름 같은 글자 값은 화면에 그릴 때 HTML이 아닌 글자로만 넣는다(React는 `{value}`로, `dangerouslySetInnerHTML` 금지). 서버는 길이만 보고 HTML 태그를 거르지 않기 때문이다.
 - **`src` 저장 규칙:** 화면에서는 `blob:` 미리보기 주소다. **서버에는 업로드한 파일의 id(`photo:<id>`, `file:<id>`)로 바꿔서** 보낸다. 서버는 그 id가 이 사용자 것인지 확인한다.
 - **검증:** 서버는 `zod`로 검증한다.
   - 맨 위가 `type: "doc"`이고, 노드·마크 종류는 위 표에 있는 것만
@@ -137,7 +156,8 @@ CREATE TABLE idempotency_keys (
   - `posts.slug`와 두 인덱스(위). `posts` 마이그레이션에 이미 `slug`가 없으면 새 마이그레이션 파일로 더한다(정민성, 검토 최성원).
   - `users`(박세웅): 이메일(겹치지 않음), bcrypt 비밀번호 해시(Google로만 가입하면 없음), Google 계정 id, 역할 `role`(`'user'` 기본·`'admin'`). 비밀번호 원문은 어디에도 저장하지 않는다.
   - `reports`(박세웅): 신고한 사람, 대상 종류(`post`·`comment`), 대상 id, 이유, 처리 상태.
-  - `post_revisions`(정민성, 명세 선택): 글을 고칠 때마다 이전 제목·본문·revision을 남긴다.
+  - `post_revisions`(최성원, 명세 선택): 글을 고칠 때마다 이전 제목·본문·revision을 남긴다.
+  - **삭제 방식(2026-12-03 결정):** 임시저장 글은 완전 삭제(`DELETE`)한다. `posts.deleted_at`은 **발행한 글의 휴지통**용이다. 발행한 글 지우기(`DELETE /api/posts { ids }`)는 `deleted_at`에 시각을 넣고, 모든 조회는 `deleted_at IS NULL`인 글만 본다. 휴지통 비우기·복원은 그 API를 만들 때 정한다.
   - 인덱스를 넣거나 바꿀 때는 넣기 전과 후의 응답 시간을 같은 조건으로 재서 PR에 적는다(과제 명세 필수, 최성원).
 - **임시저장:** 별도 표(`post_drafts`) 없이 `posts`의 `status='DRAFT'` 행으로 저장한다(2026-11-25 결정). 이미 발행한 글을 고치는 흐름은 `feat/backend-post-publish`에서 정한다.
 - **MariaDB와 다른 점(SQLite):**
@@ -317,8 +337,9 @@ CREATE TABLE idempotency_keys (
 - **API:**
   - `GET /api/places/search?q=` → `[{ id, name, address, lat, lng }]`
   - `GET /api/places/static-map?lat=&lng=` → 지도 이미지
-- **서버:** 네이버 지역 검색 API 또는 카카오 로컬 API를 서버에서 호출한다(키는 `wrangler secret`, 로컬은 맨 위 `/.dev.vars`). 사용자당 요청 수를 제한한다.
-- **구현 방향:** 지도·장소 검색 제공처(예: 네이버/카카오 지도 API)는 서버에서만 부르고 비밀 키는 서버 환경 변수에 둔다. 앞단에는 이름·주소·좌표만 돌려준다. 제공처 응답이 없으면 비워 두고 지어내지 않는다(팀 규칙 6).
+- **서버:** 제공처는 네이버·구글 두 곳이다(2026-11-25 팀장 결정, 사용자가 고르고 각 회사 결과는 그 회사 지도에만 표시). 각 제공처의 장소 검색 API를 서버에서 호출한다(키는 `wrangler secret`, 로컬은 맨 위 `/.dev.vars`). 사용자당 요청 수를 제한한다.
+- **구현 방향:** 지도·장소 검색 제공처(네이버·구글)는 서버에서만 부르고 비밀 키는 서버 환경 변수에 둔다. 앞단에는 이름·주소·좌표만 돌려준다. 제공처 응답이 없으면 비워 두고 지어내지 않는다(팀 규칙 6).
+- **그릴 때:** 장소 이름·주소는 HTML이 아닌 글자로만 화면에 넣는다(0-1 "글자로만 그린다"). 서버는 길이만 확인한다.
 - **"지도에 직접 표시":** 지도를 클릭한 좌표로 `{ name: "직접 표시한 위치", lat, lng }`를 만든다.
 
 ### 2-10. (뺌) 수식
