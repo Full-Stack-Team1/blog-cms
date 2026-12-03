@@ -25,7 +25,7 @@ pnpm build      # 배포용 빌드 (front/dist)
 | --- | --- |
 | `/blog` | 블로그 첫 화면 (넓은 화면: 블로그 홈 · 휴대폰: 홈 피드) |
 | `/blog/explore` · `/blog/notice` · `/blog/monthly` · `/blog/bookmarks` | 주제별 보기(검색) · 알림 · 이달의 블로그 · 북마크 |
-| `/blog/me` · `/blog/u/:id` · `/blog/p/:id` | 내 블로그 · 남의 블로그 · 글 보기 |
+| `/blog/me` · `/blog/u/:id` · `/blog/p/:id` | 내 블로그 · 남의 블로그 · 글 보기(과제 명세에 따라 글 보기는 슬러그 주소 `/blog/p/:slug`로 바뀜) |
 | `/blog/me/stats` · `/blog/me/neighbors` · `/blog/me/comments` | 통계 · 이웃 · 내 댓글 |
 | `/blog/manage/...` | 블로그 관리 (티스토리 관리 화면 기준) |
 | `/blog/me/settings/...` | 설정 (네이버 블로그 관리 기준) |
@@ -38,7 +38,7 @@ pnpm build      # 배포용 빌드 (front/dist)
 ```text
 front/
 ├── index.html, vite.config.ts, tsconfig.json, package.json
-├── button_action.md        # 버튼마다 서버와 연결할 때 할 일(Node.js + MariaDB 구현 방법)
+├── button_action.md        # 버튼마다 서버와 연결할 때 할 일(Express on Workers + D1 구현 방법)
 ├── public/                 # 더미 그림(dummy/), 편집기 글꼴(fonts/)
 ├── src/
 │   ├── main.tsx, app.tsx   # 시작 파일, 주소 → 화면 연결
@@ -51,6 +51,21 @@ front/
 │   └── styles/             # 화면 스타일(값은 tokens.css의 var(--…)만)
 └── test/                   # 화면 테스트(vitest + jsdom)
 ```
+
+## 과제 명세로 프론트가 할 일 (2026-12-03)
+
+[공동작업규칙 1절 "과제 명세"](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md)의 필수 항목 중 화면 몫입니다. 서버 API는 백엔드가 만들고, 화면은 프론트가 바꿉니다. 자세한 방법은 `button_action.md`의 해당 절에 있습니다.
+
+| 할 일 | 명세 | `button_action.md` |
+| --- | --- | --- |
+| 글쓰기 편집기를 **TipTap**으로 바꾸기. 툴바·블록 모양은 지금 그대로, 본문 편집·저장 형식만 TipTap(무료 확장만) | (1)-필수2 | 0-1, 2-2, 6 |
+| 로그인 화면(`/login`)에 **이메일·비밀번호 입력**을 더하고 **회원가입 화면**(`/signup`) 만들기. Google 버튼은 #45. 로그인 상태는 서버가 JWT 쿠키로 관리하므로 화면에서 토큰을 저장하지 않음 | (2)-필수1 | 0, 9 |
+| 글 목록(블로그 글 목록·글 관리)에 **정렬 선택** 더하기, 페이지 나누기 | (1)-필수1 | 8-5, 8-13 |
+| 댓글 줄에 **[신고]** 더하기, [답글]을 실제 답글(대댓글)로 연결 | (2)-필수2 | 8-3 |
+| 사진에 **`loading="lazy"`**(첫 화면 맨 위 사진 제외) | (3)-필수1 | 6 |
+| 글 보기 주소를 **슬러그**로(`utils/blog-routes.ts`) | (3)-필수2 | 8-0, 1-3 |
+
+- 선택 항목(마크다운 미리보기, 관리자 페이지, Lighthouse 보고)은 필수를 끝낸 뒤 합니다.
 
 ## 지금 연결되지 않은 것
 
