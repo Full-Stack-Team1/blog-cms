@@ -116,6 +116,46 @@ describe("허용 안 된 본문 (XSS·형식)", () => {
   });
 });
 
+describe("노드·마크별 허용 값 (리뷰 #72: 박세웅·정민성)", () => {
+  const firstPath = (d: TipTapDoc) => fieldsOf({ title: "", doc: d })[0];
+
+  it("style에 들어가는 값에 CSS를 끼워 넣으면 400", () => {
+    const align = { type: "paragraph", attrs: { textAlign: "left;position:fixed;inset:0;background:red" }, content: [{ type: "text", text: "x" }] } as TipTapNode;
+    expect(firstPath(doc(align))).toEqual({ path: "doc.content.0.attrs.textAlign", message: "본문 형식이 올바르지 않습니다." });
+    expect(firstPath(doc(p("x", [{ type: "textStyle", attrs: { fontSize: "15px;color:red" } }])))?.path).toBe("doc.content.0.content.0.marks.0.attrs.fontSize");
+    expect(firstPath(doc(p("x", [{ type: "textStyle", attrs: { lineHeight: "1;}" } }])))?.path).toBe("doc.content.0.content.0.marks.0.attrs.lineHeight");
+    expect(firstPath(doc({ type: "table", attrs: { variant: "a b" } }))?.path).toBe("doc.content.0.attrs.variant");
+  });
+
+  it("에디터가 쓰는 값 모양은 통과(정렬·크기·줄간격·색·null)", () => {
+    const ok = doc(
+      { type: "paragraph", attrs: { textAlign: "justify" }, content: [{ type: "text", text: "x", marks: [{ type: "textStyle", attrs: { fontSize: "15px", lineHeight: "180%", color: null, backgroundColor: "#fff", fontFamily: null } }] }] },
+      { type: "paragraph", attrs: { textAlign: null } },
+      { type: "orderedList", attrs: { start: 3, type: null }, content: [{ type: "listItem", content: [p("a")] }] },
+      { type: "blockquote", attrs: { align: "center", variant: "quote-2" }, content: [p("a")] },
+      { type: "place", attrs: { id: "naver:123", name: "서울역", address: "서울 중구", lat: 37.55, lng: 126.97, provider: "naver", mapType: "image", align: "left" } },
+    );
+    expect(fieldsOf({ title: "", doc: ok })).toEqual([]);
+  });
+
+  it("제목 크기 level은 1~6만, 빠지면 400", () => {
+    for (const level of [0, 7, 99, 2.5, "2"]) {
+      expect(firstPath(doc({ type: "heading", attrs: { level }, content: [{ type: "text", text: "x" }] } as TipTapNode))?.message).toBe("제목 크기(level)는 1~6만 쓸 수 있어요.");
+    }
+    expect(firstPath(doc({ type: "heading", content: [{ type: "text", text: "x" }] }))?.message).toBe("제목 크기(level)는 1~6만 쓸 수 있어요.");
+    expect(fieldsOf({ title: "", doc: doc({ type: "heading", attrs: { level: 6 }, content: [{ type: "text", text: "x" }] }) })).toEqual([]);
+  });
+
+  it("표에 없는 값 이름, 범위 밖 숫자, 마크의 다른 칸은 400", () => {
+    expect(firstPath(doc({ type: "paragraph", attrs: { style: "color:red" } }))?.path).toBe("doc.content.0.attrs.style");
+    expect(firstPath(doc({ type: "place", attrs: { lat: 91 } }))?.path).toBe("doc.content.0.attrs.lat");
+    expect(firstPath(doc({ type: "place", attrs: { provider: "kakao" } }))?.path).toBe("doc.content.0.attrs.provider");
+    expect(firstPath(doc(p("x", [{ type: "link", attrs: { href: "https://a.com", target: "_self" } }])))?.path).toBe("doc.content.0.content.0.marks.0.attrs.target");
+    expect(firstPath(doc(p("x", [{ type: "bold", attrs: { class: "x" } }])))?.path).toBe("doc.content.0.content.0.marks.0.attrs.class");
+    expect(firstPath(doc(p("x", [{ type: "bold", text: "x" } as never])))?.message).toBe("본문에 쓸 수 없는 글자 서식이 있습니다.");
+  });
+});
+
 describe("검색용 글자 (plain_text)", () => {
   it("블록 사이와 hardBreak는 줄바꿈, 한 블록 안 조각은 붙인다, 빈 블록은 빠진다", () => {
     const d = doc(

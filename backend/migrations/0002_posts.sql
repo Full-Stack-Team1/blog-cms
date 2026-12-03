@@ -24,7 +24,7 @@ CREATE TABLE posts (
   revision INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  deleted_at TEXT
+  deleted_at TEXT  -- 발행한 글의 휴지통(지운 시각). 임시저장 글은 완전 삭제한다(button_action.md 0-2)
 );
 -- 내 임시저장 목록(최신순·오래된순)과 글 관리 목록.
 CREATE INDEX posts_author_status_updated ON posts (author_id, status, updated_at);

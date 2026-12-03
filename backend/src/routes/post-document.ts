@@ -1,7 +1,8 @@
 // 글 본문(TipTap JSON) 검증과 검색용 글자 (button_action.md 0-1). No Workers imports, so it is unit-tested.
 // Drafts (posts.ts) and publishing (feat/backend-post-publish) use the same PostDocument.
 // The body is stored as JSON and drawn by TipTap, never inserted as HTML; this check keeps only the node and mark
-// types the editor makes, http(s) links, and photo/file ids, so a hand-made request cannot store anything else.
+// types the editor makes, and for each of them only the attrs it uses, with their value shapes. Values that TipTap
+// writes into style="" (alignment, colours, font, size) are checked by shape, so a hand-made request cannot slip CSS in.
 import { z } from "zod";
 import type { TipTapDoc, TipTapNode } from "@api/posts";
 
@@ -17,42 +18,92 @@ export const DEPTH_MAX = 20;
 /** All nodes of one body, text pieces included. */
 export const NODES_MAX = 20_000;
 
-const BLOCK_NODES = new Set([
-  "paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "horizontalRule", "codeBlock",
-  "table", "tableRow", "tableHeader", "tableCell", "image", "place", "file",
-]);
+type Check = (value: unknown) => boolean;
+
+const oneOf = (...allowed: (string | number)[]): Check => (v) => allowed.includes(v as string | number);
+const text = (max: number): Check => (v) => typeof v === "string" && v.length <= max;
+const pattern = (re: RegExp): Check => (v) => typeof v === "string" && re.test(v);
+const int = (min: number, max: number): Check => (v) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+const num = (min: number, max: number): Check => (v) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+
+const COLOR = pattern(/^(#[0-9a-f]{3,8}|rgba?\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?\s*(,\s*[\d.]+\s*)?\)|[a-z]{3,20})$/i);
+const STYLE_NAME = pattern(/^[a-z0-9-]{1,30}$/);
+const BLOCK_ALIGN = oneOf("left", "center", "right");
+const TEXT_ALIGN = oneOf("left", "center", "right", "justify");
+const MEDIA_ID = { image: /^photo:[A-Za-z0-9_-]{1,64}$/, file: /^file:[A-Za-z0-9_-]{1,64}$/ } as const;
+
+/**
+ * The attrs each node and mark may carry (button_action.md 0-1 table). A name missing here is refused; null is always
+ * accepted because TipTap sends unset attrs as null. "Required" attrs and the photo/file id shape of src
+ * are checked separately in checkNode/checkMarks, so those get their own message.
+ */
+export const ATTRS: Record<string, Record<string, Check>> = {
+  paragraph: { textAlign: TEXT_ALIGN },
+  heading: { level: int(1, 6), textAlign: TEXT_ALIGN },
+  bulletList: {},
+  orderedList: { start: int(1, 10_000), type: oneOf("1", "a", "A", "i", "I") },
+  listItem: {},
+  blockquote: { align: BLOCK_ALIGN, variant: STYLE_NAME },
+  horizontalRule: { align: BLOCK_ALIGN, variant: STYLE_NAME },
+  codeBlock: { language: pattern(/^[A-Za-z0-9+#-]{1,30}$/), align: BLOCK_ALIGN, variant: STYLE_NAME },
+  table: { align: BLOCK_ALIGN, variant: STYLE_NAME, border: STYLE_NAME },
+  tableRow: {},
+  tableHeader: { colspan: int(1, 100), rowspan: int(1, 100), colwidth: (v) => Array.isArray(v) && v.length <= 100 && v.every(num(0, 5000)), cellBg: COLOR },
+  tableCell: { colspan: int(1, 100), rowspan: int(1, 100), colwidth: (v) => Array.isArray(v) && v.length <= 100 && v.every(num(0, 5000)), cellBg: COLOR },
+  image: { src: text(80), alt: text(180), title: text(180), width: int(1, 10_000), height: int(1, 10_000), align: BLOCK_ALIGN, arrange: oneOf("small", "doc", "side") },
+  file: { src: text(80), name: text(180), size: int(0, Number.MAX_SAFE_INTEGER), align: BLOCK_ALIGN },
+  place: { id: text(100), name: text(100), address: text(200), lat: num(-90, 90), lng: num(-180, 180), provider: oneOf("naver", "google"), mapType: oneOf("image", "text"), align: BLOCK_ALIGN },
+  hardBreak: {},
+  text: {},
+};
+
+export const MARK_ATTRS: Record<string, Record<string, Check>> = {
+  bold: {},
+  italic: {},
+  underline: {},
+  strike: {},
+  superscript: {},
+  subscript: {},
+  textStyle: {
+    color: COLOR,
+    backgroundColor: COLOR,
+    fontFamily: pattern(/^[\p{L}\p{N} ,'"-]{1,100}$/u),
+    fontSize: pattern(/^\d{1,3}(\.\d{1,2})?(px|pt|em|rem|%)$/),
+    lineHeight: pattern(/^\d{1,3}(\.\d{1,2})?(%|px|em)?$/),
+  },
+  highlight: { color: COLOR },
+  link: { href: pattern(/^https?:\/\/[^\s]+$/i), target: oneOf("_blank"), rel: pattern(/^[a-z ]{0,60}$/) },
+};
+
 const INLINE_NODES = new Set(["text", "hardBreak"]);
-const MARKS = new Set(["bold", "italic", "underline", "strike", "superscript", "subscript", "textStyle", "highlight", "link"]);
 const NODE_KEYS = new Set(["type", "attrs", "content", "marks", "text"]);
 
-const ATTR_NAME = /^[A-Za-z][A-Za-z0-9]{0,29}$/;
-const ATTR_TEXT_MAX = 500;
-const HTTP_URL = /^https?:\/\/[^\s]+$/i;
-const COLOR = /^(#[0-9a-f]{3,8}|rgba?\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?\s*(,\s*[\d.]+\s*)?\)|[a-z]{3,20})$/i;
-const FONT = /^[\p{L}\p{N} ,'"-]{1,100}$/u;
-const MEDIA_ID = { image: /^photo:[A-Za-z0-9_-]{1,64}$/, file: /^file:[A-Za-z0-9_-]{1,64}$/ } as const;
+/** Messages for attrs users can actually get wrong; anything else gets the general one. */
+const ATTR_MESSAGE: Record<string, string> = {
+  href: "링크는 http:// 또는 https://로 시작해야 합니다.",
+  color: "글자색·배경색 값이 올바르지 않습니다.",
+  backgroundColor: "글자색·배경색 값이 올바르지 않습니다.",
+  cellBg: "글자색·배경색 값이 올바르지 않습니다.",
+  fontFamily: "서체 이름이 올바르지 않습니다.",
+  level: "제목 크기(level)는 1~6만 쓸 수 있어요.",
+};
 
 type Issue = { message: string; path: (string | number)[] };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Attribute values are plain data: short text, numbers, true/false, null, or a list of numbers (table column widths). */
-function checkAttrs(attrs: unknown, path: (string | number)[], issues: Issue[]): Record<string, unknown> | null {
+/** Checks attrs against the allowed names and value shapes. Returns the attrs (or null when absent or not an object). */
+function checkAttrs(attrs: unknown, allowed: Record<string, Check>, path: (string | number)[], issues: Issue[]): Record<string, unknown> | null {
   if (attrs === undefined) return null;
   if (!isRecord(attrs)) {
     issues.push({ message: "본문 형식이 올바르지 않습니다.", path });
     return null;
   }
   for (const [name, value] of Object.entries(attrs)) {
-    const ok =
-      ATTR_NAME.test(name) &&
-      (value === null ||
-        typeof value === "boolean" ||
-        (typeof value === "number" && Number.isFinite(value)) ||
-        (typeof value === "string" && value.length <= ATTR_TEXT_MAX) ||
-        (Array.isArray(value) && value.length <= 100 && value.every((n) => typeof n === "number" && Number.isFinite(n))));
-    if (!ok) issues.push({ message: "본문 형식이 올바르지 않습니다.", path: [...path, name] });
+    const check = Object.hasOwn(allowed, name) ? allowed[name] : undefined;
+    if (value === null && check) continue;
+    if (!check || !check(value)) issues.push({ message: ATTR_MESSAGE[name] ?? "본문 형식이 올바르지 않습니다.", path: [...path, name] });
   }
   return attrs;
 }
@@ -65,23 +116,13 @@ function checkMarks(marks: unknown, path: (string | number)[], issues: Issue[]) 
   }
   marks.forEach((mark, i) => {
     const at = [...path, i];
-    if (!isRecord(mark) || typeof mark.type !== "string" || !MARKS.has(mark.type)) {
+    if (!isRecord(mark) || typeof mark.type !== "string" || !Object.hasOwn(MARK_ATTRS, mark.type) || Object.keys(mark).some((k) => k !== "type" && k !== "attrs")) {
       issues.push({ message: "본문에 쓸 수 없는 글자 서식이 있습니다.", path: at });
       return;
     }
-    const attrs = checkAttrs(mark.attrs, [...at, "attrs"], issues);
-    if (mark.type === "link" && (typeof attrs?.href !== "string" || !HTTP_URL.test(attrs.href))) {
-      issues.push({ message: "링크는 http:// 또는 https://로 시작해야 합니다.", path: [...at, "attrs", "href"] });
-    }
-    for (const key of ["color"] as const) {
-      const value = attrs?.[key];
-      if (value !== undefined && value !== null && (typeof value !== "string" || !COLOR.test(value))) {
-        issues.push({ message: "글자색·배경색 값이 올바르지 않습니다.", path: [...at, "attrs", key] });
-      }
-    }
-    const font = attrs?.fontFamily;
-    if (font !== undefined && font !== null && (typeof font !== "string" || !FONT.test(font))) {
-      issues.push({ message: "서체 이름이 올바르지 않습니다.", path: [...at, "attrs", "fontFamily"] });
+    const attrs = checkAttrs(mark.attrs, MARK_ATTRS[mark.type], [...at, "attrs"], issues);
+    if (mark.type === "link" && (attrs?.href === undefined || attrs.href === null)) {
+      issues.push({ message: ATTR_MESSAGE.href, path: [...at, "attrs", "href"] });
     }
   });
 }
@@ -104,11 +145,11 @@ function checkNode(node: unknown, path: (string | number)[], depth: number, walk
     return;
   }
   const { type } = node;
-  if (!BLOCK_NODES.has(type) && !INLINE_NODES.has(type)) {
+  if (!Object.hasOwn(ATTRS, type)) {
     walk.issues.push({ message: `본문에 쓸 수 없는 요소가 있습니다(${type.slice(0, 30)}).`, path: [...path, "type"] });
     return;
   }
-  const attrs = checkAttrs(node.attrs, [...path, "attrs"], walk.issues);
+  const attrs = checkAttrs(node.attrs, ATTRS[type], [...path, "attrs"], walk.issues);
 
   if (type === "text") {
     if (typeof node.text !== "string" || node.text === "" || node.content !== undefined) {
@@ -120,12 +161,12 @@ function checkNode(node: unknown, path: (string | number)[], depth: number, walk
   if (node.text !== undefined || node.marks !== undefined) {
     walk.issues.push({ message: "본문 형식이 올바르지 않습니다.", path });
   }
-  if (type === "image" || type === "file") {
-    const src = attrs?.src;
-    if (typeof src !== "string" || !MEDIA_ID[type].test(src)) {
-      const what = type === "image" ? "사진" : "파일";
-      walk.issues.push({ message: `${what}은 업로드한 ${what}만 넣을 수 있어요.`, path: [...path, "attrs", "src"] });
-    }
+  if (type === "heading" && (attrs?.level === undefined || attrs.level === null)) {
+    walk.issues.push({ message: ATTR_MESSAGE.level, path: [...path, "attrs", "level"] });
+  }
+  if ((type === "image" || type === "file") && (typeof attrs?.src !== "string" || !MEDIA_ID[type].test(attrs.src))) {
+    const what = type === "image" ? "사진" : "파일";
+    walk.issues.push({ message: `${what}은 업로드한 ${what}만 넣을 수 있어요.`, path: [...path, "attrs", "src"] });
   }
   if (node.content === undefined) return;
   if (!Array.isArray(node.content)) {
