@@ -4,23 +4,30 @@
 // requireUser (http/auth.ts). Ids and roles in the request body or address are never used to decide who is asking.
 import type { RequestHandler } from "express";
 import { env } from "cloudflare:workers";
-import { SECRET_MIN_LENGTH, SESSION_COOKIE, readCookie, verifySession } from "./auth-jwt";
+import { SECRET_MIN_LENGTH, sessionFromCookie, usableSecret } from "./auth-jwt";
 
-/** The signing key from `wrangler secret` (production) or /.dev.vars (local). Read here so a missing key fails loudly. */
+// Not every checkout has JWT_SECRET in its generated Env type yet, so it is read as an unknown binding.
+const configuredSecret = () => usableSecret((env as unknown as Record<string, unknown>).JWT_SECRET);
+
+/** The signing key from `wrangler secret` (production) or /.dev.vars (local). Signup and login fail loudly without it. */
 export function jwtSecret(): string {
-  // Not every checkout has JWT_SECRET in its generated Env type yet, so it is read as an unknown binding.
-  const secret: unknown = (env as unknown as Record<string, unknown>).JWT_SECRET;
-  if (typeof secret !== "string" || secret.length < SECRET_MIN_LENGTH) {
+  const secret = configuredSecret();
+  if (secret === null) {
     throw new Error(`JWT_SECRET must be set to at least ${SECRET_MIN_LENGTH} characters (/.dev.vars or wrangler secret)`);
   }
   return secret;
 }
 
+let warnedMissingSecret = false;
+
 export const readLogin: RequestHandler = async (req, res, next) => {
-  // Only a request that carries our cookie needs the key, so other cookies never touch it.
-  const token = readCookie(req.get("cookie"), SESSION_COOKIE);
-  if (!token) return next();
-  const user = await verifySession(token, jwtSecret());
+  const secret = configuredSecret();
+  // Without a key no cookie can be trusted, but other APIs must keep working, so the request goes on signed out.
+  if (secret === null && !warnedMissingSecret && req.get("cookie")) {
+    warnedMissingSecret = true;
+    console.warn(`JWT_SECRET is not set (at least ${SECRET_MIN_LENGTH} characters); session cookies are ignored`);
+  }
+  const user = await sessionFromCookie(req.get("cookie"), secret);
   if (user) {
     res.locals.userId = user.userId;
     res.locals.role = user.role;
