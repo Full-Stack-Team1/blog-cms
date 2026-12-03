@@ -34,7 +34,7 @@ pnpm dev
 | `src/app.ts` | Express 앱. 영역별 라우터를 여기에 연결(`app.use("/api/posts", postsRouter)`) |
 | `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match), 로그인 사용자(`auth.ts`)·다음 페이지 위치(`cursor.ts`) |
 | `../api/` (저장소 맨 위 `/api`) | 프론트·백엔드 공용 요청·응답 타입 |
-| `src/routes/` | 영역별 라우터 |
+| `src/routes/` | 영역별 라우터. 입력 검사·페이지 나누기·기본값처럼 Workers 없이 돌아가는 부분은 `<영역>-schema.ts`로 나눠 단위 테스트한다 |
 | `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
 | `test/` | 단위 테스트(vitest) |
 | `migrations/` | D1 마이그레이션 SQL. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만들고, **번호를 자기 번호대로 바꾼다**: `0001` 공통 기반(`0001_idempotency_keys.sql`), 정민성 `0002`~`0009`, 박세웅 `0010`~`0019`, 최성원 `0020`~(공동작업규칙 D1 절). 번호대가 다른 표끼리는 외래 키로 참조하지 않는다 |
