@@ -46,7 +46,7 @@
 
 | 지금 블록(`Block.type`) | TipTap 노드·마크 | 확장 |
 | --- | --- | --- |
-| `text`(문단 서식·정렬·목록) | `paragraph`·`heading`·`bulletList`·`orderedList` | `StarterKit`, `TextAlign` |
+| `text`(문단 서식·정렬·목록) | `paragraph`·`heading`·`bulletList`·`orderedList`·`listItem`, 줄바꿈 `hardBreak` | `StarterKit`, `TextAlign` |
 | `quotation` | `blockquote` | `StarterKit` |
 | `divider` | `horizontalRule` | `StarterKit` |
 | `code` | `codeBlock` | `StarterKit` |
@@ -63,7 +63,7 @@
   - 문단 하나의 글자 최대 10,000자
   - 제목 최대 100자. 넘으면 400 "제목은 100자까지 쓸 수 있어요."
   - 본문 JSON 최대 200KB
-- **검색용 글자:** 저장할 때 TipTap JSON의 `text` 노드 글자만 뽑아 `plain_text` 칸에 따로 저장한다(검색·요약·금칙어 검사용). 맨 위 블록 사이는 줄바꿈으로, 한 블록 안의 글자 조각은 붙여서 잇는다. 굵게 등으로 쪼개진 조각은 원래 한 단어이고, 블록 경계를 지우면 없던 단어가 붙어 생기기 때문이다. 본문 JSON이 깨져 있으면 400 "본문 형식이 올바르지 않습니다."
+- **검색용 글자:** 저장할 때 TipTap JSON의 `text` 노드 글자만 뽑아 `plain_text` 칸에 따로 저장한다(검색·요약·금칙어 검사용). 블록(문단·제목·목록 항목·표 칸 등, 안쪽 블록 포함) 사이와 `hardBreak`는 줄바꿈으로, 한 블록 안의 글자 조각은 붙여서 잇는다. 굵게 등으로 쪼개진 조각은 원래 한 단어이고, 블록 경계를 지우면 없던 단어가 붙어 생기기 때문이다. 본문 JSON이 깨져 있으면 400 "본문 형식이 올바르지 않습니다."
 - **글 보기:** 저장한 JSON을 TipTap 읽기 전용 편집기로 그려 쓸 때와 같은 서식으로 보여 준다(과제 명세 필수 "서식 있는 본문 저장·렌더링").
 - **프론트에서 바꿀 것:** `text-editable.tsx`(`contentEditable` + `document.execCommand`)를 TipTap `EditorContent`로 바꾸고, 툴바 버튼은 TipTap 명령(`editor.chain().focus().toggleBold().run()` 등)을 부른다. `front/src/utils/post-editor-config.ts`의 `Block` 타입은 TipTap JSON 타입으로 바꾼다.
 - **명세 선택:** 사진 업로드는 3-1 API를 TipTap `image` 노드에 연결한다. 마크다운 미리보기는 필수를 끝낸 뒤 정민성·프론트가 방식을 정해 만든다.
@@ -160,21 +160,9 @@ CREATE TABLE idempotency_keys (
 - **API:** `PUT /api/posts/drafts/:draftId`
   - 본문: 0-1 JSON. 헤더: `If-Match`, `Idempotency-Key`
   - 처음 저장이면 `POST /api/posts/drafts`로 id를 받는다.
-- **구현:**
-
-```ts
-// backend/src/routes/posts.ts (app.use("/api/posts", postsRouter))
-postsRouter.put("/drafts/:id", async (req, res) => {
-  const body = parseInput(PostDocument, req.body);         // zod
-  const rev = Number(req.get("If-Match"));
-  const r = await env.DB.prepare(
-    "UPDATE posts SET title=?, content=?, plain_text=?, revision=revision+1, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND author_id=? AND status='DRAFT' AND revision=? AND deleted_at IS NULL")
-    .bind(body.title, JSON.stringify(clean(body)), plain(body), req.params.id, res.locals.userId, rev)
-    .run();
-  if (!r.meta.changes) return conflictOrNotFound(req, res);   // 남의 글·없는 글 404, revision 다르면 409
-  ok(res, { id: req.params.id }, { revision: rev + 1 });
-});
-```
+- **구현:** `backend/src/routes/posts.ts`(`app.use("/api/posts", postsRouter)`). 쓰기는 `backend/README.md` "쓰기 API" 방식 그대로다.
+  - `POST /api/posts/drafts`: `idempotent` → 본문 검증(0-1) → `saveOnce`로 `INSERT`(revision 1) → 201 `{ id, savedAt }`
+  - `PUT /api/posts/drafts/:id`: `idempotent` → `parseIfMatch` → 본문 검증 → `UPDATE posts SET … revision = revision + 1 WHERE id = ? AND author_id = ? AND status = 'DRAFT' AND revision = ?`를 `saveOnce`로 → 바뀐 줄이 없으면 없는 글·남의 글·발행한 글은 404, revision이 다르면 409 `{ latestRevision }`
 
 - **자동 저장 흐름:** 입력이 멈춘 뒤 1.5초(`DRAFT_DELAY_MS = 1500`)가 지나면 임시저장 API를 한 번 부른다. 그 사이 또 입력하면 타이머를 다시 시작한다. 같은 글은 같은 임시저장 행을 덮어쓴다.
 
@@ -229,11 +217,12 @@ postsRouter.put("/drafts/:id", async (req, res) => {
 
   | 동작 | API |
   | --- | --- |
-  | 목록 | `GET /api/posts/drafts` → `[{ id, title, savedAt }]`, 최신순, 본인 것만 |
-  | 줄 누르기(그 글 불러오기) | `GET /api/posts/drafts/:id` → 화면 상태 전체 교체 |
-  | [편집] 후 줄마다 X | `DELETE /api/posts/drafts/:id` |
+  | 목록 | `GET /api/posts/drafts?sort=latest\|oldest&cursor=` → `[{ id, title, savedAt }]` + `nextCursor`, 20개씩, 기본 최신순(`latest`), 본인 것만(과제 명세 필수: 페이지 나누기·정렬) |
+  | 개수 | `GET /api/posts/drafts/count` → `{ count }` |
+  | 줄 누르기(그 글 불러오기) | `GET /api/posts/drafts/:id` → `{ id, title, doc, savedAt }` + `revision` → 화면 상태 전체 교체 |
+  | [편집] 후 줄마다 X | `DELETE /api/posts/drafts/:id`(`Idempotency-Key`) → `{ data: null }` |
 
-- **삭제:** 연결된 `media` 중 다른 글에 묶이지 않은 것도 지운다.
+- **삭제:** 행을 지운다(영구 삭제). 연결된 `media` 중 다른 글에 묶이지 않은 것을 지우는 일은 `media` 표가 생긴 뒤 `feat/backend-media-cleanup`에서 더한다.
   - 영구 삭제라 확인창을 띄운다([팀 공동작업규칙](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md) 6절).
 - **화면에 쓸 값:** `savedAt`은 "2026.11.19 19:20" 형식, 오른쪽 상태 글자 "작성중".
 

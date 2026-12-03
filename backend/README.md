@@ -156,6 +156,12 @@ import type { DraftSaved } from "@api/posts";
 - 타입은 `import type`으로만 가져옵니다. 실행할 때는 사라지므로 Workers 빌드에 영향이 없습니다.
 - 타입을 바꾸는 PR은 그 타입을 쓰는 프론트·백엔드 담당자 모두에게 리뷰를 요청합니다(공동작업규칙 1절).
 
+## 글 본문(TipTap JSON) 검증과 임시저장 API
+
+- 글 본문은 `src/routes/post-document.ts`의 `PostDocument`(zod)로 검증합니다. 임시저장(`posts.ts`)과 발행·수정(`feat/backend-post-publish`)이 같은 함수를 씁니다. 허용하는 노드·마크와 한도는 `front/button_action.md` 0-1절입니다.
+- 같은 파일의 `plainText(doc)`가 검색용 `plain_text`를 만듭니다.
+- 임시저장은 `posts` 표의 `status='DRAFT'` 행입니다(`migrations/0002_posts.sql`). API는 `button_action.md` 1-1·1-2·1-4절.
+
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
 
 [공동작업규칙 1절 "과제 명세"](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md)의 필수 항목 중 백엔드 몫입니다. 필수는 반드시 만들고, 자세한 API·표는 `front/button_action.md`의 해당 절에 있습니다(이름은 제안, 담당자가 확정).
