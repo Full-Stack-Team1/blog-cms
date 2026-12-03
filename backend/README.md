@@ -137,6 +137,7 @@ postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
 ```powershell
 curl.exe -X POST -H "content-type: application/json" -d '{\"cron\":\"0 * * * *\"}' "http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=blog-cms"
 ```
+
 ## 프론트·백엔드 공용 타입 (`/api`)
 
 저장소 맨 위 `/api` 폴더에는 프론트와 백엔드가 함께 쓰는 **요청·응답 TypeScript 타입만** 둡니다(실행 코드·비밀 값 금지, 공동작업규칙 1절).
@@ -156,11 +157,33 @@ import type { DraftSaved } from "@api/posts";
 - 타입은 `import type`으로만 가져옵니다. 실행할 때는 사라지므로 Workers 빌드에 영향이 없습니다.
 - 타입을 바꾸는 PR은 그 타입을 쓰는 프론트·백엔드 담당자 모두에게 리뷰를 요청합니다(공동작업규칙 1절).
 
-## 글 본문(TipTap JSON) 검증과 임시저장 API
+## 영역별 API
+
+각 기능 브랜치(`feat/backend-<영역>`)는 아래 자기 `<!-- [자리] <영역> -->` 줄 바로 밑에만 `### <영역 이름> (파일, 담당)` 절을 쓴다. 자리가 떨어져 있어서 기능 PR들을 어떤 순서로 병합해도 서로 충돌하지 않는다. `src/app.ts`의 import·`app.use`도 같은 방식이다.
+
+<!-- [자리] auth (로그인·사용자 — 박세웅) -->
+<!-- [자리] comment (댓글 — 박세웅) -->
+<!-- [자리] profile (프로필·멤버 — 박세웅) -->
+<!-- [자리] post (글·임시저장) -->
+
+### 글·임시저장 (`src/routes/posts.ts`, `post-document.ts`, `posts-schema.ts`, 최성원 — #31 인계)
 
 - 글 본문은 `src/routes/post-document.ts`의 `PostDocument`(zod)로 검증합니다. 임시저장(`posts.ts`)과 발행·수정(`feat/backend-post-publish`)이 같은 함수를 씁니다. 허용하는 노드·마크와 한도는 `front/button_action.md` 0-1절입니다.
 - 같은 파일의 `plainText(doc)`가 검색용 `plain_text`를 만듭니다.
 - 임시저장은 `posts` 표의 `status='DRAFT'` 행입니다(`migrations/0002_posts.sql`). API는 `button_action.md` 1-1·1-2·1-4절.
+
+<!-- [자리] category (카테고리) -->
+<!-- [자리] media (사진·파일) -->
+<!-- [자리] editor (링크 카드·장소·맞춤법) -->
+<!-- [자리] seo (SEO — 최성원) -->
+<!-- [자리] perf (성능 — 최성원) -->
+<!-- [자리] feed (피드 — 최성원) -->
+<!-- [자리] search (검색 — 최성원) -->
+<!-- [자리] reaction (공감·북마크 — 최성원) -->
+<!-- [자리] neighbor (이웃 — 최성원) -->
+<!-- [자리] notification (알림 — 최성원) -->
+<!-- [자리] stats (통계 — 최성원) -->
+<!-- [자리] blog-setting (블로그 설정 — 최성원) -->
 
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
 
