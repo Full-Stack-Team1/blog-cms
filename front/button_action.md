@@ -124,6 +124,19 @@ CREATE TABLE media (                      -- 사진·동영상·파일 공통(�
 );
 CREATE INDEX media_owner_post ON media (owner_id, post_id);
 
+CREATE TABLE categories (                 -- 0004_categories.sql(정민성, #73). 2단 트리, 사용자마다 500개까지
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  parent_id TEXT,                         -- NULL이면 위 단. 외래 키 없음(옮기며 지우는 저장이 한 묶음)
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+  position INTEGER NOT NULL,              -- 같은 단 안의 순서
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE category_trees (            -- 사용자별 트리 전체의 revision(If-Match). 줄이 없으면 1
+  user_id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL DEFAULT 1
+);
+
 CREATE TABLE idempotency_keys (
   user_id TEXT NOT NULL,
   idem_key TEXT NOT NULL CHECK (length(idem_key) <= 80),
@@ -757,6 +770,10 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **줄에 마우스:** [추가] → 그 아래 하위 카테고리 입력(Enter 저장, Esc 취소), [수정] → 이름 입력, [관리] → 안내만(티스토리의 주제 연결 · 공개 설정 창은 누르면 "저장하지 않고 나가시겠습니까?"가 떠서 실측하지 않음), [이동] → "끌어서 옮겨 주세요" 안내(줄을 끌면 순서가 바뀜), [삭제] → 글이 있으면 꺼져 있다.
 - **[+ 카테고리 추가]** → 이름 칸 + [취소] [추가].
 - **[변경사항 저장]** → `PUT /api/categories { tree: [{ id?, name, children }] }` (순서 포함). 글이 있는 카테고리 삭제는 서버도 409.
+  - (#73) 트리 **전체**를 보낸다. `id`가 없으면 새 카테고리, 보내지 않은 id는 삭제. `Idempotency-Key`·`If-Match` 필요, 응답은 저장된 트리(새 id 포함) + 다음 `revision`.
+  - 서버도 **2단까지만** 받는다(하위 아래에 또 있으면 400 "카테고리는 2단까지 만들 수 있어요."). 500개는 위·하위 합친 수, 이름은 1~40자.
+  - 화면 `Cat.children`은 지금 이름(`string[]`)만 가진다. 서버 연결 때 `{ id, name }[]`로 바꿔야 이름 변경·이동을 id로 구분한다.
+  - 내 트리 불러오기: `GET /api/categories` → `[{ id, name, children: [{ id, name }] }]` + `revision`.
 - **카테고리 설정:** 이름 표시 글자 수, 글 수 표시, 새 글 표시와 기간(1~7일) → `PATCH /api/blog/settings { category: {...} }`.
 
 **콘텐츠 설정** (`setting/contents`)

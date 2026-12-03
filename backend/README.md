@@ -166,6 +166,18 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 <!-- [자리] post (글·임시저장) -->
 <!-- [자리] category (카테고리) -->
+### 카테고리 (`src/routes/categories.ts`, `categories-schema.ts`, 정민성 — #73)
+
+| 동작 | API | 성공 |
+| --- | --- | --- |
+| 내 카테고리 트리(발행 창·블로그 관리) | `GET /api/categories` | 200 `{ data: [{ id, name, children: [{ id, name }] }], revision }` |
+| [변경사항 저장] | `PUT /api/categories { tree: [{ id?, name, children? }] }` | 200 저장된 트리(새 카테고리 id 포함) + 다음 `revision` |
+
+- 둘 다 로그인 필수(`requireUser`). 저장은 `Idempotency-Key`와 `If-Match`(revision)가 필요합니다. 한 번도 저장하지 않은 사람은 빈 트리, revision 1입니다.
+- 저장은 **트리 전체**를 화면 순서대로 보냅니다. `id`가 없으면 새 카테고리, 있으면 이름 변경·이동이고, 보내지 않은 id는 지웁니다.
+- 입력 규칙(400): 2단까지(하위 카테고리 아래에 또 있으면 "카테고리는 2단까지 만들 수 있어요."), 위·하위 합쳐 500개, 이름 1~40자(앞뒤 공백 제거), 같은 id 두 번, 남의·없는 id, 모르는 칸.
+- 표: `0004_categories.sql`의 `categories`(사용자·위 단·이름·순서)와 `category_trees`(사용자별 revision). 줄은 `json_each`로 한 번에 묶어 500개도 값 몇 개로 저장합니다(D1 쿼리당 값 100개 한도).
+- `posts`가 이 브랜치에 들어온 뒤 더할 것: 글이 있는 카테고리 삭제 409, `GET /api/blogs/:userId/categories`(`count`·`hasNew`).
 <!-- [자리] media (사진·파일) -->
 <!-- [자리] editor (링크 카드·장소·맞춤법) -->
 <!-- [자리] seo (SEO — 최성원) -->
