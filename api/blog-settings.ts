@@ -63,6 +63,9 @@ export interface BlogSettings {
   share: ShareSetting;
   /** IANA time zone, e.g. "Asia/Seoul". */
   timezone: string;
+  // 다른 담당의 설정 칸은 자기 "[자리] <영역>" 줄 바로 밑에만 쓴다.
+  // [자리] comment
+  // [자리] category
 }
 
 /** PATCH /api/blog/settings body: any of these; a section may be partial and is merged into the saved one. */
@@ -73,6 +76,8 @@ export interface BlogSettingsPatch {
   font?: Partial<FontSetting>;
   share?: Partial<ShareSetting>;
   timezone?: string;
+  // [자리] comment
+  // [자리] category
 }
 
 /** PUT /api/blog/sidebar */

@@ -42,6 +42,8 @@ export const DEFAULT_SETTINGS: BlogSettings = {
   font: { font: "나눔고딕", size: "15" },
   share: { rightClick: "사용 안 함", source: "사용", ccl: "사용 안 함" },
   timezone: "Asia/Seoul",
+  // [자리] comment
+  // [자리] category
 };
 
 /** A count or length on the sidebar screen: a whole number from 1 to max. */
@@ -88,9 +90,16 @@ export const SettingsPatch = z
     font: z.strictObject({ font: choice(FONTS), size: choice(["11", "13", "15", "16", "19", "24"]) }).partial(),
     share: z.strictObject({ rightClick: useOrNot, source: useOrNot, ccl: useOrNot }).partial(),
     timezone,
+    // 다른 담당의 설정 칸은 자기 "[자리] <영역>" 줄 바로 밑에만 쓴다(app.ts와 같은 방식, 어떤 순서로 병합해도 충돌 없음).
+    // [자리] comment
+    // [자리] category
   })
   .partial()
-  .refine((patch) => Object.keys(patch).length > 0, "바꿀 설정을 하나 이상 보내 주세요.");
+  // Only when nothing else is wrong: a body with just an unknown field gets that field's message alone (리뷰 #51 PswHp ②).
+  .refine((patch) => Object.keys(patch).length > 0, {
+    message: "바꿀 설정을 하나 이상 보내 주세요.",
+    when: (payload) => payload.issues.length === 0,
+  });
 
 export const SidebarModulesBody = z.strictObject({
   modules: z
@@ -150,6 +159,8 @@ export function withDefaults(saved: SavedSettings | null): BlogSettings & Record
     font: { ...DEFAULT_SETTINGS.font, ...s.font },
     share: { ...DEFAULT_SETTINGS.share, ...s.share },
     timezone: s.timezone ?? DEFAULT_SETTINGS.timezone,
+    // [자리] comment
+    // [자리] category
   };
 }
 
@@ -163,5 +174,7 @@ export function applyPatch<T extends BlogSettings>(current: T, patch: z.infer<ty
     font: { ...current.font, ...patch.font },
     share: { ...current.share, ...patch.share },
     timezone: patch.timezone ?? current.timezone,
+    // [자리] comment
+    // [자리] category
   };
 }

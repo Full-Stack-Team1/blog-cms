@@ -112,6 +112,13 @@ describe("화면에 갈 오류 문구는 한국어 (리뷰 #55 의견 2)", () =>
     throw new Error("오류가 나지 않았다");
   };
 
+  it("모르는 칸 하나만 보내면 그 칸의 문구만 나오고, 빈 요청에만 '하나 이상' 문구가 나온다 (리뷰 #51 ②)", () => {
+    const empty = "바꿀 설정을 하나 이상 보내 주세요.";
+    expect(messagesOf(SettingsPatch, { address: "x" })).not.toContain(empty);
+    expect(messagesOf(SettingsPatch, { address: "x" })).toHaveLength(1);
+    expect(messagesOf(SettingsPatch, {})).toEqual([empty]);
+  });
+
   it("범위 밖 숫자·선택지에 없는 값·모르는 칸·너무 긴 글자·너무 많은 개수 모두 한글 문구", () => {
     const cases: [Parameters<typeof parseInput>[0], unknown][] = [
       [SettingsPatch, { sidebar: { posts: 0, tags: LIMITS.tags + 1, comments: 1.5, notices: "5" } }],
