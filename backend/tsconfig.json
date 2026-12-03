@@ -15,5 +15,5 @@
       "@api/*": ["../api/*"]
     }
   },
-  "include": ["src", "../api", "worker-configuration.d.ts"]
+  "include": ["src", "test", "../api", "worker-configuration.d.ts"]
 }
