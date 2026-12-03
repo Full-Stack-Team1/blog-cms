@@ -32,12 +32,12 @@ pnpm dev
 | --- | --- |
 | `src/index.ts` | 시작 파일. Express 앱을 `cloudflare:node`의 `httpServerHandler`로 Workers에 연결 |
 | `src/app.ts` | Express 앱. 영역별 라우터를 여기에 연결(`app.use("/api/posts", postsRouter)`) |
-| `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match) |
+| `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match), 로그인 사용자(`auth.ts`)·다음 페이지 위치(`cursor.ts`) |
 | `../api/` (저장소 맨 위 `/api`) | 프론트·백엔드 공용 요청·응답 타입 |
 | `src/routes/` | 영역별 라우터 |
 | `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
 | `test/` | 단위 테스트(vitest) |
-| `migrations/` | D1 마이그레이션 SQL. `0001_idempotency_keys.sql`(중복 저장 방지 키)부터 시작. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만든다 |
+| `migrations/` | D1 마이그레이션 SQL. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만들고, **번호를 자기 번호대로 바꾼다**: `0001` 공통 기반(`0001_idempotency_keys.sql`), 정민성 `0002`~`0009`, 박세웅 `0010`~`0019`, 최성원 `0020`~(공동작업규칙 D1 절). 번호대가 다른 표끼리는 외래 키로 참조하지 않는다 |
 
 ## 응답·오류 만들기 (모든 API 공통)
 
@@ -77,6 +77,7 @@ postsRouter.get("/:id", async (req, res) => {
 });
 ```
 
+- 입력 검증의 `fields[].message`도 화면에 갈 수 있어서 zod 기본 문구를 한국어로 설정해 두었습니다(`src/http/validate.ts`). 사용자가 자주 만나는 한도(글자 수·개수)에는 `.max(20, "그룹 이름은 20자까지 쓸 수 있습니다.")`처럼 알기 쉬운 문구를 직접 씁니다.
 - 오류 `error` 문구는 프론트가 그대로 화면에 띄우므로 한국어 문장으로 씁니다. `code` 목록은 `src/http/errors.ts`의 `ErrorCode`에 있습니다.
 - `async` 핸들러에서 던진 오류도 Express 5가 공통 오류 처리(`src/http/error-handler.ts`)로 넘깁니다. 잘못된 JSON은 400, 1MB 넘는 본문은 413, 그 밖의 오류는 500으로 바뀝니다.
 - `GET /api/health`만 연결 확인용이라 `{ ok, db, r2 }` 모양 그대로 둡니다.
@@ -86,7 +87,8 @@ postsRouter.get("/:id", async (req, res) => {
 순서: 같은 출처 확인(403) → 로그인(401, **JWT** 확인. `feat/backend-auth-*`에서 `src/app.ts`의 표시된 자리에 추가) → 요청 수 제한(429) → 각 API
 
 - **로그인 방식(과제 명세 필수, 2026-12-03):** 이메일·비밀번호 회원가입·로그인(비밀번호는 bcrypt 해시로만 저장)과 Google 로그인 모두 성공하면 서버가 **JWT**를 발급해 HttpOnly 쿠키로 보냅니다. 세션 쿠키·`sessions` 표는 쓰지 않습니다. 자세한 내용은 `front/button_action.md` 0절·9절.
-- **로그인 사용자 id:** 로그인 미들웨어가 JWT를 확인해 `res.locals.userId`에 넣고, 모든 API는 이 값만 씁니다(요청 본문·주소의 id로 본인을 판단하지 않음, 2026-11-25 결정). auth가 병합되기 전에는 임시 id를 넣어 개발합니다.
+- **로그인 사용자 id:** 로그인 미들웨어가 JWT를 확인해 `res.locals.userId`에 넣고, 모든 API는 `requireUser(res)`(`src/http/auth.ts`)로만 꺼냅니다. 로그인 안 했으면 401입니다(요청 본문·주소의 id로 본인을 판단하지 않음, 2026-11-25 결정). auth가 병합되기 전에는 임시 id를 넣어 개발합니다.
+- **목록 다음 페이지:** `nextCursor`는 `src/http/cursor.ts`의 `encodeCursor`로 만들고, `?cursor=`는 `cursorParam(req.query.cursor)`로 읽습니다. 주소에 그대로 넣을 수 있는 base64url이라 프론트가 따로 인코딩하지 않아도 됩니다.
 
 - **같은 출처:** `Origin` 헤더가 서버 주소와 다르면 403 `CROSS_ORIGIN`. 프론트 개발 서버처럼 다른 주소를 허용하려면 맨 위 `/.dev.vars`에 `ALLOWED_ORIGINS=http://localhost:5173`처럼 적습니다.
 - **요청 수:** 접속자(로그인 뒤에는 사용자)마다 1분에 120번. 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." 한도는 `/wrangler.jsonc`의 `ratelimits`.
@@ -126,9 +128,9 @@ postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
 });
 ```
 
-- `idempotent`는 로그인 미들웨어 뒤에서 `res.locals.userId`를 씁니다(키는 사용자마다 따로). 로그인 전에는 임시 id를 넣어 개발합니다.
-- `saveOnce`는 쓰기 문장들과 키 기록을 `env.DB.batch()` 한 번으로 보냅니다. 둘 다 저장되거나 둘 다 안 됩니다. **응답은 `saveOnce`가 보내므로** 따로 `ok()`를 부르지 않습니다.
-- 키는 **마지막 쓰기 문장이 실제로 줄을 바꿨을 때만** 기록됩니다. 바뀐 줄이 없으면 `saveOnce`가 `false`를 돌려주고 아무것도 보내지 않으니, 위 예시처럼 404·409를 직접 던집니다.
+- `idempotent`는 로그인 미들웨어 뒤에서 `requireUser`로 사용자를 꺼냅니다(키는 사용자마다 따로). 로그인 전에는 임시 id를 넣어 개발합니다.
+- `saveOnce`는 쓰기 문장들과 키 기록을 `env.DB.batch()` 한 번으로 보냅니다. **응답은 `saveOnce`가 보내므로** 따로 `ok()`를 부르지 않습니다.
+- **성공 여부는 마지막 쓰기 문장이 정합니다.** 마지막 쓰기가 줄을 하나도 바꾸지 않으면(남의 글·없는 글·오래된 revision) 키 기록이 일부러 실패해서 **같은 묶음의 앞쪽 쓰기까지 모두 되돌려집니다.** 이때 `saveOnce`는 `false`를 돌려주고 아무것도 보내지 않으니, 위 예시처럼 404·409를 직접 던집니다. 그래서 쓰기가 여러 개면(예: 글 수정 + 태그 갈아끼우기) **소유자·revision 조건이 걸린 문장을 마지막에** 둡니다.
 - 같은 요청이 동시에 여러 번 와도 저장은 한 번이고, 나머지는 처음 응답을 받습니다(응답 헤더 `Idempotent-Replayed: true`).
 - 24시간 지난 키는 매시 정각 예약 작업(`src/scheduled.ts`, `/wrangler.jsonc`의 `triggers`)이 지웁니다. 로컬에서 직접 돌려 보려면 `pnpm dev --test-scheduled` 후 아래 요청을 보냅니다.
 

@@ -1,10 +1,12 @@
 // Same write sent twice → saved once (button_action.md 0절 "쓰기 중복 방지").
 // 1. `idempotent` (route middleware) reads the Idempotency-Key. If this user already used the key in the last 24 hours,
 //    it answers with the stored first answer and the route never runs; the same key with another body is a 409.
-// 2. The route saves with `saveOnce`, which sends its writes and the key record in one D1 batch, so either both are
-//    saved or neither is (D1 has no BEGIN/COMMIT; a batch is all-or-nothing).
+// 2. The route saves with `saveOnce`, which sends its writes and the key record in one D1 batch. D1 has no
+//    BEGIN/COMMIT, and a batch is undone only when one of its statements fails, so the key record is made to fail
+//    when the last write changed nothing: then every write of the batch is undone too (no half-saved request).
 import type { RequestHandler, Response } from "express";
 import { env } from "cloudflare:workers";
+import { requireUser } from "./auth";
 import { ApiError } from "./errors";
 import { okBody, type OkOptions } from "./response";
 import { IDEMPOTENCY_TTL_HOURS, parseIdempotencyKey, requestHash } from "./request-guards";
@@ -36,10 +38,8 @@ async function replay(res: Response, { userId, key, hash }: PendingKey): Promise
 
 /** Put on every write route after the login middleware: router.put("/drafts/:id", idempotent, handler). */
 export const idempotent: RequestHandler = async (req, res, next) => {
-  const userId: string | undefined = res.locals.userId;
-  if (!userId) throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.");
   const pending: PendingKey = {
-    userId,
+    userId: requireUser(res),
     key: parseIdempotencyKey(req.get("Idempotency-Key")),
     hash: await requestHash(req.method, req.originalUrl, req.body),
   };
@@ -50,9 +50,10 @@ export const idempotent: RequestHandler = async (req, res, next) => {
 
 /**
  * Runs the route's writes and records the key in one batch, then answers like ok().
- * The key is recorded only when the last write changed a row (SQLite changes()), so a write that matched nothing
- * (someone else's post, stale revision) is not remembered and the route can answer 404/409 itself.
- * Returns false when the last write changed nothing; nothing was sent then.
+ * When the last write changed no row (someone else's post, stale revision), the key record fails on purpose
+ * (status becomes NULL), so the whole batch — earlier writes included — is undone and nothing is remembered.
+ * Put the write whose row count decides success last.
+ * Returns false in that case; nothing was saved or sent, and the route answers 404/409 itself.
  */
 export async function saveOnce<T>(res: Response, writes: D1PreparedStatement[], data: T, options: OkOptions = {}): Promise<boolean> {
   const pending: PendingKey | undefined = res.locals.idempotency;
@@ -64,20 +65,20 @@ export async function saveOnce<T>(res: Response, writes: D1PreparedStatement[], 
   const dropExpired = env.DB.prepare(`DELETE FROM idempotency_keys WHERE user_id = ? AND idem_key = ? AND created_at <= ${CUTOFF}`)
     .bind(pending.userId, pending.key, IDEMPOTENCY_TTL_HOURS);
   const remember = env.DB.prepare(
-    `INSERT INTO idempotency_keys (user_id, idem_key, request_hash, status, response, created_at) SELECT ?, ?, ?, ?, ?, ${NOW} WHERE changes() > 0`,
+    `INSERT INTO idempotency_keys (user_id, idem_key, request_hash, status, response, created_at)
+     SELECT ?, ?, ?, CASE WHEN changes() > 0 THEN ? END, ?, ${NOW}`,
   ).bind(pending.userId, pending.key, pending.hash, status, JSON.stringify(body));
 
-  let results: D1Result[];
   try {
-    results = await env.DB.batch([dropExpired, ...writes, remember]);
+    await env.DB.batch([dropExpired, ...writes, remember]);
   } catch (error) {
     // Two copies of the same request at once: the second key insert fails, so its whole batch is rolled back.
     // By now the first one is stored; answer with it.
     if (/UNIQUE constraint failed: idempotency_keys/.test(String(error)) && (await replay(res, pending))) return true;
+    // The last write changed nothing, so the key record failed and the batch was undone.
+    if (/NOT NULL constraint failed: idempotency_keys\.status/.test(String(error))) return false;
     throw error;
   }
-  const lastWrite = results[results.length - 2];
-  if (!lastWrite.meta.changes) return false;
   res.status(status).json(body);
   return true;
 }
