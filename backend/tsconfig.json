@@ -10,7 +10,10 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "paths": {
+      "@api/*": ["../api/*"]
+    }
   },
-  "include": ["src", "worker-configuration.d.ts"]
+  "include": ["src", "test", "../api", "worker-configuration.d.ts"]
 }
