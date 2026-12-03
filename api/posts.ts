@@ -49,6 +49,16 @@ export interface DraftCount {
   count: number;
 }
 
+/** ?sort= of GET /api/tags and GET /api/blogs/:userId/tags. popular (default): most posts first. */
+export type TagSort = "popular" | "name";
+
+/** One row of GET /api/tags and GET /api/blogs/:userId/tags → data (array, at most 100). */
+export interface TagCount {
+  tag: string;
+  /** Published, not deleted posts with this tag (public ones only on someone else's blog). */
+  count: number;
+}
+
 /** GET /api/posts/drafts/:id → data (revision comes with it, for the next If-Match). */
 export interface Draft {
   id: string;
