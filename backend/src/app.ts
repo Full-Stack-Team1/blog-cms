@@ -20,6 +20,7 @@ import { healthRouter } from "./routes/health";
 // [자리] reaction
 // [자리] neighbor
 // [자리] notification
+import { notificationsRouter } from "./routes/notifications";
 // [자리] stats
 // [자리] blog-setting
 
@@ -46,6 +47,7 @@ app.use("/api/health", healthRouter);
 // [자리] reaction
 // [자리] neighbor
 // [자리] notification
+app.use("/api/notifications", notificationsRouter);
 // [자리] stats
 // [자리] blog-setting
 
