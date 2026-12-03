@@ -19,6 +19,8 @@ import { healthRouter } from "./routes/health";
 // [자리] search
 // [자리] reaction
 // [자리] neighbor
+import { neighborGroupsRouter } from "./routes/neighbor-groups";
+import { neighborsRouter } from "./routes/neighbors";
 // [자리] notification
 import { notificationsRouter } from "./routes/notifications";
 // [자리] stats
@@ -47,6 +49,8 @@ app.use("/api/health", healthRouter);
 // [자리] search
 // [자리] reaction
 // [자리] neighbor
+app.use("/api/neighbors", neighborsRouter);
+app.use("/api/neighbor-groups", neighborGroupsRouter);
 // [자리] notification
 app.use("/api/notifications", notificationsRouter);
 // [자리] stats
