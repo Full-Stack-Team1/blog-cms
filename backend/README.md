@@ -174,6 +174,23 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] search (검색 — 최성원) -->
 <!-- [자리] reaction (공감·북마크 — 최성원) -->
 <!-- [자리] neighbor (이웃 — 최성원) -->
+
+### 이웃 (`src/routes/neighbors.ts`, `src/routes/neighbor-groups.ts`, 최성원)
+
+`button_action.md` 8-7·8-15절. `neighbors` 한 줄 = "user_id가 target_id를 이웃으로 추가". **서로이웃은 양쪽 줄이 다 있을 때**이고 따로 저장하지 않습니다.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/neighbors?direction=out\|in&cursor=` | — | `{ items: [{ userId, mutual, addedAt, groupId }], total }` 이웃추가순 50개, `nextCursor` |
+| `GET /api/neighbors/requests` | — | 서로이웃 신청 `[{ userId, requestedAt }]` = 나를 추가했지만 내가 아직 추가하지 않은 사람 |
+| `POST /api/neighbors/:userId` | — | 201 `{ userId, mutual }` (자기 자신 400, 이미 이웃 409) |
+| `DELETE /api/neighbors/:userId` | — | `null` (이웃이 아니면 404) |
+| `POST /api/neighbor-groups` | `{ name }` (1~20자) | 201 `{ id, name }` (같은 이름 409, 50개까지 — 한도는 INSERT 안에서 확인해 동시에 만들어도 넘지 않음) |
+
+- 쓰기는 `Idempotency-Key` 필수. 타입은 `/api/neighbors.ts`.
+- 이름 검색(`q`)·이름순 정렬은 사용자 표(박세웅)가 생긴 뒤 지원합니다. 그전에는 보내면 400입니다(무시하지 않음).
+- 상대 사용자가 실제로 있는지 확인, 그룹 목록·그룹 이동, 이웃 추가 알림은 이후 작업입니다.
+
 <!-- [자리] notification (알림 — 최성원) -->
 <!-- [자리] stats (통계 — 최성원) -->
 <!-- [자리] blog-setting (블로그 설정 — 최성원) -->
