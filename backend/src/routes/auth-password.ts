@@ -5,16 +5,17 @@ import bcrypt from "bcryptjs";
 
 /**
  * bcrypt cost (2^cost rounds). Each +1 doubles the time; measured on Node v26 (#78): 7 ≈ 7ms, 8 ≈ 14ms, 10 ≈ 56ms per hash.
- * Workers Free allows 10ms CPU per request, so the number waits for the plan decision on #78 (Free + 7 or Paid + 10).
+ * 7 because Workers Free allows 10ms CPU per request; that is below the usual minimum of 10, so it goes up to 10
+ * when the team moves to the Paid plan (팀장 결정 2026-12-03, #78). Accounts then move up at their next login (needsRehash).
  */
-export const BCRYPT_COST = 10;
+export const BCRYPT_COST = 7;
 
 /**
  * A hash of a random password nobody knows, made with BCRYPT_COST. Login compares against it when the email has no
  * password, so "no such account" takes as long as "wrong password" and the timing does not tell which emails exist.
  * Remake it when BCRYPT_COST changes (a test checks they match).
  */
-export const DUMMY_HASH = "$2b$10$e4ynO.Ic8Pl4ptJRgnqJ8ODwIQK1TWKJ9j35gRfCt3lhhUxl.Nxza";
+export const DUMMY_HASH = "$2b$07$jvclYzUspiAVJgb7OnUXs.k6PbKYIjK2h0ucykiYOwlcBx6Yp.PlO";
 
 export function hashPassword(password: string): string {
   return bcrypt.hashSync(password, BCRYPT_COST);
@@ -24,4 +25,17 @@ export function hashPassword(password: string): string {
 export function checkPassword(password: string, hash: string | null | undefined): boolean {
   const matches = bcrypt.compareSync(password, hash ?? DUMMY_HASH);
   return matches && hash != null;
+}
+
+/**
+ * True when a stored hash was made with a lower cost than BCRYPT_COST, so login should save a new one.
+ * Only lower: a higher cost is already stronger. Rehashing doubles that one login's CPU, which only happens after
+ * the cost goes up (on the Paid plan).
+ */
+export function needsRehash(hash: string): boolean {
+  try {
+    return bcrypt.getRounds(hash) < BCRYPT_COST;
+  } catch {
+    return false;
+  }
 }

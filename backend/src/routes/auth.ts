@@ -8,7 +8,7 @@ import { ApiError } from "../http/errors";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { sessionCookie, signSession } from "./auth-jwt";
-import { checkPassword, hashPassword } from "./auth-password";
+import { checkPassword, hashPassword, needsRehash } from "./auth-password";
 import { EMAIL_TAKEN, LOGIN_FAILED, LoginBody, SignupBody } from "./auth-schema";
 import { jwtSecret } from "./auth-session";
 
@@ -50,6 +50,24 @@ authRouter.post("/login", async (req, res) => {
   const { email, password } = parseInput(LoginBody, req.body);
   const row = await env.DB.prepare("SELECT id, email, password_hash, role FROM users WHERE email = ?").bind(email).first<UserRow>();
   // checkPassword runs bcrypt even without a row, so a missing account answers as slowly as a wrong password.
-  if (!checkPassword(password, row?.password_hash) || !row) throw new ApiError(401, "UNAUTHORIZED", LOGIN_FAILED);
+  if (!checkPassword(password, row?.password_hash) || !row?.password_hash) throw new ApiError(401, "UNAUTHORIZED", LOGIN_FAILED);
+  if (needsRehash(row.password_hash)) await upgradeHash(row.id, row.password_hash, password);
   await signIn(res, { id: row.id, email: row.email, role: row.role }, secret, 200);
 });
+
+/**
+ * Saves the password again with today's BCRYPT_COST, so raising the cost (Paid plan, #78) reaches existing accounts
+ * at their next login. Only replaces the hash that was checked, so a password changed meanwhile is not overwritten.
+ * A failure here is logged and the login still succeeds; the next login tries again.
+ */
+async function upgradeHash(userId: string, oldHash: string, password: string) {
+  try {
+    await env.DB.prepare(
+      "UPDATE users SET password_hash = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND password_hash = ?",
+    )
+      .bind(hashPassword(password), userId, oldHash)
+      .run();
+  } catch (error) {
+    console.error("password rehash failed", error);
+  }
+}
