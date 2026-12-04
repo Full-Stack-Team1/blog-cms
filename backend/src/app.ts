@@ -11,6 +11,7 @@ import { healthRouter } from "./routes/health";
 // [자리] profile
 // [자리] post
 // [자리] category
+import { categoriesRouter } from "./routes/categories";
 // [자리] media
 // [자리] editor
 // [자리] seo
@@ -41,6 +42,7 @@ app.use("/api/health", healthRouter);
 // [자리] profile
 // [자리] post
 // [자리] category
+app.use("/api/categories", categoriesRouter);
 // [자리] media
 // [자리] editor
 // [자리] seo
