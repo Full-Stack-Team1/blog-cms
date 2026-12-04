@@ -165,6 +165,27 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] comment (댓글 — 박세웅) -->
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 <!-- [자리] post (글·임시저장) -->
+
+### 글·임시저장 (`src/routes/posts.ts`, `post-document.ts`, `posts-schema.ts`, 최성원 — #31 인계)
+
+- 글 본문은 `src/routes/post-document.ts`의 `PostDocument`(zod)로 검증합니다. 노드·마크 종류뿐 아니라 **노드·마크마다 받는 값(attrs) 이름과 모양**도 정해 두었습니다(`ATTRS`, `button_action.md` 0-1 표). 새 값을 쓰는 에디터 기능을 넣으면 이 표와 `ATTRS`를 함께 고칩니다. 임시저장(`posts.ts`)과 발행·수정(`feat/backend-post-publish`)이 같은 함수를 씁니다. 허용하는 노드·마크와 한도는 `front/button_action.md` 0-1절입니다.
+- 같은 파일의 `plainText(doc)`가 검색용 `plain_text`를 만듭니다.
+- 임시저장 글은 완전 삭제하고, `posts.deleted_at`은 발행한 글의 휴지통용입니다(`button_action.md` 0-2).
+- 임시저장은 `posts` 표의 `status='DRAFT'` 행입니다(`migrations/0002_posts.sql`). API는 `button_action.md` 1-1·1-2·1-4절.
+
+### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
+
+`button_action.md` 1-3 "태그". 글 하나의 태그는 `post_tags` 표(`migrations/0003_post_tags.sql`)에 한 줄씩 있습니다.
+
+| API | 본문·주소 | 비고 |
+| --- | --- | --- |
+| `GET /api/tags` | `?sort=popular\|name` | 내 블로그 태그와 글 수 `[{ tag, count }]`. 로그인 필요 |
+| `GET /api/blogs/:userId/tags` | `?sort=popular\|name` | 그 블로그의 태그. 남이 보면 공개 글만 셉니다. 로그인 없어도 됨 |
+
+- 발행한 글(`status='PUBLISHED'`, `deleted_at IS NULL`)만 셉니다. `popular`(기본)는 글 수가 많은 순, `name`은 이름순이고 100개까지입니다.
+- 태그 입력 검사는 `Tags`(zod): 앞의 `#`·앞뒤 공백을 지우고 같은 태그는 하나로 합칩니다. 30개까지, 한 개 1~30자, 안에 띄어쓰기·쉼표·`#`가 있으면 400.
+- 발행·수정 API는 `replaceTagWrites(postId, tags)`가 주는 문장 2개(지우기·넣기)를 `saveOnce` 묶음 **앞쪽**에 넣고, 글 주인·revision을 확인하는 `UPDATE posts`를 마지막에 둡니다. 태그 수와 상관없이 값 3개만 묶습니다(`json_each`, D1 쿼리당 값 100개 한도). 없는 글이면 태그를 넣지 않으므로 외래 키 오류(500) 대신 마지막 `UPDATE`가 0줄이 되어 404가 됩니다.
+
 <!-- [자리] category (카테고리) -->
 ### 카테고리 (`src/routes/categories.ts`, `categories-schema.ts`, 정민성 — #73)
 
