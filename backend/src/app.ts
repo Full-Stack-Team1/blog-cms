@@ -10,6 +10,8 @@ import { healthRouter } from "./routes/health";
 // [자리] comment
 // [자리] profile
 // [자리] post
+import { postsRouter } from "./routes/posts";
+import { blogTagsRouter, tagsRouter } from "./routes/tags";
 // [자리] category
 // [자리] media
 // [자리] editor
@@ -40,6 +42,9 @@ app.use("/api/health", healthRouter);
 // [자리] comment
 // [자리] profile
 // [자리] post
+app.use("/api/posts", postsRouter);
+app.use("/api/tags", tagsRouter);
+app.use("/api/blogs/:userId/tags", blogTagsRouter);
 // [자리] category
 // [자리] media
 // [자리] editor
