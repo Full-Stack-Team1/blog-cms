@@ -1,7 +1,7 @@
 // Category tree input (button_action.md 8-13 "카테고리 관리"). No Workers imports, so it is unit-tested.
 // The server takes only the shape the screen makes: 2 levels, 500 in all (#73, 팀장 답 2026-12-03).
 import { z } from "zod";
-import type { CategoryTree } from "@api/categories";
+import type { BlogCategory, CategoryTree } from "@api/categories";
 
 /** Top-level and sub-categories together (the screen's "n / 500"). */
 export const CATEGORY_MAX = 500;
@@ -68,6 +68,32 @@ export function toRows(tree: TreeInput, newId: () => string): { tree: CategoryTr
   const top = saved.map((node, position) => ({ id: node.id, parentId: null, name: node.name, position }));
   const subs = saved.flatMap((node) => node.children.map((child, position) => ({ id: child.id, parentId: node.id, name: child.name, position })));
   return { tree: saved, rows: [...top, ...subs] };
+}
+
+/** Saved ids the new rows leave out: the categories this save deletes. */
+export function removedIds(saved: { id: string }[], kept: { id: string }[]): string[] {
+  const keep = new Set(kept.map((row) => row.id));
+  return saved.map((row) => row.id).filter((id) => !keep.has(id));
+}
+
+/** Post count of one category, from the blog list query. */
+export interface CategoryCount {
+  id: string;
+  count: number;
+  hasNew: boolean;
+}
+
+/** The blog category list: the tree in screen order, flattened, with each category's count (0 when it has no posts). */
+export function toBlogCategories(rows: CategoryRow[], counts: CategoryCount[]): BlogCategory[] {
+  const byId = new Map(counts.map((c) => [c.id, c]));
+  const line = (id: string, parentId: string | null, name: string): BlogCategory => ({
+    id,
+    parentId,
+    name,
+    count: byId.get(id)?.count ?? 0,
+    hasNew: byId.get(id)?.hasNew ?? false,
+  });
+  return toTree(rows).flatMap((node) => [line(node.id, null, node.name), ...node.children.map((child) => line(child.id, node.id, child.name))]);
 }
 
 /** Builds the tree from saved rows (any order). A sub-category whose parent is gone is not shown. */

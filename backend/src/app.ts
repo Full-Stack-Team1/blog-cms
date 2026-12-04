@@ -13,7 +13,7 @@ import { healthRouter } from "./routes/health";
 import { postsRouter } from "./routes/posts";
 import { blogTagsRouter, tagsRouter } from "./routes/tags";
 // [자리] category
-import { categoriesRouter } from "./routes/categories";
+import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
 // [자리] media
 // [자리] editor
 // [자리] seo
@@ -48,6 +48,7 @@ app.use("/api/tags", tagsRouter);
 app.use("/api/blogs/:userId/tags", blogTagsRouter);
 // [자리] category
 app.use("/api/categories", categoriesRouter);
+app.use("/api/blogs/:userId/categories", blogCategoriesRouter);
 // [자리] media
 // [자리] editor
 // [자리] seo
