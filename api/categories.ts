@@ -33,3 +33,16 @@ export interface CategoryNodeInput extends CategoryLeafInput {
 export interface CategoryTreeBody {
   tree: CategoryNodeInput[];
 }
+
+/**
+ * One row of GET /api/blogs/:userId/categories (블로그 카테고리 창, 8-5), in screen order: each top-level category, then its subs.
+ * `count` is published posts in this category itself (not its subs); someone else's blog counts public posts only (8-1).
+ * `hasNew`: one of those posts was published within the last day (빨간 N).
+ */
+export interface BlogCategory {
+  id: string;
+  parentId: string | null;
+  name: string;
+  count: number;
+  hasNew: boolean;
+}

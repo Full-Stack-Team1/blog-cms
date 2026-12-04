@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../src/http/errors";
 import { parseInput } from "../src/http/validate";
-import { CATEGORY_MAX, CATEGORY_NAME_MAX, CategoryTreeBody, toRows, toTree } from "../src/routes/categories-schema";
+import { CATEGORY_MAX, CATEGORY_NAME_MAX, CategoryTreeBody, removedIds, toBlogCategories, toRows, toTree } from "../src/routes/categories-schema";
 
 /** The messages of the 400 answer, or [] when the body passes. */
 const messagesOf = (body: unknown): string[] => {
@@ -81,5 +81,31 @@ describe("줄 ↔ 트리", () => {
 
   it("위 단이 없는 하위 카테고리 줄은 트리에 나오지 않는다", () => {
     expect(toTree([{ id: "x", parentId: "gone", name: "고아", position: 0 }])).toEqual([]);
+  });
+});
+
+describe("카테고리 삭제·블로그 목록", () => {
+  const saved = [
+    { id: "a", parentId: null, name: "여행", position: 0 },
+    { id: "a1", parentId: "a", name: "국내", position: 0 },
+    { id: "b", parentId: null, name: "맛집", position: 1 },
+  ];
+
+  it("보내지 않은 id만 삭제 대상", () => {
+    expect(removedIds(saved, [{ id: "a" }, { id: "b" }])).toEqual(["a1"]);
+    expect(removedIds(saved, saved)).toEqual([]);
+    expect(removedIds([], [{ id: "new" }])).toEqual([]);
+  });
+
+  it("화면 순서(위 단 → 그 하위)로 펼치고, 글이 없으면 0·false", () => {
+    expect(toBlogCategories([...saved].reverse(), [{ id: "a1", count: 3, hasNew: true }])).toEqual([
+      { id: "a", parentId: null, name: "여행", count: 0, hasNew: false },
+      { id: "a1", parentId: "a", name: "국내", count: 3, hasNew: true },
+      { id: "b", parentId: null, name: "맛집", count: 0, hasNew: false },
+    ]);
+  });
+
+  it("지워진 카테고리를 가리키는 수는 무시", () => {
+    expect(toBlogCategories(saved, [{ id: "gone", count: 5, hasNew: true }]).every((c) => c.count === 0)).toBe(true);
   });
 });
