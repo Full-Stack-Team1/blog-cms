@@ -17,6 +17,19 @@ import { parseBlogUserId } from "./tags-schema";
 
 export const categoriesRouter = Router();
 
+/**
+ * Posts outside the trash (published, private or draft) in the categories being deleted (a JSON id list); any of them is a 409.
+ * Binds the author and the list. Also a condition of the last write, so a post added after the check undoes the whole save.
+ */
+const LIVE_POSTS = "SELECT 1 FROM posts WHERE author_id = ? AND deleted_at IS NULL AND category_id IN (SELECT value FROM json_each(?))";
+
+async function hasLivePosts(userId: string, removed: string): Promise<boolean> {
+  return (await env.DB.prepare(`${LIVE_POSTS} LIMIT 1`).bind(userId, removed).first()) !== null;
+}
+
+const categoryInUse = () =>
+  new ApiError(409, "CONFLICT", "글이 있는 카테고리는 삭제할 수 없어요. 글을 다른 카테고리로 옮긴 뒤 다시 저장해 주세요.");
+
 /** A user who never saved has an empty tree at revision 1 (no category_trees row yet). */
 const FIRST_REVISION = 1;
 
@@ -49,13 +62,7 @@ categoriesRouter.put("/", idempotent, async (req, res) => {
   const { tree, rows } = toRows(body.tree, () => crypto.randomUUID());
   // Deleted categories as one JSON value (D1 allows 100 values per query).
   const removed = JSON.stringify(removedIds(current.rows, rows));
-  // Any post not in the trash (published, private or draft) keeps its category from being deleted.
-  const inUse = await env.DB.prepare(
-    "SELECT 1 FROM posts WHERE author_id = ? AND deleted_at IS NULL AND category_id IN (SELECT value FROM json_each(?)) LIMIT 1",
-  )
-    .bind(userId, removed)
-    .first();
-  if (inUse) throw new ApiError(409, "CONFLICT", "글이 있는 카테고리는 삭제할 수 없어요. 글을 다른 카테고리로 옮긴 뒤 다시 저장해 주세요.");
+  if (await hasLivePosts(userId, removed)) throw categoryInUse();
 
   const writes = [
     // Every sent row, inserted or moved/renamed. The rows travel as one JSON value (D1 allows 100 values per query).
@@ -71,21 +78,24 @@ categoriesRouter.put("/", idempotent, async (req, res) => {
     env.DB.prepare(
       "UPDATE posts SET category_id = NULL WHERE author_id = ? AND deleted_at IS NOT NULL AND category_id IN (SELECT value FROM json_each(?))",
     ).bind(userId, removed),
-    // Categories left out of the tree (checked above: none of them has a post outside the trash).
+    // Categories left out of the tree (checked above, and again by the last write).
     env.DB.prepare("DELETE FROM categories WHERE user_id = ? AND id NOT IN (SELECT value FROM json_each(?))").bind(
       userId,
       JSON.stringify(rows.map((row) => row.id)),
     ),
-    // Last: decides success. A stale If-Match changes no row, so saveOnce undoes the writes above.
+    // Last: decides success. A stale If-Match, or a post that went into a deleted category after the check,
+    // changes no row, so saveOnce undoes the writes above. A first save deletes nothing, so it needs no post check.
     current.saved
       ? env.DB.prepare(
-          "UPDATE category_trees SET revision = revision + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id = ? AND revision = ?",
-        ).bind(userId, expected)
+          `UPDATE category_trees SET revision = revision + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            WHERE user_id = ? AND revision = ? AND NOT EXISTS (${LIVE_POSTS})`,
+        ).bind(userId, expected, userId, removed)
       : env.DB.prepare("INSERT INTO category_trees (user_id, revision) VALUES (?, ?) ON CONFLICT (user_id) DO NOTHING").bind(userId, expected + 1),
   ];
 
   if (await saveOnce<CategoryTree>(res, writes, tree, { revision: expected + 1 })) return;
-  // Someone saved between our read and write.
+  // A post went into a deleted category after the check above, or someone saved between our read and write.
+  if (await hasLivePosts(userId, removed)) throw categoryInUse();
   throw revisionConflict((await load(userId)).revision);
 });
 
