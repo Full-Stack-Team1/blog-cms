@@ -1,6 +1,6 @@
 // 회원가입·로그인 API, mounted at /api/auth (명세 (2)-필수1, button_action.md 0절 "로그인"·9절).
 // Both answer with the user and set the JWT cookie, so signing up also signs in.
-// No Idempotency-Key: keys are per user and nobody is signed in yet; users.email UNIQUE stops a double sign-up.
+// No Idempotency-Key: keys are per user and nobody is signed in yet; UNIQUE email and login_id stop a double sign-up.
 import { Router, type Response } from "express";
 import { env } from "cloudflare:workers";
 import type { SignedInUser, UserRole } from "@api/users";
@@ -9,7 +9,7 @@ import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { sessionCookie, signSession } from "./auth-jwt";
 import { checkPassword, hashPassword, needsRehash } from "./auth-password";
-import { EMAIL_TAKEN, LOGIN_FAILED, LoginBody, SignupBody } from "./auth-schema";
+import { EMAIL_TAKEN, LOGIN_FAILED, LOGIN_ID_TAKEN, LoginBody, SignupBody, loginColumn } from "./auth-schema";
 import { jwtSecret } from "./auth-session";
 
 export const authRouter = Router();
@@ -17,9 +17,22 @@ export const authRouter = Router();
 interface UserRow {
   id: string;
   email: string;
+  login_id: string | null;
+  nickname: string | null;
   password_hash: string | null;
   role: UserRole;
 }
+
+const USER_COLUMNS = "id, email, login_id, nickname, password_hash, role";
+// Fixed statements per column (never a value joined into SQL); the column comes from loginColumn().
+const FIND_USER = {
+  email: `SELECT ${USER_COLUMNS} FROM users WHERE email = ?`,
+  login_id: `SELECT ${USER_COLUMNS} FROM users WHERE login_id = ?`,
+} as const;
+
+/** 409 for a taken email or 아이디; `field` tells the screen which box (SignupConflict in /api/users.ts). */
+const taken = (field: "email" | "loginId") =>
+  new ApiError(409, "CONFLICT", field === "email" ? EMAIL_TAKEN : LOGIN_ID_TAKEN, { field });
 
 async function signIn(res: Response, user: SignedInUser, secret: string, status: number) {
   const token = await signSession({ userId: user.id, role: user.role }, secret);
@@ -30,16 +43,22 @@ async function signIn(res: Response, user: SignedInUser, secret: string, status:
 authRouter.post("/signup", async (req, res) => {
   // Read first: without a key, nothing is saved (no account left behind that never got its cookie).
   const secret = jwtSecret();
-  const { email, password } = parseInput(SignupBody, req.body);
-  // Checked before hashing so a taken email does not spend bcrypt time; the UNIQUE catch below covers two at once.
-  const taken = await env.DB.prepare("SELECT 1 AS x FROM users WHERE email = ?").bind(email).first();
-  if (taken) throw new ApiError(409, "CONFLICT", EMAIL_TAKEN);
+  const { nickname, loginId, email, password } = parseInput(SignupBody, req.body);
+  // Checked before hashing so a taken value does not spend bcrypt time; the UNIQUE catch below covers two at once.
+  // When both are taken the email answers first: that person most likely has an account already.
+  const found = await env.DB.prepare("SELECT email FROM users WHERE email = ? OR login_id = ? ORDER BY email = ? DESC LIMIT 1")
+    .bind(email, loginId, email)
+    .first<{ email: string }>();
+  if (found) throw taken(found.email === email ? "email" : "loginId");
 
-  const user: SignedInUser = { id: crypto.randomUUID(), email, role: "user" };
+  const user: SignedInUser = { id: crypto.randomUUID(), email, loginId, nickname, role: "user" };
   try {
-    await env.DB.prepare("INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)").bind(user.id, email, hashPassword(password)).run();
+    await env.DB.prepare("INSERT INTO users (id, email, login_id, nickname, password_hash) VALUES (?, ?, ?, ?, ?)")
+      .bind(user.id, email, loginId, nickname, hashPassword(password))
+      .run();
   } catch (error) {
-    if (/UNIQUE constraint failed: users\.email/.test(String(error))) throw new ApiError(409, "CONFLICT", EMAIL_TAKEN);
+    if (/UNIQUE constraint failed: users\.email/.test(String(error))) throw taken("email");
+    if (/UNIQUE constraint failed: users\.login_id/.test(String(error))) throw taken("loginId");
     throw error;
   }
   await signIn(res, user, secret, 201);
@@ -47,12 +66,12 @@ authRouter.post("/signup", async (req, res) => {
 
 authRouter.post("/login", async (req, res) => {
   const secret = jwtSecret();
-  const { email, password } = parseInput(LoginBody, req.body);
-  const row = await env.DB.prepare("SELECT id, email, password_hash, role FROM users WHERE email = ?").bind(email).first<UserRow>();
+  const { loginId, password } = parseInput(LoginBody, req.body);
+  const row = await env.DB.prepare(FIND_USER[loginColumn(loginId)]).bind(loginId).first<UserRow>();
   // checkPassword runs bcrypt even without a row, so a missing account answers as slowly as a wrong password.
   if (!checkPassword(password, row?.password_hash) || !row?.password_hash) throw new ApiError(401, "UNAUTHORIZED", LOGIN_FAILED);
   if (needsRehash(row.password_hash)) await upgradeHash(row.id, row.password_hash, password);
-  await signIn(res, { id: row.id, email: row.email, role: row.role }, secret, 200);
+  await signIn(res, { id: row.id, email: row.email, loginId: row.login_id, nickname: row.nickname, role: row.role }, secret, 200);
 });
 
 /**

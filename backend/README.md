@@ -169,17 +169,18 @@ import type { DraftSaved } from "@api/posts";
 
 | API | 본문 | 응답 `data` |
 | --- | --- | --- |
-| `POST /api/auth/signup` | `{ email, password }` | 201 `{ id, email, role }` + JWT 쿠키(가입하면 바로 로그인). 이미 있는 이메일 409 |
-| `POST /api/auth/login` | `{ email, password }` | 200 `{ id, email, role }` + JWT 쿠키. 이메일이 없거나 비밀번호가 틀리면 둘 다 같은 401 "이메일 또는 비밀번호가 맞지 않아요." |
+| `POST /api/auth/signup` | `{ nickname, loginId, email, password }` | 201 `{ id, email, loginId, nickname, role }` + JWT 쿠키(가입하면 바로 로그인). 이미 있는 이메일·아이디는 409이고 `field`(`"email"`·`"loginId"`)와 문구가 다릅니다 |
+| `POST /api/auth/login` | `{ loginId, password }` | 200 `{ id, email, loginId, nickname, role }` + JWT 쿠키. `loginId`에 `@`가 있으면 이메일, 없으면 아이디로 찾습니다. 없거나 비밀번호가 틀리면 모두 같은 401 "아이디 또는 비밀번호가 맞지 않아요." |
 
 - 이메일은 앞뒤 공백을 지우고 소문자로 바꿔 저장합니다(254자까지). 비밀번호는 가입 때 8자 이상, 72바이트까지(bcrypt가 읽는 길이)입니다.
-- 없는 이메일도 가짜 해시로 bcrypt 비교를 한 번 해서, 응답 시간으로 가입 여부가 드러나지 않게 합니다.
+- 아이디는 앞뒤 공백을 지우고 소문자로 바꾼 뒤 3~30자, 영문·숫자·`_`·`.`·`-`만 받습니다(`@`를 못 쓰므로 이메일과 겹치지 않음). 닉네임은 앞뒤 공백을 지우고 2~10자입니다(블로그 설정 "별명" 칸과 같은 한도).
+- 없는 아이디·이메일도 가짜 해시로 bcrypt 비교를 한 번 해서, 응답 시간으로 가입 여부가 드러나지 않게 합니다.
 - bcrypt cost는 `src/routes/auth-password.ts`의 `BCRYPT_COST` 하나로 정합니다. 지금은 **7**입니다(Workers 무료 요금제가 요청 1번에 CPU 10ms까지라서. 권장값 10보다 낮고, 유료로 바꾸면 10으로 올림, #78). 로그인에 성공했을 때 저장된 해시의 cost가 이보다 낮으면 새 cost로 다시 저장하므로, cost를 올리면 기존 사용자도 다음 로그인 때 따라 올라갑니다. 올릴 때는 `DUMMY_HASH`도 같은 cost로 다시 만듭니다(테스트가 확인).
-- 로그인 전이라 `Idempotency-Key`는 받지 않습니다. 같은 가입이 두 번 저장되는 것은 `users.email`의 UNIQUE가 막습니다.
+- 로그인 전이라 `Idempotency-Key`는 받지 않습니다. 같은 가입이 두 번 저장되는 것은 `users.email`·`users.login_id`의 UNIQUE가 막습니다.
 - **로그인 미들웨어(`readLogin`)**: 모든 `/api` 요청에서 쿠키의 JWT 서명·만료를 확인해, 맞으면 `res.locals.userId`(문자열 id)와 `res.locals.role`을 넣습니다. 없거나 틀리면 아무것도 넣지 않고 지나가고, 로그인이 필요한 API가 `requireUser`로 401을 냅니다.
 - JWT는 7일 뒤 끝나고 갱신하지 않습니다(다시 로그인). 서명 키는 `JWT_SECRET`(32자 이상)이고 로컬은 맨 위 `/.dev.vars`, 운영은 `wrangler secret put JWT_SECRET`으로 넣습니다. 키 이름은 `/.dev.vars.example`에 있습니다.
 - `JWT_SECRET`이 없거나 32자보다 짧으면: 로그인 미들웨어는 쿠키를 무시하고 비로그인으로 지나갑니다(다른 API가 500이 되지 않게, 서버 기록에 경고 한 줄). 회원가입·로그인은 JWT를 만들 수 없어 500입니다.
-- 표는 `migrations/0010_users.sql`(`users`: 이메일, bcrypt 해시, Google 계정 id, 역할 `user`·`admin`), 타입은 `/api/users.ts`입니다.
+- 표는 `migrations/0010_users.sql`(`users`: 이메일, bcrypt 해시, Google 계정 id, 역할 `user`·`admin`)과 `migrations/0011_users_login_id_nickname.sql`(아이디 `login_id`·닉네임 `nickname`, 이전 계정이 깨지지 않게 DB에서는 비워 둘 수 있음), 타입은 `/api/users.ts`입니다.
 - Google 로그인, `GET /api/me`·로그아웃, 관리자 403 확인은 각각 `feat/backend-auth-google-login`·`-me`·`-permission`에서 만듭니다.
 
 <!-- [자리] comment (댓글 — 박세웅) -->
