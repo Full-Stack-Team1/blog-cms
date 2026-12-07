@@ -9,7 +9,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { blogHref } from "@/utils/blog-routes";
 import { localSignIn, localSignUp, usesLocalAuth } from "@/utils/local-auth";
 import {
-  LOGIN_FORM_ERRORS, LOGIN_ID_HELP, NICKNAME_MAX_LENGTH, checkLoginForm, checkSignupForm, safeNext, signInWithEmail, signUpWithEmail,
+  LOGIN_FORM_ERRORS, LOGIN_ID_HELP, checkLoginForm, clipNickname, checkSignupForm, safeNext, signInWithEmail, signUpWithEmail,
   type SignInResult,
 } from "@/utils/login";
 import { PasswordInput } from "./password-input";
@@ -62,7 +62,9 @@ export function AuthForm({ mode, next }: { mode: AuthMode; next: string | null }
         <div className="lg-grid">
           <div className="lg-field">
             <label className="lg-label" htmlFor="lg-nickname">닉네임</label>
-            <input id="lg-nickname" className="lg-input" type="text" autoComplete="nickname" placeholder="예: 하나의 여행" maxLength={NICKNAME_MAX_LENGTH} value={nickname} onChange={(e) => setNickname(e.target.value)} />
+            <input id="lg-nickname" className="lg-input" type="text" autoComplete="nickname" placeholder="예: 하나의 여행" value={nickname}
+              onChange={(e) => setNickname((e.nativeEvent as InputEvent).isComposing ? e.target.value : clipNickname(e.target.value))}
+              onCompositionEnd={(e) => setNickname(clipNickname(e.currentTarget.value))} />
           </div>
           <div className="lg-field">
             <label className="lg-label" htmlFor="lg-id">아이디</label>
