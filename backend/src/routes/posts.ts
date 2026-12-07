@@ -1,0 +1,355 @@
+// 글 API, mounted at /api/posts. 임시저장 = posts rows with status='DRAFT' (button_action.md 1-1·1-2·1-4, 0-2).
+// Publishing turns the same row into status='PUBLISHED' (1-3, #75); reading, editing and deleting a published post are 8-1·8-4.
+// Writes need Idempotency-Key; changing a draft or a post also needs If-Match (its revision). Only the author sees a draft,
+// and someone else's draft answers 404 like a missing one (0절 권한). A private post is the author's only (8-1).
+import { Router } from "express";
+import { env } from "cloudflare:workers";
+import type { BulkPostsResult, Draft, DraftCount, DraftSaved, ManagePostPage, Post, PostSaved } from "@api/posts";
+import { requireUser } from "../http/auth";
+import { cursorParam } from "../http/cursor";
+import { idempotent, saveOnce } from "../http/idempotency";
+import { parseIfMatch, revisionConflict } from "../http/request-guards";
+import { ok } from "../http/response";
+import { parseInput } from "../http/validate";
+import { ApiError } from "../http/errors";
+import { PostDocument, plainText } from "./post-document";
+import {
+  DRAFT_PAGE_SIZE,
+  DeletePostsBody,
+  PostEditBody,
+  PublishBody,
+  categoryGone,
+  draftNotFound,
+  parseDraftSort,
+  parsePostId,
+  postNotFound,
+  postUrl,
+  toDraftPage,
+  toPost,
+  type DraftRow,
+  type PostFields,
+  type PostRow,
+  canRead,
+  BulkPostsBody,
+  EXCERPT_LENGTH,
+  POST_PAGE_SIZE,
+  likePattern,
+  parseBlogPostsQuery,
+  parseManagePostsQuery,
+  toBlogPostPage,
+  toManageItem,
+  type PostListRow,
+} from "./posts-schema";
+import { replaceTagWrites } from "./tags";
+import { parseBlogUserId } from "./tags-schema";
+
+export const postsRouter = Router();
+
+/** A draft of this user that is still a draft (not published, not deleted). */
+const MY_DRAFT = "id = ? AND author_id = ? AND status = 'DRAFT' AND deleted_at IS NULL";
+
+/** 처음 저장: makes the draft row, revision 1. */
+postsRouter.post("/drafts", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const { title, doc } = parseInput(PostDocument, req.body);
+  const saved: DraftSaved = { id: crypto.randomUUID(), savedAt: new Date().toISOString() };
+  const write = env.DB.prepare(
+    `INSERT INTO posts (id, author_id, title, content, plain_text, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 'DRAFT', ?, ?)`,
+  ).bind(saved.id, me, title, JSON.stringify(doc), plainText(doc), saved.savedAt, saved.savedAt);
+  await saveOnce(res, [write], saved, { status: 201, revision: 1 });
+});
+
+/** 자동저장·저장: overwrites the same draft when If-Match is its current revision. */
+postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id));
+  const revision = parseIfMatch(req.get("If-Match"));
+  const { title, doc } = parseInput(PostDocument, req.body);
+  const saved: DraftSaved = { id, savedAt: new Date().toISOString() };
+  const write = env.DB.prepare(
+    `UPDATE posts SET title = ?, content = ?, plain_text = ?, revision = revision + 1, updated_at = ?
+      WHERE ${MY_DRAFT} AND revision = ?`,
+  ).bind(title, JSON.stringify(doc), plainText(doc), saved.savedAt, id, me, revision);
+  if (await saveOnce(res, [write], saved, { revision: revision + 1 })) return;
+  // Nothing changed: not my draft (404) or someone saved first (409 with the revision to reload).
+  const row = await env.DB.prepare(`SELECT revision FROM posts WHERE ${MY_DRAFT}`).bind(id, me).first<{ revision: number }>();
+  if (!row) throw draftNotFound();
+  throw revisionConflict(row.revision);
+});
+
+/** 저장 개수 (1-2). */
+postsRouter.get("/drafts/count", async (_req, res) => {
+  const me = requireUser(res);
+  const row = await env.DB.prepare("SELECT count(*) AS n FROM posts WHERE author_id = ? AND status = 'DRAFT' AND deleted_at IS NULL")
+    .bind(me)
+    .first<{ n: number }>();
+  const data: DraftCount = { count: row?.n ?? 0 };
+  ok(res, data);
+});
+
+/** 임시저장 글 목록 (1-4): newest (latest) or oldest save first, DRAFT_PAGE_SIZE per page. */
+postsRouter.get("/drafts", async (req, res) => {
+  const me = requireUser(res);
+  const sort = parseDraftSort(req.query.sort);
+  const cursor = cursorParam(req.query.cursor);
+  const [cmp, dir] = sort === "latest" ? ["<", "DESC"] : [">", "ASC"];
+  const after = cursor ? `AND (updated_at, id) ${cmp} (?, ?)` : "";
+  const { results } = await env.DB.prepare(
+    `SELECT id, title, updated_at FROM posts
+      WHERE author_id = ? AND status = 'DRAFT' AND deleted_at IS NULL ${after}
+      ORDER BY updated_at ${dir}, id ${dir} LIMIT ?`,
+  )
+    .bind(...(cursor ? [me, cursor.at, cursor.id] : [me]), DRAFT_PAGE_SIZE + 1)
+    .all<DraftRow>();
+  const { items, nextCursor } = toDraftPage(results);
+  ok(res, items, { nextCursor });
+});
+
+/** 불러오기: the whole draft and its revision (the next save sends it as If-Match). */
+postsRouter.get("/drafts/:id", async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id));
+  const row = await env.DB.prepare(`SELECT title, content, updated_at, revision FROM posts WHERE ${MY_DRAFT}`)
+    .bind(id, me)
+    .first<{ title: string; content: string; updated_at: string; revision: number }>();
+  if (!row) throw draftNotFound();
+  const data: Draft = { id, title: row.title, doc: JSON.parse(row.content) as Draft["doc"], savedAt: row.updated_at };
+  ok(res, data, { revision: row.revision });
+});
+
+/** 임시저장 글 삭제 (영구). Cleaning up its photos waits for the media table (feat/backend-media-cleanup). */
+postsRouter.delete("/drafts/:id", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id));
+  const write = env.DB.prepare(`DELETE FROM posts WHERE ${MY_DRAFT}`).bind(id, me);
+  if (!(await saveOnce(res, [write], null))) throw draftNotFound();
+});
+
+// ---- 글 발행·읽기·고치기·지우기 (#75) ----
+
+/** A published post of this user that is not in the trash. */
+const MY_POST = "id = ? AND author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL";
+/**
+ * The chosen category is still one of mine. Part of the last write of publishing and editing, so a category deleted
+ * after the request was checked undoes the whole batch instead of leaving a post that points at nothing
+ * (the other direction, a post arriving while its category is deleted, is #73's NOT EXISTS on the category save).
+ */
+const CATEGORY_OK = "(? IS NULL OR EXISTS (SELECT 1 FROM categories WHERE id = ? AND user_id = ?))";
+
+/** The columns publishing and editing set, in the order of fieldValues. */
+const FIELD_SET = `title = ?, content = ?, plain_text = ?, visibility = ?, category_id = ?, topic = ?,
+  allow_comment = ?, allow_like = ?, allow_search = ?, allow_share = ?, allow_external = ?, is_notice = ?, cover_photo_id = ?`;
+
+const flag = (on: boolean) => (on ? 1 : 0);
+function fieldValues(body: PostFields): (string | number | null)[] {
+  const { options: o } = body;
+  return [
+    body.title, JSON.stringify(body.doc), plainText(body.doc), body.visibility, body.categoryId, body.topic,
+    flag(o.comment), flag(o.like), flag(o.search), flag(o.share), flag(o.external), flag(body.isNotice), body.coverPhotoId,
+  ];
+}
+
+/**
+ * Why the last write of publishing or editing changed nothing: not my post in that state (404), another save came
+ * first (409 with the revision to reload), or the category is not mine any more (400).
+ */
+async function whySaveFailed(id: string, me: string, status: "DRAFT" | "PUBLISHED", expected: number, categoryId: string | null): Promise<ApiError> {
+  const row = await env.DB.prepare("SELECT revision FROM posts WHERE id = ? AND author_id = ? AND status = ? AND deleted_at IS NULL")
+    .bind(id, me, status)
+    .first<{ revision: number }>();
+  if (!row) return postNotFound();
+  if (row.revision !== expected) return revisionConflict(row.revision);
+  if (categoryId !== null) {
+    const mine = await env.DB.prepare("SELECT 1 FROM categories WHERE id = ? AND user_id = ?").bind(categoryId, me).first();
+    if (!mine) return categoryGone();
+  }
+  return revisionConflict(row.revision);
+}
+
+/** 발행 (1-3): a draft of mine becomes a published post, with its tags, in one batch. */
+postsRouter.post("/:id/publish", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id), postNotFound);
+  const revision = parseIfMatch(req.get("If-Match"));
+  const body = parseInput(PublishBody, req.body);
+  // YYYY-MM-DDTHH:MM:SS.sssZ, the same text as strftime('%Y-%m-%dT%H:%M:%fZ'); hasNew of the category list compares it as text.
+  const now = new Date().toISOString();
+  const publish = env.DB.prepare(
+    `UPDATE posts SET ${FIELD_SET}, status = 'PUBLISHED', published_at = ?, revision = revision + 1, updated_at = ?
+      WHERE ${MY_DRAFT} AND revision = ? AND ${CATEGORY_OK}`,
+  ).bind(...fieldValues(body), now, now, id, me, revision, body.categoryId, body.categoryId, me);
+  const saved: PostSaved = { id, url: postUrl(id) };
+  if (await saveOnce(res, [...replaceTagWrites(id, body.tags), publish], saved, { revision: revision + 1 })) return;
+  throw await whySaveFailed(id, me, "DRAFT", revision, body.categoryId);
+});
+
+/**
+ * 일괄 변경 (8-13 [변경 ⌄], and a row's [공개 ⇕] with one id): visibility and/or category of my published posts.
+ * Registered before PATCH /:id so "bulk" is never read as a post id. One UPDATE holds both checks — every id is one of
+ * my published posts (else nothing changes, 404, like DELETE /api/posts) and the category is mine — so its 0 rows undo
+ * the batch. Each changed post's revision goes up, so an editor still holding the old one gets 409 on save.
+ */
+postsRouter.patch("/bulk", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const body = parseInput(BulkPostsBody, req.body);
+  const list = JSON.stringify(body.ids);
+  const mine = "author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))";
+  const setCategory = body.categoryId !== undefined;
+  const categoryId = body.categoryId ?? null;
+  const change = env.DB.prepare(
+    `UPDATE posts SET visibility = coalesce(?, visibility), category_id = CASE WHEN ? THEN ? ELSE category_id END,
+        revision = revision + 1, updated_at = ?
+      WHERE ${mine} AND (SELECT count(*) FROM posts WHERE ${mine}) = ? AND ${CATEGORY_OK}`,
+  ).bind(
+    body.visibility ?? null, setCategory ? 1 : 0, categoryId, new Date().toISOString(),
+    me, list, me, list, body.ids.length, categoryId, categoryId, me,
+  );
+  const data: BulkPostsResult = { count: body.ids.length };
+  if (await saveOnce(res, [change], data)) return;
+  const row = await env.DB.prepare(`SELECT count(*) AS n FROM posts WHERE ${mine}`).bind(me, list).first<{ n: number }>();
+  if ((row?.n ?? 0) !== body.ids.length) throw postNotFound();
+  throw categoryGone();
+});
+
+/** 발행한 글 고치기 (8-4 [수정하기]): the whole post is replaced; published_at stays. */
+postsRouter.patch("/:id", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id), postNotFound);
+  const revision = parseIfMatch(req.get("If-Match"));
+  const body = parseInput(PostEditBody, req.body);
+  const edit = env.DB.prepare(
+    `UPDATE posts SET ${FIELD_SET}, revision = revision + 1, updated_at = ?
+      WHERE ${MY_POST} AND revision = ? AND ${CATEGORY_OK}`,
+  ).bind(...fieldValues(body), new Date().toISOString(), id, me, revision, body.categoryId, body.categoryId, me);
+  const saved: PostSaved = { id, url: postUrl(id) };
+  if (await saveOnce(res, [...replaceTagWrites(id, body.tags), edit], saved, { revision: revision + 1 })) return;
+  throw await whySaveFailed(id, me, "PUBLISHED", revision, body.categoryId);
+});
+
+const POST_COLUMNS = `id, author_id, title, content, category_id, topic, visibility, allow_comment, allow_like, allow_search,
+  allow_share, allow_external, is_notice, cover_photo_id, published_at, updated_at, revision`;
+
+/**
+ * 글 읽기 (8-1·8-4). Anyone sees a public post; a private one only its author, and everybody else gets 404 as if it
+ * did not exist. ?for=edit is the author's own post with its revision, to fill the editor (8-4 [수정하기]).
+ */
+postsRouter.get("/:id", async (req, res) => {
+  const forEdit = req.query.for === "edit";
+  if (req.query.for !== undefined && !forEdit) throw new ApiError(400, "VALIDATION_FAILED", "for는 edit만 보낼 수 있어요.");
+  const viewer: unknown = res.locals.userId;
+  const me = forEdit ? requireUser(res) : typeof viewer === "string" && viewer !== "" ? viewer : null;
+  const id = parsePostId(String(req.params.id), postNotFound);
+  const [post, tags] = await env.DB.batch([
+    env.DB.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL`).bind(id),
+    env.DB.prepare("SELECT tag FROM post_tags WHERE post_id = ? ORDER BY rowid").bind(id),
+  ]);
+  const row = (post?.results as (PostRow & { revision: number })[] | undefined)?.[0];
+  if (!row || !canRead(row, me, forEdit)) throw postNotFound();
+  const data: Post = toPost(row, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag));
+  ok(res, data, forEdit ? { revision: row.revision } : {});
+});
+
+/**
+ * 지우기 (8-4 [삭제하기], 8-13 글 관리): my published posts go to the trash (deleted_at) together.
+ * If any id is not one of them (someone else's, missing, already deleted), nothing is deleted and the answer is 404:
+ * the count check sits in the one UPDATE, so its 0 rows undo the batch.
+ */
+postsRouter.delete("/", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const { ids } = parseInput(DeletePostsBody, req.body);
+  const list = JSON.stringify(ids);
+  const mine = `author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))`;
+  const now = new Date().toISOString();
+  const trash = env.DB.prepare(
+    `UPDATE posts SET deleted_at = ?, updated_at = ?
+      WHERE ${mine} AND (SELECT count(*) FROM posts WHERE ${mine}) = ?`,
+  ).bind(now, now, me, list, me, list, ids.length);
+  if (!(await saveOnce(res, [trash], null))) throw postNotFound();
+});
+
+// ---- 블로그 글 목록·글 관리 목록 (#76) ----
+
+/** excerpt is cut in SQL: substr counts characters (an emoji is not split in half) and the full body is not read. */
+const LIST_COLUMNS = `p.id, p.title, substr(p.plain_text, 1, ${EXCERPT_LENGTH}) AS excerpt, p.category_id, p.cover_photo_id, p.is_notice, p.visibility, p.published_at`;
+/** A chosen category: itself and, when it is a top-level one, its sub categories (the category window groups them so). */
+const IN_CATEGORY = "p.category_id IN (SELECT id FROM categories WHERE user_id = ? AND (id = ? OR parent_id = ?))";
+
+/** Mounted at /api/blogs/:userId/posts, so the router needs the parent's :userId. */
+export const blogPostsRouter = Router({ mergeParams: true });
+
+/**
+ * 블로그 글 목록 (8-5): published, not deleted posts, newest (latest) or oldest publish first, POST_PAGE_SIZE per page.
+ * The owner sees every post; others see public ones only (8-1). No sign-in needed.
+ */
+blogPostsRouter.get("/", async (req, res) => {
+  const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
+  const viewer: unknown = res.locals.userId;
+  const query = parseBlogPostsQuery(req.query);
+  const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL"];
+  const values: (string | number)[] = [userId];
+  if (viewer !== userId) where.push("p.visibility = 'public'");
+  if (query.category !== undefined) {
+    where.push(IN_CATEGORY);
+    values.push(userId, query.category, query.category);
+  }
+  if (query.tag !== undefined) {
+    where.push("EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id = p.id AND t.tag = ?)");
+    values.push(query.tag);
+  }
+  const [cmp, dir] = query.sort === "latest" ? ["<", "DESC"] : [">", "ASC"];
+  if (query.cursor) {
+    where.push(`(p.published_at, p.id) ${cmp} (?, ?)`);
+    values.push(query.cursor.at, query.cursor.id);
+  }
+  const { results } = await env.DB.prepare(
+    `SELECT ${LIST_COLUMNS} FROM posts p WHERE ${where.join(" AND ")} ORDER BY p.published_at ${dir}, p.id ${dir} LIMIT ?`,
+  )
+    .bind(...values, POST_PAGE_SIZE + 1)
+    .all<PostListRow>();
+  const { items, nextCursor } = toBlogPostPage(results);
+  ok(res, items, { nextCursor });
+});
+
+/** Mounted at /api/manage/posts. */
+export const managePostsRouter = Router();
+
+/**
+ * 글 관리 목록 (8-13): my published, not deleted posts with the 보기·검색 filters, numbered pages of POST_PAGE_SIZE.
+ * total is every match, so the screen can draw its page numbers.
+ */
+managePostsRouter.get("/", async (req, res) => {
+  const me = requireUser(res);
+  const query = parseManagePostsQuery(req.query);
+  const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL"];
+  const values: (string | number)[] = [me];
+  if (query.state !== "all") {
+    where.push("p.visibility = ?");
+    values.push(query.state);
+  }
+  if (query.category === "none") where.push("p.category_id IS NULL");
+  else if (query.category !== undefined) {
+    where.push(IN_CATEGORY);
+    values.push(me, query.category, query.category);
+  }
+  if (query.q !== undefined) {
+    if (query.field === "tag") where.push("EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id = p.id AND t.tag = ?)");
+    else where.push(`p.${query.field === "title" ? "title" : "plain_text"} LIKE ? ESCAPE '\\'`);
+    values.push(query.field === "tag" ? query.q : likePattern(query.q));
+  }
+  const dir = query.sort === "latest" ? "DESC" : "ASC";
+  const filter = where.join(" AND ");
+  const [count, page] = await env.DB.batch([
+    env.DB.prepare(`SELECT count(*) AS n FROM posts p WHERE ${filter}`).bind(...values),
+    env.DB.prepare(
+      `SELECT ${LIST_COLUMNS} FROM posts p WHERE ${filter} ORDER BY p.published_at ${dir}, p.id ${dir} LIMIT ? OFFSET ?`,
+    ).bind(...values, POST_PAGE_SIZE, (query.page - 1) * POST_PAGE_SIZE),
+  ]);
+  const data: ManagePostPage = {
+    items: ((page?.results ?? []) as PostListRow[]).map(toManageItem),
+    total: ((count?.results ?? []) as { n: number }[])[0]?.n ?? 0,
+    page: query.page,
+    pageSize: POST_PAGE_SIZE,
+  };
+  ok(res, data);
+});

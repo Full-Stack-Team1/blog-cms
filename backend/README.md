@@ -1,0 +1,352 @@
+# blog-cms backend
+
+API(TypeScript + Express)를 Cloudflare Workers에서 실행합니다. DB는 Cloudflare D1, 파일은 Cloudflare R2입니다.
+설정 파일은 저장소 맨 위 [`/wrangler.jsonc`](../wrangler.jsonc) 하나입니다.
+
+## 처음 실행
+
+```powershell
+cd backend
+pnpm install
+pnpm dev
+```
+
+- `pnpm install`이 끝나면 Workers 타입 파일(`worker-configuration.d.ts`)이 자동으로 만들어집니다. Git에는 올리지 않습니다.
+- `pnpm dev`는 http://localhost:8787 에서 API를 띄웁니다. 확인: http://localhost:8787/api/health → `{"ok":true,"db":true,"r2":true}`
+- 로컬 D1·R2는 wrangler가 내 컴퓨터(`.wrangler/`)에 만들어 쓰므로 Cloudflare 계정이 없어도 됩니다. 운영 D1·R2는 쓰지 않습니다.
+- 화면까지 같이 보려면 먼저 `front`에서 `pnpm build`를 하면 같은 주소(예: http://localhost:8787/blog)로 화면이 나옵니다.
+
+## 명령
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `pnpm dev` | 로컬 서버 실행 |
+| `pnpm check` | 타입 검사(Workers 타입을 다시 만든 뒤 `tsc`) |
+| `pnpm types` | `wrangler.jsonc`를 바꾼 뒤 Workers 타입 다시 만들기 |
+| `pnpm test` | 단위 테스트(vitest, `test/`) |
+| `pnpm db:migrate:local` | 로컬 D1에 마이그레이션 적용 |
+
+## 폴더
+
+| 위치 | 내용 |
+| --- | --- |
+| `src/index.ts` | 시작 파일. Express 앱을 `cloudflare:node`의 `httpServerHandler`로 Workers에 연결 |
+| `src/app.ts` | Express 앱. 영역별 라우터를 여기에 연결(`app.use("/api/posts", postsRouter)`) |
+| `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match), 로그인 사용자(`auth.ts`)·다음 페이지 위치(`cursor.ts`) |
+| `../api/` (저장소 맨 위 `/api`) | 프론트·백엔드 공용 요청·응답 타입 |
+| `src/routes/` | 영역별 라우터. 입력 검사·페이지 나누기·기본값처럼 Workers 없이 돌아가는 부분은 `<영역>-schema.ts`로 나눠 단위 테스트한다 |
+| `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
+| `test/` | 단위 테스트(vitest) |
+| `migrations/` | D1 마이그레이션 SQL. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만들고, **번호를 자기 번호대로 바꾼다**: `0001` 공통 기반(`0001_idempotency_keys.sql`), 정민성 `0002`~`0009`, 박세웅 `0010`~`0019`, 최성원 `0020`~(공동작업규칙 D1 절). 번호대가 다른 표끼리는 외래 키로 참조하지 않는다 |
+
+## 응답·오류 만들기 (모든 API 공통)
+
+각자 JSON을 직접 만들지 않고 `src/http/`의 함수만 씁니다. 그래야 프론트가 모든 API를 같은 방식으로 읽습니다.
+
+| 상황 | 쓰는 법 | 응답 |
+| --- | --- | --- |
+| 성공 | `ok(res, data)` | `200 { data }` |
+| 성공(revision 있는 대상) | `ok(res, data, { revision })` | `200 { data, revision }` |
+| 목록 | `ok(res, items, { nextCursor })` | `200 { data, nextCursor }` |
+| 새로 만듦 | `ok(res, data, { status: 201 })` | `201 { data }` |
+| 실패 | `throw new ApiError(404, "NOT_FOUND", "글을 찾을 수 없습니다.")` | `404 { error, code }` |
+| 동시 수정 충돌 | `throw new ApiError(409, "CONFLICT", "다른 곳에서 먼저 고쳤습니다.", { latestRevision })` | `409 { error, code, latestRevision }` |
+| 입력 검증 | `const body = parseInput(스키마, req.body)` (zod) | 틀리면 `400 { error, code: "VALIDATION_FAILED", fields }` |
+
+```ts
+import { Router } from "express";
+import { z } from "zod";
+import { ApiError } from "../http/errors";
+import { ok } from "../http/response";
+import { parseInput } from "../http/validate";
+
+const DraftBody = z.object({ title: z.string().max(100) });
+
+export const postsRouter = Router();
+
+postsRouter.post("/drafts", async (req, res) => {
+  const body = parseInput(DraftBody, req.body);
+  // ... D1 저장 ...
+  ok(res, { id: "새 id" }, { status: 201, revision: 1 });
+});
+
+postsRouter.get("/:id", async (req, res) => {
+  const post = null; // ... D1 조회 ...
+  if (!post) throw new ApiError(404, "NOT_FOUND", "글을 찾을 수 없습니다.");
+  ok(res, post);
+});
+```
+
+- 입력 검증의 `fields[].message`도 화면에 갈 수 있어서 zod 기본 문구를 한국어로 설정해 두었습니다(`src/http/validate.ts`). 사용자가 자주 만나는 한도(글자 수·개수)에는 `.max(20, "그룹 이름은 20자까지 쓸 수 있습니다.")`처럼 알기 쉬운 문구를 직접 씁니다.
+- 오류 `error` 문구는 프론트가 그대로 화면에 띄우므로 한국어 문장으로 씁니다. `code` 목록은 `src/http/errors.ts`의 `ErrorCode`에 있습니다.
+- `async` 핸들러에서 던진 오류도 Express 5가 공통 오류 처리(`src/http/error-handler.ts`)로 넘깁니다. 잘못된 JSON은 400, 1MB 넘는 본문은 413, 그 밖의 오류는 500으로 바뀝니다.
+- `GET /api/health`만 연결 확인용이라 `{ ok, db, r2 }` 모양 그대로 둡니다.
+
+### 요청 입구 (모든 `/api`에 자동 적용)
+
+순서: 같은 출처 확인(403) → 로그인(401, **JWT** 확인. `feat/backend-auth-*`에서 `src/app.ts`의 표시된 자리에 추가) → 요청 수 제한(429) → 각 API
+
+- **로그인 방식(과제 명세 필수, 2026-12-03):** 이메일·비밀번호 회원가입·로그인(비밀번호는 bcrypt 해시로만 저장)과 Google 로그인 모두 성공하면 서버가 **JWT**를 발급해 HttpOnly 쿠키로 보냅니다. 세션 쿠키·`sessions` 표는 쓰지 않습니다. 자세한 내용은 `front/button_action.md` 0절·9절.
+- **로그인 사용자 id:** 로그인 미들웨어가 JWT를 확인해 `res.locals.userId`에 넣고, 모든 API는 `requireUser(res)`(`src/http/auth.ts`)로만 꺼냅니다. 로그인 안 했으면 401입니다(요청 본문·주소의 id로 본인을 판단하지 않음, 2026-11-25 결정). auth가 병합되기 전에는 임시 id를 넣어 개발합니다.
+- **목록 다음 페이지:** `nextCursor`는 `src/http/cursor.ts`의 `encodeCursor`로 만들고, `?cursor=`는 `cursorParam(req.query.cursor)`로 읽습니다. 주소에 그대로 넣을 수 있는 base64url이라 프론트가 따로 인코딩하지 않아도 됩니다.
+
+- **같은 출처:** `Origin` 헤더가 서버 주소와 다르면 403 `CROSS_ORIGIN`. 프론트 개발 서버처럼 다른 주소를 허용하려면 맨 위 `/.dev.vars`에 `ALLOWED_ORIGINS=http://localhost:5173`처럼 적습니다.
+- **요청 수:** 접속자(로그인 뒤에는 사용자)마다 1분에 120번. 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." 한도는 `/wrangler.jsonc`의 `ratelimits`.
+
+## 쓰기 API: 중복 저장 방지와 동시 수정 (Idempotency-Key · If-Match)
+
+`front/button_action.md` 0절 규칙입니다. 글 저장처럼 **D1에 쓰는 API는 모두** 아래처럼 만듭니다.
+
+| 헤더 | 뜻 | 없거나 틀리면 |
+| --- | --- | --- |
+| `Idempotency-Key` | 요청마다 프론트가 만드는 키(영문·숫자·`-`·`_` 8~80자). 같은 키로 다시 오면 저장하지 않고 처음 응답을 그대로 돌려준다(24시간) | 없으면 428, 모양이 틀리면 400. 같은 키인데 내용이 다르면 409 |
+| `If-Match` | 고치는 대상의 revision(마지막으로 받은 값) | 없으면 428, 숫자가 아니면 400. DB가 더 새 revision이면 409 `{ latestRevision }` |
+
+```ts
+import { idempotent, saveOnce } from "../http/idempotency";
+import { parseIfMatch, revisionConflict } from "../http/request-guards";
+
+// 새로 만들기: 키만 확인
+postsRouter.post("/drafts", idempotent, async (req, res) => {
+  const body = parseInput(DraftBody, req.body);
+  const id = crypto.randomUUID();
+  await saveOnce(res, [env.DB.prepare("INSERT INTO posts (id, author_id, ...) VALUES (?, ?, ...)").bind(id, res.locals.userId, ...)],
+    { id }, { status: 201, revision: 1 });
+});
+
+// 고치기: 키 + If-Match
+postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
+  const rev = parseIfMatch(req.get("If-Match"));
+  const saved = await saveOnce(res, [env.DB.prepare(
+    "UPDATE posts SET ..., revision = revision + 1 WHERE id = ? AND author_id = ? AND revision = ?",
+  ).bind(..., req.params.id, res.locals.userId, rev)], { id: req.params.id }, { revision: rev + 1 });
+  if (saved) return;
+  // 바뀐 줄이 없음: 남의 글·없는 글이면 404, revision이 다르면 409
+  const row = await env.DB.prepare("SELECT revision FROM posts WHERE id = ? AND author_id = ?").bind(req.params.id, res.locals.userId).first<{ revision: number }>();
+  if (!row) throw new ApiError(404, "NOT_FOUND", "글을 찾을 수 없습니다.");
+  throw revisionConflict(row.revision);
+});
+```
+
+- `idempotent`는 로그인 미들웨어 뒤에서 `requireUser`로 사용자를 꺼냅니다(키는 사용자마다 따로). 로그인 전에는 임시 id를 넣어 개발합니다.
+- `saveOnce`는 쓰기 문장들과 키 기록을 `env.DB.batch()` 한 번으로 보냅니다. **응답은 `saveOnce`가 보내므로** 따로 `ok()`를 부르지 않습니다.
+- **성공 여부는 마지막 쓰기 문장이 정합니다.** 마지막 쓰기가 줄을 하나도 바꾸지 않으면(남의 글·없는 글·오래된 revision) 키 기록이 일부러 실패해서 **같은 묶음의 앞쪽 쓰기까지 모두 되돌려집니다.** 이때 `saveOnce`는 `false`를 돌려주고 아무것도 보내지 않으니, 위 예시처럼 404·409를 직접 던집니다. 그래서 쓰기가 여러 개면(예: 글 수정 + 태그 갈아끼우기) **소유자·revision 조건이 걸린 문장을 마지막에** 둡니다.
+- 같은 요청이 동시에 여러 번 와도 저장은 한 번이고, 나머지는 처음 응답을 받습니다(응답 헤더 `Idempotent-Replayed: true`).
+- 24시간 지난 키는 매시 정각 예약 작업(`src/scheduled.ts`, `/wrangler.jsonc`의 `triggers`)이 지웁니다. 로컬에서 직접 돌려 보려면 `pnpm dev --test-scheduled` 후 아래 요청을 보냅니다.
+
+```powershell
+curl.exe -X POST -H "content-type: application/json" -d '{\"cron\":\"0 * * * *\"}' "http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=blog-cms"
+```
+
+## 프론트·백엔드 공용 타입 (`/api`)
+
+저장소 맨 위 `/api` 폴더에는 프론트와 백엔드가 함께 쓰는 **요청·응답 TypeScript 타입만** 둡니다(실행 코드·비밀 값 금지, 공동작업규칙 1절).
+
+| 파일 | 내용 | 담당 |
+| --- | --- | --- |
+| `/api/common.ts` | 성공 `ApiOk<T>`(`{ data, revision?, nextCursor? }`), 실패 `ApiFail`(`{ error, code, latestRevision?, fields? }`), `ErrorCode` 목록 | 공통 기반(최성원) |
+| `/api/<영역>.ts` (예: `posts.ts`, `comments.ts`, `users.ts`) | 그 영역 API의 요청 본문과 `data` 모양 | 각 영역 백엔드 담당 |
+
+```ts
+// backend: 별칭 @api/* = 저장소 맨 위 /api/* (backend/tsconfig.json paths)
+import type { ApiOk } from "@api/common";
+import type { DraftSaved } from "@api/posts";
+```
+
+- 새 오류 코드가 필요하면 `/api/common.ts`의 `ErrorCode`에 추가합니다(백엔드 `src/http/errors.ts`가 이 목록을 씁니다).
+- 타입은 `import type`으로만 가져옵니다. 실행할 때는 사라지므로 Workers 빌드에 영향이 없습니다.
+- 타입을 바꾸는 PR은 그 타입을 쓰는 프론트·백엔드 담당자 모두에게 리뷰를 요청합니다(공동작업규칙 1절).
+
+## 영역별 API
+
+각 기능 브랜치(`feat/backend-<영역>`)는 아래 자기 `<!-- [자리] <영역> -->` 줄 바로 밑에만 `### <영역 이름> (파일, 담당)` 절을 쓴다. 자리가 떨어져 있어서 기능 PR들을 어떤 순서로 병합해도 서로 충돌하지 않는다. `src/app.ts`의 import·`app.use`도 같은 방식이다.
+
+<!-- [자리] auth (로그인·사용자 — 박세웅) -->
+
+### 회원가입·로그인 (`src/routes/auth.ts`, `src/routes/auth-session.ts`, 박세웅)
+
+명세 (2)-필수1, `button_action.md` 0절 "로그인"·9절. 비밀번호는 **bcrypt 해시로만** 저장하고, 로그인 상태는 **JWT**를 HttpOnly 쿠키(`session`)에 담아 확인합니다.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `POST /api/auth/signup` | `{ email, password }` | 201 `{ id, email, role }` + JWT 쿠키(가입하면 바로 로그인). 이미 있는 이메일 409 |
+| `POST /api/auth/login` | `{ email, password }` | 200 `{ id, email, role }` + JWT 쿠키. 이메일이 없거나 비밀번호가 틀리면 둘 다 같은 401 "이메일 또는 비밀번호가 맞지 않아요." |
+
+- 이메일은 앞뒤 공백을 지우고 소문자로 바꿔 저장합니다(254자까지). 비밀번호는 가입 때 8자 이상, 72바이트까지(bcrypt가 읽는 길이)입니다.
+- 없는 이메일도 가짜 해시로 bcrypt 비교를 한 번 해서, 응답 시간으로 가입 여부가 드러나지 않게 합니다.
+- bcrypt cost는 `src/routes/auth-password.ts`의 `BCRYPT_COST` 하나로 정합니다. 지금은 **7**입니다(Workers 무료 요금제가 요청 1번에 CPU 10ms까지라서. 권장값 10보다 낮고, 유료로 바꾸면 10으로 올림, #78). 로그인에 성공했을 때 저장된 해시의 cost가 이보다 낮으면 새 cost로 다시 저장하므로, cost를 올리면 기존 사용자도 다음 로그인 때 따라 올라갑니다. 올릴 때는 `DUMMY_HASH`도 같은 cost로 다시 만듭니다(테스트가 확인).
+- 로그인 전이라 `Idempotency-Key`는 받지 않습니다. 같은 가입이 두 번 저장되는 것은 `users.email`의 UNIQUE가 막습니다.
+- **로그인 미들웨어(`readLogin`)**: 모든 `/api` 요청에서 쿠키의 JWT 서명·만료를 확인해, 맞으면 `res.locals.userId`(문자열 id)와 `res.locals.role`을 넣습니다. 없거나 틀리면 아무것도 넣지 않고 지나가고, 로그인이 필요한 API가 `requireUser`로 401을 냅니다.
+- JWT는 7일 뒤 끝나고 갱신하지 않습니다(다시 로그인). 서명 키는 `JWT_SECRET`(32자 이상)이고 로컬은 맨 위 `/.dev.vars`, 운영은 `wrangler secret put JWT_SECRET`으로 넣습니다. 키 이름은 `/.dev.vars.example`에 있습니다.
+- `JWT_SECRET`이 없거나 32자보다 짧으면: 로그인 미들웨어는 쿠키를 무시하고 비로그인으로 지나갑니다(다른 API가 500이 되지 않게, 서버 기록에 경고 한 줄). 회원가입·로그인은 JWT를 만들 수 없어 500입니다.
+- 표는 `migrations/0010_users.sql`(`users`: 이메일, bcrypt 해시, Google 계정 id, 역할 `user`·`admin`), 타입은 `/api/users.ts`입니다.
+- Google 로그인, `GET /api/me`·로그아웃, 관리자 403 확인은 각각 `feat/backend-auth-google-login`·`-me`·`-permission`에서 만듭니다.
+
+<!-- [자리] comment (댓글 — 박세웅) -->
+<!-- [자리] profile (프로필·멤버 — 박세웅) -->
+<!-- [자리] post (글·임시저장) -->
+
+### 글·임시저장 (`src/routes/posts.ts`, `post-document.ts`, `posts-schema.ts`, 최성원 — #31 인계)
+
+- 글 본문은 `src/routes/post-document.ts`의 `PostDocument`(zod)로 검증합니다. 노드·마크 종류뿐 아니라 **노드·마크마다 받는 값(attrs) 이름과 모양**도 정해 두었습니다(`ATTRS`, `button_action.md` 0-1 표). 새 값을 쓰는 에디터 기능을 넣으면 이 표와 `ATTRS`를 함께 고칩니다. 임시저장(`posts.ts`)과 발행·수정(`feat/backend-post-publish`)이 같은 함수를 씁니다. 허용하는 노드·마크와 한도는 `front/button_action.md` 0-1절입니다.
+- 같은 파일의 `plainText(doc)`가 검색용 `plain_text`를 만듭니다.
+- 임시저장 글은 완전 삭제하고, `posts.deleted_at`은 발행한 글의 휴지통용입니다(`button_action.md` 0-2).
+- 임시저장은 `posts` 표의 `status='DRAFT'` 행입니다(`migrations/0002_posts.sql`). API는 `button_action.md` 1-1·1-2·1-4절.
+
+### 글 발행·읽기·고치기·지우기 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #75)
+
+`button_action.md` 1-3, 8-1, 8-4. 같은 `posts` 행을 `status='DRAFT'`에서 `'PUBLISHED'`로 바꿉니다(새 표 없음).
+
+| 동작 | API | 성공 |
+| --- | --- | --- |
+| 발행 | `POST /api/posts/:id/publish` (`If-Match`, `Idempotency-Key`) | 200 `{ data: { id, url }, revision }` |
+| 글 읽기 | `GET /api/posts/:id` | 200 글 전체(공개 글이거나 본인 글) |
+| 고치기용 불러오기 | `GET /api/posts/:id?for=edit` | 200 글 전체 + `revision`(본인만) |
+| 발행한 글 고치기 | `PATCH /api/posts/:id` (`If-Match`, `Idempotency-Key`) | 200 `{ data: { id, url }, revision }` |
+| 지우기(휴지통) | `DELETE /api/posts { ids }` (`Idempotency-Key`) | 200 `{ data: null }` |
+
+- 공개 규칙(8-1)은 서버에서 거릅니다. 남의 비공개 글·임시저장 글·휴지통 글·없는 글은 모두 404(있다는 것도 알리지 않음).
+- `visibility`는 `public`·`private`만 받습니다. `neighbor`·`mutual`은 400 "이웃 공개는 아직 지원하지 않습니다.", `publishAt`에 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."
+- 발행·고치기 묶음(`saveOnce`): `replaceTagWrites`(태그) → 마지막에 `UPDATE posts`. 마지막 줄은 글 주인·상태·revision과 함께 **고른 카테고리가 아직 내 것으로 있는지**(`categoryId`가 있을 때 `EXISTS`)를 확인합니다. 그래서 검사 뒤 카테고리가 지워져도 없는 카테고리를 가리키는 글이 남지 않고 묶음 전체가 되돌려집니다(반대 방향은 #73의 `NOT EXISTS`가 막음). 0줄이면 무엇 때문인지 다시 읽어 404·409·400으로 나눕니다.
+- `published_at`은 처음 발행할 때만 `YYYY-MM-DDTHH:MM:SS.sssZ`로 넣고, 고칠 때는 그대로 둡니다. 블로그 카테고리 목록의 `hasNew`가 이 글자를 비교합니다.
+- `slug`는 아직 비워 두고 `url`은 `/blog/p/<id>`입니다(최성원 `feat/backend-seo-url` 뒤에 바꿈). 수정 이력·예약 발행·`media` 확인·`publish-defaults`는 이번 범위가 아닙니다.
+- 지우기는 1~100개를 `json_each`로 한 번에 처리하고, 하나라도 지울 수 없으면 아무것도 지우지 않고 404입니다.
+
+### 글 목록·글 관리·일괄 변경 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #76)
+
+`button_action.md` 8-1, 8-5, 8-13 "글 관리". 과제 명세 (1)-필수1 "목록 화면(페이지네이션, 정렬 포함)".
+
+| 동작 | API | 성공 |
+| --- | --- | --- |
+| 블로그 글 목록 | `GET /api/blogs/:userId/posts?category=&tag=&sort=&cursor=` | 200 `{ data: [{ id, title, excerpt, categoryId, coverPhotoId, isNotice, visibility, publishedAt }], nextCursor }` |
+| 글 관리 목록 | `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` | 200 `{ data: { items, total, page, pageSize } }`(본인만) |
+| 일괄 변경 | `PATCH /api/posts/bulk { ids, visibility?, categoryId? }` (`Idempotency-Key`) | 200 `{ data: { count } }` |
+
+- 정렬 `sort`는 `latest`(기본)·`oldest`, 발행 시각(`published_at`) 기준이고 같은 시각은 id로 순서를 정합니다. 다른 값은 400.
+- 블로그 목록은 cursor(공통 `http/cursor.ts`, 20개씩), 글 관리는 화면이 페이지 번호라 `page`(20개씩)입니다. 임시저장·휴지통 글은 두 목록 모두에서 빠집니다.
+- 공개 규칙(8-1): 블로그 목록은 남이 보면 공개 글만. 글 관리는 본인 글만.
+- 일괄 변경은 1~100개를 한 `UPDATE`로, 개수 확인과 카테고리 확인을 같은 문장 안에 두어 하나라도 안 맞으면 아무것도 바꾸지 않습니다(404, 남의 카테고리 400). `visibility`는 `public`·`private`만.
+
+### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
+
+`button_action.md` 1-3 "태그". 글 하나의 태그는 `post_tags` 표(`migrations/0003_post_tags.sql`)에 한 줄씩 있습니다.
+
+| API | 본문·주소 | 비고 |
+| --- | --- | --- |
+| `GET /api/tags` | `?sort=popular\|name` | 내 블로그 태그와 글 수 `[{ tag, count }]`. 로그인 필요 |
+| `GET /api/blogs/:userId/tags` | `?sort=popular\|name` | 그 블로그의 태그. 남이 보면 공개 글만 셉니다. 로그인 없어도 됨 |
+
+- 발행한 글(`status='PUBLISHED'`, `deleted_at IS NULL`)만 셉니다. `popular`(기본)는 글 수가 많은 순, `name`은 이름순이고 100개까지입니다.
+- 태그 입력 검사는 `Tags`(zod): 앞의 `#`·앞뒤 공백을 지우고 같은 태그는 하나로 합칩니다. 30개까지, 한 개 1~30자, 안에 띄어쓰기·쉼표·`#`가 있으면 400.
+- 발행·수정 API는 `replaceTagWrites(postId, tags)`가 주는 문장 2개(지우기·넣기)를 `saveOnce` 묶음 **앞쪽**에 넣고, 글 주인·revision을 확인하는 `UPDATE posts`를 마지막에 둡니다. 태그 수와 상관없이 값 3개만 묶습니다(`json_each`, D1 쿼리당 값 100개 한도). 없는 글이면 태그를 넣지 않으므로 외래 키 오류(500) 대신 마지막 `UPDATE`가 0줄이 되어 404가 됩니다.
+
+<!-- [자리] category (카테고리) -->
+### 카테고리 (`src/routes/categories.ts`, `categories-schema.ts`, 정민성 — #73)
+
+| 동작 | API | 성공 |
+| --- | --- | --- |
+| 내 카테고리 트리(발행 창·블로그 관리) | `GET /api/categories` | 200 `{ data: [{ id, name, children: [{ id, name }] }], revision }` |
+| [변경사항 저장] | `PUT /api/categories { tree: [{ id?, name, children? }] }` | 200 저장된 트리(새 카테고리 id 포함) + 다음 `revision` |
+| 블로그 카테고리 창·왼쪽 메뉴 | `GET /api/blogs/:userId/categories` | 200 `{ data: [{ id, parentId, name, count, hasNew }] }` |
+
+- 내 트리 조회·저장은 로그인 필수(`requireUser`). 저장은 `Idempotency-Key`와 `If-Match`(revision)가 필요합니다. 한 번도 저장하지 않은 사람은 빈 트리, revision 1입니다.
+- 저장은 **트리 전체**를 화면 순서대로 보냅니다. `id`가 없으면 새 카테고리, 있으면 이름 변경·이동이고, 보내지 않은 id는 지웁니다.
+- 입력 규칙(400): 2단까지(하위 카테고리 아래에 또 있으면 "카테고리는 2단까지 만들 수 있어요."), 위·하위 합쳐 500개, 이름 1~40자(앞뒤 공백 제거), 같은 id 두 번, 남의·없는 id, 모르는 칸.
+- 표: `0004_categories.sql`의 `categories`(사용자·위 단·이름·순서)와 `category_trees`(사용자별 revision). 줄은 `json_each`로 한 번에 묶어 500개도 값 몇 개로 저장합니다(D1 쿼리당 값 100개 한도).
+- 삭제(409): 지우는 카테고리에 휴지통 밖 글(공개·비공개·임시저장)이 있으면 409. 휴지통 글만 있으면 지우고, 그 글의 `category_id`를 같은 `saveOnce` 묶음에서 NULL로 바꿉니다(되살려도 없는 카테고리를 가리키지 않게). 검사 뒤 그 카테고리에 글이 들어오면 마지막 revision 줄이 0줄이 되어 묶음 전체가 되돌려지고 같은 409입니다.
+- 블로그 목록: 로그인 없어도 됩니다. 화면 순서(위 단 → 그 하위)로 펼치고, `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수입니다. 주인은 모든 발행 글, 남은 공개 글만 셉니다(8-1, 태그 목록과 같음). `hasNew`는 그중 새 글 기간 안에 발행한 글이 있으면 `true`(8-5 빨간 N).
+- 새 글 기간(#100): 그 블로그 주인의 카테고리 설정 `category.newDays`(1~7일, 저장한 적 없으면 3일)이고, `category.showNew`가 `false`면 모두 `false`입니다. 설정은 블로그 설정 API(`PATCH /api/blog/settings { category }`, `blog-settings-schema.ts`의 `[자리] category`)로 저장합니다. 기간 계산은 `categories-schema.ts`의 `newSince`.
+<!-- [자리] media (사진·파일) -->
+<!-- [자리] editor (링크 카드·장소·맞춤법) -->
+<!-- [자리] seo (SEO — 최성원) -->
+<!-- [자리] perf (성능 — 최성원) -->
+<!-- [자리] feed (피드 — 최성원) -->
+<!-- [자리] search (검색 — 최성원) -->
+<!-- [자리] reaction (공감·북마크 — 최성원) -->
+<!-- [자리] neighbor (이웃 — 최성원) -->
+
+### 이웃 (`src/routes/neighbors.ts`, `src/routes/neighbor-groups.ts`, 최성원)
+
+`button_action.md` 8-7·8-15절. `neighbors` 한 줄 = "user_id가 target_id를 이웃으로 추가". **서로이웃은 양쪽 줄이 다 있을 때**이고 따로 저장하지 않습니다.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/neighbors?direction=out\|in&cursor=` | — | `{ items: [{ userId, mutual, addedAt, groupId }], total }` 이웃추가순 50개, `nextCursor` |
+| `GET /api/neighbors/requests` | — | 서로이웃 신청 `[{ userId, requestedAt }]` = 나를 추가했지만 내가 아직 추가하지 않은 사람 |
+| `POST /api/neighbors/:userId` | — | 201 `{ userId, mutual }` (자기 자신 400, 이미 이웃 409) |
+| `DELETE /api/neighbors/:userId` | — | `null` (이웃이 아니면 404) |
+| `POST /api/neighbor-groups` | `{ name }` (1~20자) | 201 `{ id, name }` (같은 이름 409, 50개까지 — 한도는 INSERT 안에서 확인해 동시에 만들어도 넘지 않음) |
+
+- 쓰기는 `Idempotency-Key` 필수. 타입은 `/api/neighbors.ts`.
+- 이름 검색(`q`)·이름순 정렬은 사용자 표(박세웅)가 생긴 뒤 지원합니다. 그전에는 보내면 400입니다(무시하지 않음).
+- 상대 사용자가 실제로 있는지 확인, 그룹 목록·그룹 이동, 이웃 추가 알림은 이후 작업입니다.
+
+<!-- [자리] notification (알림 — 최성원) -->
+
+### 알림 (`src/routes/notifications.ts`, 최성원)
+
+`button_action.md` 8-9·8-10절. 내 알림만 다룹니다(남의 알림은 404).
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/notifications?cursor=` | — | `{ items, unreadCount }` 최신순 20개, `nextCursor`(마지막 장이면 null) |
+| `POST /api/notifications/read` | `{ ids? }` (없으면 전부, 1~100개. id 목록은 JSON 하나로 묶어 D1에 넘겨 D1의 "쿼리당 값 100개" 한도와 상관없음) | `null` |
+| `DELETE /api/notifications/:id` | — | `null` (내 것이 아니거나 없으면 404) |
+| `DELETE /api/notifications` | — | `null` (모두 삭제) |
+
+- 쓰기는 `Idempotency-Key` 필수(알림은 revision이 없어 `If-Match`는 받지 않음). 읽을 것·지울 것이 없어도 성공(200)입니다.
+- `nextCursor`는 주소에 그대로 붙여도 되는 값입니다(`?cursor=<값>`, base64url).
+- 알림 한 줄: `{ id, kind: "like" | "comment" | "neighbor", actorId, postId, at, read }`. 보낸 사람 이름·사진은 사용자 API가 생기면 붙입니다. 타입은 `/api/notifications.ts`.
+- 알림을 만드는 쪽(댓글·공감·이웃 신청 때)은 `feat/backend-notification-create`에서 만듭니다.
+
+<!-- [자리] stats (통계 — 최성원) -->
+<!-- [자리] blog-setting (블로그 설정 — 최성원) -->
+
+### 블로그 꾸미기·설정 (`src/routes/blog-settings.ts`, 최성원)
+
+`button_action.md` 8-13·8-15절. 사용자마다 `blog_settings` 한 줄(설정 문서 JSON + revision)에 저장합니다. 저장한 적이 없으면 화면의 처음 값과 revision 1을 돌려줍니다.
+
+| API | 본문 | 비고 |
+| --- | --- | --- |
+| `GET /api/blog/settings` | — | `{ data: BlogSettings, revision }` |
+| `PATCH /api/blog/settings` | `{ sidebar?, mobile?, contents?, font?, share?, timezone? }` | 보낸 칸만 합침. 모르는 칸은 400 |
+| `PUT /api/blog/sidebar` | `{ modules }` | 사이드바 1에 놓을 모듈, 순서대로(아는 모듈만, 중복 불가) |
+| `PUT /api/blog/menu` | `{ items }` | 메뉴 이름(1~20자, 30개까지) |
+| `PUT /api/blog/links` | `{ items: [{ url, name }] }` | http·https 주소만, 100개까지 |
+| `PUT /api/blog/plugins/:id` | `{ on }` | 모르는 플러그인은 404 |
+
+- 저장은 모두 `Idempotency-Key`·`If-Match` 필수. 성공하면 바뀐 설정 전체와 새 revision을 돌려줍니다.
+- 값은 화면의 선택지 글자 그대로입니다(예: `"사용 안 함"`, `"임의순"`). 타입은 `/api/blog-settings.ts`, 선택지·한도는 `src/routes/blog-settings-schema.ts`에 있습니다.
+- 다른 담당의 설정 칸(댓글·차단 — 박세웅, 카테고리 표시 — 정민성 등)은 같은 문서에 칸을 더합니다. `blog-settings-schema.ts`의 `SettingsPatch`·`DEFAULT_SETTINGS`·`withDefaults`·`applyPatch`와 `/api/blog-settings.ts`의 `BlogSettings`·`BlogSettingsPatch`에 있는 **자기 `// [자리] <영역>` 줄 바로 밑에만** 그 칸을 씁니다(`app.ts`와 같은 방식, 어떤 순서로 병합해도 충돌 없음). 자리가 없는 영역은 이 파일 담당(최성원)에게 자리 추가를 요청합니다. 아직 추가하지 않은 칸도 이 API로 저장할 때 지워지지 않고 그대로 남습니다(`withDefaults`가 모르는 칸을 보존).
+
+
+## 과제 명세로 백엔드가 할 일 (2026-12-03)
+
+[공동작업규칙 1절 "과제 명세"](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md)의 필수 항목 중 백엔드 몫입니다. 필수는 반드시 만들고, 자세한 API·표는 `front/button_action.md`의 해당 절에 있습니다(이름은 제안, 담당자가 확정).
+
+| 할 일 | 명세 | 담당 | `button_action.md` |
+| --- | --- | --- | --- |
+| 이메일·비밀번호 회원가입·로그인(**bcrypt** 해시), Google 로그인, **JWT** 발급·확인(HttpOnly 쿠키), 로그아웃. bcrypt 반복 횟수는 Workers CPU 제한 안에서 직접 재서 정함 | (2)-필수1 | 박세웅 | 0, 9 |
+| 프로필 수정 `PATCH /api/blog`·`PATCH /api/me` | (2)-필수1 | 박세웅 | 8-6, 8-13 |
+| 사용자 역할 `user`·`admin`, 작성자·관리자 권한 구분 | (2)-필수2 | 박세웅 | 0 |
+| 댓글·답글(`parentId`) 작성·삭제(작성자·글 주인·관리자), 댓글 신고 | (2)-필수2 | 박세웅 | 8-3 |
+| 글 CRUD, 목록 페이지 나누기·**정렬 `sort`** | (1)-필수1 | 정민성 | 8-5, 8-13 |
+| **TipTap JSON** 본문 저장·검증·렌더링용 응답, 카테고리·태그 연결 | (1)-필수2 | 정민성 | 0-1, 1-3 |
+| **슬러그** 글 주소, 메타 태그(title·description·Open Graph), `sitemap.xml` | (3)-필수2 | 최성원(`posts.slug`는 정민성과 협의) | 0-2, 1-3, 8-0 |
+| 스키마·인덱스 최적화, 캐싱, **개선 전후 응답 시간 비교**(PR 검증 절에 표) | (3)-필수1 | 최성원 | 0-2 |
+
+- 선택 항목(예약 발행·수정 이력, 관리자 페이지 API, Lighthouse 보고)은 필수를 끝낸 뒤 합니다.
+
+## 바인딩
+
+코드에서는 `import { env } from "cloudflare:workers"`로 꺼내 씁니다.
+
+| 이름 | 종류 |
+| --- | --- |
+| `env.DB` | D1(`blog-cms-db`) |
+| `env.MEDIA` | R2(`blog-cms-media`) |
+| `env.ASSETS` | 화면 파일(`front/dist`) |
+| `env.API_RATE_LIMITER` | 요청 수 제한(1분 120번) |
+| `env.ALLOWED_ORIGINS` | 같은 출처 확인에서 추가로 허용할 주소 |
+
+비밀 값은 저장소 맨 위 `/.dev.vars`(커밋 금지)에 둡니다. `/wrangler.jsonc`와 같은 위치여야 wrangler가 읽습니다. 키 이름만 `/.dev.vars.example`에 값 없이 적습니다.
