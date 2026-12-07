@@ -193,6 +193,40 @@ import type { DraftSaved } from "@api/posts";
 - 임시저장 글은 완전 삭제하고, `posts.deleted_at`은 발행한 글의 휴지통용입니다(`button_action.md` 0-2).
 - 임시저장은 `posts` 표의 `status='DRAFT'` 행입니다(`migrations/0002_posts.sql`). API는 `button_action.md` 1-1·1-2·1-4절.
 
+### 글 발행·읽기·고치기·지우기 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #75)
+
+`button_action.md` 1-3, 8-1, 8-4. 같은 `posts` 행을 `status='DRAFT'`에서 `'PUBLISHED'`로 바꿉니다(새 표 없음).
+
+| 동작 | API | 성공 |
+| --- | --- | --- |
+| 발행 | `POST /api/posts/:id/publish` (`If-Match`, `Idempotency-Key`) | 200 `{ data: { id, url }, revision }` |
+| 글 읽기 | `GET /api/posts/:id` | 200 글 전체(공개 글이거나 본인 글) |
+| 고치기용 불러오기 | `GET /api/posts/:id?for=edit` | 200 글 전체 + `revision`(본인만) |
+| 발행한 글 고치기 | `PATCH /api/posts/:id` (`If-Match`, `Idempotency-Key`) | 200 `{ data: { id, url }, revision }` |
+| 지우기(휴지통) | `DELETE /api/posts { ids }` (`Idempotency-Key`) | 200 `{ data: null }` |
+
+- 공개 규칙(8-1)은 서버에서 거릅니다. 남의 비공개 글·임시저장 글·휴지통 글·없는 글은 모두 404(있다는 것도 알리지 않음).
+- `visibility`는 `public`·`private`만 받습니다. `neighbor`·`mutual`은 400 "이웃 공개는 아직 지원하지 않습니다.", `publishAt`에 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."
+- 발행·고치기 묶음(`saveOnce`): `replaceTagWrites`(태그) → 마지막에 `UPDATE posts`. 마지막 줄은 글 주인·상태·revision과 함께 **고른 카테고리가 아직 내 것으로 있는지**(`categoryId`가 있을 때 `EXISTS`)를 확인합니다. 그래서 검사 뒤 카테고리가 지워져도 없는 카테고리를 가리키는 글이 남지 않고 묶음 전체가 되돌려집니다(반대 방향은 #73의 `NOT EXISTS`가 막음). 0줄이면 무엇 때문인지 다시 읽어 404·409·400으로 나눕니다.
+- `published_at`은 처음 발행할 때만 `YYYY-MM-DDTHH:MM:SS.sssZ`로 넣고, 고칠 때는 그대로 둡니다. 블로그 카테고리 목록의 `hasNew`가 이 글자를 비교합니다.
+- `slug`는 아직 비워 두고 `url`은 `/blog/p/<id>`입니다(최성원 `feat/backend-seo-url` 뒤에 바꿈). 수정 이력·예약 발행·`media` 확인·`publish-defaults`는 이번 범위가 아닙니다.
+- 지우기는 1~100개를 `json_each`로 한 번에 처리하고, 하나라도 지울 수 없으면 아무것도 지우지 않고 404입니다.
+
+### 글 목록·글 관리·일괄 변경 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #76)
+
+`button_action.md` 8-1, 8-5, 8-13 "글 관리". 과제 명세 (1)-필수1 "목록 화면(페이지네이션, 정렬 포함)".
+
+| 동작 | API | 성공 |
+| --- | --- | --- |
+| 블로그 글 목록 | `GET /api/blogs/:userId/posts?category=&tag=&sort=&cursor=` | 200 `{ data: [{ id, title, excerpt, categoryId, coverPhotoId, isNotice, visibility, publishedAt }], nextCursor }` |
+| 글 관리 목록 | `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` | 200 `{ data: { items, total, page, pageSize } }`(본인만) |
+| 일괄 변경 | `PATCH /api/posts/bulk { ids, visibility?, categoryId? }` (`Idempotency-Key`) | 200 `{ data: { count } }` |
+
+- 정렬 `sort`는 `latest`(기본)·`oldest`, 발행 시각(`published_at`) 기준이고 같은 시각은 id로 순서를 정합니다. 다른 값은 400.
+- 블로그 목록은 cursor(공통 `http/cursor.ts`, 20개씩), 글 관리는 화면이 페이지 번호라 `page`(20개씩)입니다. 임시저장·휴지통 글은 두 목록 모두에서 빠집니다.
+- 공개 규칙(8-1): 블로그 목록은 남이 보면 공개 글만. 글 관리는 본인 글만.
+- 일괄 변경은 1~100개를 한 `UPDATE`로, 개수 확인과 카테고리 확인을 같은 문장 안에 두어 하나라도 안 맞으면 아무것도 바꾸지 않습니다(404, 남의 카테고리 400). `visibility`는 `public`·`private`만.
+
 ### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
 
 `button_action.md` 1-3 "태그". 글 하나의 태그는 `post_tags` 표(`migrations/0003_post_tags.sql`)에 한 줄씩 있습니다.
