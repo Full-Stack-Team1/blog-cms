@@ -41,6 +41,13 @@ export const LOGIN_ID_MAX_LENGTH = 30;
 export const NICKNAME_MIN_LENGTH = 2;
 /** The same 10 as the 블로그 설정 "별명" box, so a nickname chosen at sign-up can be shown and edited there (#107, #108). */
 export const NICKNAME_MAX_LENGTH = BLOG_INFO_MAX.nick;
+/**
+ * Characters as a person (and the server, #112) counts them: an emoji is one, though `.length` counts it as two
+ * (UTF-16). The 닉네임 limits use this, so the screen and the server agree on what fits.
+ */
+export const charCount = (text: string) => [...text].length;
+/** What the 닉네임 box keeps: at most NICKNAME_MAX_LENGTH characters, counted like charCount. */
+export const clipNickname = (text: string) => (charCount(text) > NICKNAME_MAX_LENGTH ? [...text].slice(0, NICKNAME_MAX_LENGTH).join("") : text);
 const LOGIN_ID_SHAPE = /^[A-Za-z0-9._-]+$/;
 export const LOGIN_ID_HELP = `${LOGIN_ID_MIN_LENGTH}~${LOGIN_ID_MAX_LENGTH}자의 영문·숫자와 밑줄(_)·마침표(.)·하이픈(-)만 쓸 수 있어요. 대문자는 소문자로 저장돼요.`;
 
@@ -86,7 +93,7 @@ export function loginIdProblem(loginId: string): string | null {
 /** Checks the sign-up form: every box filled, 닉네임 2~10자, the 아이디 rule, e-mail shape, 8 characters to 72 bytes, and the two passwords match. */
 export function checkSignupForm(f: SignupFields): string | null {
   if (!f.nickname.trim() || !f.loginId.trim() || !f.email.trim() || !f.password) return LOGIN_FORM_ERRORS.signupEmpty;
-  const nickname = f.nickname.trim().length;
+  const nickname = charCount(f.nickname.trim());
   if (nickname < NICKNAME_MIN_LENGTH || nickname > NICKNAME_MAX_LENGTH) return LOGIN_FORM_ERRORS.nickname;
   const idProblem = loginIdProblem(f.loginId.trim());
   if (idProblem) return idProblem;
