@@ -35,11 +35,17 @@ const LoginId = z
   .max(LOGIN_ID_MAX, `아이디는 ${LOGIN_ID_MAX}자까지 쓸 수 있어요.`)
   .regex(/^[a-z0-9._-]+$/, "아이디는 영문·숫자와 밑줄(_)·마침표(.)·하이픈(-)만 쓸 수 있어요.");
 
+/**
+ * Characters as SQLite length() counts them (code points). String .length counts UTF-16 units, so "😀" would be 2:
+ * it would pass min 2 here and then fail the users CHECK as one character (a 500), or count 6 emoji as 12 (#112 review).
+ */
+const characters = (value: string) => [...value].length;
+
 const Nickname = z
   .string({ error: "닉네임을 글자로 보내 주세요." })
   .trim()
-  .min(NICKNAME_MIN, `닉네임은 ${NICKNAME_MIN}자 이상 입력해 주세요.`)
-  .max(NICKNAME_MAX, `닉네임은 ${NICKNAME_MAX}자까지 쓸 수 있어요.`);
+  .refine((value) => characters(value) >= NICKNAME_MIN, `닉네임은 ${NICKNAME_MIN}자 이상 입력해 주세요.`)
+  .refine((value) => characters(value) <= NICKNAME_MAX, `닉네임은 ${NICKNAME_MAX}자까지 쓸 수 있어요.`);
 
 /** Not trimmed: spaces are part of the password. */
 const PasswordText = z

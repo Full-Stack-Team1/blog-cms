@@ -85,6 +85,14 @@ describe("닉네임", () => {
   it("글자가 아니면 400", () => {
     expect(failedPaths(() => signup({ ...ok, nickname: 12 }))).toEqual(["nickname"]);
   });
+
+  it("이모지는 DB(length())처럼 한 글자로 센다: 1개 400, 2개·10개 통과, 11개 400", () => {
+    expect(failedPaths(() => signup({ ...ok, nickname: "😀" }))).toEqual(["nickname"]);
+    expect(signup({ ...ok, nickname: "😀😀" }).nickname).toBe("😀😀");
+    expect(signup({ ...ok, nickname: "가😀" }).nickname).toBe("가😀");
+    expect(signup({ ...ok, nickname: "😀".repeat(NICKNAME_MAX) }).nickname).toBe("😀".repeat(NICKNAME_MAX));
+    expect(failedPaths(() => signup({ ...ok, nickname: "😀".repeat(NICKNAME_MAX + 1) }))).toEqual(["nickname"]);
+  });
 });
 
 describe("비밀번호", () => {
