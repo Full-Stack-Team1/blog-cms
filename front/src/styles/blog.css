@@ -53,6 +53,19 @@
 .bl-subhead-blog { overflow: hidden; font-weight: var(--pe-fw-bold); white-space: nowrap; text-overflow: ellipsis; }
 
 /* Feed cards (photo post 1·2) */
+/* 휴대폰 홈 맨 위 핫토픽: 오늘의 블로그 카드를 좌우로 넘긴다 (feed-hot-topic.tsx) */
+.bl-hot { position: relative; padding: var(--pe-s16) 0 var(--pe-s24); border-bottom: 1px solid var(--pe-line); }
+.bl-hot-head { display: flex; align-items: center; gap: var(--pe-s4); margin: 0 var(--bl-side) var(--pe-s12); font-size: var(--bl-fs-board); font-weight: normal; }
+.bl-hot-head em { font-style: normal; color: var(--pe-error); }
+.bl-hot-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.bl-hot-track li { flex: none; width: 100%; padding: 0 var(--bl-side); scroll-snap-align: start; }
+.bl-hot-card { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--pe-s8); height: var(--bl-hot-h); padding: var(--pe-s20); border-radius: var(--bl-photo-radius); background-color: var(--pe-thumb-bg); background-position: center; background-size: cover; box-shadow: inset 0 calc(var(--bp-featured-shade) * -1) var(--bp-featured-shade) calc(var(--bp-featured-shade) / -2) var(--bp-caption-shade); color: var(--bl-on-cover); }
+.bl-hot-tag { position: absolute; top: var(--pe-s12); right: var(--pe-s12); padding: var(--pe-s3) var(--pe-s8); border: 1px solid var(--bl-glass); border-radius: var(--pe-radius-sm); font-size: var(--bl-fs-small); }
+.bl-hot-title { font-size: var(--bp-featured-fs); font-weight: var(--pe-fw-bold); line-height: var(--pe-lh-label); word-break: keep-all; }
+.bl-hot-author { font-size: var(--bl-fs-meta); }
+.bl-hot-dots { display: flex; justify-content: center; gap: var(--pe-s6); margin-top: var(--pe-s12); }
+.bl .bl-hot-dots button { width: var(--pe-s6); height: var(--pe-s6); border-radius: var(--pe-radius-round); background: var(--pe-disabled); }
+.bl .bl-hot-dots button[aria-selected="true"] { background: var(--pe-ink); }
 .bl-feed-card { padding: var(--pe-s24) var(--bl-side) var(--pe-s10); border-bottom: 1px solid var(--pe-line); }
 .bl-author { display: flex; align-items: center; gap: var(--pe-s12); }
 .bl-author-link { display: flex; align-items: center; gap: var(--pe-s12); min-width: 0; margin-right: auto; }
