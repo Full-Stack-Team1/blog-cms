@@ -1,17 +1,37 @@
 // 글 API, mounted at /api/posts. 임시저장 = posts rows with status='DRAFT' (button_action.md 1-1·1-2·1-4, 0-2).
-// Writes need Idempotency-Key; changing a draft also needs If-Match (its revision). Only the author sees a draft,
-// and someone else's draft answers 404 like a missing one (0절 권한).
+// Publishing turns the same row into status='PUBLISHED' (1-3, #75); reading, editing and deleting a published post are 8-1·8-4.
+// Writes need Idempotency-Key; changing a draft or a post also needs If-Match (its revision). Only the author sees a draft,
+// and someone else's draft answers 404 like a missing one (0절 권한). A private post is the author's only (8-1).
 import { Router } from "express";
 import { env } from "cloudflare:workers";
-import type { Draft, DraftCount, DraftSaved } from "@api/posts";
+import type { Draft, DraftCount, DraftSaved, Post, PostSaved } from "@api/posts";
 import { requireUser } from "../http/auth";
 import { cursorParam } from "../http/cursor";
 import { idempotent, saveOnce } from "../http/idempotency";
 import { parseIfMatch, revisionConflict } from "../http/request-guards";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
+import { ApiError } from "../http/errors";
 import { PostDocument, plainText } from "./post-document";
-import { DRAFT_PAGE_SIZE, draftNotFound, parseDraftSort, parsePostId, toDraftPage, type DraftRow } from "./posts-schema";
+import {
+  DRAFT_PAGE_SIZE,
+  DeletePostsBody,
+  PostEditBody,
+  PublishBody,
+  categoryGone,
+  draftNotFound,
+  parseDraftSort,
+  parsePostId,
+  postNotFound,
+  postUrl,
+  toDraftPage,
+  toPost,
+  type DraftRow,
+  type PostFields,
+  type PostRow,
+  canRead,
+} from "./posts-schema";
+import { replaceTagWrites } from "./tags";
 
 export const postsRouter = Router();
 
@@ -94,4 +114,118 @@ postsRouter.delete("/drafts/:id", idempotent, async (req, res) => {
   const id = parsePostId(String(req.params.id));
   const write = env.DB.prepare(`DELETE FROM posts WHERE ${MY_DRAFT}`).bind(id, me);
   if (!(await saveOnce(res, [write], null))) throw draftNotFound();
+});
+
+// ---- 글 발행·읽기·고치기·지우기 (#75) ----
+
+/** A published post of this user that is not in the trash. */
+const MY_POST = "id = ? AND author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL";
+/**
+ * The chosen category is still one of mine. Part of the last write of publishing and editing, so a category deleted
+ * after the request was checked undoes the whole batch instead of leaving a post that points at nothing
+ * (the other direction, a post arriving while its category is deleted, is #73's NOT EXISTS on the category save).
+ */
+const CATEGORY_OK = "(? IS NULL OR EXISTS (SELECT 1 FROM categories WHERE id = ? AND user_id = ?))";
+
+/** The columns publishing and editing set, in the order of fieldValues. */
+const FIELD_SET = `title = ?, content = ?, plain_text = ?, visibility = ?, category_id = ?, topic = ?,
+  allow_comment = ?, allow_like = ?, allow_search = ?, allow_share = ?, allow_external = ?, is_notice = ?, cover_photo_id = ?`;
+
+const flag = (on: boolean) => (on ? 1 : 0);
+function fieldValues(body: PostFields): (string | number | null)[] {
+  const { options: o } = body;
+  return [
+    body.title, JSON.stringify(body.doc), plainText(body.doc), body.visibility, body.categoryId, body.topic,
+    flag(o.comment), flag(o.like), flag(o.search), flag(o.share), flag(o.external), flag(body.isNotice), body.coverPhotoId,
+  ];
+}
+
+/**
+ * Why the last write of publishing or editing changed nothing: not my post in that state (404), another save came
+ * first (409 with the revision to reload), or the category is not mine any more (400).
+ */
+async function whySaveFailed(id: string, me: string, status: "DRAFT" | "PUBLISHED", expected: number, categoryId: string | null): Promise<ApiError> {
+  const row = await env.DB.prepare("SELECT revision FROM posts WHERE id = ? AND author_id = ? AND status = ? AND deleted_at IS NULL")
+    .bind(id, me, status)
+    .first<{ revision: number }>();
+  if (!row) return postNotFound();
+  if (row.revision !== expected) return revisionConflict(row.revision);
+  if (categoryId !== null) {
+    const mine = await env.DB.prepare("SELECT 1 FROM categories WHERE id = ? AND user_id = ?").bind(categoryId, me).first();
+    if (!mine) return categoryGone();
+  }
+  return revisionConflict(row.revision);
+}
+
+/** 발행 (1-3): a draft of mine becomes a published post, with its tags, in one batch. */
+postsRouter.post("/:id/publish", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id), postNotFound);
+  const revision = parseIfMatch(req.get("If-Match"));
+  const body = parseInput(PublishBody, req.body);
+  // YYYY-MM-DDTHH:MM:SS.sssZ, the same text as strftime('%Y-%m-%dT%H:%M:%fZ'); hasNew of the category list compares it as text.
+  const now = new Date().toISOString();
+  const publish = env.DB.prepare(
+    `UPDATE posts SET ${FIELD_SET}, status = 'PUBLISHED', published_at = ?, revision = revision + 1, updated_at = ?
+      WHERE ${MY_DRAFT} AND revision = ? AND ${CATEGORY_OK}`,
+  ).bind(...fieldValues(body), now, now, id, me, revision, body.categoryId, body.categoryId, me);
+  const saved: PostSaved = { id, url: postUrl(id) };
+  if (await saveOnce(res, [...replaceTagWrites(id, body.tags), publish], saved, { revision: revision + 1 })) return;
+  throw await whySaveFailed(id, me, "DRAFT", revision, body.categoryId);
+});
+
+/** 발행한 글 고치기 (8-4 [수정하기]): the whole post is replaced; published_at stays. */
+postsRouter.patch("/:id", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id), postNotFound);
+  const revision = parseIfMatch(req.get("If-Match"));
+  const body = parseInput(PostEditBody, req.body);
+  const edit = env.DB.prepare(
+    `UPDATE posts SET ${FIELD_SET}, revision = revision + 1, updated_at = ?
+      WHERE ${MY_POST} AND revision = ? AND ${CATEGORY_OK}`,
+  ).bind(...fieldValues(body), new Date().toISOString(), id, me, revision, body.categoryId, body.categoryId, me);
+  const saved: PostSaved = { id, url: postUrl(id) };
+  if (await saveOnce(res, [...replaceTagWrites(id, body.tags), edit], saved, { revision: revision + 1 })) return;
+  throw await whySaveFailed(id, me, "PUBLISHED", revision, body.categoryId);
+});
+
+const POST_COLUMNS = `id, author_id, title, content, category_id, topic, visibility, allow_comment, allow_like, allow_search,
+  allow_share, allow_external, is_notice, cover_photo_id, published_at, updated_at, revision`;
+
+/**
+ * 글 읽기 (8-1·8-4). Anyone sees a public post; a private one only its author, and everybody else gets 404 as if it
+ * did not exist. ?for=edit is the author's own post with its revision, to fill the editor (8-4 [수정하기]).
+ */
+postsRouter.get("/:id", async (req, res) => {
+  const forEdit = req.query.for === "edit";
+  if (req.query.for !== undefined && !forEdit) throw new ApiError(400, "VALIDATION_FAILED", "for는 edit만 보낼 수 있어요.");
+  const viewer: unknown = res.locals.userId;
+  const me = forEdit ? requireUser(res) : typeof viewer === "string" && viewer !== "" ? viewer : null;
+  const id = parsePostId(String(req.params.id), postNotFound);
+  const [post, tags] = await env.DB.batch([
+    env.DB.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL`).bind(id),
+    env.DB.prepare("SELECT tag FROM post_tags WHERE post_id = ? ORDER BY rowid").bind(id),
+  ]);
+  const row = (post?.results as (PostRow & { revision: number })[] | undefined)?.[0];
+  if (!row || !canRead(row, me, forEdit)) throw postNotFound();
+  const data: Post = toPost(row, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag));
+  ok(res, data, forEdit ? { revision: row.revision } : {});
+});
+
+/**
+ * 지우기 (8-4 [삭제하기], 8-13 글 관리): my published posts go to the trash (deleted_at) together.
+ * If any id is not one of them (someone else's, missing, already deleted), nothing is deleted and the answer is 404:
+ * the count check sits in the one UPDATE, so its 0 rows undo the batch.
+ */
+postsRouter.delete("/", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const { ids } = parseInput(DeletePostsBody, req.body);
+  const list = JSON.stringify(ids);
+  const mine = `author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))`;
+  const now = new Date().toISOString();
+  const trash = env.DB.prepare(
+    `UPDATE posts SET deleted_at = ?, updated_at = ?
+      WHERE ${mine} AND (SELECT count(*) FROM posts WHERE ${mine}) = ?`,
+  ).bind(now, now, me, list, me, list, ids.length);
+  if (!(await saveOnce(res, [trash], null))) throw postNotFound();
 });

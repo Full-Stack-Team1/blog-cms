@@ -241,6 +241,15 @@ CREATE TABLE idempotency_keys (
   6. 처음 발행이면 `slug`를 만든다(제목에서 만들고 겹치면 뒤에 짧은 id를 붙임, 규칙은 최성원 `feat/backend-seo-url`). `status='PUBLISHED'`, `published_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`(예약이면 `publish_at`만 넣고 스케줄러가 시간이 되면 발행).
   7. `post_tags` 갈아끼우기.
   8. 성공 응답에 글 주소 `/blog/p/:slug`를 넣고, 화면은 그 주소로 이동한다(실측: 발행 후 글 보기 화면).
+- **#75 첫 구현에서 정한 것(정민성, 2026-12-07):**
+  - 본문: 위 "보낼 값"에 지금 편집기의 `title`·`doc`를 더해 보낸다(임시저장 뒤 고친 내용도 같이 발행). `options`는 `{ comment, like, search, share, external }`(모두 `boolean`).
+  - 성공: 200 `{ data: { id, url }, revision }`. `slug`는 최성원 `feat/backend-seo-url` 함수가 생기기 전까지 비워 두므로 `url`은 지금 화면 주소 `/blog/p/<id>`다.
+  - `categoryId`: 내 카테고리 id 또는 `null`. 남의·없는 카테고리면 400. 검사 뒤 그 카테고리가 지워지면 같은 `saveOnce` 묶음의 마지막 줄이 0줄이 되어 전체가 되돌려지고 같은 400이다(#73 삭제 409와 반대 방향).
+  - `coverPhotoId`: 본문 `image`의 `src` `photo:<id>` 중 `<id>` 하나. 본문에 없는 id면 400. `null`이면 본문 첫 사진, 사진이 없으면 `null`로 저장한다. 사진이 이 사용자 `media`인지(5번)는 `media` 표가 생긴 뒤 더한다.
+  - `publishAt`: 없거나 `null`만 받는다. 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."(명세 선택, 팀장님 확인 2026-12-07 #75 댓글: 바로 발행하면 예약한 글이 미리 공개되므로 막는다. 예약 발행은 필수를 끝낸 뒤 다시 다루고, 프론트 발행 창의 예약 선택은 숨기거나 "준비 중"으로 막는다).
+  - `keepDefault`: 받기만 하고 저장하지 않는다(`publish-defaults`는 필수를 끝낸 뒤).
+  - `published_at`은 `YYYY-MM-DDTHH:MM:SS.sssZ`(밀리초·`Z`까지)로 넣는다. 블로그 카테고리 목록의 `hasNew`(8-5)가 이 글자를 그대로 비교한다.
+  - 임시저장 글만 발행한다. 이미 발행한 글·남의 글·없는 글은 404, revision이 다르면 409(`latestRevision`).
 - **"이 설정을 기본값으로 유지":** `user_publish_defaults` 표(사용자당 한 줄)에 저장하고, 다음에 창을 열 때 `GET /api/posts/publish-defaults`로 채운다.
 - **수정 이력(명세 선택):** 발행한 글을 고칠 때마다 이전 내용을 `post_revisions`(0-2)에 남긴다. 필수를 끝낸 뒤 한다(정민성).
 - **카테고리 목록:** `GET /api/categories`(본인 것만). 지금 화면은 "게시판" 하나만 고정으로 보여 준다.
@@ -598,6 +607,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 댓글
 - **휴대폰:** 같은 내용을 한 줄로 쌓고, 댓글은 💬 창으로 연다.
 - **서버:** `GET /api/posts/:id`(8-1) + 읽음 수 `POST /api/posts/:id/read`. 같은 사람이 하루에 여러 번 열어도 1로 센다.
+- **#75 응답 모양(정민성, 2026-12-07):**
+  - `GET /api/posts/:id` → `{ data: { id, authorId, title, doc, categoryId, topic, visibility, options, tags, isNotice, coverPhotoId, publishedAt, updatedAt } }`. 발행한 글(휴지통 제외)만. 비공개 글은 작성자만, 아니면 404. 임시저장 글은 `/api/posts/drafts/:id`로만 받는다(여기서는 404). 로그인 없어도 된다.
+  - `GET /api/posts/:id?for=edit` → 같은 `data` + `revision`. 작성자만(아니면 404), 로그인 필요.
+  - `PATCH /api/posts/:id`(`If-Match`, `Idempotency-Key`) → 본문은 발행과 같은 값 전체(`title`·`doc`·`categoryId`·`topic`·`visibility`·`options`·`tags`·`isNotice`·`coverPhotoId`). 200 `{ data: { id, url }, revision }`. `published_at`은 그대로 둔다.
+  - `DELETE /api/posts { ids }`(`Idempotency-Key`, 1~100개) → 200 `{ data: null }`. `deleted_at`에 지운 시각을 넣는다(휴지통). 하나라도 남의 글·없는 글·이미 지운 글이면 아무것도 지우지 않고 404.
 - **⋯ 메뉴 (2026-11-25 추가):**
 
   | 버튼 | 지금 | 서버와 연결하면 | 담당 |
