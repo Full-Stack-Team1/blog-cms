@@ -185,7 +185,42 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] comment (댓글 — 박세웅) -->
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 <!-- [자리] post (글·임시저장) -->
+
+### 글·임시저장 (`src/routes/posts.ts`, `post-document.ts`, `posts-schema.ts`, 최성원 — #31 인계)
+
+- 글 본문은 `src/routes/post-document.ts`의 `PostDocument`(zod)로 검증합니다. 노드·마크 종류뿐 아니라 **노드·마크마다 받는 값(attrs) 이름과 모양**도 정해 두었습니다(`ATTRS`, `button_action.md` 0-1 표). 새 값을 쓰는 에디터 기능을 넣으면 이 표와 `ATTRS`를 함께 고칩니다. 임시저장(`posts.ts`)과 발행·수정(`feat/backend-post-publish`)이 같은 함수를 씁니다. 허용하는 노드·마크와 한도는 `front/button_action.md` 0-1절입니다.
+- 같은 파일의 `plainText(doc)`가 검색용 `plain_text`를 만듭니다.
+- 임시저장 글은 완전 삭제하고, `posts.deleted_at`은 발행한 글의 휴지통용입니다(`button_action.md` 0-2).
+- 임시저장은 `posts` 표의 `status='DRAFT'` 행입니다(`migrations/0002_posts.sql`). API는 `button_action.md` 1-1·1-2·1-4절.
+
+### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
+
+`button_action.md` 1-3 "태그". 글 하나의 태그는 `post_tags` 표(`migrations/0003_post_tags.sql`)에 한 줄씩 있습니다.
+
+| API | 본문·주소 | 비고 |
+| --- | --- | --- |
+| `GET /api/tags` | `?sort=popular\|name` | 내 블로그 태그와 글 수 `[{ tag, count }]`. 로그인 필요 |
+| `GET /api/blogs/:userId/tags` | `?sort=popular\|name` | 그 블로그의 태그. 남이 보면 공개 글만 셉니다. 로그인 없어도 됨 |
+
+- 발행한 글(`status='PUBLISHED'`, `deleted_at IS NULL`)만 셉니다. `popular`(기본)는 글 수가 많은 순, `name`은 이름순이고 100개까지입니다.
+- 태그 입력 검사는 `Tags`(zod): 앞의 `#`·앞뒤 공백을 지우고 같은 태그는 하나로 합칩니다. 30개까지, 한 개 1~30자, 안에 띄어쓰기·쉼표·`#`가 있으면 400.
+- 발행·수정 API는 `replaceTagWrites(postId, tags)`가 주는 문장 2개(지우기·넣기)를 `saveOnce` 묶음 **앞쪽**에 넣고, 글 주인·revision을 확인하는 `UPDATE posts`를 마지막에 둡니다. 태그 수와 상관없이 값 3개만 묶습니다(`json_each`, D1 쿼리당 값 100개 한도). 없는 글이면 태그를 넣지 않으므로 외래 키 오류(500) 대신 마지막 `UPDATE`가 0줄이 되어 404가 됩니다.
+
 <!-- [자리] category (카테고리) -->
+### 카테고리 (`src/routes/categories.ts`, `categories-schema.ts`, 정민성 — #73)
+
+| 동작 | API | 성공 |
+| --- | --- | --- |
+| 내 카테고리 트리(발행 창·블로그 관리) | `GET /api/categories` | 200 `{ data: [{ id, name, children: [{ id, name }] }], revision }` |
+| [변경사항 저장] | `PUT /api/categories { tree: [{ id?, name, children? }] }` | 200 저장된 트리(새 카테고리 id 포함) + 다음 `revision` |
+| 블로그 카테고리 창·왼쪽 메뉴 | `GET /api/blogs/:userId/categories` | 200 `{ data: [{ id, parentId, name, count, hasNew }] }` |
+
+- 내 트리 조회·저장은 로그인 필수(`requireUser`). 저장은 `Idempotency-Key`와 `If-Match`(revision)가 필요합니다. 한 번도 저장하지 않은 사람은 빈 트리, revision 1입니다.
+- 저장은 **트리 전체**를 화면 순서대로 보냅니다. `id`가 없으면 새 카테고리, 있으면 이름 변경·이동이고, 보내지 않은 id는 지웁니다.
+- 입력 규칙(400): 2단까지(하위 카테고리 아래에 또 있으면 "카테고리는 2단까지 만들 수 있어요."), 위·하위 합쳐 500개, 이름 1~40자(앞뒤 공백 제거), 같은 id 두 번, 남의·없는 id, 모르는 칸.
+- 표: `0004_categories.sql`의 `categories`(사용자·위 단·이름·순서)와 `category_trees`(사용자별 revision). 줄은 `json_each`로 한 번에 묶어 500개도 값 몇 개로 저장합니다(D1 쿼리당 값 100개 한도).
+- 삭제(409): 지우는 카테고리에 휴지통 밖 글(공개·비공개·임시저장)이 있으면 409. 휴지통 글만 있으면 지우고, 그 글의 `category_id`를 같은 `saveOnce` 묶음에서 NULL로 바꿉니다(되살려도 없는 카테고리를 가리키지 않게). 검사 뒤 그 카테고리에 글이 들어오면 마지막 revision 줄이 0줄이 되어 묶음 전체가 되돌려지고 같은 409입니다.
+- 블로그 목록: 로그인 없어도 됩니다. 화면 순서(위 단 → 그 하위)로 펼치고, `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수입니다. 주인은 모든 발행 글, 남은 공개 글만 셉니다(8-1, 태그 목록과 같음). `hasNew`는 그중 하루 안에 발행한 글이 있으면 `true`(8-5 빨간 N).
 <!-- [자리] media (사진·파일) -->
 <!-- [자리] editor (링크 카드·장소·맞춤법) -->
 <!-- [자리] seo (SEO — 최성원) -->
