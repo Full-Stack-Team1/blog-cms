@@ -385,18 +385,21 @@ CREATE TABLE idempotency_keys (
 ### 3-1. 사진 넣기 · 대표 · 교체
 
 - **지금:** 고른 사진을 `blob:` 주소로 미리 본다. 첫 사진에 "대표" 표시가 붙는다.
-- **API:** `POST /api/media/images`(multipart, 필드 `file`) → `{ id, width, height }`
+- **API:** `POST /api/media/images`(multipart, 필드 `file`, `Idempotency-Key`, 로그인 필요) → 201 `{ id, width, height }`. 보기는 `GET /api/media/:id` → 사진 바이트.
+- **서버는 사진을 디코딩·변환하지 않는다(#125, 팀장님 2026-12-07 결정).** `sharp`는 Workers에서 돌지 않고, Cloudflare Images는 확정 스택(R2만) 밖이며, 무료 요금제는 요청당 CPU 10ms라 서버 변환을 끝낼 수 없다. 회전 보정·크기 줄이기·WebP 변환은 화면이 canvas로 하고 올린다(원본을 그대로 올려도 된다. 아이폰 사파리는 canvas WebP 저장이 안 될 수 있어 JPG·PNG도 받는다).
 - **서버 순서:**
-  1. 크기 제한(사진 1장 10MB)
-  2. **파일 앞부분 바이트로 실제 형식 확인**(확장자만 믿지 않기)
-  3. `sharp`로 회전 보정 + 최대 너비 1920 + WebP 변환 + EXIF 위치 정보 제거
-  4. 저장소에 쓰기
-  5. `media` 행 추가(`owner_id = 로그인 사용자`)
+  1. 로그인 확인, 크기 제한(사진 1장 10MB, 본문을 다 읽기 전에 `Content-Length`로 먼저 거름)
+  2. **파일 앞부분 바이트로 실제 형식 확인**(확장자·브라우저가 보낸 종류는 믿지 않음): JPG(`FF D8 FF`)·PNG(`89 50 4E 47 0D 0A 1A 0A`)·WebP(`RIFF….WEBP`)만
+  3. 파일 머리에서 가로·세로를 읽는다(JPEG SOF, PNG IHDR, WebP VP8·VP8L·VP8X). 둘 다 1920 이하만 받는다(넘으면 400, 화면이 긴 쪽을 1920으로 줄여 올림)
+  4. **메타데이터 덩어리를 바이트 단위로 잘라 낸다**(위치 정보 등): JPEG `APP1`(EXIF·XMP)·`APP13`(IPTC)·`COM`, WebP `EXIF`·`XMP ` 조각(VP8X 표시 비트와 RIFF 길이도 고침), PNG `eXIf`·`tEXt`·`zTXt`·`iTXt`. JPEG의 사진 방향(Orientation)은 지우면 사진이 눕기 때문에 방향 값 하나만 남긴 작은 EXIF로 바꿔 넣는다. 색 정보(`APP2` ICC·`APP14` Adobe·PNG `iCCP`·`sRGB` 등)는 그대로 둔다
+  5. R2에 쓰기, `media` 행 추가(`owner_id = 로그인 사용자`, `post_id` NULL, `mime`은 판별한 형식)
+- **실패 문구:** "파일 이름을 확인할 수 없습니다. 다시 선택해 주세요." / "이미지는 10MB 이하만 올릴 수 있습니다." / "JPG·PNG·WebP 이미지만 올릴 수 있습니다." / HEIC(아이폰 기본)는 "HEIC 사진은 JPG로 바꿔서 올려 주세요." / "사진은 가로·세로 1920px 이하만 올릴 수 있습니다." / 머리가 깨진 파일은 "사진 파일이 손상되었습니다."
 - **참고:**
-  - 형식은 파일 이름·브라우저가 보낸 종류를 믿지 말고 **파일 앞부분 바이트**로 판별한다(JPG·PNG·WebP만). HEIC(아이폰 기본)는 "JPG로 바꿔서 올려 주세요" 안내.
   - 올린 직후의 사진은 아직 어느 글에도 묶이지 않은 상태로 둔다. 일정 시간 안에 글에 쓰이지 않은 사진은 주기적으로 지운다.
-  - **저장 위치는 서버가 정한다:** `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 파일 이름은 공백을 `-`로, 영문·숫자·`._-` 외 글자를 `-`로 바꾸고 96자까지 자른다. 사용자가 경로를 고르게 두면 남의 폴더에 덮어쓰거나 사이트를 파일 호스팅으로 쓸 수 있기 때문이다. 글을 저장할 때 본문 사진의 위치가 `editor-media/<내 id>/`로 시작하는지 확인해 남의 파일을 붙이지 못하게 한다. 클라우드 저장소를 쓰면 이 위치로 서명된 업로드 URL을 발급해 브라우저가 바로 올린다.
-  - 업로드 요청 검증: `byteSize` 1 이상 정수, `fileName` 180자 이하·비어 있지 않음, `mimeType`은 `image/jpeg`·`image/png`·`image/webp`만. 실패 문구: "파일 이름을 확인할 수 없습니다. 다시 선택해 주세요." / "이미지는 10MB 이하만 올릴 수 있습니다." / "JPG·PNG·WebP 이미지만 올릴 수 있습니다." 글을 쓸 수 있는 계정인지 먼저 확인한 뒤 업로드 URL을 준다.
+  - **저장 위치는 서버가 정한다:** `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 파일 이름은 공백을 `-`로, 영문·숫자·`._-` 외 글자를 `-`로 바꾸고 96자까지 자른다. 사용자가 경로를 고르게 두면 남의 폴더에 덮어쓰거나 사이트를 파일 호스팅으로 쓸 수 있기 때문이다. 글을 저장할 때 본문 사진이 내 `media`인지 확인해 남의 파일을 붙이지 못하게 한다(글에 묶기 이슈).
+  - `fileName`은 multipart의 파일 이름(1~180자). 저장 위치에는 위처럼 정리한 이름만 쓴다.
+  - `GET /api/media/:id`는 판별해 둔 `Content-Type`, `X-Content-Type-Options: nosniff`, 오래 캐시(`Cache-Control: public, max-age=31536000, immutable`, 사진은 바뀌지 않고 바꾸면 새 id)로 준다. 지금은 id(무작위 UUID)를 아는 사람이 볼 수 있고, 글 공개 범위와 맞추는 일은 글에 묶기 이슈에서 한다.
+  - **CPU 시간:** 무료 요금제 한도(요청당 10ms) 안에 드는지 실제 Cloudflare에 올린 Worker에서 10MB 가까운 사진으로 재서 PR에 적는다(로컬 `pnpm dev`는 이 제한이 없음).
 - **화면 연결:** `document-toolbar.tsx`의 `pickImages`에서 업로드 → 받은 id로 `src: "photo:<id>"`. 미리보기는 `GET /api/media/:id`로 그린다.
   - 업로드 중에는 블록에 진행 표시, 실패하면 "다시 올리기 / 빼기"를 띄운다.
 - **대표:** 발행 때 `posts.cover_photo_id`. 대표 버튼은 그 사진 id로 바꾼다.
@@ -406,19 +409,8 @@ CREATE TABLE idempotency_keys (
 ### 3-2. 사진 편집기 "SmartEditor"
 
 - **지금:** 화면 전체 편집기와 도구 10개 패널이 있다. 고른 값은 화면 상태만 바뀐다.
-- **API:** `POST /api/media/images/:id/edit` `{ resize?: { width }, crop?: { x, y, w, h }, rotate?, filter?, brightness?, frame?, mosaic? }` → 새 `media` id(`edited_from = 원본`)
-- **서버:** `sharp`로 처리한다.
-
-  | 도구 | sharp 처리 |
-  | --- | --- |
-  | resize | `resize` |
-  | crop | `extract` |
-  | 밝기 | `modulate` |
-  | 필터 | `tint`·`grayscale` |
-  | 액자 | `extend` + 배경 |
-  | 모자이크 | 그 영역만 작게 줄였다 키우기 |
-
-  서명·텍스트·스티커는 SVG를 만들어 `composite`로 합친다.
+- **편집은 화면(브라우저)에서 한다(#125, 팀장님 2026-12-07 결정).** 서버는 사진을 디코딩·변환하지 않으므로(3-1) resize·crop·회전·밝기·필터·액자·모자이크·서명·텍스트·스티커는 모두 화면이 canvas로 그려 새 사진 파일을 만든다.
+- **API:** 편집 결과를 3-1과 같은 `POST /api/media/images`로 새 사진으로 올리고, 원본 id를 함께 보내 `edited_from = 원본`으로 기록한다(필드 이름·편집 내용 JSON 저장은 `feat/backend-media-edit`에서 정함). 서버 검사(형식·10MB·1920·메타데이터 잘라 내기)는 3-1과 같다.
 - **저장 방식:** 원본은 그대로 두고 편집한 결과를 새 사진으로 저장한다. 새 사진에 `edited_from = 원본 id`와 편집 내용(JSON)을 함께 기록하고, 원본은 마지막 사본이 지워질 때 함께 지운다.
 - **[완료]:** 블록 `src`를 새 id로 바꾼다. **[취소]:** 아무것도 보내지 않는다. 아래 줄의 실행 취소·원본으로는 화면 상태만 바뀐다.
 
