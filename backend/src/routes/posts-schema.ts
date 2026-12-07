@@ -320,7 +320,8 @@ export const BulkPostsBody = z
 export interface PostListRow {
   id: string;
   title: string;
-  plain_text: string;
+  /** The first EXCERPT_LENGTH characters of plain_text, cut by the query. */
+  excerpt: string;
   category_id: string | null;
   cover_photo_id: string | null;
   is_notice: number;
@@ -336,7 +337,7 @@ export function toBlogPostPage(rows: PostListRow[]): { items: BlogPostListItem[]
     items: page.map((row) => ({
       id: row.id,
       title: row.title,
-      excerpt: row.plain_text.slice(0, EXCERPT_LENGTH),
+      excerpt: row.excerpt,
       categoryId: row.category_id,
       coverPhotoId: row.cover_photo_id,
       isNotice: row.is_notice === 1,

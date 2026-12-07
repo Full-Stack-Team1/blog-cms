@@ -296,7 +296,7 @@ describe("toBlogPostPage·toManageItem", () => {
   const row = (i: number): PostListRow => ({
     id: `p${i}`,
     title: `글 ${i}`,
-    plain_text: "가".repeat(EXCERPT_LENGTH + 10),
+    excerpt: "가".repeat(EXCERPT_LENGTH),
     category_id: null,
     cover_photo_id: i === 0 ? "c1" : null,
     is_notice: i === 0 ? 1 : 0,

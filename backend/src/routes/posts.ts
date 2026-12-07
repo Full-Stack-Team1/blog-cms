@@ -31,6 +31,7 @@ import {
   type PostRow,
   canRead,
   BulkPostsBody,
+  EXCERPT_LENGTH,
   POST_PAGE_SIZE,
   likePattern,
   parseBlogPostsQuery,
@@ -269,7 +270,8 @@ postsRouter.delete("/", idempotent, async (req, res) => {
 
 // ---- 블로그 글 목록·글 관리 목록 (#76) ----
 
-const LIST_COLUMNS = "p.id, p.title, p.plain_text, p.category_id, p.cover_photo_id, p.is_notice, p.visibility, p.published_at";
+/** excerpt is cut in SQL: substr counts characters (an emoji is not split in half) and the full body is not read. */
+const LIST_COLUMNS = `p.id, p.title, substr(p.plain_text, 1, ${EXCERPT_LENGTH}) AS excerpt, p.category_id, p.cover_photo_id, p.is_notice, p.visibility, p.published_at`;
 /** A chosen category: itself and, when it is a top-level one, its sub categories (the category window groups them so). */
 const IN_CATEGORY = "p.category_id IN (SELECT id FROM categories WHERE user_id = ? AND (id = ? OR parent_id = ?))";
 
