@@ -3,7 +3,20 @@ import { describe, expect, it } from "vitest";
 import type { TipTapDoc } from "@api/posts";
 import { ApiError } from "../src/http/errors";
 import { parseInput } from "../src/http/validate";
+import { encodeCursor } from "../src/http/cursor";
 import {
+  BULK_IDS_MAX,
+  BulkPostsBody,
+  EXCERPT_LENGTH,
+  POST_PAGE_SIZE,
+  SEARCH_MAX,
+  likePattern,
+  parseBlogPostsQuery,
+  parseManagePostsQuery,
+  parsePostSort,
+  toBlogPostPage,
+  toManageItem,
+  type PostListRow,
   DELETE_IDS_MAX,
   DeletePostsBody,
   PostEditBody,
@@ -183,5 +196,130 @@ describe("toPost", () => {
       updatedAt: "2026-12-07T01:02:03.456Z",
     });
     expect(postUrl("p1")).toBe("/blog/p/p1");
+  });
+});
+
+// ---- #76 글 목록·글 관리·일괄 변경 ----
+
+/** The 400 message, or "" when it passes. */
+const errorOf = (fn: () => unknown): string => {
+  try {
+    fn();
+    return "";
+  } catch (error) {
+    if (error instanceof ApiError) return error.message;
+    throw error;
+  }
+};
+
+describe("parsePostSort (과제 명세 정렬)", () => {
+  it("latest가 기본, oldest도 받고 나머지는 400", () => {
+    expect(parsePostSort(undefined)).toBe("latest");
+    expect(parsePostSort("oldest")).toBe("oldest");
+    expect(errorOf(() => parsePostSort("views"))).toBe("정렬(sort)은 latest 또는 oldest로 보내 주세요.");
+    expect(errorOf(() => parsePostSort(["latest", "oldest"]))).toBe("정렬(sort)는 한 번만 보내 주세요.");
+  });
+});
+
+describe("parseBlogPostsQuery (8-5)", () => {
+  it("아무것도 없으면 전체·최신순·첫 페이지", () => {
+    expect(parseBlogPostsQuery({})).toEqual({ category: undefined, tag: undefined, sort: "latest", cursor: null });
+  });
+
+  it("태그는 저장할 때와 같이 #·공백을 지우고, 카테고리는 id 모양만 본다", () => {
+    expect(parseBlogPostsQuery({ tag: " #여행 ", category: "cat_1" })).toMatchObject({ tag: "여행", category: "cat_1" });
+    expect(errorOf(() => parseBlogPostsQuery({ tag: "여 행" }))).toBe("태그에는 띄어쓰기·쉼표·#를 쓸 수 없어요.");
+    expect(errorOf(() => parseBlogPostsQuery({ category: "../x" }))).toBe("카테고리 id가 올바르지 않습니다.");
+  });
+
+  it("cursor는 서버가 만든 것만 받는다", () => {
+    const cursor = encodeCursor({ at: "2026-12-07T01:02:03.456Z", id: "p1" });
+    expect(parseBlogPostsQuery({ cursor }).cursor).toEqual({ at: "2026-12-07T01:02:03.456Z", id: "p1" });
+    expect(errorOf(() => parseBlogPostsQuery({ cursor: "!!" }))).toBe("다음 페이지 위치(cursor)가 올바르지 않습니다.");
+  });
+});
+
+describe("parseManagePostsQuery (8-13 글 관리)", () => {
+  it("기본값: 전체·1쪽·최신순·제목 검색 없음", () => {
+    expect(parseManagePostsQuery({})).toEqual({ state: "all", category: undefined, page: 1, sort: "latest", field: "title", q: undefined });
+  });
+
+  it("상태·카테고리 없음·쪽·검색", () => {
+    expect(parseManagePostsQuery({ state: "private", category: "none", page: "3", sort: "oldest", field: "content", q: "  봄  " })).toEqual({
+      state: "private",
+      category: "none",
+      page: 3,
+      sort: "oldest",
+      field: "content",
+      q: "봄",
+    });
+    expect(parseManagePostsQuery({ field: "tag", q: "#여행" }).q).toBe("여행");
+    expect(parseManagePostsQuery({ q: "   " }).q).toBeUndefined();
+  });
+
+  it("보호·모르는 값·0쪽·긴 검색어는 400", () => {
+    expect(errorOf(() => parseManagePostsQuery({ state: "protected" }))).toBe("보호 글은 아직 지원하지 않습니다.");
+    expect(errorOf(() => parseManagePostsQuery({ state: "draft" }))).toBe("상태(state)는 all·public·private로 보내 주세요.");
+    for (const page of ["0", "-1", "1.5", "abc", "1234567"]) {
+      expect(errorOf(() => parseManagePostsQuery({ page }))).toBe("페이지(page)는 1 이상의 숫자로 보내 주세요.");
+    }
+    expect(errorOf(() => parseManagePostsQuery({ field: "author" }))).toBe("검색 칸(field)은 title·content·tag로 보내 주세요.");
+    expect(errorOf(() => parseManagePostsQuery({ q: "가".repeat(SEARCH_MAX + 1) }))).toBe(`검색어는 ${SEARCH_MAX}자까지 쓸 수 있어요.`);
+  });
+});
+
+describe("likePattern", () => {
+  it("%·_·\\는 글자 그대로 찾는다", () => {
+    expect(likePattern("봄")).toBe("%봄%");
+    expect(likePattern("100%_a\\b")).toBe("%100\\%\\_a\\\\b%");
+  });
+});
+
+describe("BulkPostsBody (8-13 [변경])", () => {
+  it("공개 범위나 카테고리 중 하나 이상, 같은 id는 한 번", () => {
+    expect(parseInput(BulkPostsBody, { ids: ["a", "a", "b"], visibility: "private" })).toEqual({ ids: ["a", "b"], visibility: "private" });
+    expect(parseInput(BulkPostsBody, { ids: ["a"], categoryId: null })).toEqual({ ids: ["a"], categoryId: null });
+    expect(messagesOf(BulkPostsBody, { ids: ["a"] })).toEqual(["바꿀 공개 범위나 카테고리를 보내 주세요."]);
+  });
+
+  it("보호·이웃 공개는 400, 1~100개", () => {
+    expect(messagesOf(BulkPostsBody, { ids: ["a"], visibility: "protected" })).toEqual(["보호 글은 아직 지원하지 않습니다."]);
+    expect(messagesOf(BulkPostsBody, { ids: ["a"], visibility: "neighbor" })).toEqual(["이웃 공개는 아직 지원하지 않습니다."]);
+    expect(messagesOf(BulkPostsBody, { ids: [], visibility: "public" })).toEqual(["바꿀 글을 하나 이상 골라 주세요."]);
+    const many = Array.from({ length: BULK_IDS_MAX + 1 }, (_, i) => `p${i}`);
+    expect(messagesOf(BulkPostsBody, { ids: many, visibility: "public" })).toEqual([`글은 한 번에 ${BULK_IDS_MAX}개까지 바꿀 수 있어요.`]);
+    expect(messagesOf(BulkPostsBody, { ids: ["a"], visibility: "public", title: "x" }).length).toBe(1);
+  });
+});
+
+describe("toBlogPostPage·toManageItem", () => {
+  const row = (i: number): PostListRow => ({
+    id: `p${i}`,
+    title: `글 ${i}`,
+    excerpt: "가".repeat(EXCERPT_LENGTH),
+    category_id: null,
+    cover_photo_id: i === 0 ? "c1" : null,
+    is_notice: i === 0 ? 1 : 0,
+    visibility: "public",
+    published_at: `2026-12-07T00:00:${String(59 - i).padStart(2, "0")}.000Z`,
+  });
+
+  it("한 쪽 + 1줄을 받으면 다음 cursor는 그 쪽 마지막 글", () => {
+    const rows = Array.from({ length: POST_PAGE_SIZE + 1 }, (_, i) => row(i));
+    const { items, nextCursor } = toBlogPostPage(rows);
+    expect(items).toHaveLength(POST_PAGE_SIZE);
+    expect(items[0]).toMatchObject({ id: "p0", coverPhotoId: "c1", isNotice: true });
+    expect(items[0]?.excerpt).toHaveLength(EXCERPT_LENGTH);
+    const last = rows[POST_PAGE_SIZE - 1] as PostListRow;
+    expect(nextCursor).toBe(encodeCursor({ at: last.published_at, id: last.id }));
+  });
+
+  it("마지막 쪽이면 nextCursor null", () => {
+    expect(toBlogPostPage([row(0), row(1)]).nextCursor).toBeNull();
+    expect(toBlogPostPage([]).items).toEqual([]);
+  });
+
+  it("관리 목록 줄 모양", () => {
+    expect(toManageItem(row(1))).toEqual({ id: "p1", title: "글 1", categoryId: null, visibility: "public", publishedAt: "2026-12-07T00:00:58.000Z" });
   });
 });

@@ -638,6 +638,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `GET /api/blogs/:userId/categories` → `[{ id, parentId, name, count, hasNew }]`(남이 보면 공개 글만 센다)
   - (#73) 화면 순서(위 단 → 그 하위)로 펼친 목록. `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수, `hasNew`는 그중 하루 안에 발행한 글이 있으면 `true`. 로그인 없어도 된다.
   - `GET /api/blogs/:userId/posts?category=&sort=&cursor=` → 글 목록(8-1 공개 규칙). **페이지 나누기와 정렬 `sort`(최신순 `latest` 기본·오래된순 `oldest` 등)는 과제 명세 필수**다. 화면에 정렬 선택을 더한다(정민성·프론트)
+  - (#76, 정민성 2026-12-07) `GET /api/blogs/:userId/posts?category=&tag=&sort=latest|oldest&cursor=` → `{ data: [{ id, title, excerpt, categoryId, coverPhotoId, isNotice, visibility, publishedAt }], nextCursor }`. 20개씩, 발행 시각(`published_at`) 기준 `latest`(기본, 최신순)·`oldest`. 다른 `sort` 값은 400.
+  - 남이 보면 공개 글만, 주인은 모든 발행 글(8-1). 임시저장·휴지통 글은 빠진다. 로그인 없어도 된다.
+  - `category`: 위 단 카테고리를 고르면 그 하위 카테고리 글도 함께 나온다(카테고리 창의 위 단 → 하위 묶음과 같음). 남의·없는 카테고리 id면 빈 목록.
+  - `tag`: 그 태그가 달린 글만(앞의 `#`·앞뒤 공백은 지움, #74 태그 규칙).
+  - `excerpt`: 카드 보기의 "내용 3줄"용 `plain_text` 앞 150자.
 - **댓글 모음** (`/blog/me/comments`, 내 블로그 커버의 💬, 2026-11-25 추가): 내 글에 달린 댓글을 최신순으로, 줄을 누르면 그 글의 댓글로 간다.
   - API: `GET /api/me/comments?cursor=` → `{ data: [{ id, postId, postTitle, userId, text, at }], nextCursor }` 20개씩. 본인만(비로그인 401). 지운 댓글·지운 글은 빠진다.
   - 담당: 박세웅(댓글)
@@ -785,8 +790,17 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **[글 쓰기 ✎]** → 글쓰기.
 - **☐(머리):** 보이는 글 전체 선택. 체크가 없으면 **[변경 ⌄]**은 꺼져 있다.
 - **[변경 ⌄]:** 상태 변경(공개 · 비공개 · 보호 · 삭제), 카테고리 변경(카테고리 없음 · 각 카테고리). → `PATCH /api/posts/bulk { ids, visibility? , category? }`, 삭제는 `DELETE /api/posts { ids }`.
+  - (#76, 정민성 2026-12-07) 본문은 `{ ids, visibility?, categoryId? }`(카테고리 이름은 #75 발행 본문과 같은 `categoryId`, `null`이면 카테고리 없음). `ids` 1~100개, `visibility`·`categoryId` 중 하나 이상. `Idempotency-Key` 필요, 성공 200 `{ data: { count } }`.
+  - `visibility`는 `public`·`private`만(보호는 400 "보호 글은 아직 지원하지 않습니다.", 이웃 공개는 400 — #75와 같음).
+  - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
+  - 줄의 [공개 ⇕](그 글 상태만 변경)도 같은 API에 `ids: [id]`로 보낸다(`PATCH /api/posts/:id`는 #75에서 글 전체 고치기라 쓰지 않는다).
 - **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별. 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=&sort=`. 정렬 `sort`(최신순·오래된순 등)는 과제 명세 필수라 화면에 정렬 선택을 더한다.
 - **[검색]:** 칸이 검색 줄로 바뀜. 제목 · 내용 · 태그 고르고 Enter. [닫기]는 검색을 지운다. → 같은 API에 `field=&q=`.
+  - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt }], total, page, pageSize } }`. 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
+  - `state`: `all`(기본)·`public`·`private`. `protected`(보호)는 400 "보호 글은 아직 지원하지 않습니다.".
+  - `category`: 카테고리 id(그 카테고리만, 위 단이면 하위 포함 — 블로그 목록과 같음) 또는 `none`(카테고리 없음).
+  - `sort`: `latest`(기본)·`oldest`, 발행 시각 기준. `field`: `title`(기본)·`content`·`tag`, `q`: 1~100자. 제목·내용은 포함 검색(`%`·`_`는 글자 그대로), 태그는 같은 태그.
+  - 잘못된 값(모르는 `state`·`sort`·`field`, `page` 0·문자)은 400.
 - **줄에 마우스:** [수정] → 글쓰기(`/blog/write?id=`, 불러오기는 아직), [삭제] → 확인 창 뒤 삭제, [통계] → 방문 통계(티스토리는 글별 통계 `/manage/statistics/entry/:id`; 우리는 아직 블로그 전체 통계), [공개 ⇕] → 그 글 상태만 변경(`PATCH /api/posts/:id { visibility }`).
 - 아래 페이지 번호(‹ 1 ›).
 

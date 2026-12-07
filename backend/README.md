@@ -212,6 +212,21 @@ import type { DraftSaved } from "@api/posts";
 - `slug`는 아직 비워 두고 `url`은 `/blog/p/<id>`입니다(최성원 `feat/backend-seo-url` 뒤에 바꿈). 수정 이력·예약 발행·`media` 확인·`publish-defaults`는 이번 범위가 아닙니다.
 - 지우기는 1~100개를 `json_each`로 한 번에 처리하고, 하나라도 지울 수 없으면 아무것도 지우지 않고 404입니다.
 
+### 글 목록·글 관리·일괄 변경 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #76)
+
+`button_action.md` 8-1, 8-5, 8-13 "글 관리". 과제 명세 (1)-필수1 "목록 화면(페이지네이션, 정렬 포함)".
+
+| 동작 | API | 성공 |
+| --- | --- | --- |
+| 블로그 글 목록 | `GET /api/blogs/:userId/posts?category=&tag=&sort=&cursor=` | 200 `{ data: [{ id, title, excerpt, categoryId, coverPhotoId, isNotice, visibility, publishedAt }], nextCursor }` |
+| 글 관리 목록 | `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` | 200 `{ data: { items, total, page, pageSize } }`(본인만) |
+| 일괄 변경 | `PATCH /api/posts/bulk { ids, visibility?, categoryId? }` (`Idempotency-Key`) | 200 `{ data: { count } }` |
+
+- 정렬 `sort`는 `latest`(기본)·`oldest`, 발행 시각(`published_at`) 기준이고 같은 시각은 id로 순서를 정합니다. 다른 값은 400.
+- 블로그 목록은 cursor(공통 `http/cursor.ts`, 20개씩), 글 관리는 화면이 페이지 번호라 `page`(20개씩)입니다. 임시저장·휴지통 글은 두 목록 모두에서 빠집니다.
+- 공개 규칙(8-1): 블로그 목록은 남이 보면 공개 글만. 글 관리는 본인 글만.
+- 일괄 변경은 1~100개를 한 `UPDATE`로, 개수 확인과 카테고리 확인을 같은 문장 안에 두어 하나라도 안 맞으면 아무것도 바꾸지 않습니다(404, 남의 카테고리 400). `visibility`는 `public`·`private`만.
+
 ### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
 
 `button_action.md` 1-3 "태그". 글 하나의 태그는 `post_tags` 표(`migrations/0003_post_tags.sql`)에 한 줄씩 있습니다.

@@ -4,7 +4,7 @@
 // and someone else's draft answers 404 like a missing one (0절 권한). A private post is the author's only (8-1).
 import { Router } from "express";
 import { env } from "cloudflare:workers";
-import type { Draft, DraftCount, DraftSaved, Post, PostSaved } from "@api/posts";
+import type { BulkPostsResult, Draft, DraftCount, DraftSaved, ManagePostPage, Post, PostSaved } from "@api/posts";
 import { requireUser } from "../http/auth";
 import { cursorParam } from "../http/cursor";
 import { idempotent, saveOnce } from "../http/idempotency";
@@ -30,8 +30,18 @@ import {
   type PostFields,
   type PostRow,
   canRead,
+  BulkPostsBody,
+  EXCERPT_LENGTH,
+  POST_PAGE_SIZE,
+  likePattern,
+  parseBlogPostsQuery,
+  parseManagePostsQuery,
+  toBlogPostPage,
+  toManageItem,
+  type PostListRow,
 } from "./posts-schema";
 import { replaceTagWrites } from "./tags";
+import { parseBlogUserId } from "./tags-schema";
 
 export const postsRouter = Router();
 
@@ -174,6 +184,34 @@ postsRouter.post("/:id/publish", idempotent, async (req, res) => {
   throw await whySaveFailed(id, me, "DRAFT", revision, body.categoryId);
 });
 
+/**
+ * 일괄 변경 (8-13 [변경 ⌄], and a row's [공개 ⇕] with one id): visibility and/or category of my published posts.
+ * Registered before PATCH /:id so "bulk" is never read as a post id. One UPDATE holds both checks — every id is one of
+ * my published posts (else nothing changes, 404, like DELETE /api/posts) and the category is mine — so its 0 rows undo
+ * the batch. Each changed post's revision goes up, so an editor still holding the old one gets 409 on save.
+ */
+postsRouter.patch("/bulk", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const body = parseInput(BulkPostsBody, req.body);
+  const list = JSON.stringify(body.ids);
+  const mine = "author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))";
+  const setCategory = body.categoryId !== undefined;
+  const categoryId = body.categoryId ?? null;
+  const change = env.DB.prepare(
+    `UPDATE posts SET visibility = coalesce(?, visibility), category_id = CASE WHEN ? THEN ? ELSE category_id END,
+        revision = revision + 1, updated_at = ?
+      WHERE ${mine} AND (SELECT count(*) FROM posts WHERE ${mine}) = ? AND ${CATEGORY_OK}`,
+  ).bind(
+    body.visibility ?? null, setCategory ? 1 : 0, categoryId, new Date().toISOString(),
+    me, list, me, list, body.ids.length, categoryId, categoryId, me,
+  );
+  const data: BulkPostsResult = { count: body.ids.length };
+  if (await saveOnce(res, [change], data)) return;
+  const row = await env.DB.prepare(`SELECT count(*) AS n FROM posts WHERE ${mine}`).bind(me, list).first<{ n: number }>();
+  if ((row?.n ?? 0) !== body.ids.length) throw postNotFound();
+  throw categoryGone();
+});
+
 /** 발행한 글 고치기 (8-4 [수정하기]): the whole post is replaced; published_at stays. */
 postsRouter.patch("/:id", idempotent, async (req, res) => {
   const me = requireUser(res);
@@ -228,4 +266,90 @@ postsRouter.delete("/", idempotent, async (req, res) => {
       WHERE ${mine} AND (SELECT count(*) FROM posts WHERE ${mine}) = ?`,
   ).bind(now, now, me, list, me, list, ids.length);
   if (!(await saveOnce(res, [trash], null))) throw postNotFound();
+});
+
+// ---- 블로그 글 목록·글 관리 목록 (#76) ----
+
+/** excerpt is cut in SQL: substr counts characters (an emoji is not split in half) and the full body is not read. */
+const LIST_COLUMNS = `p.id, p.title, substr(p.plain_text, 1, ${EXCERPT_LENGTH}) AS excerpt, p.category_id, p.cover_photo_id, p.is_notice, p.visibility, p.published_at`;
+/** A chosen category: itself and, when it is a top-level one, its sub categories (the category window groups them so). */
+const IN_CATEGORY = "p.category_id IN (SELECT id FROM categories WHERE user_id = ? AND (id = ? OR parent_id = ?))";
+
+/** Mounted at /api/blogs/:userId/posts, so the router needs the parent's :userId. */
+export const blogPostsRouter = Router({ mergeParams: true });
+
+/**
+ * 블로그 글 목록 (8-5): published, not deleted posts, newest (latest) or oldest publish first, POST_PAGE_SIZE per page.
+ * The owner sees every post; others see public ones only (8-1). No sign-in needed.
+ */
+blogPostsRouter.get("/", async (req, res) => {
+  const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
+  const viewer: unknown = res.locals.userId;
+  const query = parseBlogPostsQuery(req.query);
+  const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL"];
+  const values: (string | number)[] = [userId];
+  if (viewer !== userId) where.push("p.visibility = 'public'");
+  if (query.category !== undefined) {
+    where.push(IN_CATEGORY);
+    values.push(userId, query.category, query.category);
+  }
+  if (query.tag !== undefined) {
+    where.push("EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id = p.id AND t.tag = ?)");
+    values.push(query.tag);
+  }
+  const [cmp, dir] = query.sort === "latest" ? ["<", "DESC"] : [">", "ASC"];
+  if (query.cursor) {
+    where.push(`(p.published_at, p.id) ${cmp} (?, ?)`);
+    values.push(query.cursor.at, query.cursor.id);
+  }
+  const { results } = await env.DB.prepare(
+    `SELECT ${LIST_COLUMNS} FROM posts p WHERE ${where.join(" AND ")} ORDER BY p.published_at ${dir}, p.id ${dir} LIMIT ?`,
+  )
+    .bind(...values, POST_PAGE_SIZE + 1)
+    .all<PostListRow>();
+  const { items, nextCursor } = toBlogPostPage(results);
+  ok(res, items, { nextCursor });
+});
+
+/** Mounted at /api/manage/posts. */
+export const managePostsRouter = Router();
+
+/**
+ * 글 관리 목록 (8-13): my published, not deleted posts with the 보기·검색 filters, numbered pages of POST_PAGE_SIZE.
+ * total is every match, so the screen can draw its page numbers.
+ */
+managePostsRouter.get("/", async (req, res) => {
+  const me = requireUser(res);
+  const query = parseManagePostsQuery(req.query);
+  const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL"];
+  const values: (string | number)[] = [me];
+  if (query.state !== "all") {
+    where.push("p.visibility = ?");
+    values.push(query.state);
+  }
+  if (query.category === "none") where.push("p.category_id IS NULL");
+  else if (query.category !== undefined) {
+    where.push(IN_CATEGORY);
+    values.push(me, query.category, query.category);
+  }
+  if (query.q !== undefined) {
+    if (query.field === "tag") where.push("EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id = p.id AND t.tag = ?)");
+    else where.push(`p.${query.field === "title" ? "title" : "plain_text"} LIKE ? ESCAPE '\\'`);
+    values.push(query.field === "tag" ? query.q : likePattern(query.q));
+  }
+  const dir = query.sort === "latest" ? "DESC" : "ASC";
+  const filter = where.join(" AND ");
+  const [count, page] = await env.DB.batch([
+    env.DB.prepare(`SELECT count(*) AS n FROM posts p WHERE ${filter}`).bind(...values),
+    env.DB.prepare(
+      `SELECT ${LIST_COLUMNS} FROM posts p WHERE ${filter} ORDER BY p.published_at ${dir}, p.id ${dir} LIMIT ? OFFSET ?`,
+    ).bind(...values, POST_PAGE_SIZE, (query.page - 1) * POST_PAGE_SIZE),
+  ]);
+  const data: ManagePostPage = {
+    items: ((page?.results ?? []) as PostListRow[]).map(toManageItem),
+    total: ((count?.results ?? []) as { n: number }[])[0]?.n ?? 0,
+    page: query.page,
+    pageSize: POST_PAGE_SIZE,
+  };
+  ok(res, data);
 });
