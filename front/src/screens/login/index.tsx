@@ -1,28 +1,53 @@
-// Sign-in screen (/login): Google OAuth only (team decision 2026-11-24). Layout follows the Harugil sign-in card.
-// What each part does once the backend is connected: button_action.md 9.
-import { Link, useSearchParams } from "react-router-dom";
-import { blogHref } from "@/utils/blog-routes";
+// Sign-in screen (/login): one card over a blurred copy of the blog. ?mode=signup switches the same card to sign-up,
+// so a refresh or a shared link opens the same mode. What each part does: button_action.md 9.
+import { useSearchParams } from "react-router-dom";
 import { loginError } from "@/utils/login";
+import { AuthForm, type AuthMode } from "./components/auth-form";
 import { GoogleButton } from "./components/google-button";
+import { LoginBackdrop } from "./components/login-backdrop";
+import { LegalFooter } from "@/screens/legal/legal-footer";
 
 export default function LoginScreen() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const mode: AuthMode = params.get("mode") === "signup" ? "signup" : "signin";
+  const isSignUp = mode === "signup";
+  const next = params.get("next");
   const error = loginError(params.get("error"));
+
+  // Switching mode only changes the address (replace: no extra Back step); ?next= stays, ?error= goes with the old mode.
+  function switchMode() {
+    const nextParams = new URLSearchParams(params);
+    nextParams.delete("error");
+    if (isSignUp) nextParams.delete("mode");
+    else nextParams.set("mode", "signup");
+    setParams(nextParams, { replace: true });
+  }
+
   return (
     <main className="lg">
-      <section className="lg-card" aria-labelledby="lg-title">
-        <span className="lg-eyebrow">BLOG</span>
-        <h1 id="lg-title" className="lg-title">
-          blog에 오신 걸
-          <br />
-          환영해요.
-        </h1>
-        <p className="lg-text">Google 계정으로 로그인하면 내 블로그에 글을 쓰고, 댓글과 공감을 남길 수 있어요.</p>
-        <GoogleButton next={params.get("next")} />
-        {error && <p className="lg-error" role="alert">{error}</p>}
-        <p className="lg-note">처음 로그인하면 계정이 자동으로 만들어져요.</p>
-        <Link className="lg-browse" to={blogHref.feed}>로그인 없이 둘러보기</Link>
-      </section>
+      <LoginBackdrop />
+      <div className="lg-layer">
+        <section className="lg-card" aria-labelledby="lg-title">
+          <div className="lg-brand">
+            <span className="lg-logo" aria-hidden>B</span>
+            blog
+          </div>
+          <h1 id="lg-title" className="lg-title">{isSignUp ? "blog 계정 만들기" : "blog 로그인"}</h1>
+          {/* The middle part takes the card's spare height above and below, so the card keeps one size in both modes. */}
+          <div className="lg-body">
+            {error && <p className="lg-error" role="alert">{error}</p>}
+            {/* key: each mode starts with empty boxes and no old message. */}
+            <AuthForm key={mode} mode={mode} next={next} />
+            <p className="lg-join">
+              {isSignUp ? "이미 계정이 있으신가요?" : "blog가 처음이신가요?"}{" "}
+              <button type="button" className="lg-join-link" onClick={switchMode}>{isSignUp ? "로그인" : "회원가입"}</button>
+            </p>
+          </div>
+          <div className="lg-or" role="separator"><span>또는</span></div>
+          <GoogleButton next={next} />
+        </section>
+      </div>
+      <LegalFooter />
     </main>
   );
 }

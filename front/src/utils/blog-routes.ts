@@ -69,6 +69,11 @@ export const blogHref = {
   /** 블로그 관리 pages; no argument is 블로그관리 홈. */
   manage: (page: ManagePage = "") => `${BASE}/manage${page ? `/${page}` : ""}`,
   comments: `${BASE}/me/comments`,
-  /** Google sign-in screen; outside /blog so it opens without the blog's bars. */
+  /** Sign-in screen (e-mail and password, Google); outside /blog so it opens without the blog's bars. */
   login: "/login",
+  /** Slides shown once right after sign-up. */
+  onboarding: "/onboarding",
+  /** 이용약관 and 개인정보 처리방침, linked from the sign-up agreement and the footer. */
+  terms: "/terms",
+  privacy: "/privacy",
 };
