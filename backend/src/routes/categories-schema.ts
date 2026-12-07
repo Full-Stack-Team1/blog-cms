@@ -1,6 +1,7 @@
 // Category tree input (button_action.md 8-13 "카테고리 관리"). No Workers imports, so it is unit-tested.
 // The server takes only the shape the screen makes: 2 levels, 500 in all (#73, 팀장 답 2026-12-03).
 import { z } from "zod";
+import type { CategorySetting } from "@api/blog-settings";
 import type { BlogCategory, CategoryTree } from "@api/categories";
 
 /** Top-level and sub-categories together (the screen's "n / 500"). */
@@ -108,4 +109,15 @@ export function toTree(rows: CategoryRow[]): CategoryTree {
       .sort(byPosition)
       .map((child) => ({ id: child.id, name: child.name })),
   }));
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The red N (8-5) of the blog category list: a post published at or after the returned time marks its category new.
+ * null when the blog turned the mark off (카테고리 설정 "새 글 발행 여부", #100). published_at is
+ * YYYY-MM-DDTHH:MM:SS.sssZ, the same text toISOString gives, so the two compare as text.
+ */
+export function newSince(setting: Pick<CategorySetting, "showNew" | "newDays">, now: number): string | null {
+  return setting.showNew ? new Date(now - setting.newDays * DAY_MS).toISOString() : null;
 }

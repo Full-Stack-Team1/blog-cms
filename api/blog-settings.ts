@@ -47,6 +47,18 @@ export interface ShareSetting {
   ccl: "사용" | "사용 안 함";
 }
 
+/** 카테고리 설정 (8-13, #100): how the category window and left menu show categories. */
+export interface CategorySetting {
+  /** Characters of a category name shown (1–40). */
+  nameLength: number;
+  /** Show the post count of each category. */
+  showCount: boolean;
+  /** Mark a category that has a post published within newDays (the red N, 8-5). */
+  showNew: boolean;
+  /** 1–7 days. */
+  newDays: number;
+}
+
 /** GET /api/blog/settings → data (revision comes with it). Unsaved parts hold the screens' starting values. */
 export interface BlogSettings {
   /** Modules on 사이드바 1, top to bottom. The others are the unused ones. */
@@ -66,6 +78,7 @@ export interface BlogSettings {
   // 다른 담당의 설정 칸은 자기 "[자리] <영역>" 줄 바로 밑에만 쓴다.
   // [자리] comment
   // [자리] category
+  category: CategorySetting;
 }
 
 /** PATCH /api/blog/settings body: any of these; a section may be partial and is merged into the saved one. */
@@ -78,6 +91,7 @@ export interface BlogSettingsPatch {
   timezone?: string;
   // [자리] comment
   // [자리] category
+  category?: Partial<CategorySetting>;
 }
 
 /** PUT /api/blog/sidebar */
