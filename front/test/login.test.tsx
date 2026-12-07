@@ -6,8 +6,9 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import LoginScreen from "../src/screens/login";
 import {
   EMAIL_LOGIN_PATH, EMAIL_SIGNUP_PATH, GOOGLE_START_PATH, LOGIN_ERRORS, LOGIN_ERROR_FALLBACK, LOGIN_FORM_ERRORS,
-  LOGIN_ID_HELP, checkLoginForm, checkSignupForm, googleStartHref, safeNext, signInWithEmail, signUpWithEmail,
+  LOGIN_ID_HELP, NICKNAME_MAX_LENGTH, checkLoginForm, checkSignupForm, googleStartHref, safeNext, signInWithEmail, signUpWithEmail,
 } from "../src/utils/login";
+import { BLOG_INFO_MAX } from "../src/dummy/blog-settings";
 import { LOCAL_SESSION_KEY, localUser, usesLocalAuth } from "../src/utils/local-auth";
 import { render } from "./render";
 
@@ -161,10 +162,11 @@ describe("회원가입 모드(?mode=signup)", () => {
     expect(screen.queryByLabelText("비밀번호 확인")).toBeNull();
   });
 
-  it("빈 칸, 짧은 닉네임, 규칙에 안 맞는 아이디, 이메일 형식, 짧거나 다른 비밀번호, 약관 미동의는 가입하지 않는다", () => {
+  it("빈 칸, 짧거나(1자) 긴(11자) 닉네임, 규칙에 안 맞는 아이디, 이메일 형식, 짧거나 다른 비밀번호, 약관 미동의는 가입하지 않는다", () => {
     const cases: [Parameters<typeof fillSignup>[0], string][] = [
       [{ nickname: "" }, LOGIN_FORM_ERRORS.signupEmpty],
       [{ nickname: "하" }, LOGIN_FORM_ERRORS.nickname],
+      [{ nickname: "열한글자닉네임입니다요" }, LOGIN_FORM_ERRORS.nickname],
       [{ loginId: "ab" }, LOGIN_FORM_ERRORS.loginIdShort],
       [{ loginId: "a".repeat(31) }, LOGIN_FORM_ERRORS.loginIdLong],
       [{ loginId: "하나여행" }, LOGIN_FORM_ERRORS.loginIdShape],
@@ -180,6 +182,17 @@ describe("회원가입 모드(?mode=signup)", () => {
       expect(screen.getByRole("alert").textContent).toBe(error);
     }
     expect(localUser()).toBeNull();
+  });
+
+  it("닉네임은 블로그 설정 별명과 같은 2~10자: 칸에 10자까지만 들어가고, 10자는 통과한다", () => {
+    render(<LoginScreen />, "/login?mode=signup");
+    expect(screen.getByLabelText("닉네임").getAttribute("maxLength")).toBe(String(BLOG_INFO_MAX.nick));
+    expect(NICKNAME_MAX_LENGTH).toBe(10);
+    const ok = { loginId: "hana", email: "a@b.co", password: "password1", confirm: "password1" };
+    expect(checkSignupForm({ ...ok, nickname: "가".repeat(10) })).toBeNull();
+    expect(checkSignupForm({ ...ok, nickname: "가".repeat(11) })).toBe(LOGIN_FORM_ERRORS.nickname);
+    expect(checkSignupForm({ ...ok, nickname: "  하나  " })).toBeNull();
+    expect(LOGIN_FORM_ERRORS.nickname).toBe("닉네임은 2~10자로 입력해 주세요.");
   });
 
   it("백엔드 모드: 약관에 동의하면 이메일·비밀번호만 가입 API로 보낸 뒤(가입하면 바로 로그인) 온보딩으로 간다", async () => {
