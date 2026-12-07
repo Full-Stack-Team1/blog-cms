@@ -1,5 +1,6 @@
 // Sign-in rules (button_action.md 9): where the Google sign-in starts and comes back to, and the e-mail and password sign-in.
 import { blogHref } from "@/utils/blog-routes";
+import { BLOG_INFO_MAX } from "@/dummy/blog-settings";
 
 /** Backend route that sends the browser to Google (feat/backend-auth-google-login). */
 export const GOOGLE_START_PATH = "/api/auth/google/start";
@@ -38,6 +39,8 @@ export const PASSWORD_MAX_BYTES = 72;
 export const LOGIN_ID_MIN_LENGTH = 3;
 export const LOGIN_ID_MAX_LENGTH = 30;
 export const NICKNAME_MIN_LENGTH = 2;
+/** The same 10 as the 블로그 설정 "별명" box, so a nickname chosen at sign-up can be shown and edited there (#107, #108). */
+export const NICKNAME_MAX_LENGTH = BLOG_INFO_MAX.nick;
 const LOGIN_ID_SHAPE = /^[A-Za-z0-9._-]+$/;
 export const LOGIN_ID_HELP = `${LOGIN_ID_MIN_LENGTH}~${LOGIN_ID_MAX_LENGTH}자의 영문·숫자와 밑줄(_)·마침표(.)·하이픈(-)만 쓸 수 있어요. 대문자는 소문자로 저장돼요.`;
 
@@ -45,7 +48,7 @@ export const LOGIN_ID_HELP = `${LOGIN_ID_MIN_LENGTH}~${LOGIN_ID_MAX_LENGTH}자�
 export const LOGIN_FORM_ERRORS = {
   empty: "아이디(이메일)와 비밀번호를 입력해 주세요.",
   signupEmpty: "닉네임·아이디·이메일·비밀번호를 모두 입력해 주세요.",
-  nickname: `닉네임을 ${NICKNAME_MIN_LENGTH}자 이상 입력해 주세요.`,
+  nickname: `닉네임은 ${NICKNAME_MIN_LENGTH}~${NICKNAME_MAX_LENGTH}자로 입력해 주세요.`,
   loginIdShort: `아이디는 ${LOGIN_ID_MIN_LENGTH}자 이상 입력해 주세요.`,
   loginIdLong: `아이디는 ${LOGIN_ID_MAX_LENGTH}자까지 쓸 수 있어요.`,
   loginIdShape: "아이디는 영문·숫자와 밑줄(_)·마침표(.)·하이픈(-)만 쓸 수 있어요.",
@@ -80,10 +83,11 @@ export function loginIdProblem(loginId: string): string | null {
   return null;
 }
 
-/** Checks the sign-up form: every box filled, 닉네임 2자+, the 아이디 rule, e-mail shape, 8 characters to 72 bytes, and the two passwords match. */
+/** Checks the sign-up form: every box filled, 닉네임 2~10자, the 아이디 rule, e-mail shape, 8 characters to 72 bytes, and the two passwords match. */
 export function checkSignupForm(f: SignupFields): string | null {
   if (!f.nickname.trim() || !f.loginId.trim() || !f.email.trim() || !f.password) return LOGIN_FORM_ERRORS.signupEmpty;
-  if (f.nickname.trim().length < NICKNAME_MIN_LENGTH) return LOGIN_FORM_ERRORS.nickname;
+  const nickname = f.nickname.trim().length;
+  if (nickname < NICKNAME_MIN_LENGTH || nickname > NICKNAME_MAX_LENGTH) return LOGIN_FORM_ERRORS.nickname;
   const idProblem = loginIdProblem(f.loginId.trim());
   if (idProblem) return idProblem;
   if (!EMAIL_SHAPE.test(f.email.trim())) return LOGIN_FORM_ERRORS.email;
