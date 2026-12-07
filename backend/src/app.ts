@@ -7,12 +7,15 @@ import { rateLimit } from "./http/rate-limit";
 import { sameOrigin } from "./http/same-origin";
 import { healthRouter } from "./routes/health";
 // [자리] auth
+import { authRouter } from "./routes/auth";
+import { readLogin } from "./routes/auth-session";
 // [자리] comment
 // [자리] profile
 // [자리] post
 import { postsRouter } from "./routes/posts";
 import { blogTagsRouter, tagsRouter } from "./routes/tags";
 // [자리] category
+import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
 // [자리] media
 // [자리] editor
 // [자리] seo
@@ -21,20 +24,26 @@ import { blogTagsRouter, tagsRouter } from "./routes/tags";
 // [자리] search
 // [자리] reaction
 // [자리] neighbor
+import { neighborGroupsRouter } from "./routes/neighbor-groups";
+import { neighborsRouter } from "./routes/neighbors";
 // [자리] notification
+import { notificationsRouter } from "./routes/notifications";
 // [자리] stats
 // [자리] blog-setting
+import { blogSettingsRouter } from "./routes/blog-settings";
 
 export const app = express();
 
 app.use("/api", sameOrigin);
 // 로그인 미들웨어(feat/backend-auth-*)는 여기, sameOrigin과 rateLimit 사이에 넣는다.
+app.use("/api", readLogin);
 app.use("/api", rateLimit);
 app.use(express.json({ limit: "1mb" }));
 
 // 영역별 라우터
 app.use("/api/health", healthRouter);
 // [자리] auth
+app.use("/api/auth", authRouter);
 // [자리] comment
 // [자리] profile
 // [자리] post
@@ -42,6 +51,8 @@ app.use("/api/posts", postsRouter);
 app.use("/api/tags", tagsRouter);
 app.use("/api/blogs/:userId/tags", blogTagsRouter);
 // [자리] category
+app.use("/api/categories", categoriesRouter);
+app.use("/api/blogs/:userId/categories", blogCategoriesRouter);
 // [자리] media
 // [자리] editor
 // [자리] seo
@@ -50,9 +61,13 @@ app.use("/api/blogs/:userId/tags", blogTagsRouter);
 // [자리] search
 // [자리] reaction
 // [자리] neighbor
+app.use("/api/neighbors", neighborsRouter);
+app.use("/api/neighbor-groups", neighborGroupsRouter);
 // [자리] notification
+app.use("/api/notifications", notificationsRouter);
 // [자리] stats
 // [자리] blog-setting
+app.use("/api/blog", blogSettingsRouter);
 
 app.use("/api", apiNotFound);
 app.use(errorHandler);

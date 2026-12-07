@@ -1,0 +1,136 @@
+// 블로그 꾸미기·설정 입력 검사와 기본값·합치기 (button_action.md 8-13, 8-15).
+import { describe, expect, it } from "vitest";
+import { ApiError } from "../src/http/errors";
+import { parseInput } from "../src/http/validate";
+import {
+  DEFAULT_SETTINGS, LIMITS, LinksBody, MenuBody, SettingsPatch, SidebarModulesBody, applyPatch, isPluginId, withDefaults,
+} from "../src/routes/blog-settings-schema";
+
+const ok = (schema: { safeParse: (v: unknown) => { success: boolean } }, value: unknown) => schema.safeParse(value).success;
+
+describe("PATCH /api/blog/settings 입력", () => {
+  it("화면의 선택지 값은 받고, 일부 칸만 보내도 된다", () => {
+    expect(ok(SettingsPatch, { sidebar: { posts: 10, tagOrder: "인기순" } })).toBe(true);
+    expect(ok(SettingsPatch, { font: { font: "나눔명조", size: "19" }, share: { ccl: "사용" } })).toBe(true);
+    expect(ok(SettingsPatch, { contents: { defaultState: "보호" }, mobile: { autoLink: "사용하지 않습니다." } })).toBe(true);
+    expect(ok(SettingsPatch, { timezone: "UTC" })).toBe(true);
+  });
+
+  it("빈 요청·모르는 칸·선택지에 없는 값·범위 밖 숫자·모르는 시간대는 받지 않는다", () => {
+    for (const bad of [
+      {},
+      { address: "abc" },
+      { sidebar: { unknown: 1 } },
+      { font: { size: "14" } },
+      { share: { ccl: "yes" } },
+      { sidebar: { posts: 0 } },
+      { sidebar: { posts: LIMITS.moduleCount + 1 } },
+      { sidebar: { posts: 1.5 } },
+      { timezone: "Mars/Base" },
+    ]) {
+      expect(ok(SettingsPatch, bad)).toBe(false);
+    }
+  });
+});
+
+describe("사이드바·메뉴·링크 입력", () => {
+  it("사이드바는 아는 모듈만, 한 번씩만", () => {
+    expect(ok(SidebarModulesBody, { modules: ["프로필", "태그"] })).toBe(true);
+    expect(ok(SidebarModulesBody, { modules: [] })).toBe(true);
+    expect(ok(SidebarModulesBody, { modules: ["프로필", "프로필"] })).toBe(false);
+    expect(ok(SidebarModulesBody, { modules: ["광고"] })).toBe(false);
+  });
+
+  it("메뉴 이름은 비어 있거나 너무 길면 안 된다", () => {
+    expect(ok(MenuBody, { items: ["홈", "방명록"] })).toBe(true);
+    expect(ok(MenuBody, { items: ["  "] })).toBe(false);
+    expect(ok(MenuBody, { items: ["가".repeat(LIMITS.menuName + 1)] })).toBe(false);
+  });
+
+  it("링크는 http·https 주소만, 100개까지", () => {
+    const link = (url: string) => ({ url, name: "링크" });
+    expect(ok(LinksBody, { items: [link("https://example.com"), link("http://example.com/a?b=1")] })).toBe(true);
+    for (const url of ["javascript:alert(1)", "ftp://example.com", "example.com", "data:text/html,hi"]) {
+      expect(ok(LinksBody, { items: [link(url)] })).toBe(false);
+    }
+    expect(ok(LinksBody, { items: Array.from({ length: LIMITS.links }, () => link("https://a.com")) })).toBe(true);
+    expect(ok(LinksBody, { items: Array.from({ length: LIMITS.links + 1 }, () => link("https://a.com")) })).toBe(false);
+    expect(ok(LinksBody, { items: [{ url: "https://a.com", name: "" }] })).toBe(false);
+  });
+
+  it("플러그인은 화면에 있는 것만", () => {
+    expect(isPluginId("drag")).toBe(true);
+    expect(isPluginId("analytics")).toBe(false);
+  });
+});
+
+describe("기본값과 합치기", () => {
+  it("저장한 적이 없으면 화면의 처음 값이다", () => {
+    expect(withDefaults(null)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("예전에 저장한 문서에 없는 칸은 처음 값으로 채운다", () => {
+    const saved = withDefaults({ menu: ["홈"], sidebar: { ...DEFAULT_SETTINGS.sidebar, posts: 9 } });
+    expect(saved.menu).toEqual(["홈"]);
+    expect(saved.sidebar.posts).toBe(9);
+    expect(saved.font).toEqual(DEFAULT_SETTINGS.font);
+  });
+
+  it("PATCH는 보낸 칸만 바꾸고 나머지는 그대로 둔다", () => {
+    const next = applyPatch(DEFAULT_SETTINGS, { sidebar: { tags: 40 }, timezone: "Asia/Tokyo" });
+    expect(next.sidebar).toEqual({ ...DEFAULT_SETTINGS.sidebar, tags: 40 });
+    expect(next.timezone).toBe("Asia/Tokyo");
+    expect(next.menu).toEqual(DEFAULT_SETTINGS.menu);
+    expect(next.font).toEqual(DEFAULT_SETTINGS.font);
+  });
+});
+
+describe("다른 담당의 설정 칸 보존 (리뷰 #51 의견 1)", () => {
+  it("모르는 칸(category 등)은 기본값을 채울 때 그대로 남는다", () => {
+    const saved = withDefaults({ category: { showCount: true }, comments: { login: "로그인한 사용자만" }, menu: ["홈"] });
+    expect(saved.category).toEqual({ showCount: true });
+    expect(saved.comments).toEqual({ login: "로그인한 사용자만" });
+    expect(saved.menu).toEqual(["홈"]);
+    expect(saved.font).toEqual(DEFAULT_SETTINGS.font);
+  });
+
+  it("PATCH로 내 칸을 바꿔도 모르는 칸은 남는다", () => {
+    const next = applyPatch(withDefaults({ category: { showCount: true } }), { font: { size: "19" } });
+    expect(next.font.size).toBe("19");
+    expect(next.category).toEqual({ showCount: true });
+  });
+});
+
+describe("화면에 갈 오류 문구는 한국어 (리뷰 #55 의견 2)", () => {
+  const messagesOf = (schema: Parameters<typeof parseInput>[0], input: unknown) => {
+    try {
+      parseInput(schema, input);
+    } catch (error) {
+      if (error instanceof ApiError) return (error.extra?.fields as { message: string }[]).map((f) => f.message);
+      throw error;
+    }
+    throw new Error("오류가 나지 않았다");
+  };
+
+  it("모르는 칸 하나만 보내면 그 칸의 문구만 나오고, 빈 요청에만 '하나 이상' 문구가 나온다 (리뷰 #51 ②)", () => {
+    const empty = "바꿀 설정을 하나 이상 보내 주세요.";
+    expect(messagesOf(SettingsPatch, { address: "x" })).not.toContain(empty);
+    expect(messagesOf(SettingsPatch, { address: "x" })).toHaveLength(1);
+    expect(messagesOf(SettingsPatch, {})).toEqual([empty]);
+  });
+
+  it("범위 밖 숫자·선택지에 없는 값·모르는 칸·너무 긴 글자·너무 많은 개수 모두 한글 문구", () => {
+    const cases: [Parameters<typeof parseInput>[0], unknown][] = [
+      [SettingsPatch, { sidebar: { posts: 0, tags: LIMITS.tags + 1, comments: 1.5, notices: "5" } }],
+      [SettingsPatch, { font: { size: "14", font: "궁서" }, share: { ccl: "yes" }, address: "x" }],
+      [MenuBody, { items: ["가".repeat(LIMITS.menuName + 1)] }],
+      [MenuBody, { items: Array.from({ length: LIMITS.menuItems + 1 }, () => "메뉴") }],
+      [LinksBody, { items: [{ url: "https://a.com/" + "a".repeat(LIMITS.linkUrl), name: "가".repeat(LIMITS.linkName + 1) }] }],
+      [SidebarModulesBody, { modules: ["광고"] }],
+    ];
+    for (const [schema, input] of cases) {
+      for (const message of messagesOf(schema, input)) expect(message).toMatch(/[가-힣]/);
+    }
+  });
+});
+

@@ -162,6 +162,26 @@ import type { DraftSaved } from "@api/posts";
 각 기능 브랜치(`feat/backend-<영역>`)는 아래 자기 `<!-- [자리] <영역> -->` 줄 바로 밑에만 `### <영역 이름> (파일, 담당)` 절을 쓴다. 자리가 떨어져 있어서 기능 PR들을 어떤 순서로 병합해도 서로 충돌하지 않는다. `src/app.ts`의 import·`app.use`도 같은 방식이다.
 
 <!-- [자리] auth (로그인·사용자 — 박세웅) -->
+
+### 회원가입·로그인 (`src/routes/auth.ts`, `src/routes/auth-session.ts`, 박세웅)
+
+명세 (2)-필수1, `button_action.md` 0절 "로그인"·9절. 비밀번호는 **bcrypt 해시로만** 저장하고, 로그인 상태는 **JWT**를 HttpOnly 쿠키(`session`)에 담아 확인합니다.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `POST /api/auth/signup` | `{ email, password }` | 201 `{ id, email, role }` + JWT 쿠키(가입하면 바로 로그인). 이미 있는 이메일 409 |
+| `POST /api/auth/login` | `{ email, password }` | 200 `{ id, email, role }` + JWT 쿠키. 이메일이 없거나 비밀번호가 틀리면 둘 다 같은 401 "이메일 또는 비밀번호가 맞지 않아요." |
+
+- 이메일은 앞뒤 공백을 지우고 소문자로 바꿔 저장합니다(254자까지). 비밀번호는 가입 때 8자 이상, 72바이트까지(bcrypt가 읽는 길이)입니다.
+- 없는 이메일도 가짜 해시로 bcrypt 비교를 한 번 해서, 응답 시간으로 가입 여부가 드러나지 않게 합니다.
+- bcrypt cost는 `src/routes/auth-password.ts`의 `BCRYPT_COST` 하나로 정합니다. 지금은 **7**입니다(Workers 무료 요금제가 요청 1번에 CPU 10ms까지라서. 권장값 10보다 낮고, 유료로 바꾸면 10으로 올림, #78). 로그인에 성공했을 때 저장된 해시의 cost가 이보다 낮으면 새 cost로 다시 저장하므로, cost를 올리면 기존 사용자도 다음 로그인 때 따라 올라갑니다. 올릴 때는 `DUMMY_HASH`도 같은 cost로 다시 만듭니다(테스트가 확인).
+- 로그인 전이라 `Idempotency-Key`는 받지 않습니다. 같은 가입이 두 번 저장되는 것은 `users.email`의 UNIQUE가 막습니다.
+- **로그인 미들웨어(`readLogin`)**: 모든 `/api` 요청에서 쿠키의 JWT 서명·만료를 확인해, 맞으면 `res.locals.userId`(문자열 id)와 `res.locals.role`을 넣습니다. 없거나 틀리면 아무것도 넣지 않고 지나가고, 로그인이 필요한 API가 `requireUser`로 401을 냅니다.
+- JWT는 7일 뒤 끝나고 갱신하지 않습니다(다시 로그인). 서명 키는 `JWT_SECRET`(32자 이상)이고 로컬은 맨 위 `/.dev.vars`, 운영은 `wrangler secret put JWT_SECRET`으로 넣습니다. 키 이름은 `/.dev.vars.example`에 있습니다.
+- `JWT_SECRET`이 없거나 32자보다 짧으면: 로그인 미들웨어는 쿠키를 무시하고 비로그인으로 지나갑니다(다른 API가 500이 되지 않게, 서버 기록에 경고 한 줄). 회원가입·로그인은 JWT를 만들 수 없어 500입니다.
+- 표는 `migrations/0010_users.sql`(`users`: 이메일, bcrypt 해시, Google 계정 id, 역할 `user`·`admin`), 타입은 `/api/users.ts`입니다.
+- Google 로그인, `GET /api/me`·로그아웃, 관리자 403 확인은 각각 `feat/backend-auth-google-login`·`-me`·`-permission`에서 만듭니다.
+
 <!-- [자리] comment (댓글 — 박세웅) -->
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 <!-- [자리] post (글·임시저장) -->
@@ -187,6 +207,20 @@ import type { DraftSaved } from "@api/posts";
 - 발행·수정 API는 `replaceTagWrites(postId, tags)`가 주는 문장 2개(지우기·넣기)를 `saveOnce` 묶음 **앞쪽**에 넣고, 글 주인·revision을 확인하는 `UPDATE posts`를 마지막에 둡니다. 태그 수와 상관없이 값 3개만 묶습니다(`json_each`, D1 쿼리당 값 100개 한도). 없는 글이면 태그를 넣지 않으므로 외래 키 오류(500) 대신 마지막 `UPDATE`가 0줄이 되어 404가 됩니다.
 
 <!-- [자리] category (카테고리) -->
+### 카테고리 (`src/routes/categories.ts`, `categories-schema.ts`, 정민성 — #73)
+
+| 동작 | API | 성공 |
+| --- | --- | --- |
+| 내 카테고리 트리(발행 창·블로그 관리) | `GET /api/categories` | 200 `{ data: [{ id, name, children: [{ id, name }] }], revision }` |
+| [변경사항 저장] | `PUT /api/categories { tree: [{ id?, name, children? }] }` | 200 저장된 트리(새 카테고리 id 포함) + 다음 `revision` |
+| 블로그 카테고리 창·왼쪽 메뉴 | `GET /api/blogs/:userId/categories` | 200 `{ data: [{ id, parentId, name, count, hasNew }] }` |
+
+- 내 트리 조회·저장은 로그인 필수(`requireUser`). 저장은 `Idempotency-Key`와 `If-Match`(revision)가 필요합니다. 한 번도 저장하지 않은 사람은 빈 트리, revision 1입니다.
+- 저장은 **트리 전체**를 화면 순서대로 보냅니다. `id`가 없으면 새 카테고리, 있으면 이름 변경·이동이고, 보내지 않은 id는 지웁니다.
+- 입력 규칙(400): 2단까지(하위 카테고리 아래에 또 있으면 "카테고리는 2단까지 만들 수 있어요."), 위·하위 합쳐 500개, 이름 1~40자(앞뒤 공백 제거), 같은 id 두 번, 남의·없는 id, 모르는 칸.
+- 표: `0004_categories.sql`의 `categories`(사용자·위 단·이름·순서)와 `category_trees`(사용자별 revision). 줄은 `json_each`로 한 번에 묶어 500개도 값 몇 개로 저장합니다(D1 쿼리당 값 100개 한도).
+- 삭제(409): 지우는 카테고리에 휴지통 밖 글(공개·비공개·임시저장)이 있으면 409. 휴지통 글만 있으면 지우고, 그 글의 `category_id`를 같은 `saveOnce` 묶음에서 NULL로 바꿉니다(되살려도 없는 카테고리를 가리키지 않게). 검사 뒤 그 카테고리에 글이 들어오면 마지막 revision 줄이 0줄이 되어 묶음 전체가 되돌려지고 같은 409입니다.
+- 블로그 목록: 로그인 없어도 됩니다. 화면 순서(위 단 → 그 하위)로 펼치고, `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수입니다. 주인은 모든 발행 글, 남은 공개 글만 셉니다(8-1, 태그 목록과 같음). `hasNew`는 그중 하루 안에 발행한 글이 있으면 `true`(8-5 빨간 N).
 <!-- [자리] media (사진·파일) -->
 <!-- [자리] editor (링크 카드·장소·맞춤법) -->
 <!-- [자리] seo (SEO — 최성원) -->
@@ -195,9 +229,61 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] search (검색 — 최성원) -->
 <!-- [자리] reaction (공감·북마크 — 최성원) -->
 <!-- [자리] neighbor (이웃 — 최성원) -->
+
+### 이웃 (`src/routes/neighbors.ts`, `src/routes/neighbor-groups.ts`, 최성원)
+
+`button_action.md` 8-7·8-15절. `neighbors` 한 줄 = "user_id가 target_id를 이웃으로 추가". **서로이웃은 양쪽 줄이 다 있을 때**이고 따로 저장하지 않습니다.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/neighbors?direction=out\|in&cursor=` | — | `{ items: [{ userId, mutual, addedAt, groupId }], total }` 이웃추가순 50개, `nextCursor` |
+| `GET /api/neighbors/requests` | — | 서로이웃 신청 `[{ userId, requestedAt }]` = 나를 추가했지만 내가 아직 추가하지 않은 사람 |
+| `POST /api/neighbors/:userId` | — | 201 `{ userId, mutual }` (자기 자신 400, 이미 이웃 409) |
+| `DELETE /api/neighbors/:userId` | — | `null` (이웃이 아니면 404) |
+| `POST /api/neighbor-groups` | `{ name }` (1~20자) | 201 `{ id, name }` (같은 이름 409, 50개까지 — 한도는 INSERT 안에서 확인해 동시에 만들어도 넘지 않음) |
+
+- 쓰기는 `Idempotency-Key` 필수. 타입은 `/api/neighbors.ts`.
+- 이름 검색(`q`)·이름순 정렬은 사용자 표(박세웅)가 생긴 뒤 지원합니다. 그전에는 보내면 400입니다(무시하지 않음).
+- 상대 사용자가 실제로 있는지 확인, 그룹 목록·그룹 이동, 이웃 추가 알림은 이후 작업입니다.
+
 <!-- [자리] notification (알림 — 최성원) -->
+
+### 알림 (`src/routes/notifications.ts`, 최성원)
+
+`button_action.md` 8-9·8-10절. 내 알림만 다룹니다(남의 알림은 404).
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/notifications?cursor=` | — | `{ items, unreadCount }` 최신순 20개, `nextCursor`(마지막 장이면 null) |
+| `POST /api/notifications/read` | `{ ids? }` (없으면 전부, 1~100개. id 목록은 JSON 하나로 묶어 D1에 넘겨 D1의 "쿼리당 값 100개" 한도와 상관없음) | `null` |
+| `DELETE /api/notifications/:id` | — | `null` (내 것이 아니거나 없으면 404) |
+| `DELETE /api/notifications` | — | `null` (모두 삭제) |
+
+- 쓰기는 `Idempotency-Key` 필수(알림은 revision이 없어 `If-Match`는 받지 않음). 읽을 것·지울 것이 없어도 성공(200)입니다.
+- `nextCursor`는 주소에 그대로 붙여도 되는 값입니다(`?cursor=<값>`, base64url).
+- 알림 한 줄: `{ id, kind: "like" | "comment" | "neighbor", actorId, postId, at, read }`. 보낸 사람 이름·사진은 사용자 API가 생기면 붙입니다. 타입은 `/api/notifications.ts`.
+- 알림을 만드는 쪽(댓글·공감·이웃 신청 때)은 `feat/backend-notification-create`에서 만듭니다.
+
 <!-- [자리] stats (통계 — 최성원) -->
 <!-- [자리] blog-setting (블로그 설정 — 최성원) -->
+
+### 블로그 꾸미기·설정 (`src/routes/blog-settings.ts`, 최성원)
+
+`button_action.md` 8-13·8-15절. 사용자마다 `blog_settings` 한 줄(설정 문서 JSON + revision)에 저장합니다. 저장한 적이 없으면 화면의 처음 값과 revision 1을 돌려줍니다.
+
+| API | 본문 | 비고 |
+| --- | --- | --- |
+| `GET /api/blog/settings` | — | `{ data: BlogSettings, revision }` |
+| `PATCH /api/blog/settings` | `{ sidebar?, mobile?, contents?, font?, share?, timezone? }` | 보낸 칸만 합침. 모르는 칸은 400 |
+| `PUT /api/blog/sidebar` | `{ modules }` | 사이드바 1에 놓을 모듈, 순서대로(아는 모듈만, 중복 불가) |
+| `PUT /api/blog/menu` | `{ items }` | 메뉴 이름(1~20자, 30개까지) |
+| `PUT /api/blog/links` | `{ items: [{ url, name }] }` | http·https 주소만, 100개까지 |
+| `PUT /api/blog/plugins/:id` | `{ on }` | 모르는 플러그인은 404 |
+
+- 저장은 모두 `Idempotency-Key`·`If-Match` 필수. 성공하면 바뀐 설정 전체와 새 revision을 돌려줍니다.
+- 값은 화면의 선택지 글자 그대로입니다(예: `"사용 안 함"`, `"임의순"`). 타입은 `/api/blog-settings.ts`, 선택지·한도는 `src/routes/blog-settings-schema.ts`에 있습니다.
+- 다른 담당의 설정 칸(댓글·차단 — 박세웅, 카테고리 표시 — 정민성 등)은 같은 문서에 칸을 더합니다. `blog-settings-schema.ts`의 `SettingsPatch`·`DEFAULT_SETTINGS`·`withDefaults`·`applyPatch`와 `/api/blog-settings.ts`의 `BlogSettings`·`BlogSettingsPatch`에 있는 **자기 `// [자리] <영역>` 줄 바로 밑에만** 그 칸을 씁니다(`app.ts`와 같은 방식, 어떤 순서로 병합해도 충돌 없음). 자리가 없는 영역은 이 파일 담당(최성원)에게 자리 추가를 요청합니다. 아직 추가하지 않은 칸도 이 API로 저장할 때 지워지지 않고 그대로 남습니다(`withDefaults`가 모르는 칸을 보존).
+
 
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
 
