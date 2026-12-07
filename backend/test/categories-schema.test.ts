@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../src/http/errors";
 import { parseInput } from "../src/http/validate";
-import { CATEGORY_MAX, CATEGORY_NAME_MAX, CategoryTreeBody, removedIds, toBlogCategories, toRows, toTree } from "../src/routes/categories-schema";
+import { CATEGORY_MAX, CATEGORY_NAME_MAX, CategoryTreeBody, newSince, removedIds, toBlogCategories, toRows, toTree } from "../src/routes/categories-schema";
 
 /** The messages of the 400 answer, or [] when the body passes. */
 const messagesOf = (body: unknown): string[] => {
@@ -107,5 +107,24 @@ describe("카테고리 삭제·블로그 목록", () => {
 
   it("지워진 카테고리를 가리키는 수는 무시", () => {
     expect(toBlogCategories(saved, [{ id: "gone", count: 5, hasNew: true }]).every((c) => c.count === 0)).toBe(true);
+  });
+});
+
+describe("newSince (빨간 N 기간, #100)", () => {
+  const now = Date.parse("2026-12-07T12:00:00.000Z");
+
+  it("newDays일 전 시각을 published_at과 같은 글자 모양으로 준다", () => {
+    expect(newSince({ showNew: true, newDays: 1 }, now)).toBe("2026-12-06T12:00:00.000Z");
+    expect(newSince({ showNew: true, newDays: 7 }, now)).toBe("2026-11-30T12:00:00.000Z");
+  });
+
+  it("기간 경계: 그 시각에 발행한 글은 새 글, 1ms 전은 아님(글자 비교)", () => {
+    const since = newSince({ showNew: true, newDays: 3 }, now) as string;
+    expect("2026-12-04T12:00:00.000Z" >= since).toBe(true);
+    expect("2026-12-04T11:59:59.999Z" >= since).toBe(false);
+  });
+
+  it("새 글 표시를 끄면 null(모든 카테고리 hasNew false)", () => {
+    expect(newSince({ showNew: false, newDays: 3 }, now)).toBeNull();
   });
 });

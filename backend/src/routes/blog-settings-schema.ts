@@ -26,6 +26,10 @@ export const LIMITS = {
   moduleText: 100,
   archiveMonths: 24,
   tags: 100,
+  /** 카테고리명 표시 글자 수: a category name is at most 40 characters (#73). */
+  categoryNameLength: 40,
+  /** 새 글 표시 기간: the screen offers 1–7 days (front NEW_DAYS). */
+  newDays: 7,
 } as const;
 
 export const DEFAULT_SETTINGS: BlogSettings = {
@@ -44,6 +48,7 @@ export const DEFAULT_SETTINGS: BlogSettings = {
   timezone: "Asia/Seoul",
   // [자리] comment
   // [자리] category
+  category: { nameLength: 27, showCount: true, showNew: true, newDays: 3 },
 };
 
 /** A count or length on the sidebar screen: a whole number from 1 to max. */
@@ -93,6 +98,14 @@ export const SettingsPatch = z
     // 다른 담당의 설정 칸은 자기 "[자리] <영역>" 줄 바로 밑에만 쓴다(app.ts와 같은 방식, 어떤 순서로 병합해도 충돌 없음).
     // [자리] comment
     // [자리] category
+    category: z
+      .strictObject({
+        nameLength: count(LIMITS.categoryNameLength),
+        showCount: z.boolean({ error: "표시(true)·표시 안 함(false)으로 보내 주세요." }),
+        showNew: z.boolean({ error: "표시(true)·표시 안 함(false)으로 보내 주세요." }),
+        newDays: count(LIMITS.newDays),
+      })
+      .partial(),
   })
   .partial()
   // Only when nothing else is wrong: a body with just an unknown field gets that field's message alone (리뷰 #51 PswHp ②).
@@ -161,6 +174,7 @@ export function withDefaults(saved: SavedSettings | null): BlogSettings & Record
     timezone: s.timezone ?? DEFAULT_SETTINGS.timezone,
     // [자리] comment
     // [자리] category
+    category: { ...DEFAULT_SETTINGS.category, ...(s.category as Partial<BlogSettings["category"]> | undefined) },
   };
 }
 
@@ -176,5 +190,6 @@ export function applyPatch<T extends BlogSettings>(current: T, patch: z.infer<ty
     timezone: patch.timezone ?? current.timezone,
     // [자리] comment
     // [자리] category
+    category: { ...current.category, ...patch.category },
   };
 }
