@@ -131,3 +131,56 @@ export interface Post {
 export interface DeletePostsBody {
   ids: string[];
 }
+
+// 블로그 글 목록·글 관리 목록·일괄 변경 (button_action.md 8-1, 8-5, 8-13, #76).
+
+/** ?sort= of the post lists: latest (default, newest publish first) or oldest. */
+export type PostSort = "latest" | "oldest";
+
+/** One row of GET /api/blogs/:userId/posts → data (array; nextCursor comes with it). */
+export interface BlogPostListItem {
+  id: string;
+  title: string;
+  /** The first 150 characters of the post's plain text (card view "내용 3줄"). */
+  excerpt: string;
+  categoryId: string | null;
+  coverPhotoId: string | null;
+  isNotice: boolean;
+  visibility: PostVisibility;
+  publishedAt: string;
+}
+
+/** ?state= of GET /api/manage/posts. */
+export type ManagePostState = "all" | "public" | "private";
+/** ?field= of GET /api/manage/posts: what ?q= searches. */
+export type ManageSearchField = "title" | "content" | "tag";
+
+/** One row of GET /api/manage/posts. */
+export interface ManagePostItem {
+  id: string;
+  title: string;
+  categoryId: string | null;
+  visibility: PostVisibility;
+  publishedAt: string;
+}
+
+/** GET /api/manage/posts → data. Pages are numbered from 1; total counts every match, not just this page. */
+export interface ManagePostPage {
+  items: ManagePostItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** PATCH /api/posts/bulk body: 1–100 of my published posts, and at least one of the two changes. */
+export interface BulkPostsBody {
+  ids: string[];
+  visibility?: "public" | "private";
+  /** One of my categories, or null for none. */
+  categoryId?: string | null;
+}
+
+/** PATCH /api/posts/bulk → data. */
+export interface BulkPostsResult {
+  count: number;
+}

@@ -14,7 +14,7 @@ export const TAG_LIST_MAX = 100;
 const SEPARATOR = /[\s,#]/;
 
 /** One tag as sent: a leading # and surrounding spaces are dropped, then it must be 1–30 characters with no separator. */
-const Tag = z
+export const Tag = z
   .string({ error: "태그를 글자로 보내 주세요." })
   .transform((value) => value.trim().replace(/^#+/, ""))
   .pipe(
