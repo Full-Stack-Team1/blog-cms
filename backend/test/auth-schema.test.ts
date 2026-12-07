@@ -11,8 +11,10 @@ import {
   NICKNAME_MIN,
   PASSWORD_MAX_BYTES,
   PASSWORD_MIN,
+  PatchMeBody,
   SignupBody,
   loginColumn,
+  meFromRow,
 } from "../src/routes/auth-schema";
 
 const failedPaths = (fn: () => unknown): string[] => {
@@ -152,5 +154,44 @@ describe("본문 모양", () => {
     expect(failedPaths(() => signup({}))).toEqual(["nickname", "loginId", "email", "password"]);
     expect(failedPaths(() => signup({ email: "a@b.co", password: "password1" }))).toEqual(["nickname", "loginId"]);
     expect(failedPaths(() => login(null))).toEqual([""]);
+  });
+});
+
+describe("내 정보 테마 저장 (PATCH /api/me, #105)", () => {
+  const patch = (body: unknown) => parseInput(PatchMeBody, body);
+
+  it("light·dark만 받는다", () => {
+    expect(patch({ theme: "light" })).toEqual({ theme: "light" });
+    expect(patch({ theme: "dark" })).toEqual({ theme: "dark" });
+  });
+
+  it("다른 값·대문자·빈 본문·글자 아닌 값은 400 theme", () => {
+    for (const theme of ["blue", "Dark", "", " dark", null, 1, true]) expect(failedPaths(() => patch({ theme }))).toEqual(["theme"]);
+    expect(failedPaths(() => patch({}))).toEqual(["theme"]);
+    expect(failedPaths(() => patch(undefined))).toEqual([""]);
+  });
+
+  it("모르는 칸(role·nickname 등)은 400 — 역할을 이 API로 바꿀 수 없다", () => {
+    expect(failedPaths(() => patch({ theme: "dark", role: "admin" }))).toEqual([""]);
+    expect(failedPaths(() => patch({ theme: "dark", nickname: "새별명" }))).toEqual([""]);
+  });
+});
+
+describe("내 정보 응답 만들기 (GET·PATCH /api/me, #105)", () => {
+  const row = {
+    id: "3f2b8c1e-9d4a-4b6e-8f00-123456789abc", email: "hana@example.com", login_id: "hana", nickname: "하나", role: "admin" as const,
+    theme: "dark" as const,
+  };
+
+  it("DB 칸 이름을 화면 이름으로 바꾸고 역할·테마는 DB 값 그대로", () => {
+    expect(meFromRow(row)).toEqual({ id: row.id, email: row.email, loginId: "hana", nickname: "하나", role: "admin", theme: "dark" });
+  });
+
+  it("아이디·닉네임이 없는 옛 계정은 null 그대로", () => {
+    expect(meFromRow({ ...row, login_id: null, nickname: null })).toMatchObject({ loginId: null, nickname: null });
+  });
+
+  it("사용자 행이 없으면(지워진 계정) null → 라우터가 401과 쿠키 지우기", () => {
+    expect(meFromRow(null)).toBeNull();
   });
 });

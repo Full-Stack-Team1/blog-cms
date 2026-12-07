@@ -36,3 +36,24 @@ export interface SignedInUser {
 
 /** POST /api/auth/signup 409 body: `field` says which box is already taken, so the screen can point at it. */
 export type SignupConflict = ApiFail & { field: "email" | "loginId" };
+
+/** 테마 (button_action.md 5절): the two values front/src/contexts/theme.tsx uses. */
+export type Theme = "light" | "dark";
+
+/**
+ * GET /api/me and PATCH /api/me → data. `role` is read from the users table on every request, so a role changed by
+ * an admin shows without signing in again. `loginId`·`nickname` are null only for accounts made before they existed.
+ */
+export interface Me {
+  id: string;
+  email: string;
+  loginId: string | null;
+  nickname: string | null;
+  role: UserRole;
+  theme: Theme;
+}
+
+/** PATCH /api/me body. No Idempotency-Key or If-Match: saving the same theme twice ends the same, and the last click wins. */
+export interface PatchMeBody {
+  theme: Theme;
+}

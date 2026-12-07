@@ -1,5 +1,6 @@
-// Inputs of 회원가입·로그인 (명세 (2)-필수1, button_action.md 0절 "로그인"·9절). No Workers imports, so it is unit-tested.
+// Inputs of 회원가입·로그인·내 정보 (명세 (2)-필수1, button_action.md 0절 "로그인"·5절 "테마"·9절). No Workers imports, so it is unit-tested.
 import { z } from "zod";
+import type { Me, UserRole } from "@api/users";
 
 /** Longest address a mail system accepts (RFC 5321). The users table checks the same number. */
 export const EMAIL_MAX = 254;
@@ -78,3 +79,24 @@ export const LoginBody = z.strictObject({
 
 /** Which users column a login value is looked up in. */
 export const loginColumn = (loginId: string): "email" | "login_id" => (loginId.includes("@") ? "email" : "login_id");
+
+/** PATCH /api/me (#105). Only the theme for now; unknown boxes are refused so a typo does not answer 200 doing nothing. */
+export const PatchMeBody = z.strictObject({
+  theme: z.enum(["light", "dark"], { error: "테마는 light 또는 dark만 저장할 수 있어요." }),
+});
+
+/** The users columns GET·PATCH /api/me read. */
+export const ME_COLUMNS = "id, email, login_id, nickname, role, theme";
+
+export interface MeRow {
+  id: string;
+  email: string;
+  login_id: string | null;
+  nickname: string | null;
+  role: UserRole;
+  theme: Me["theme"];
+}
+
+/** The answer for a users row, or null when the row is gone (a deleted account whose JWT has not ended yet). */
+export const meFromRow = (row: MeRow | null): Me | null =>
+  row && { id: row.id, email: row.email, loginId: row.login_id, nickname: row.nickname, role: row.role, theme: row.theme };

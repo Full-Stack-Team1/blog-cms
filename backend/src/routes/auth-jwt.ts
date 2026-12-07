@@ -90,6 +90,11 @@ export function sessionCookie(token: string): string {
   return `${SESSION_COOKIE}=${token}; Max-Age=${SESSION_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Lax`;
 }
 
+/** Set-Cookie value that removes the session cookie (로그아웃). Same name, path and flags, so the browser replaces it. */
+export function clearedSessionCookie(): string {
+  return `${SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`;
+}
+
 /** The value of one cookie from a Cookie header, or undefined. */
 /** The configured signing key when it is long enough, otherwise null (not set, or too short to sign safely). */
 export function usableSecret(value: unknown): string | null {

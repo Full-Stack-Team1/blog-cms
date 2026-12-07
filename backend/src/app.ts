@@ -8,6 +8,7 @@ import { sameOrigin } from "./http/same-origin";
 import { healthRouter } from "./routes/health";
 // [자리] auth
 import { authRouter } from "./routes/auth";
+import { meRouter, sessionRouter } from "./routes/auth-me";
 import { readLogin } from "./routes/auth-session";
 // [자리] comment
 // [자리] profile
@@ -44,6 +45,8 @@ app.use(express.json({ limit: "1mb" }));
 app.use("/api/health", healthRouter);
 // [자리] auth
 app.use("/api/auth", authRouter);
+app.use("/api/me", meRouter);
+app.use("/api/session", sessionRouter);
 // [자리] comment
 // [자리] profile
 // [자리] post
