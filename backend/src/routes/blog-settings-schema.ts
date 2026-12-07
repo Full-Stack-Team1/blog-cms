@@ -26,10 +26,6 @@ export const LIMITS = {
   moduleText: 100,
   archiveMonths: 24,
   tags: 100,
-  /** 카테고리명 표시 글자 수: a category name is at most 40 characters (#73). */
-  categoryNameLength: 40,
-  /** 새 글 표시 기간: the screen offers 1–7 days (front NEW_DAYS). */
-  newDays: 7,
 } as const;
 
 export const DEFAULT_SETTINGS: BlogSettings = {
@@ -100,10 +96,11 @@ export const SettingsPatch = z
     // [자리] category
     category: z
       .strictObject({
-        nameLength: count(LIMITS.categoryNameLength),
+        // Limits stay inside this [자리] so other areas adding to LIMITS never touch these lines (리뷰 #106 vscodereader).
+        nameLength: count(40), // 카테고리명 표시 글자 수: a category name is at most 40 characters (#73 CATEGORY_NAME_MAX)
         showCount: z.boolean({ error: "표시(true)·표시 안 함(false)으로 보내 주세요." }),
         showNew: z.boolean({ error: "표시(true)·표시 안 함(false)으로 보내 주세요." }),
-        newDays: count(LIMITS.newDays),
+        newDays: count(7), // 새 글 표시 기간: the screen offers 1–7 days (front NEW_DAYS)
       })
       .partial(),
   })
