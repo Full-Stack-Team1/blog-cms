@@ -3,6 +3,7 @@
 // the Workers Request natively (Express spent 150–440ms CPU on a 10MB body; 팀장님 2026-12-07).
 import { Router } from "express";
 import { env } from "cloudflare:workers";
+import { optionalUser } from "../http/auth";
 import { ApiError } from "../http/errors";
 import { MEDIA_ID, photoAccess, type PhotoUse } from "./media-image";
 
@@ -53,9 +54,7 @@ export const mediaRouter = Router();
 mediaRouter.get("/:id", async (req, res) => {
   const id = req.params.id;
   if (!MEDIA_ID.test(id)) throw mediaNotFound();
-  // TODO(#137): optionalUser(res) once it reaches feat/backend-media (세웅님 #131). Same check until then.
-  const userId: unknown = res.locals.userId;
-  const viewer = typeof userId === "string" && userId !== "" ? userId : null;
+  const viewer = optionalUser(res);
   const row = await env.DB.prepare(
     `SELECT m.storage_key, m.mime, m.owner_id, ${USED_OUTSIDE_POSTS} AS outside,
         EXISTS (SELECT 1 FROM post_media pm WHERE pm.media_id = m.id) AS bound,
