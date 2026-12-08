@@ -61,6 +61,26 @@ describe("신고하기 입력", () => {
     expect(CreateReportBody.safeParse({ targetType: "post", targetId: "x", reason: "spam", detail: "가".repeat(DETAIL_MAX + 1) }).success).toBe(false);
   });
 
+  // The DB counts characters as SQLite length() does (code points), so "😀" is 1 there and must be 1 here (#156 review).
+  it("글자 수는 DB와 같게 센다: 이모지 1개는 1자", () => {
+    const other = (detail: string) => CreateReportBody.safeParse({ targetType: "post", targetId: "x", reason: "other", detail }).success;
+    expect(other("😀")).toBe(false);
+    expect(other("  😀  ")).toBe(false);
+    expect(other("😀😀")).toBe(true);
+    expect(other("é")).toBe(true);
+    expect(other("👨‍👩‍👧")).toBe(true);
+    expect(other("😀".repeat(DETAIL_MAX))).toBe(true);
+    expect(other("😀".repeat(DETAIL_MAX + 1))).toBe(false);
+  });
+
+  // SQLite length() stops at NUL, so "a\u0000b" would be 1 character in the DB CHECK (500 before this check).
+  it("NUL 문자가 든 설명·처리 사유는 400", () => {
+    const body = (reason: string, detail: string) => CreateReportBody.safeParse({ targetType: "post", targetId: "x", reason, detail }).success;
+    expect(body("other", "a\u0000b")).toBe(false);
+    expect(body("spam", "\u0000")).toBe(false);
+    expect(ResolveBody.safeParse({ action: "dismiss", reason: "확인\u0000함" }).success).toBe(false);
+  });
+
   it("모르는 칸은 400", () => {
     expect(CreateReportBody.safeParse({ targetType: "post", targetId: "x", reason: "spam", reporterId: "b" }).success).toBe(false);
   });
@@ -89,6 +109,9 @@ describe("관리자", () => {
     expect(ResolveBody.safeParse({ action: "delete", reason: "욕설 확인" }).success).toBe(false);
     expect(ResolveBody.safeParse({ action: "dismiss", reason: " a " }).success).toBe(false);
     expect(ResolveBody.safeParse({ action: "dismiss", reason: "가".repeat(501) }).success).toBe(false);
+    expect(ResolveBody.safeParse({ action: "dismiss", reason: "😀" }).success).toBe(false);
+    expect(ResolveBody.safeParse({ action: "dismiss", reason: "😀😀" }).success).toBe(true);
+    expect(ResolveBody.safeParse({ action: "dismiss", reason: "😀".repeat(500) }).success).toBe(true);
   });
 
   it("목록 거르기 값", () => {
