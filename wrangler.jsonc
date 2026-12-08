@@ -1,0 +1,55 @@
+// blog-cms의 Cloudflare 설정 파일(저장소 맨 위에 하나만 둔다).
+// API(Express on Workers)·화면(front/dist)·D1·R2를 함께 적는다.
+{
+  "$schema": "./backend/node_modules/wrangler/config-schema.json",
+  "name": "blog-cms",
+  "main": "backend/src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // 화면: 프론트 빌드 결과를 정적 파일로 내보낸다. /api/* 요청은 먼저 Worker(Express)가 받는다.
+  "assets": {
+    "directory": "./front/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // DB: Cloudflare D1. 로컬 개발은 wrangler가 만드는 로컬 D1(.wrangler/)을 쓴다.
+  // database_id는 운영 D1을 만들 때 팀장이 채운다.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "blog-cms-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "backend/migrations"
+    }
+  ],
+
+  // 파일: Cloudflare R2(사진·첨부 파일).
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "blog-cms-media"
+    }
+  ],
+
+  // 예약 작업: 매시 정각에 24시간 지난 Idempotency-Key 기록을 지운다. backend/src/scheduled.ts
+  "triggers": { "crons": ["0 * * * *"] },
+
+  // 요청 수 제한: 접속자(로그인 후에는 사용자)마다 1분에 120번. backend/src/http/rate-limit.ts
+  "ratelimits": [
+    {
+      "name": "API_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ],
+
+  // 같은 출처 확인에서 추가로 허용할 주소(쉼표 구분). 로컬은 /.dev.vars에서 바꾼다.
+  "vars": {
+    "ALLOWED_ORIGINS": ""
+  },
+
+  "observability": { "enabled": true }
+}
