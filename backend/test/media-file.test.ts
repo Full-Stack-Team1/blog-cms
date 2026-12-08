@@ -31,6 +31,11 @@ describe("실행 파일 거부", () => {
     expect(isExecutable("data.dat", bytes([0xca, 0xfe, 0xba, 0xbe]))).toBe(true);
   });
 
+  it("이름 끝 점·공백을 붙여도 거부(Windows는 저장할 때 지워서 그대로 실행됨, #152 리뷰)", () => {
+    for (const name of ["run.bat.", "run.bat. ", "run.bat ...", "SETUP.EXE  ", "a.ps1.."]) expect(isExecutable(name, bytes("@echo off"))).toBe(true);
+    expect(isExecutable("report.pdf.", pdf)).toBe(false);
+  });
+
   it("확장자는 마지막 점 뒤만, 점으로 시작하거나 끝나면 없음", () => {
     expect(extensionOf("a.tar.GZ")).toBe("gz");
     expect(extensionOf(".bashrc")).toBe("");

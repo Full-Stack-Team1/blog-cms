@@ -66,7 +66,8 @@ postsRouter.post("/drafts", idempotent, async (req, res) => {
      SELECT ?, ?, ?, ?, ?, 'DRAFT', ?, ? WHERE ${MEDIA_OK}`,
   ).bind(saved.id, me, title, JSON.stringify(doc), plainText(doc), saved.savedAt, saved.savedAt, ...mediaValues(me, media));
   if (await saveOnce(res, [...replaceMediaWrites(saved.id, media), write], saved, { status: 201, revision: 1 })) return;
-  throw photoGone();
+  // The INSERT added nothing only when a photo or file is not mine; say which (#152 review).
+  throw (await mediaNotMine(me, media)) === "file" ? fileGone() : photoGone();
 });
 
 /** 자동저장·저장: overwrites the same draft when If-Match is its current revision. */

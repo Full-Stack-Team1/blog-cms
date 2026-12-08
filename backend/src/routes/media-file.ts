@@ -37,9 +37,13 @@ export function extensionOf(name: string): string {
   return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : "";
 }
 
-/** Refused by name (a blocked extension) or by content (executable leading bytes), so renaming does not get past it. */
+/**
+ * Refused by name (a blocked extension) or by content (executable leading bytes), so renaming does not get past it.
+ * Trailing dots and spaces are dropped before the extension is read: Windows drops them when saving, so "run.bat. "
+ * would be saved and run as run.bat (#152 팀장님 리뷰).
+ */
 export function isExecutable(name: string, bytes: Uint8Array): boolean {
-  return BLOCKED_EXTENSIONS.has(extensionOf(name)) || looksExecutable(bytes);
+  return BLOCKED_EXTENSIONS.has(extensionOf(name.replace(/[. ]+$/, ""))) || looksExecutable(bytes);
 }
 
 /**
