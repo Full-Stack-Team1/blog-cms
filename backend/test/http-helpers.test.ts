@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { type RoleReader, optionalUser, requireAdmin, requireUser } from "../src/http/auth";
 import { cursorParam, decodeCursor, encodeCursor } from "../src/http/cursor";
 import { ApiError } from "../src/http/errors";
+import { clearedSessionCookie } from "../src/routes/auth-jwt";
 
 const statusOf = (fn: () => unknown) => {
   try {
@@ -14,7 +15,12 @@ const statusOf = (fn: () => unknown) => {
   }
   return 0;
 };
-const resWith = (userId: unknown, role?: string) => ({ locals: { userId, role } }) as unknown as Response;
+/** A stand-in for Express's res: what the login middleware put in locals, and the headers the code appended. */
+const resWith = (userId: unknown, role?: string) => {
+  const appended: [string, string][] = [];
+  const res = { locals: { userId, role }, append: (name: string, value: string) => appended.push([name, value]) };
+  return Object.assign(res as unknown as Response, { appended });
+};
 const statusOfAsync = async (promise: Promise<unknown>) => {
   try {
     await promise;
@@ -60,25 +66,41 @@ describe("requireUser", () => {
 });
 
 describe("requireAdmin", () => {
-  const { db, asked } = usersDb({ boss: "admin", hana: "user", demoted: "user" });
+  // A new stand-in for every test, so ids one test looked up never show in another test's `asked`.
+  const roles = { boss: "admin", hana: "user", demoted: "user" };
 
   it("비로그인은 DB를 읽지 않고 401", async () => {
+    const { db, asked } = usersDb(roles);
     for (const none of [undefined, "", 0]) expect(await statusOfAsync(requireAdmin(resWith(none), db))).toBe(401);
     expect(asked).toEqual([]);
   });
 
   it("DB 역할이 user면 403, admin이면 그 id", async () => {
+    const { db, asked } = usersDb(roles);
     expect(await statusOfAsync(requireAdmin(resWith("hana", "user"), db))).toBe(403);
     await expect(requireAdmin(resWith("hana"), db)).rejects.toMatchObject({ code: "FORBIDDEN", message: "관리자만 할 수 있어요." });
     expect(await requireAdmin(resWith("boss", "admin"), db)).toBe("boss");
+    expect(asked).toEqual(["hana", "hana", "boss"]);
   });
 
   it("JWT 역할은 admin이어도 DB가 user면 403(관리자에서 내린 뒤 7일 동안의 옛 JWT)", async () => {
+    const { db } = usersDb(roles);
     expect(await statusOfAsync(requireAdmin(resWith("demoted", "admin"), db))).toBe(403);
   });
 
-  it("JWT는 맞는데 사용자 행이 없으면(지워진 계정) 401", async () => {
-    expect(await statusOfAsync(requireAdmin(resWith("gone", "admin"), db))).toBe(401);
+  it("JWT는 맞는데 사용자 행이 없으면(지워진 계정) 401과 함께 GET /api/me처럼 쿠키를 지운다", async () => {
+    const { db } = usersDb(roles);
+    const res = resWith("gone", "admin");
+    expect(await statusOfAsync(requireAdmin(res, db))).toBe(401);
+    expect(res.appended).toEqual([["Set-Cookie", clearedSessionCookie()]]);
+  });
+
+  it("관리자·일반 사용자·비로그인은 쿠키를 건드리지 않는다", async () => {
+    const { db } = usersDb(roles);
+    for (const res of [resWith("boss"), resWith("hana"), resWith(undefined)]) {
+      await requireAdmin(res, db).catch(() => undefined);
+      expect(res.appended).toEqual([]);
+    }
   });
 });
 
