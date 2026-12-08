@@ -33,6 +33,8 @@ import { notificationsRouter } from "./routes/notifications";
 // [자리] stats
 // [자리] blog-setting
 import { blogSettingsRouter } from "./routes/blog-settings";
+// [자리] report
+import { adminReportsRouter, reportsRouter } from "./routes/reports";
 
 export const app = express();
 
@@ -75,6 +77,9 @@ app.use("/api/notifications", notificationsRouter);
 // [자리] stats
 // [자리] blog-setting
 app.use("/api/blog", blogSettingsRouter);
+// [자리] report
+app.use("/api/reports", reportsRouter);
+app.use("/api/admin/reports", adminReportsRouter);
 
 app.use("/api", apiNotFound);
 app.use(errorHandler);
