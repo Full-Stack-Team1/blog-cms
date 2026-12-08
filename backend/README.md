@@ -188,10 +188,29 @@ import type { DraftSaved } from "@api/posts";
 - 로그아웃은 쿠키만 지웁니다. JWT를 서버에 저장하지 않으므로, 누가 토큰 값을 따로 복사해 두었다면 만료(7일)까지는 쓸 수 있습니다(#78 설계). 다른 사이트에서 보낸 로그아웃 요청은 같은 출처 확인(403)과 `SameSite=Lax`가 막습니다.
 - 표는 `migrations/0010_users.sql`(`users`: 이메일, bcrypt 해시, Google 계정 id, 역할 `user`·`admin`), `migrations/0011_users_login_id_nickname.sql`(아이디 `login_id`·닉네임 `nickname`, 이전 계정이 깨지지 않게 DB에서는 비워 둘 수 있음), `migrations/0012_users_theme.sql`(테마 `theme`, 기본 `light`), 타입은 `/api/users.ts`입니다.
 - **로그인이 선택인 API**(남의 블로그 글·태그·카테고리 목록, 글 읽기처럼 비로그인도 되지만 주인에게는 더 보이는 곳)는 `optionalUser(res)`(`src/http/auth.ts`)로 보는 사람을 읽습니다. 로그인했으면 사용자 id, 아니면 `null`이고 401을 내지 않습니다. `res.locals.userId`를 직접 읽지 않습니다(#131).
-- **관리자만 되는 작업**은 `await requireAdmin(res, env.DB)`(`src/http/auth.ts`)로 막습니다. 비로그인·지워진 계정 401, `admin`이 아니면 403 `FORBIDDEN` "관리자만 할 수 있어요.", 통과하면 사용자 id. 역할은 `GET /api/me`처럼 JWT가 아니라 `users` 표에서 다시 읽습니다. 처음 쓰는 곳은 댓글 삭제(comment-crud)입니다(#131).
+- **관리자만 되는 작업**은 `await requireAdmin(res, env.DB)`(`src/http/auth.ts`)로 막습니다. 비로그인 401, 지워진 계정은 401과 함께 `GET /api/me`처럼 쿠키도 지움, `admin`이 아니면 403 `FORBIDDEN` "관리자만 할 수 있어요.", 통과하면 사용자 id. 역할은 `GET /api/me`처럼 JWT가 아니라 `users` 표에서 다시 읽습니다. 처음 쓰는 곳은 댓글 지우기(#140)입니다(#131).
 - Google 로그인은 `feat/backend-auth-google-login`에서 만듭니다.
 
 <!-- [자리] comment (댓글 — 박세웅) -->
+
+### 댓글·답글 (`src/routes/comments.ts`, 박세웅)
+
+명세 (2)-필수2, `button_action.md` 8-3, #140. 쓰기·고치기·지우기는 `Idempotency-Key`가 필요합니다.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/posts/:id/comments?cursor=` | — | 200 `CommentThread[]`(첫 댓글 오래된 순 50개, 각자 답글 `replies` 오래된 순) + `nextCursor`. 로그인 안 해도 됩니다 |
+| `POST /api/posts/:id/comments` | `{ text, parentId? }` | 201 `Comment`. 로그인 필요 |
+| `PATCH /api/comments/:id` | `{ text }` | 200 `Comment`. 작성자만(남 403 "내가 쓴 댓글만 고칠 수 있어요.") |
+| `DELETE /api/comments/:id` | — | 200 `{ data: null }`. 작성자·글 주인·관리자(그 밖 403 "관리자만 할 수 있어요.") |
+
+- **글 읽기 규칙을 따릅니다.** 발행했고 휴지통에 없는 글(`status = 'PUBLISHED' AND deleted_at IS NULL`) 가운데 보는 사람이 읽을 수 있는 글(`posts-schema.ts`의 `canRead`)의 댓글만 다룹니다. 아니면 목록·쓰기는 404 "글을 찾을 수 없습니다.", 고치기·지우기는 404 "댓글을 찾을 수 없어요."(없는 댓글과 같은 답이라 남의 비공개 글에 댓글이 있는지 드러나지 않음). 글이 비공개·휴지통이 되면 그 글에 단 내 댓글도 404라 고치거나 지울 수 없습니다.
+- **답글은 1단계입니다.** `parentId`는 [답글]을 누른 댓글이고, 답글에 답글을 달면 서버가 그 답글이 달린 첫 댓글 밑에 저장합니다(응답의 `parentId`는 첫 댓글). 다른 글의 댓글·지운 댓글을 보내면 400 "답글을 달 댓글을 찾을 수 없어요."
+- **댓글을 막은 글**(발행 창 "댓글 허용" 끔, `posts.allow_comment = 0`): 목록은 보이고 쓰기(답글 포함)만 403 "댓글을 허용하지 않은 글이에요."(글 주인도). 이미 달린 댓글 고치기·지우기는 됩니다.
+- **지우기 순서:** ① 없거나 읽을 수 없으면 404 ② 작성자·글 주인이면 통과 ③ 아니면 `requireAdmin`(일반 사용자 403). 지우면 `deleted_at`·`deleted_by`만 기록하고 글은 표에 남깁니다(8-13 댓글 휴지통·복원용). 이미 지운 댓글을 다시 지우거나 고치면 404입니다.
+- **목록:** 지운 첫 댓글은 남은 답글이 있으면 `deleted: true`, `author: null`, `text: ""`인 "삭제된 댓글이에요." 자리로 오고, 없으면 빠집니다. 지운 답글은 빠집니다. `canEdit`·`canDelete`는 보는 사람 기준이고, 관리자 여부는 로그인했을 때만 `users.role`을 한 번 읽습니다. 다음 장 위치는 `(created_at, id)`입니다(공통 `http/cursor.ts`).
+- **글자:** 앞뒤 공백을 지우고 1~3000자. SQLite `length()`처럼 글자 단위로 세서 이모지도 1자입니다. 글자 그대로 저장하므로 화면은 HTML이 아니라 글자로 그립니다. 고치기는 `If-Match` 없이 마지막 저장이 남습니다.
+- 표는 `migrations/0013_comments.sql`(`comments`, 인덱스 `(post_id, parent_id, created_at, id)`), 타입은 `/api/comments.ts`입니다.
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 <!-- [자리] post (글·임시저장) -->
 
@@ -346,6 +365,25 @@ import type { DraftSaved } from "@api/posts";
 - 저장은 모두 `Idempotency-Key`·`If-Match` 필수. 성공하면 바뀐 설정 전체와 새 revision을 돌려줍니다.
 - 값은 화면의 선택지 글자 그대로입니다(예: `"사용 안 함"`, `"임의순"`). 타입은 `/api/blog-settings.ts`, 선택지·한도는 `src/routes/blog-settings-schema.ts`에 있습니다.
 - 다른 담당의 설정 칸(댓글·차단 — 박세웅, 카테고리 표시 — 정민성 등)은 같은 문서에 칸을 더합니다. `blog-settings-schema.ts`의 `SettingsPatch`·`DEFAULT_SETTINGS`·`withDefaults`·`applyPatch`와 `/api/blog-settings.ts`의 `BlogSettings`·`BlogSettingsPatch`에 있는 **자기 `// [자리] <영역>` 줄 바로 밑에만** 그 칸을 씁니다(`app.ts`와 같은 방식, 어떤 순서로 병합해도 충돌 없음). 자리가 없는 영역은 이 파일 담당(최성원)에게 자리 추가를 요청합니다. 아직 추가하지 않은 칸도 이 API로 저장할 때 지워지지 않고 그대로 남습니다(`withDefaults`가 모르는 칸을 보존).
+
+<!-- [자리] report (신고 — 최성원) -->
+
+### 신고 (`src/routes/reports.ts`, 최성원)
+
+`button_action.md` 8-2절 [신고하기], 명세 (2)-필수2 "댓글 신고". 글·댓글(나중에 1:1 대화까지) 신고를 한 표 `reports`(`migrations/0023_reports.sql`)에 모으고, 관리자(`role='admin'`)가 기각하거나 조치합니다. 타입은 `/api/reports.ts`.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `POST /api/reports` | `{ targetType: 'post', targetId, reason, detail? }` | 201 `{ id, status: 'pending' }`. 처리 전 같은 대상을 다시 신고하면 200으로 첫 신고를 다시 줌 |
+| `GET /api/admin/reports?targetType=&status=&user=&cursor=` | — | 관리자: 신고 최신순 20개 `{ items }`, `nextCursor`. `user`는 그 사람의 글에 대한 신고 |
+| `GET /api/admin/reports/:id` | — | 관리자: `{ report, target }`. `target`은 글(제목·작성자·공개 범위·휴지통 여부) 또는 `{ kind: 'missing' }` |
+| `POST /api/admin/reports/:id/resolve` | `{ action: 'dismiss'\|'act', reason }` | 관리자: `null`. 기각 또는 조치(글 → 비공개, revision + 1). 이미 처리한 신고는 409 |
+
+- 사유 `reason`: `spam` 스팸·광고, `abuse` 욕설·괴롭힘, `sexual` 음란·선정적 내용, `privacy` 개인정보 노출, `copyright` 저작권 침해, `illegal` 불법 정보, `other` 기타(설명 `detail` 2자 이상 필수). `detail`은 500자까지, 처리 사유는 2~500자.
+- 쓰기는 `Idempotency-Key` 필수. 로그인 안 함 401, 관리자 API에 일반 사용자 403(`requireAdmin`).
+- 신고할 글은 신고한 사람이 읽을 수 있는 발행 글이어야 합니다. 남의 비공개 글·휴지통 글·없는 글은 404 "신고할 글을 찾을 수 없어요."(8-1, 글이 있다는 것도 알리지 않음), 내 글은 400. 신고당한 사람에게는 알리지 않습니다.
+- 처리 기록은 신고 행에 남습니다(`resolved_by` 관리자 id, `resolved_at`, `resolve_reason`). 대상이 지워져도 신고는 남습니다.
+- **댓글 신고(`targetType: 'comment'`)는 아직 400**("댓글 신고는 댓글 기능이 서버에 합쳐진 뒤 받을 수 있어요."). `feat/backend-comment-report`(박세웅)가 이 API를 재사용해 `reports.ts`의 `comment:` 표시 자리(대상 확인·`user` 거르기·상세·조치)를 채우고 `reports-schema.ts`의 `OPEN_TARGET_TYPES`에 `"comment"`를 더합니다. 조치는 `DELETE /api/comments/:id`와 같은 `deleted_at`·`deleted_by` 기록입니다. 1:1 대화 신고(`dm_room`·`dm_message`)도 대화 기능이 들어올 때까지 400입니다. 표와 타입은 이미 이 종류를 받습니다.
 
 
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)

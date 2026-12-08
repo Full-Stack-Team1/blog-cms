@@ -12,6 +12,7 @@ import { authRouter } from "./routes/auth";
 import { meRouter, sessionRouter } from "./routes/auth-me";
 import { readLogin } from "./routes/auth-session";
 // [자리] comment
+import { commentsRouter, postCommentsRouter } from "./routes/comments";
 // [자리] profile
 // [자리] post
 import { blogPostsRouter, managePostsRouter, postsRouter } from "./routes/posts";
@@ -34,6 +35,8 @@ import { notificationsRouter } from "./routes/notifications";
 // [자리] stats
 // [자리] blog-setting
 import { blogSettingsRouter } from "./routes/blog-settings";
+// [자리] report
+import { adminReportsRouter, reportsRouter } from "./routes/reports";
 
 export const app = express();
 
@@ -51,6 +54,8 @@ app.use("/api/auth", authRouter);
 app.use("/api/me", meRouter);
 app.use("/api/session", sessionRouter);
 // [자리] comment
+app.use("/api/posts/:postId/comments", postCommentsRouter);
+app.use("/api/comments", commentsRouter);
 // [자리] profile
 // [자리] post
 app.use("/api/posts", postsRouter);
@@ -77,6 +82,9 @@ app.use("/api/notifications", notificationsRouter);
 // [자리] stats
 // [자리] blog-setting
 app.use("/api/blog", blogSettingsRouter);
+// [자리] report
+app.use("/api/reports", reportsRouter);
+app.use("/api/admin/reports", adminReportsRouter);
 
 app.use("/api", apiNotFound);
 app.use(errorHandler);
