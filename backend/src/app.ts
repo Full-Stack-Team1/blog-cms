@@ -13,7 +13,7 @@ import { readLogin } from "./routes/auth-session";
 // [자리] comment
 // [자리] profile
 // [자리] post
-import { postsRouter } from "./routes/posts";
+import { blogPostsRouter, managePostsRouter, postsRouter } from "./routes/posts";
 import { blogTagsRouter, tagsRouter } from "./routes/tags";
 // [자리] category
 import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
@@ -53,6 +53,8 @@ app.use("/api/session", sessionRouter);
 app.use("/api/posts", postsRouter);
 app.use("/api/tags", tagsRouter);
 app.use("/api/blogs/:userId/tags", blogTagsRouter);
+app.use("/api/blogs/:userId/posts", blogPostsRouter);
+app.use("/api/manage/posts", managePostsRouter);
 // [자리] category
 app.use("/api/categories", categoriesRouter);
 app.use("/api/blogs/:userId/categories", blogCategoriesRouter);
