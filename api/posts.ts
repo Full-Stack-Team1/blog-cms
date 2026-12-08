@@ -1,0 +1,186 @@
+// 글·임시저장 (button_action.md 0-1 본문 형식, 1-1·1-2·1-4 임시저장). Types only.
+// 본문은 TipTap 문서 JSON이다(과제 명세 (1)-필수2, 공동작업규칙 1절에서 TipTap으로 결정).
+
+/** A TipTap mark on text (bold, link, textStyle, ...). The server accepts only the marks in button_action.md 0-1. */
+export interface TipTapMark {
+  type: string;
+  attrs?: Record<string, unknown>;
+}
+
+/** A TipTap node. Block nodes have `content`; a text node has `text` and `marks`. */
+export interface TipTapNode {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: TipTapNode[];
+  marks?: TipTapMark[];
+  text?: string;
+}
+
+export interface TipTapDoc {
+  type: "doc";
+  content: TipTapNode[];
+}
+
+/** POST /api/posts/drafts and PUT /api/posts/drafts/:id body. */
+export interface PostDocumentBody {
+  title: string;
+  doc: TipTapDoc;
+}
+
+/** POST /api/posts/drafts (201, revision 1) and PUT /api/posts/drafts/:id (revision + 1) → data. */
+export interface DraftSaved {
+  id: string;
+  /** When it was saved (ISO 8601 UTC); the screen shows it as "자동저장 오후 HH:MM". */
+  savedAt: string;
+}
+
+/** ?sort= of GET /api/posts/drafts. latest (default): newest save first. */
+export type DraftSort = "latest" | "oldest";
+
+/** One row of GET /api/posts/drafts?sort=&cursor= → data (array; nextCursor comes with it). */
+export interface DraftListItem {
+  id: string;
+  title: string;
+  savedAt: string;
+}
+
+/** GET /api/posts/drafts/count → data. */
+export interface DraftCount {
+  count: number;
+}
+
+/** ?sort= of GET /api/tags and GET /api/blogs/:userId/tags. popular (default): most posts first. */
+export type TagSort = "popular" | "name";
+
+/** One row of GET /api/tags and GET /api/blogs/:userId/tags → data (array, at most 100). */
+export interface TagCount {
+  tag: string;
+  /** Published, not deleted posts with this tag (public ones only on someone else's blog). */
+  count: number;
+}
+
+/** GET /api/posts/drafts/:id → data (revision comes with it, for the next If-Match). */
+export interface Draft {
+  id: string;
+  title: string;
+  doc: TipTapDoc;
+  savedAt: string;
+}
+
+// 글 발행·읽기·고치기·지우기 (button_action.md 1-3, 8-1, 8-4, #75).
+
+/** posts.visibility. Publishing and editing accept only public and private until the neighbour feature exists. */
+export type PostVisibility = "public" | "neighbor" | "mutual" | "private";
+
+/** The checkboxes of the publish dialog (댓글·공감·검색·블로그/카페 공유·외부 공유). */
+export interface PostOptions {
+  comment: boolean;
+  like: boolean;
+  search: boolean;
+  share: boolean;
+  external: boolean;
+}
+
+/** PATCH /api/posts/:id body: the whole post as the editor and the publish dialog hold it. */
+export interface PostEditBody extends PostDocumentBody {
+  /** One of my categories, or null for none. */
+  categoryId?: string | null;
+  /** null when "주제 선택 안 함". */
+  topic?: string | null;
+  visibility: "public" | "private";
+  options?: PostOptions;
+  tags?: string[];
+  isNotice?: boolean;
+  /** The <id> of one photo:<id> in doc. null: the first photo of doc, or none. */
+  coverPhotoId?: string | null;
+  /** "이 설정을 기본값으로 유지". Accepted but not stored yet. */
+  keepDefault?: boolean;
+}
+
+/** POST /api/posts/:id/publish body. publishAt must be null or left out: scheduled publishing is not supported yet. */
+export interface PublishBody extends PostEditBody {
+  publishAt?: null;
+}
+
+/** POST /api/posts/:id/publish and PATCH /api/posts/:id → data (the next revision comes with it). */
+export interface PostSaved {
+  id: string;
+  /** Where the screen goes next. /blog/p/<id> until slugs exist. */
+  url: string;
+}
+
+/** GET /api/posts/:id (and ?for=edit, which also gives revision) → data. */
+export interface Post {
+  id: string;
+  authorId: string;
+  title: string;
+  doc: TipTapDoc;
+  categoryId: string | null;
+  topic: string | null;
+  visibility: PostVisibility;
+  options: PostOptions;
+  tags: string[];
+  isNotice: boolean;
+  coverPhotoId: string | null;
+  /** ISO 8601 UTC with milliseconds (YYYY-MM-DDTHH:MM:SS.sssZ). */
+  publishedAt: string;
+  updatedAt: string;
+}
+
+/** DELETE /api/posts body: 1–100 of my published posts, moved to the trash together. */
+export interface DeletePostsBody {
+  ids: string[];
+}
+
+// 블로그 글 목록·글 관리 목록·일괄 변경 (button_action.md 8-1, 8-5, 8-13, #76).
+
+/** ?sort= of the post lists: latest (default, newest publish first) or oldest. */
+export type PostSort = "latest" | "oldest";
+
+/** One row of GET /api/blogs/:userId/posts → data (array; nextCursor comes with it). */
+export interface BlogPostListItem {
+  id: string;
+  title: string;
+  /** The first 150 characters of the post's plain text (card view "내용 3줄"). */
+  excerpt: string;
+  categoryId: string | null;
+  coverPhotoId: string | null;
+  isNotice: boolean;
+  visibility: PostVisibility;
+  publishedAt: string;
+}
+
+/** ?state= of GET /api/manage/posts. */
+export type ManagePostState = "all" | "public" | "private";
+/** ?field= of GET /api/manage/posts: what ?q= searches. */
+export type ManageSearchField = "title" | "content" | "tag";
+
+/** One row of GET /api/manage/posts. */
+export interface ManagePostItem {
+  id: string;
+  title: string;
+  categoryId: string | null;
+  visibility: PostVisibility;
+  publishedAt: string;
+}
+
+/** GET /api/manage/posts → data. Pages are numbered from 1; total counts every match, not just this page. */
+export interface ManagePostPage {
+  items: ManagePostItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** PATCH /api/posts/bulk body: 1–100 of my published posts, and at least one of the two changes. */
+export interface BulkPostsBody {
+  ids: string[];
+  visibility?: "public" | "private";
+  /** One of my categories, or null for none. */
+  categoryId?: string | null;
+}
+
+/** PATCH /api/posts/bulk → data. */
+export interface BulkPostsResult {
+  count: number;
+}

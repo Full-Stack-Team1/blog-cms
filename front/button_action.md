@@ -1,6 +1,6 @@
 # 글쓰기 화면 버튼 동작 명세 (button_action.md)
 
-`/blog/write`(☰ 메뉴 **새 글 쓰기**, 블로그 화면의 **글쓰기**)의 화면은 네이버 블로그 작성기와 같은 UI로 만들어 두었다. 지금은 **화면 안의 상태만 바뀌고 서버에는 아무것도 보내지 않는다.** 이 문서는 버튼마다 서버와 연결할 때 해야 할 일과 Node.js(Express) + MariaDB로 구현하는 방법을 적은 것이다. 실제 구현은 백엔드 담당 팀원이 한다.
+`/blog/write`(☰ 메뉴 **새 글 쓰기**, 블로그 화면의 **글쓰기**)의 화면은 네이버 블로그 작성기와 같은 UI로 만들어 두었다. 지금은 **화면 안의 상태만 바뀌고 서버에는 아무것도 보내지 않는다.** 이 문서는 버튼마다 서버와 연결할 때 해야 할 일과 Express on Cloudflare Workers + D1(SQLite)로 구현하는 방법을 적은 것이다. 실제 구현은 백엔드 담당 팀원이 한다.
 
 - **화면 실측 근거:** 네이버 블로그 작성기를 직접 열어 잰 값(2026-11-19). 크기·색은 `front/src/ui/tokens.css`의 `--pe-*`에 있다.
 - **남긴 기능의 기준(2026-11-20):** 네이버와 티스토리 **둘 다 있는 기능만** 남겼다. 수식·동영상·스티커·일정·라이브러리·크기·줄간격·머리글자·첨자·번역·⋮ 메뉴·도움말은 뺐다. 비교와 티스토리 버튼별 동작은 7절.
@@ -16,79 +16,173 @@
 
 | 항목 | 규칙 | 참고 |
 | --- | --- | --- |
-| 스택 | Node.js 22 + Express, MariaDB(`mysql2/promise` 또는 Prisma `provider = "mysql"`), 입력 검증은 `zod` | — |
-| 로그인 | 로그인 후 서명된 세션 쿠키. 사용자 id는 **세션에서만** 꺼낸다(요청 본문의 id·역할은 무시) | 쿠키 값은 `<내용>.<만료시각>.<서명>`. 서명은 서버 비밀 키로 만든 HMAC-SHA256이고, 읽을 때 서명·만료를 확인해 하나라도 틀리면 로그인 안 된 것으로 본다. 쓰는 동안 30일씩 연장 |
-| 권한 | **모든 글은 작성자 본인만** 본다(사용자 결정 2026-11-19). 목록·상세·수정·삭제 쿼리에 `author_id = :me`를 건다. 남의 글은 403이 아니라 **404** | 404를 쓰는 이유: 403이면 "그 글이 있다"는 사실이 드러난다 |
+| 스택 | TypeScript + Express를 Cloudflare Workers에서 실행(`httpServerHandler`, `nodejs_compat`). DB는 Cloudflare D1(SQLite, 바인딩 `env.DB`), 파일은 R2(`env.MEDIA`), 입력 검증은 `zod`. 응답·오류·검증·요청 입구는 `backend/src/http/`의 공통 함수(`ok`, `ApiError`, `parseInput`)를 쓴다 | 설정은 저장소 맨 위 `/wrangler.jsonc`, 표 변경은 `/backend/migrations/`의 D1 마이그레이션. 사용법은 `backend/README.md` |
+| 로그인 | 이메일·비밀번호 회원가입·로그인(비밀번호는 **bcrypt** 해시로만 저장) 또는 Google 로그인 뒤 서버가 **JWT**를 발급해 HttpOnly 쿠키로 보낸다(과제 명세 필수, 2026-12-03). 사용자 id·역할은 **JWT에서만** 꺼낸다(요청 본문의 id·역할은 무시). 로그인 미들웨어가 그 id를 `res.locals.userId`에 넣고, 모든 API는 이 값만 쓴다(2026-11-25 결정) | JWT 서명은 서버 비밀 키(운영 `wrangler secret`, 로컬 `/.dev.vars`)로 하고, 읽을 때 서명·만료를 확인해 하나라도 틀리면 로그인 안 된 것으로 본다. 만료 기간·갱신 방식과 bcrypt 반복 횟수(Workers CPU 제한 안에서 직접 측정)는 박세웅이 `feat/backend-auth`에서 정한다 |
+| 권한 | **글마다 공개·비공개를 정한다**(8-1절, 사용자 결정 2026-11-20). 작성자는 자기 글을 모두, 다른 사람은 공개 글만 본다. 수정·삭제는 작성자만(`author_id = res.locals.userId`). 읽을 수 없는 글(남의 비공개 글)과 남의 글 수정·삭제는 403이 아니라 **404**. 사용자 역할은 일반 `user`·관리자 `admin` 두 가지이고(`users.role`, 과제 명세 필수), 댓글 삭제·신고 처리처럼 관리자도 할 수 있는 일은 API마다 적는다 | 404를 쓰는 이유: 403이면 "그 글이 있다"는 사실이 드러난다 |
 | 요청 입구 | 순서: 같은 출처 확인(403) → 로그인(401) → 요청 수 제한(429) → 처리 | 같은 출처: `Origin` 헤더가 있으면 서버 주소와 같아야 한다. 요청 수: 사용자마다 1분 창에서 개수를 세고 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." Express 미들웨어 하나로 모든 `/api`에 건다 |
-| 쓰기 중복 방지 | 쓰기 요청은 `Idempotency-Key` 헤더를 받는다. 같은 키로 다시 오면 저장 없이 처음 결과를 돌려준다(키·사용자·응답을 `idempotency_keys` 표에 24시간 보관) | 저장과 키 기록을 한 트랜잭션에서 한다. 같은 키인데 요청 내용이 다르면 409 |
+| 쓰기 중복 방지 | 쓰기 요청은 `Idempotency-Key` 헤더를 받는다. 같은 키로 다시 오면 저장 없이 처음 결과를 돌려준다(키·사용자·응답을 `idempotency_keys` 표에 24시간 보관) | 저장과 키 기록을 `env.DB.batch([...])` 한 번으로 보낸다(D1은 `BEGIN`/`COMMIT` 대신 batch가 전부 성공 또는 전부 실패). 같은 키인데 요청 내용이 다르면 409 |
 | 동시 수정 | 글마다 `revision` 숫자를 둔다. 수정 요청은 `If-Match: <revision>`. 다르면 **409**와 최신 revision을 돌려준다 | `UPDATE posts SET …, revision = revision + 1 WHERE id = ? AND author_id = ? AND revision = ?` → 바뀐 줄이 0이면 409 `{ latestRevision }` |
 | 응답 형식 | 성공 `{ data, revision }`, 실패 `{ error: "한국어 문구", code: "NOT_FOUND" }` | 목록은 `{ data, revision, nextCursor }`. 앞단은 `error` 문구를 그대로 화면에 띄운다 |
-| XSS | 본문 글(`text`, `sub`)은 서버에서 **sanitize-html**로 허용 태그만 남긴다(b, i, u, s, sup, sub, a[href^=http], span[style=color/background-color]). 화면에 그릴 때 HTML을 그대로 넣지 않는다 | 저장된 HTML을 거르지 않고 화면에 그대로 넣으면 남이 심은 스크립트가 실행된다. 저장할 때와 그릴 때 모두 막는다 |
-| 비밀 키 | 지도·검색·맞춤법 API 키는 서버 `.env`에만 두고 브라우저로 보내지 않는다 | — |
+| XSS | 본문은 TipTap JSON이라 HTML을 저장하지 않는다(0-1). 서버는 `zod`로 **0-1 표에 있는 노드·마크 종류만** 받고, 링크 `href`는 `http(s)://`만, 글자색·배경색은 색 값만 받는다. 화면에 그릴 때도 TipTap(읽기 전용 편집기 또는 TipTap이 만든 HTML)으로만 그리고 받은 HTML을 그대로 넣지 않는다 | 남이 심은 스크립트가 실행되지 않게 저장할 때와 그릴 때 모두 막는다 |
+| 비밀 키 | 지도·검색·맞춤법 API 키는 운영은 `wrangler secret`, 로컬은 저장소 맨 위 `/.dev.vars`(커밋 금지)에만 두고 브라우저로 보내지 않는다 | 코드에서는 `import { env } from "cloudflare:workers"`로 꺼낸다 |
 
-### 0-1. 글 본문 저장 형식
+### 0-1. 글 본문 저장 형식 (TipTap JSON, 2026-12-03)
 
-화면의 블록 배열을 그대로 JSON으로 저장한다. 타입 정의는 `front/src/utils/post-editor-config.ts`의 `Block`이다.
+글쓰기 편집기는 **TipTap**으로 바꾼다(과제 명세 필수 "Quill 또는 TipTap 에디터 통합", 공동작업규칙 1절에서 TipTap으로 결정). 툴바·블록 모양은 지금 화면을 유지하고, 본문 편집과 저장 형식만 TipTap이 맡는다. 무료(MIT) 확장만 쓴다.
 
 ```json
 {
   "title": "제목",
-  "blocks": [
-    { "id": "uuid", "type": "text", "align": "left", "text": "본문", "sub": "", "variant": "default", "src": "", "arrange": "doc", "rows": [],
-      "look": { "format": "본문", "font": "나눔고딕", "size": "15", "align": "left", "lineHeight": "180%", "list": "목록해제", "fontColor": "", "bgColor": "" } },
-    { "id": "uuid", "type": "image", "src": "photo:<photoId>", "sub": "원본 파일명", "arrange": "doc", "align": "left" }
-  ]
+  "doc": {
+    "type": "doc",
+    "content": [
+      { "type": "paragraph", "attrs": { "textAlign": "left" },
+        "content": [{ "type": "text", "text": "본문", "marks": [{ "type": "bold" }, { "type": "textStyle", "attrs": { "color": "#d33", "fontFamily": "나눔고딕" } }] }] },
+      { "type": "image", "attrs": { "src": "photo:<photoId>", "alt": "원본 파일명", "arrange": "doc", "align": "left" } }
+    ]
+  }
 }
 ```
 
-- **블록 종류(`type`):** `text` · `quotation` · `divider` · `image` · `video` · `sticker` · `code` · `table` · `schedule` · `formula` · `place` · `file`
-- **`src` 저장 규칙:** 화면에서는 `blob:` 미리보기 주소다. **서버에는 업로드한 파일의 id(`photo:<id>`, `video:<id>`, `file:<id>`)로 바꿔서** 보낸다. 서버는 그 id가 이 사용자 것인지 확인한다.
+| 지금 블록(`Block.type`) | TipTap 노드·마크 | 확장 |
+| --- | --- | --- |
+| `text`(문단 서식·정렬·목록) | `paragraph`·`heading`·`bulletList`·`orderedList`·`listItem`, 줄바꿈 `hardBreak` | `StarterKit`, `TextAlign` |
+| `quotation` | `blockquote` | `StarterKit` |
+| `divider` | `horizontalRule` | `StarterKit` |
+| `code` | `codeBlock` | `StarterKit` |
+| `table` | `table`·`tableRow`·`tableHeader`·`tableCell` | `@tiptap/extension-table` |
+| `image` | `image`(그릴 때 `loading="lazy"`) | `Image` |
+| `place`·`file` | 직접 만든 노드 `place`·`file` | `Node.create` + React 노드 뷰 |
+| 글자 서식(굵게·기울임·밑줄·취소선·위/아래 첨자·글자색·배경색·서체·본문 링크) | 마크 `bold`·`italic`·`underline`·`strike`·`superscript`·`subscript`·`textStyle`(색·서체)·`highlight`·`link` | `StarterKit`, `TextStyle`, `Highlight`, `Superscript`, `Subscript` |
+
+- 뺀 블록(동영상·스티커·일정·수식)은 노드로 만들지 않는다.
+- **노드·마크마다 받는 값(attrs)도 정해 둔다(2026-12-03, 리뷰 반영).** 표에 없는 이름은 400이고, 모든 값은 `null`도 된다(TipTap이 정하지 않은 값을 `null`로 보낸다). 값이 `style`에 그대로 들어가는 칸(정렬·색·서체·크기)은 모양까지 검사해 CSS를 끼워 넣지 못하게 한다(예: `textAlign: "left;position:fixed"`는 400).
+
+  | 노드·마크 | 받는 값 |
+  | --- | --- |
+  | `paragraph` | `textAlign`: left·center·right·justify |
+  | `heading` | `level`: 1~6(필수), `textAlign` |
+  | `orderedList` | `start`: 1~10000, `type`: 1·a·A·i·I |
+  | `blockquote`·`horizontalRule`·`codeBlock`·`table` | `align`: left·center·right, `variant`: 영문 소문자·숫자·`-` 30자(화면의 인용구·구분선·코드·표 스타일), `codeBlock`은 `language`(영문·숫자·`+#-` 30자), `table`은 `border`(`variant`와 같은 모양) |
+  | `tableHeader`·`tableCell` | `colspan`·`rowspan`: 1~100, `colwidth`: 0~5000 숫자 목록, `cellBg`: 색 |
+  | `image` | `src`: `photo:<id>`(필수), `alt`·`title`: 180자, `width`·`height`: 1~10000, `align`, `arrange`: small·doc·side |
+  | `file` | `src`: `file:<id>`(필수), `name`: 180자, `size`: 0 이상, `align` |
+  | `place` | `id`: 100자, `name`: 100자, `address`: 200자, `lat`: -90~90, `lng`: -180~180, `provider`: naver·google, `mapType`: image·text, `align` |
+  | `listItem`·`tableRow`·`hardBreak`·`text` | 없음 |
+  | 마크 `bold`·`italic`·`underline`·`strike`·`superscript`·`subscript` | 없음 |
+  | 마크 `textStyle` | `color`·`backgroundColor`: 색(`#fff`·`rgb()`·영문 색 이름), `fontFamily`: 글자·숫자·공백·`,'"-` 100자, `fontSize`: 숫자 + px·pt·em·rem·%, `lineHeight`: 숫자 + %·px·em 또는 숫자만 |
+  | 마크 `highlight` | `color`: 색 |
+  | 마크 `link` | `href`: `http(s)://`(필수), `target`: `_blank`, `rel`: 영문 소문자·공백 60자 |
+
+- **글자로만 그린다:** 장소 이름·주소, 사진 `alt`, 파일 이름 같은 글자 값은 화면에 그릴 때 HTML이 아닌 글자로만 넣는다(React는 `{value}`로, `dangerouslySetInnerHTML` 금지). 서버는 길이만 보고 HTML 태그를 거르지 않기 때문이다.
+- **`src` 저장 규칙:** 화면에서는 `blob:` 미리보기 주소다. **서버에는 업로드한 파일의 id(`photo:<id>`, `file:<id>`)로 바꿔서** 보낸다. 서버는 그 id가 이 사용자 것인지 확인한다.
 - **검증:** 서버는 `zod`로 검증한다.
-  - 블록 수 최대 300
-  - `text` 최대 10,000자
+  - 맨 위가 `type: "doc"`이고, 노드·마크 종류는 위 표에 있는 것만
+  - 맨 위 블록(`doc.content`) 수 최대 300
+  - 문단 하나의 글자 최대 10,000자
   - 제목 최대 100자. 넘으면 400 "제목은 100자까지 쓸 수 있어요."
   - 본문 JSON 최대 200KB
-- **검색용 글자:** 저장할 때 `blocks[].text`에서 태그를 뺀 글자만 뽑아 `plain_text` 칸에 따로 저장한다(검색·요약·금칙어 검사용). 블록 사이는 줄바꿈으로, 한 블록 안의 글자 조각은 붙여서 잇는다. 굵게 등으로 쪼개진 조각은 원래 한 단어이고, 블록 경계를 지우면 없던 단어가 붙어 생기기 때문이다. 본문 JSON이 깨져 있으면 400 "본문 형식이 올바르지 않습니다."
+- **검색용 글자:** 저장할 때 TipTap JSON의 `text` 노드 글자만 뽑아 `plain_text` 칸에 따로 저장한다(검색·요약·금칙어 검사용). 블록(문단·제목·목록 항목·표 칸 등, 안쪽 블록 포함) 사이와 `hardBreak`는 줄바꿈으로, 한 블록 안의 글자 조각은 붙여서 잇는다. 굵게 등으로 쪼개진 조각은 원래 한 단어이고, 블록 경계를 지우면 없던 단어가 붙어 생기기 때문이다. 본문 JSON이 깨져 있으면 400 "본문 형식이 올바르지 않습니다."
+- **글 보기:** 저장한 JSON을 TipTap 읽기 전용 편집기로 그려 쓸 때와 같은 서식으로 보여 준다(과제 명세 필수 "서식 있는 본문 저장·렌더링").
+- **프론트에서 바꿀 것:** `text-editable.tsx`(`contentEditable` + `document.execCommand`)를 TipTap `EditorContent`로 바꾸고, 툴바 버튼은 TipTap 명령(`editor.chain().focus().toggleBold().run()` 등)을 부른다. `front/src/utils/post-editor-config.ts`의 `Block` 타입은 TipTap JSON 타입으로 바꾼다.
+- **명세 선택:** 사진 업로드는 3-1 API를 TipTap `image` 노드에 연결한다. 마크다운 미리보기는 필수를 끝낸 뒤 정민성·프론트가 방식을 정해 만든다.
 
-### 0-2. MariaDB 표 (제안 — 팀 ERD와 맞춰 조정)
+### 0-2. D1 표 (제안 — 팀 ERD와 맞춰 조정)
+
+D1은 SQLite다. 아래 SQL은 `/backend/migrations/`의 마이그레이션 파일에 넣어 적용한다(`backend` 폴더에서 `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`, 로컬 적용 `pnpm db:migrate:local`).
 
 ```sql
 CREATE TABLE posts (
-  id CHAR(36) PRIMARY KEY,
-  author_id CHAR(36) NOT NULL,
-  title VARCHAR(100) NOT NULL DEFAULT '',
-  content JSON NOT NULL,                 -- 0-1 형식
-  plain_text MEDIUMTEXT NOT NULL,         -- 검색용
-  status ENUM('DRAFT','PUBLISHED') NOT NULL DEFAULT 'DRAFT',
-  visibility ENUM('PRIVATE','NEIGHBOR','MUTUAL','PUBLIC') NOT NULL DEFAULT 'PRIVATE',
-  category_id CHAR(36) NULL,
-  topic VARCHAR(30) NULL,
-  allow_comment TINYINT(1) NOT NULL DEFAULT 1,
-  allow_like TINYINT(1) NOT NULL DEFAULT 1,
-  allow_search TINYINT(1) NOT NULL DEFAULT 1,
-  allow_share TINYINT(1) NOT NULL DEFAULT 1,
-  allow_external TINYINT(1) NOT NULL DEFAULT 1,
-  is_notice TINYINT(1) NOT NULL DEFAULT 0,
-  cover_photo_id CHAR(36) NULL,           -- 대표 사진
-  publish_at DATETIME NULL,               -- 예약 발행
-  published_at DATETIME NULL,
-  revision INT NOT NULL DEFAULT 1,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  deleted_at DATETIME NULL,
-  INDEX (author_id, status, updated_at)
+  id TEXT PRIMARY KEY,                    -- UUID 문자열(crypto.randomUUID())
+  author_id TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '' CHECK (length(title) <= 100),
+  slug TEXT CHECK (slug IS NULL OR length(slug) <= 200),  -- 글 주소용(8-0). 처음 발행할 때 만든다, 임시저장 글은 NULL
+  content TEXT NOT NULL CHECK (json_valid(content)),   -- 0-1 형식 JSON 문자열(TipTap)
+  plain_text TEXT NOT NULL,               -- 검색용
+  status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED')),
+  visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('public','neighbor','mutual','private')),  -- 화면 값과 같은 소문자
+  category_id TEXT,
+  topic TEXT CHECK (topic IS NULL OR length(topic) <= 30),
+  allow_comment INTEGER NOT NULL DEFAULT 1 CHECK (allow_comment IN (0,1)),
+  allow_like INTEGER NOT NULL DEFAULT 1 CHECK (allow_like IN (0,1)),
+  allow_search INTEGER NOT NULL DEFAULT 1 CHECK (allow_search IN (0,1)),
+  allow_share INTEGER NOT NULL DEFAULT 1 CHECK (allow_share IN (0,1)),
+  allow_external INTEGER NOT NULL DEFAULT 1 CHECK (allow_external IN (0,1)),
+  is_notice INTEGER NOT NULL DEFAULT 0 CHECK (is_notice IN (0,1)),
+  cover_photo_id TEXT,                    -- 대표 사진
+  publish_at TEXT,                        -- 예약 발행(ISO 8601 UTC)
+  published_at TEXT,
+  revision INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),  -- 수정할 때 UPDATE에서 직접 넣는다
+  deleted_at TEXT
 );
-CREATE TABLE post_tags (post_id CHAR(36), tag VARCHAR(30), PRIMARY KEY (post_id, tag));
-CREATE TABLE media (                      -- 사진·동영상·파일 공통
-  id CHAR(36) PRIMARY KEY, owner_id CHAR(36) NOT NULL, post_id CHAR(36) NULL,
-  kind ENUM('IMAGE','VIDEO','FILE') NOT NULL, mime VARCHAR(100) NOT NULL, bytes INT NOT NULL,
-  file_name VARCHAR(180) NOT NULL, storage_key VARCHAR(300) NOT NULL, width INT NULL, height INT NULL,
-  edited_from CHAR(36) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX (owner_id, post_id)
+CREATE INDEX posts_author_status_updated ON posts (author_id, status, updated_at);
+CREATE UNIQUE INDEX posts_slug ON posts (slug) WHERE slug IS NOT NULL;     -- 글 주소는 사이트 전체에서 하나
+CREATE INDEX posts_author_status_published ON posts (author_id, status, published_at);  -- 글 목록 정렬(최신순·오래된순)
+
+CREATE TABLE post_tags (                  -- 0003_post_tags.sql(정민성, #74)
+  post_id TEXT NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+  tag TEXT NOT NULL CHECK (length(tag) BETWEEN 1 AND 30),
+  PRIMARY KEY (post_id, tag)
 );
-CREATE TABLE idempotency_keys (user_id CHAR(36), idem_key VARCHAR(80), response JSON, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, idem_key));
+CREATE INDEX post_tags_tag ON post_tags (tag, post_id);                   -- 태그별 글·태그 목록 집계
+
+CREATE TABLE media (                      -- 사진·동영상·파일 공통(파일 자체는 R2)
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  post_id TEXT,
+  kind TEXT NOT NULL CHECK (kind IN ('IMAGE','VIDEO','FILE')),
+  mime TEXT NOT NULL,
+  bytes INTEGER NOT NULL,
+  file_name TEXT NOT NULL CHECK (length(file_name) <= 180),
+  storage_key TEXT NOT NULL,              -- R2 객체 키
+  width INTEGER,
+  height INTEGER,
+  edited_from TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX media_owner_post ON media (owner_id, post_id);
+
+CREATE TABLE categories (                 -- 0004_categories.sql(정민성, #73). 2단 트리, 사용자마다 500개까지
+  id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
+  user_id TEXT NOT NULL,
+  parent_id TEXT,                         -- NULL이면 위 단. 외래 키 없음(저장 API가 트리를 통째로 맞춤)
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+  position INTEGER NOT NULL CHECK (position >= 0),  -- 같은 단 안의 순서(0부터)
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE category_trees (            -- 사용자별 트리 전체의 revision(If-Match). 줄이 없으면 1
+  user_id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE idempotency_keys (
+  user_id TEXT NOT NULL,
+  idem_key TEXT NOT NULL CHECK (length(idem_key) <= 80),
+  response TEXT NOT NULL,                 -- 처음 응답 JSON 문자열
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (user_id, idem_key)
+);
 ```
 
-- `visibility`는 본인만 보기 결정에 따라 **`PRIVATE`가 기본**이다. 다른 값은 화면에만 있고, 받는 쪽 기능(이웃 등)이 없으면 서버가 `PRIVATE`만 허용한다(아래 1-3).
+- **과제 명세로 더한 것(2026-12-03, 제안):**
+  - `posts.slug`와 두 인덱스(위). `posts` 마이그레이션에 이미 `slug`가 없으면 새 마이그레이션 파일로 더한다(정민성, 검토 최성원).
+  - `users`(박세웅): 이메일(겹치지 않음), bcrypt 비밀번호 해시(Google로만 가입하면 없음), Google 계정 id, 역할 `role`(`'user'` 기본·`'admin'`). 비밀번호 원문은 어디에도 저장하지 않는다.
+  - `reports`(박세웅): 신고한 사람, 대상 종류(`post`·`comment`), 대상 id, 이유, 처리 상태.
+  - `post_revisions`(최성원, 명세 선택): 글을 고칠 때마다 이전 제목·본문·revision을 남긴다.
+  - **삭제 방식(2026-12-03 결정):** 임시저장 글은 완전 삭제(`DELETE`)한다. `posts.deleted_at`은 **발행한 글의 휴지통**용이다. 발행한 글 지우기(`DELETE /api/posts { ids }`)는 `deleted_at`에 시각을 넣고, 모든 조회는 `deleted_at IS NULL`인 글만 본다. 휴지통 비우기·복원은 그 API를 만들 때 정한다.
+  - 인덱스를 넣거나 바꿀 때는 넣기 전과 후의 응답 시간을 같은 조건으로 재서 PR에 적는다(과제 명세 필수, 최성원).
+- **임시저장:** 별도 표(`post_drafts`) 없이 `posts`의 `status='DRAFT'` 행으로 저장한다(2026-11-25 결정). 이미 발행한 글을 고치는 흐름은 `feat/backend-post-publish`에서 정한다.
+- **MariaDB와 다른 점(SQLite):**
+  - `ENUM` 대신 `TEXT` + `CHECK (... IN (...))`, 참·거짓은 `INTEGER` 0/1, JSON은 `TEXT` + `json_valid()`.
+  - 날짜는 ISO 8601 UTC 문자열(`2026-11-25T05:30:00.000Z`)로 저장한다.
+  - `ON UPDATE CURRENT_TIMESTAMP`가 없으므로 수정 쿼리에서 `updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`를 직접 넣는다.
+  - 인덱스는 표 안 `INDEX (...)`가 아니라 `CREATE INDEX`로 따로 만든다.
+  - 여러 쿼리를 함께 성공·실패시키려면 `env.DB.batch([...])`를 쓴다(`BEGIN`/`COMMIT` 직접 사용 불가).
+  - 바뀐 줄 수는 `run()` 결과의 `meta.changes`로 본다.
+- `visibility`는 화면 값과 같은 소문자로 저장하고 **`private`가 기본**이다. 보는 규칙은 8-1절(공개 글은 누구나, 비공개 글은 작성자만). `neighbor`(이웃공개)·`mutual`(서로이웃공개)은 글쓰기 화면에만 있고, 이웃 기능이 생기기 전까지 서버는 `public`·`private`만 받는다(아래 1-3).
 
 ---
 
@@ -101,19 +195,9 @@ CREATE TABLE idempotency_keys (user_id CHAR(36), idem_key VARCHAR(80), response 
 - **API:** `PUT /api/posts/drafts/:draftId`
   - 본문: 0-1 JSON. 헤더: `If-Match`, `Idempotency-Key`
   - 처음 저장이면 `POST /api/posts/drafts`로 id를 받는다.
-- **구현:**
-
-```js
-router.put("/api/posts/drafts/:id", guard, async (req, res) => {
-  const body = PostDocument.parse(req.body);              // zod
-  const rev = Number(req.get("If-Match"));
-  const [r] = await db.execute(
-    "UPDATE posts SET title=?, content=?, plain_text=?, revision=revision+1 WHERE id=? AND author_id=? AND status='DRAFT' AND revision=? AND deleted_at IS NULL",
-    [body.title, JSON.stringify(clean(body)), plain(body), req.params.id, req.user.id, rev]);
-  if (!r.affectedRows) return conflictOrNotFound(req, res);   // 남의 글·없는 글 404, revision 다르면 409
-  res.json({ data: { id: req.params.id }, revision: rev + 1 });
-});
-```
+- **구현:** `backend/src/routes/posts.ts`(`app.use("/api/posts", postsRouter)`). 쓰기는 `backend/README.md` "쓰기 API" 방식 그대로다.
+  - `POST /api/posts/drafts`: `idempotent` → 본문 검증(0-1) → `saveOnce`로 `INSERT`(revision 1) → 201 `{ id, savedAt }`
+  - `PUT /api/posts/drafts/:id`: `idempotent` → `parseIfMatch` → 본문 검증 → `UPDATE posts SET … revision = revision + 1 WHERE id = ? AND author_id = ? AND status = 'DRAFT' AND revision = ?`를 `saveOnce`로 → 바뀐 줄이 없으면 없는 글·남의 글·발행한 글은 404, revision이 다르면 409 `{ latestRevision }`
 
 - **자동 저장 흐름:** 입력이 멈춘 뒤 1.5초(`DRAFT_DELAY_MS = 1500`)가 지나면 임시저장 API를 한 번 부른다. 그 사이 또 입력하면 타이머를 다시 시작한다. 같은 글은 같은 임시저장 행을 덮어쓴다.
 
@@ -128,11 +212,11 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 ### 1-3. 발행 → 발행 설정 창의 [발행]
 
 - **지금:** 창 안의 선택은 화면 상태만 바뀐다. 마지막 [발행]을 누르면 서버에 보내지 않고 **같은 탭에서 글 보기 화면(미리보기)**으로 바뀐다(`post-view.tsx`, 새로고침하면 사라짐). 글 보기의 [수정하기]로 쓰던 내용 그대로 편집기로 돌아온다.
-- **글 보기 화면(연결 후 실제 글 주소 `/blog/p/:id`에서 쓸 모양):**
+- **글 보기 화면(연결 후 실제 글 주소 `/blog/p/:slug`에서 쓸 모양):**
   - 위: 카테고리, 제목, "작성자 · 방금 전 · 공개 범위", [URL 복사] [통계] [⋮ 수정하기·삭제하기]
-  - 본문: 편집기 블록을 읽기 전용으로(`post-view-block.tsx`, 글자는 텍스트로만 그려 HTML을 넣지 않음)
+  - 본문: 편집기 블록을 읽기 전용으로(`post-view-block.tsx`, 글자는 텍스트로만 그려 HTML을 넣지 않음). TipTap으로 바꾸면 TipTap 읽기 전용 편집기로 그린다(0-1). 사진은 `loading="lazy"`
   - 아래: 태그, 고정 줄 "첫 댓글을 남겨보세요" · 공유
-  - 연결할 때: 발행 응답의 id로 `/blog/p/:id`로 이동하고, 그 페이지가 `GET /api/posts/:id`(본인 글만, 아니면 404)로 받은 문서를 `PostView`에 넣는다. 미리보기 안내 줄은 뺀다.
+  - 연결할 때: 발행 응답의 글 주소 `/blog/p/:slug`로 이동하고, 그 페이지가 슬러그로 글을 받는 API(예: `GET /api/posts/slug/:slug`, 이름은 정민성·최성원이 정함, 공개 글이거나 본인 글, 아니면 404)로 받은 문서를 `PostView`에 넣는다. 미리보기 안내 줄은 뺀다.
 - **보낼 값:**
 
   | 필드 | 출처 |
@@ -145,19 +229,34 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
   | `tags` | 태그 입력. 최대 30개, 쉼표·`#` 구분 |
   | `publishAt` | "현재"면 `null`, "예약"이면 날짜·시각 |
   | `isNotice` | "공지사항으로 등록" |
+  | `coverPhotoId` | 본문 사진 블록의 [대표](3절) 지정. 본문의 `photo:<id>` 중 하나, 안 고르면 첫 사진, 사진이 없으면 `null`. 서버는 이 글의 사진인지 확인해 `posts.cover_photo_id`에 넣는다(2026-11-25 추가, 정민성) |
 
 - **API:** `POST /api/posts/:id/publish`(임시저장 글을 발행), `If-Match`, `Idempotency-Key`.
 - **서버 처리 순서:**
   1. 본인 글인지 확인(아니면 404).
   2. revision 확인.
-  3. 0-1 검증 + sanitize.
-  4. `visibility`가 `PRIVATE`가 아니면 지금 단계에서는 400 "아직 비공개만 지원합니다" — 팀이 공개 범위를 열기로 정하면 바꾼다.
-  5. 본문 블록의 `photo:`·`video:`·`file:` id가 모두 이 사용자 `media`인지 확인하고 `media.post_id`를 이 글로 묶는다.
-  6. `status='PUBLISHED'`, `published_at=NOW()`(예약이면 `publish_at`만 넣고 스케줄러가 시간이 되면 발행).
+  3. 0-1 검증(노드·마크 종류, 링크 `http(s)`만).
+  4. `visibility`는 `public`·`private`만 받는다. `neighbor`·`mutual`은 이웃 기능이 생기기 전까지 400 "이웃 공개는 아직 지원하지 않습니다."
+  5. 본문 블록의 `photo:` id가 모두 이 사용자가 올린 사진(`media`)인지 확인하고 `post_media`에 이 글의 사진으로 묶는다(#136). 남의 사진·없는 id가 하나라도 있으면 400 "사진을 찾을 수 없어요. 다시 올려 주세요."(남의 카테고리와 같은 400이라 남의 사진이 있는지 드러나지 않음). 확인은 카테고리처럼 같은 묶음의 마지막 줄에서 한다. `video:`·`file:`은 그 기능이 생길 때 더한다.
+  6. 처음 발행이면 `slug`를 만든다(제목에서 만들고 겹치면 뒤에 짧은 id를 붙임, 규칙은 최성원 `feat/backend-seo-url`). `status='PUBLISHED'`, `published_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`(예약이면 `publish_at`만 넣고 스케줄러가 시간이 되면 발행).
   7. `post_tags` 갈아끼우기.
-  8. 성공 응답에 글 주소 `/blog/p/:id`를 넣고, 화면은 그 주소로 이동한다(실측: 발행 후 글 보기 화면).
+  8. 성공 응답에 글 주소 `/blog/p/:slug`를 넣고, 화면은 그 주소로 이동한다(실측: 발행 후 글 보기 화면).
+- **#75 첫 구현에서 정한 것(정민성, 2026-12-07):**
+  - 본문: 위 "보낼 값"에 지금 편집기의 `title`·`doc`를 더해 보낸다(임시저장 뒤 고친 내용도 같이 발행). `options`는 `{ comment, like, search, share, external }`(모두 `boolean`).
+  - 성공: 200 `{ data: { id, url }, revision }`. `slug`는 최성원 `feat/backend-seo-url` 함수가 생기기 전까지 비워 두므로 `url`은 지금 화면 주소 `/blog/p/<id>`다.
+  - `categoryId`: 내 카테고리 id 또는 `null`. 남의·없는 카테고리면 400. 검사 뒤 그 카테고리가 지워지면 같은 `saveOnce` 묶음의 마지막 줄이 0줄이 되어 전체가 되돌려지고 같은 400이다(#73 삭제 409와 반대 방향).
+  - `coverPhotoId`: 본문 `image`의 `src` `photo:<id>` 중 `<id>` 하나. 본문에 없는 id면 400. `null`이면 본문 첫 사진, 사진이 없으면 `null`로 저장한다. 사진이 이 사용자 `media`인지는 5번에서 본문 전체와 함께 확인한다.
+  - `publishAt`: 없거나 `null`만 받는다. 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."(명세 선택, 팀장님 확인 2026-12-07 #75 댓글: 바로 발행하면 예약한 글이 미리 공개되므로 막는다. 예약 발행은 필수를 끝낸 뒤 다시 다루고, 프론트 발행 창의 예약 선택은 숨기거나 "준비 중"으로 막는다).
+  - `keepDefault`: 받기만 하고 저장하지 않는다(`publish-defaults`는 필수를 끝낸 뒤).
+  - `published_at`은 `YYYY-MM-DDTHH:MM:SS.sssZ`(밀리초·`Z`까지)로 넣는다. 블로그 카테고리 목록의 `hasNew`(8-5)가 이 글자를 그대로 비교한다.
+  - 임시저장 글만 발행한다. 이미 발행한 글·남의 글·없는 글은 404, revision이 다르면 409(`latestRevision`).
 - **"이 설정을 기본값으로 유지":** `user_publish_defaults` 표(사용자당 한 줄)에 저장하고, 다음에 창을 열 때 `GET /api/posts/publish-defaults`로 채운다.
+- **수정 이력(명세 선택):** 발행한 글을 고칠 때마다 이전 내용을 `post_revisions`(0-2)에 남긴다. 필수를 끝낸 뒤 한다(정민성).
 - **카테고리 목록:** `GET /api/categories`(본인 것만). 지금 화면은 "게시판" 하나만 고정으로 보여 준다.
+- **태그(#74, 명세 (1)-필수2):**
+  - 보낼 모양: `tags: string[]`(화면이 쉼표·`#`·띄어쓰기로 나눈 결과). 서버는 앞의 `#`와 앞뒤 공백을 지우고, 같은 태그는 하나로 합친다. 30개까지, 한 개 1~30자, 태그 안에 띄어쓰기·쉼표·`#`가 있으면 400.
+  - 발행·수정 때 그 글의 `post_tags`를 통째로 갈아끼운다(`routes/tags.ts`의 `replaceTagWrites`). 같은 `saveOnce` 묶음의 **앞쪽**에 넣고, 글 주인·revision을 확인하는 `UPDATE posts`를 마지막에 둔다(실패하면 태그도 되돌려진다).
+  - 태그 목록(사이드바 태그 모듈·발행 창 추천): `GET /api/tags?sort=popular|name`(내 블로그, 로그인 필요) · `GET /api/blogs/:userId/tags?sort=`(남이 보면 공개 글의 태그만, 로그인 없어도 됨) → `{ data: [{ tag, count }] }`. 발행한 글(`status='PUBLISHED'`, `deleted_at IS NULL`)만 센다. `popular`(기본)는 글 수가 많은 순, `name`은 이름순, 100개까지. 사이드바의 "임의순"은 화면이 섞는다.
 
 ### 1-4. 저장 개수 → 임시저장 글 목록
 
@@ -166,11 +265,12 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 
   | 동작 | API |
   | --- | --- |
-  | 목록 | `GET /api/posts/drafts` → `[{ id, title, savedAt }]`, 최신순, 본인 것만 |
-  | 줄 누르기(그 글 불러오기) | `GET /api/posts/drafts/:id` → 화면 상태 전체 교체 |
-  | [편집] 후 줄마다 X | `DELETE /api/posts/drafts/:id` |
+  | 목록 | `GET /api/posts/drafts?sort=latest\|oldest&cursor=` → `[{ id, title, savedAt }]` + `nextCursor`, 20개씩, 기본 최신순(`latest`), 본인 것만(과제 명세 필수: 페이지 나누기·정렬) |
+  | 개수 | `GET /api/posts/drafts/count` → `{ count }` |
+  | 줄 누르기(그 글 불러오기) | `GET /api/posts/drafts/:id` → `{ id, title, doc, savedAt }` + `revision` → 화면 상태 전체 교체 |
+  | [편집] 후 줄마다 X | `DELETE /api/posts/drafts/:id`(`Idempotency-Key`) → `{ data: null }` |
 
-- **삭제:** 연결된 `media` 중 다른 글에 묶이지 않은 것도 지운다.
+- **삭제:** 행을 지운다(영구 삭제). 같은 묶음에서 이 글의 `post_media` 줄도 지운다(#136). 그래서 어느 글에도 안 쓰이게 된 사진을 지우는 일은 정리 작업(`feat/backend-media-cleanup`)이 한다.
   - 영구 삭제라 확인창을 띄운다([팀 공동작업규칙](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md) 6절).
 - **화면에 쓸 값:** `savedAt`은 "2026.11.19 19:20" 형식, 오른쪽 상태 글자 "작성중".
 
@@ -203,9 +303,8 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 - **지금:**
   - **블록 단위 값**은 블록의 `look`에 저장된다: 서식·서체·정렬·목록·색.
   - **글자 단위 표시**(굵게 등)는 브라우저 `document.execCommand`로 화면에만 적용된다.
-- **할 일:** 서버 작업 없음.
-  - 다만 글자 단위 서식을 저장하려면 `text`에 허용 태그만 담은 HTML(`<b>…</b>`)로 저장하고, 서버가 sanitize한다(0절 XSS).
-  - 팀이 Tiptap(리치 텍스트 편집기 라이브러리)을 쓰기로 하면 `TextEditable`을 Tiptap 편집기로 바꾼다. 구성: `StarterKit`(문단·굵게·기울임·취소선·목록·링크) + `Image`(블록 이미지, `loading="lazy"`). 링크는 스킴 없이 쓴 주소에 `https://`를 붙이고, `target="_blank"`와 `rel="noopener noreferrer nofollow"`를 단다(회원이 건 광고·스팸 링크에 사이트 신뢰를 넘기지 않기 위해). 저장 형식은 Tiptap JSON이 되고, 서버는 `type: "doc"`인 JSON만 받는다.
+- **할 일(프론트, 과제 명세 필수):** `TextEditable`(`text-editable.tsx`)을 **TipTap** 편집기로 바꾼다(2026-12-03 결정, 0-1). 툴바 버튼 모양은 그대로 두고 TipTap 명령을 부른다. 글자 단위 서식은 TipTap 마크로 저장되므로 `document.execCommand`는 쓰지 않는다.
+  - 구성: `StarterKit`(문단·굵게·기울임·취소선·목록·링크) + `Image`(블록 이미지, `loading="lazy"`). 링크는 스킴 없이 쓴 주소에 `https://`를 붙이고, `target="_blank"`와 `rel="noopener noreferrer nofollow"`를 단다(회원이 건 광고·스팸 링크에 사이트 신뢰를 넘기지 않기 위해). 0-1 표의 나머지 확장도 넣는다. 저장 형식은 TipTap JSON이고, 서버는 `type: "doc"`인 JSON만 받는다.
 - **본문 링크:** 서버가 저장할 때 `href`가 `http(s)://`인지 다시 확인한다.
 - **서체 글꼴 파일(완성):** 서체 목록 9개 중 기본서체(기기 글꼴)를 뺀 8개의 woff2 13개를 `front/public/fonts/`에 두었다(네이버 작성기가 쓰는 파일과 같은 것, 약 4.5MB). 연결은 `app/post-editor-fonts.css`, 이름은 토큰 `--pe-font-*`, 서체 이름 → 글꼴 표는 `post-editor-config.ts`의 `FONT_FAMILY`. 서버 작업 없음.
   - **라이선스 확인 필요:** 파일 안의 저작권 표기는 NAVER(2016~2019)이고 라이선스 문구는 비어 있다. 나눔글꼴·마루부리·나눔손글씨는 무료 공개 글꼴이지만, 배포 전에 네이버 한글한글 아름답게(hangeul.naver.com) 라이선스 원문을 확인하고 `public/fonts/`에 라이선스 파일을 함께 둔다.
@@ -215,7 +314,7 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 - **지금:** 검사 바만 열리고 "틀린 단어 0개"로 보인다. 취소·완료로 닫힌다(`spellcheck-bar.tsx`).
 - **API:** `POST /api/spellcheck` `{ text }` → `[{ start, end, wrong, suggestion, reason }]`
 - **서버:** 외부 맞춤법 API(예: 부산대 맞춤법 검사기 계열, 사용 약관 확인 필요)를 서버에서 호출한다.
-  - 키는 `.env`.
+  - 키는 `wrangler secret`(로컬은 맨 위 `/.dev.vars`).
   - 사용자당 분당 횟수 제한(`rateLimit`).
 - **화면:**
   - 결과로 본문 단어에 밑줄(`inset 0 -2px #ec8285`)을 그린다. 지금 보는 단어는 빨간 칠이다.
@@ -266,8 +365,9 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 - **API:**
   - `GET /api/places/search?q=` → `[{ id, name, address, lat, lng }]`
   - `GET /api/places/static-map?lat=&lng=` → 지도 이미지
-- **서버:** 네이버 지역 검색 API 또는 카카오 로컬 API를 서버에서 호출한다(키는 `.env`). 사용자당 요청 수를 제한한다.
-- **구현 방향:** 지도·장소 검색 제공처(예: 네이버/카카오 지도 API)는 서버에서만 부르고 비밀 키는 서버 환경 변수에 둔다. 앞단에는 이름·주소·좌표만 돌려준다. 제공처 응답이 없으면 비워 두고 지어내지 않는다(팀 규칙 6).
+- **서버:** 제공처는 네이버·구글 두 곳이다(2026-11-25 팀장 결정, 사용자가 고르고 각 회사 결과는 그 회사 지도에만 표시). 각 제공처의 장소 검색 API를 서버에서 호출한다(키는 `wrangler secret`, 로컬은 맨 위 `/.dev.vars`). 사용자당 요청 수를 제한한다.
+- **구현 방향:** 지도·장소 검색 제공처(네이버·구글)는 서버에서만 부르고 비밀 키는 서버 환경 변수에 둔다. 앞단에는 이름·주소·좌표만 돌려준다. 제공처 응답이 없으면 비워 두고 지어내지 않는다(팀 규칙 6).
+- **그릴 때:** 장소 이름·주소는 HTML이 아닌 글자로만 화면에 넣는다(0-1 "글자로만 그린다"). 서버는 길이만 확인한다.
 - **"지도에 직접 표시":** 지도를 클릭한 좌표로 `{ name: "직접 표시한 위치", lat, lng }`를 만든다.
 
 ### 2-10. (뺌) 수식
@@ -285,18 +385,24 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 ### 3-1. 사진 넣기 · 대표 · 교체
 
 - **지금:** 고른 사진을 `blob:` 주소로 미리 본다. 첫 사진에 "대표" 표시가 붙는다.
-- **API:** `POST /api/media/images`(multipart, 필드 `file`) → `{ id, width, height }`
+- **API:** `POST /api/media/images`(multipart, 필드 `file`, `Idempotency-Key`, 로그인 필요) → 201 `{ id, width, height }`. 보기는 `GET /api/media/:id` → 사진 바이트.
+- **서버는 사진을 디코딩·변환하지 않는다(#125, 팀장님 2026-12-07 결정).** `sharp`는 Workers에서 돌지 않고, Cloudflare Images는 확정 스택(R2만) 밖이며, CPU를 많이 쓰는 디코딩·변환은 요청마다 비용이 크다(측정 당시 무료 요금제 한도는 요청당 10ms). 회전 보정·크기 줄이기·WebP 변환은 화면이 canvas로 하고 올린다(원본을 그대로 올려도 된다. 아이폰 사파리는 canvas WebP 저장이 안 될 수 있어 JPG·PNG도 받는다).
 - **서버 순서:**
-  1. 크기 제한(사진 1장 10MB)
-  2. **파일 앞부분 바이트로 실제 형식 확인**(확장자만 믿지 않기)
-  3. `sharp`로 회전 보정 + 최대 너비 1920 + WebP 변환 + EXIF 위치 정보 제거
-  4. 저장소에 쓰기
-  5. `media` 행 추가(`owner_id = 세션 사용자`)
+  1. 로그인 확인, 크기 제한(사진 1장 10MB, 본문을 다 읽기 전에 `Content-Length`로 먼저 거름)
+  2. **파일 앞부분 바이트로 실제 형식 확인**(확장자·브라우저가 보낸 종류는 믿지 않음): JPG(`FF D8 FF`)·PNG(`89 50 4E 47 0D 0A 1A 0A`)·WebP(`RIFF….WEBP`)만
+  3. 파일 머리에서 가로·세로를 읽는다(JPEG SOF, PNG IHDR, WebP VP8·VP8L·VP8X). 둘 다 1920 이하만 받는다(넘으면 400, 화면이 긴 쪽을 1920으로 줄여 올림)
+  4. **메타데이터 덩어리를 바이트 단위로 잘라 낸다**(위치 정보 등): JPEG `APP1`(EXIF·XMP)·`APP13`(IPTC)·`COM`, WebP `EXIF`·`XMP ` 조각(VP8X 표시 비트와 RIFF 길이도 고침), PNG `eXIf`·`tEXt`·`zTXt`·`iTXt`. JPEG의 사진 방향(Orientation)은 지우면 사진이 눕기 때문에 방향 값 하나만 남긴 작은 EXIF로 바꿔 넣는다. 색 정보(`APP2` ICC·`APP14` Adobe·PNG `iCCP`·`sRGB` 등)는 그대로 둔다
+  5. R2에 쓰기, `media` 행 추가(`owner_id = 로그인 사용자`, `post_id` NULL, `mime`은 판별한 형식)
+- **실패 문구:** "파일 이름을 확인할 수 없습니다. 다시 선택해 주세요." / "이미지는 10MB 이하만 올릴 수 있습니다." / "JPG·PNG·WebP 이미지만 올릴 수 있습니다." / HEIC(아이폰 기본)는 "HEIC 사진은 JPG로 바꿔서 올려 주세요." / "사진은 가로·세로 1920px 이하만 올릴 수 있습니다." / 머리가 깨진 파일은 "사진 파일이 손상되었습니다."
 - **참고:**
-  - 형식은 파일 이름·브라우저가 보낸 종류를 믿지 말고 **파일 앞부분 바이트**로 판별한다(JPG·PNG·WebP만). HEIC(아이폰 기본)는 "JPG로 바꿔서 올려 주세요" 안내.
   - 올린 직후의 사진은 아직 어느 글에도 묶이지 않은 상태로 둔다. 일정 시간 안에 글에 쓰이지 않은 사진은 주기적으로 지운다.
-  - **저장 위치는 서버가 정한다:** `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 파일 이름은 공백을 `-`로, 영문·숫자·`._-` 외 글자를 `-`로 바꾸고 96자까지 자른다. 사용자가 경로를 고르게 두면 남의 폴더에 덮어쓰거나 사이트를 파일 호스팅으로 쓸 수 있기 때문이다. 글을 저장할 때 본문 사진의 위치가 `editor-media/<내 id>/`로 시작하는지 확인해 남의 파일을 붙이지 못하게 한다. 클라우드 저장소를 쓰면 이 위치로 서명된 업로드 URL을 발급해 브라우저가 바로 올린다.
-  - 업로드 요청 검증: `byteSize` 1 이상 정수, `fileName` 180자 이하·비어 있지 않음, `mimeType`은 `image/jpeg`·`image/png`·`image/webp`만. 실패 문구: "파일 이름을 확인할 수 없습니다. 다시 선택해 주세요." / "이미지는 10MB 이하만 올릴 수 있습니다." / "JPG·PNG·WebP 이미지만 올릴 수 있습니다." 글을 쓸 수 있는 계정인지 먼저 확인한 뒤 업로드 URL을 준다.
+  - **저장 위치는 서버가 정한다:** `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 파일 이름은 공백을 `-`로, 영문·숫자·`._-` 외 글자를 `-`로 바꾸고 96자까지 자른다. 사용자가 경로를 고르게 두면 남의 폴더에 덮어쓰거나 사이트를 파일 호스팅으로 쓸 수 있기 때문이다. 글을 저장할 때 본문 사진이 내 `media`인지 확인해 남의 파일을 붙이지 못하게 한다(글에 묶기 이슈).
+  - `fileName`은 multipart의 파일 이름(1~180자). 저장 위치에는 위처럼 정리한 이름만 쓴다.
+  - `GET /api/media/:id`는 판별해 둔 `Content-Type`, `X-Content-Type-Options: nosniff`로 준다.
+  - **글에 사진 묶기(#136):** 임시저장·발행·고치기 때마다 본문 `photo:<id>` 목록으로 그 글의 `post_media`(글·사진 한 쌍씩)를 갈아끼운다. 같은 사진을 여러 글에 쓸 수 있다. 본문에서 사진을 빼면 그 글의 줄만 사라지고, 글을 휴지통에 보내도 줄은 남는다(되살리면 그대로). 임시저장 글을 영구 삭제하면 줄도 지운다.
+  - **보기 권한(#136, 박세웅과 맞춤):** ① 글 밖에서 쓰는 사진(블로그 프로필 사진·커버 등)은 누구나 → ② 글에 쓰인 사진은 그 글 중 하나라도 보는 사람이 읽을 수 있으면(공개 발행 글은 누구나, 비공개·임시저장·휴지통 글은 주인만) → ③ 아직 어느 글에도 안 쓰인 사진은 누구나(id는 무작위 UUID). 그 밖은 404. 누구나 보는 사진은 `public, max-age=31536000, immutable`(사진은 바뀌지 않고 바꾸면 새 id), 주인만 보는 사진은 `private, no-store`. ①은 그 사진을 저장할 표가 생기면(박세웅 프로필 사진 이슈) 더한다.
+  - **정리 작업:** 어느 글에도 안 쓰인 사진을 하루 뒤 지운다(`feat/backend-media-cleanup`). ①의 사진은 지우지 않아야 하므로 **프로필 사진 칸이 정해진 뒤에 켠다**.
+  - **CPU 시간·요금제(#129, 팀장님 2026-12-07):** 실제 Cloudflare Worker(무료 플랜)에서 재 보니 10MB 가까운 사진 올리기가 업로드를 Express 밖으로 뺀 뒤에도 CPU 27~146ms(보통 ~70ms)로 무료 한도(요청당 10ms)를 넘는다(수십 KB 사진은 2~8ms). 그래서 **운영은 Workers 유료 플랜(월 5달러, 요청당 CPU 기본 30초)으로 가정**하고, 배포 전에 팀장님이 요금제만 유료로 바꾼다. 측정값은 PR #129 검증 절(로컬 `pnpm dev`는 이 제한이 없음).
 - **화면 연결:** `document-toolbar.tsx`의 `pickImages`에서 업로드 → 받은 id로 `src: "photo:<id>"`. 미리보기는 `GET /api/media/:id`로 그린다.
   - 업로드 중에는 블록에 진행 표시, 실패하면 "다시 올리기 / 빼기"를 띄운다.
 - **대표:** 발행 때 `posts.cover_photo_id`. 대표 버튼은 그 사진 id로 바꾼다.
@@ -306,19 +412,8 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 ### 3-2. 사진 편집기 "SmartEditor"
 
 - **지금:** 화면 전체 편집기와 도구 10개 패널이 있다. 고른 값은 화면 상태만 바뀐다.
-- **API:** `POST /api/media/images/:id/edit` `{ resize?: { width }, crop?: { x, y, w, h }, rotate?, filter?, brightness?, frame?, mosaic? }` → 새 `media` id(`edited_from = 원본`)
-- **서버:** `sharp`로 처리한다.
-
-  | 도구 | sharp 처리 |
-  | --- | --- |
-  | resize | `resize` |
-  | crop | `extract` |
-  | 밝기 | `modulate` |
-  | 필터 | `tint`·`grayscale` |
-  | 액자 | `extend` + 배경 |
-  | 모자이크 | 그 영역만 작게 줄였다 키우기 |
-
-  서명·텍스트·스티커는 SVG를 만들어 `composite`로 합친다.
+- **편집은 화면(브라우저)에서 한다(#125, 팀장님 2026-12-07 결정).** 서버는 사진을 디코딩·변환하지 않으므로(3-1) resize·crop·회전·밝기·필터·액자·모자이크·서명·텍스트·스티커는 모두 화면이 canvas로 그려 새 사진 파일을 만든다.
+- **API:** 편집 결과를 3-1과 같은 `POST /api/media/images`로 새 사진으로 올리고, 원본 id를 함께 보내 `edited_from = 원본`으로 기록한다(필드 이름·편집 내용 JSON 저장은 `feat/backend-media-edit`에서 정함). 서버 검사(형식·10MB·1920·메타데이터 잘라 내기)는 3-1과 같다.
 - **저장 방식:** 원본은 그대로 두고 편집한 결과를 새 사진으로 저장한다. 새 사진에 `edited_from = 원본 id`와 편집 내용(JSON)을 함께 기록하고, 원본은 마지막 사본이 지워질 때 함께 지운다.
 - **[완료]:** 블록 `src`를 새 id로 바꾼다. **[취소]:** 아무것도 보내지 않는다. 아래 줄의 실행 취소·원본으로는 화면 상태만 바뀐다.
 
@@ -351,7 +446,7 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 | 삭제(휴지통) | 블록 제거(완성) | 사진·동영상·파일이면 글에 묶이기 전 `media`는 정리 작업이 지운다(3-1) |
 | 끌어 옮기기 | 블록 순서 변경, 원래 자리 흐림·편집기 회색 바탕(완성) | 서버 작업 없음 |
 | 표 + (열·행 추가) | 화면에서 추가(완성) | 서버는 표 최대 크기 검증(예: 20×50) |
-| 표 테두리·표 스타일·셀 배경색 | 고른 값이 블록 `variant`/화면에 반영(일부) | 저장 형식에 `rows`와 함께 `border`·`cellBg`를 추가하려면 `Block`에 칸 추가 |
+| 표 테두리·표 스타일·셀 배경색 | 고른 값이 블록 `variant`/화면에 반영(일부) | 저장하려면 TipTap `table`·`tableCell` 노드 속성에 `border`·`cellBg`를 더한다(0-1) |
 
 ---
 
@@ -368,6 +463,8 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 
 | 파일 | 바꿀 것 |
 | --- | --- |
+| `components/text-editable.tsx`·`block-body.tsx`, `utils/post-editor-config.ts` | TipTap 편집기로 바꾸기, `Block` 타입을 TipTap JSON으로(0-1, 2-2, 과제 명세 필수) |
+| 사진을 그리는 모든 화면(글 보기·피드·목록·카드) | `<img loading="lazy">`(과제 명세 필수 이미지 지연 로딩, 첫 화면 맨 위 사진은 제외) |
 | `hooks/use-post-editor.ts` | 글 id·revision 상태 추가, 1-1 자동저장 효과, `changedAt` → 성공 시각 |
 | `editor-top-bar.tsx` | 저장(1-2), 개수 API, 발행한 글이면 저장·개수 숨기기 |
 | `publish-layer.tsx` | 카테고리·기본값 불러오기, [발행] API(1-3) |
@@ -408,7 +505,7 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 | 임시저장 \| 0 | 글자 | 임시저장 / 목록 | 저장 \| 0 (1-2·1-4) |
 | 완료 | 글자 | 발행 설정 창(제목이 비면 제목 칸이 빨개짐) | 발행(1-3) |
 
-**티스토리에만 있어 아직 안 만든 것:** 슬라이드쇼·접은글·HTML블럭·서식·플러그인·광고·단축키·마크다운/HTML 모드·미리보기. 넣을지는 사용자가 정한다.
+**티스토리에만 있어 아직 안 만든 것:** 슬라이드쇼·접은글·HTML블럭·서식·플러그인·광고·단축키·마크다운/HTML 모드·미리보기. 이 가운데 마크다운 미리보기는 과제 명세 선택 항목이라 필수를 끝낸 뒤 만든다(0-1). 나머지는 넣을지 사용자가 정한다.
 
 ---
 
@@ -430,7 +527,9 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 | `/blog` | 홈 피드(남의 공개 글) |
 | `/blog/me` (`?category=`) | 내 블로그 |
 | `/blog/u/:userId` | 남의 블로그 |
-| `/blog/p/:postId` | 글 하나 |
+| `/blog/p/:slug` | 글 하나(슬러그 주소, 과제 명세 필수. 지금 화면은 `:postId`) |
+| `/login` · `/signup` | 로그인 · 회원가입(만들 화면. `/login`의 Google 버튼은 #45, 이메일·비밀번호 칸과 회원가입은 새로) |
+| 관리자 페이지 | 신고 댓글 처리·사용자 역할 변경(명세 선택, 주소는 만들 때 정함) |
 | `/blog/me/edit` | 홈편집 |
 | `/blog/me/neighbors` | 이웃목록 |
 | `/blog/me/stats` | 통계 |
@@ -450,12 +549,12 @@ router.put("/api/posts/drafts/:id", guard, async (req, res) => {
 **서버에서 반드시 같은 규칙으로 거른다.** 화면에서 숨기는 것만으로는 막히지 않는다.
 
 ```js
-// GET /api/blogs/:userId/posts?category=&cursor=
-const where = { userId: req.params.userId, ...(req.params.userId === req.user.id ? {} : { visibility: "public" }) };
+// GET /api/blogs/:userId/posts?category=&sort=&cursor=
+const where = { userId: req.params.userId, ...(req.params.userId === res.locals.userId ? {} : { visibility: "public" }) };  // 값은 0-2절 표와 같은 소문자
 // GET /api/posts/:id — 비공개이고 작성자가 아니면 404 (있다는 것도 알리지 않는다)
 ```
 
-- 표: `posts.visibility ENUM('public','private') NOT NULL DEFAULT 'private'`(0-2절 표에 칸 추가).
+- 표: 0-2절 `posts.visibility`(소문자, 기본 `private`). 이웃공개·서로이웃공개는 이웃 기능이 생긴 뒤 이 규칙에 더한다.
 - 테스트: `front/test/blog.test.tsx` "공개/비공개 규칙" 5개와 같은 경우를 API 테스트로도 넣는다.
 
 ### 8-2. 홈 피드 · ♡ · 보내기 · ⋯
@@ -484,12 +583,14 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
   - `GET /api/posts/:id/comments`
   - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지)
   - `POST/DELETE /api/comments/:id/like`
-  - `PATCH/DELETE /api/comments/:id`(작성자 또는 글 주인)
+  - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
+  - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
 - **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at)`
-- **지금 차이:** [답글]은 입력칸에 `@이름`을 넣는 데까지만 된다. `parentId`로 실제 답글 달기는 연결할 때 한다.
+- **지금 차이:** [답글]은 입력칸에 `@이름`을 넣는 데까지만 된다. 답글(대댓글)은 과제 명세 필수이므로 연결할 때 반드시 `parentId`로 저장한다(답글 깊이는 박세웅이 정한다).
+- **관리자 페이지(명세 선택):** 신고된 댓글 목록·숨기기·삭제, 사용자 역할 변경. 관리자(`admin`)만, 아니면 403. API 이름은 박세웅이 정한다.
 - **비공개 글:** 댓글 API도 8-1 규칙으로 막는다.
 
-### 8-4. 글 보기 (/p/:id)
+### 8-4. 글 보기 (/blog/p/:slug)
 
 - **넓은 화면(티스토리식) 순서:**
   - 맨 위에 읽은 만큼 차는 막대
@@ -501,6 +602,18 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
   - 댓글
 - **휴대폰:** 같은 내용을 한 줄로 쌓고, 댓글은 💬 창으로 연다.
 - **서버:** `GET /api/posts/:id`(8-1) + 읽음 수 `POST /api/posts/:id/read`. 같은 사람이 하루에 여러 번 열어도 1로 센다.
+- **#75 응답 모양(정민성, 2026-12-07):**
+  - `GET /api/posts/:id` → `{ data: { id, authorId, title, doc, categoryId, topic, visibility, options, tags, isNotice, coverPhotoId, publishedAt, updatedAt } }`. 발행한 글(휴지통 제외)만. 비공개 글은 작성자만, 아니면 404. 임시저장 글은 `/api/posts/drafts/:id`로만 받는다(여기서는 404). 로그인 없어도 된다.
+  - `GET /api/posts/:id?for=edit` → 같은 `data` + `revision`. 작성자만(아니면 404), 로그인 필요.
+  - `PATCH /api/posts/:id`(`If-Match`, `Idempotency-Key`) → 본문은 발행과 같은 값 전체(`title`·`doc`·`categoryId`·`topic`·`visibility`·`options`·`tags`·`isNotice`·`coverPhotoId`). 200 `{ data: { id, url }, revision }`. `published_at`은 그대로 둔다.
+  - `DELETE /api/posts { ids }`(`Idempotency-Key`, 1~100개) → 200 `{ data: null }`. `deleted_at`에 지운 시각을 넣는다(휴지통). 하나라도 남의 글·없는 글·이미 지운 글이면 아무것도 지우지 않고 404.
+- **⋯ 메뉴 (2026-11-25 추가):**
+
+  | 버튼 | 지금 | 서버와 연결하면 | 담당 |
+  | --- | --- | --- | --- |
+  | [수정하기] (내 글) | 안내만 | `/blog/write?id=<글 id>`로 이동 → 편집기가 `GET /api/posts/:id?for=edit`(본인 글만, 0-1 본문 형식 + revision)로 불러와 채운다. 저장·발행은 1절과 같다 | 정민성 |
+  | [삭제하기] (내 글) | 안내만 | 확인 창 → `DELETE /api/posts { ids: [id] }`(8-13 글 관리와 같은 API, `Idempotency-Key`) → 성공하면 내 블로그로. 남의 글·없는 글은 404 | 정민성 |
+  | [신고하기] (남의 글) | 안내만 | `POST /api/reports { targetType: "post", targetId, reason }`(8-2와 같은 API) | 박세웅 |
 
 ### 8-5. 내 블로그 · 남의 블로그 · 카테고리
 
@@ -509,7 +622,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
   - 남의 블로그: [이웃추가] · 카테고리
 - **게시판 ⌄ 와 ☰:** 둘 다 카테고리 창을 연다.
   - 창 구성: X · ⚙(내 블로그만, 홈편집으로) · 전체글 n · 카테고리별 수
-  - 하루 안에 새 글이 있으면 빨간 N을 붙인다.
+  - 블로그 관리 "카테고리 설정"의 새 글 표시 기간(1~7일, 기본 3일) 안에 새 글이 있으면 빨간 N을 붙인다. "새 글 발행 여부"를 표시하지 않으면 붙이지 않는다(#100, 팀장님 2026-12-07 기본 3일 확정).
 - **보기 3개:**
   - 그리드: 사진만
   - 목록: 작은 사진 + 제목
@@ -517,7 +630,17 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
   - 고른 보기는 지금 탭 안에서만 기억한다. 홈편집의 기본 뷰 타입(8-6)으로 저장한다.
 - **API:**
   - `GET /api/blogs/:userId` → `{ title, nickname, avatar, cover, intro, neighborCount, todayViews, totalViews, defaultView }`
-  - `GET /api/blogs/:userId/categories` → `[{ name, count, hasNew }]`(남이 보면 공개 글만 센다)
+  - `GET /api/blogs/:userId/categories` → `[{ id, parentId, name, count, hasNew }]`(남이 보면 공개 글만 센다)
+  - (#73) 화면 순서(위 단 → 그 하위)로 펼친 목록. `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수, `hasNew`는 그중 그 블로그 주인의 `category.newDays`일(1~7, 저장한 적 없으면 3일) 안에 발행한 글이 있으면 `true`, `category.showNew`가 `false`면 모두 `false`(#100). 로그인 없어도 된다.
+  - `GET /api/blogs/:userId/posts?category=&sort=&cursor=` → 글 목록(8-1 공개 규칙). **페이지 나누기와 정렬 `sort`(최신순 `latest` 기본·오래된순 `oldest` 등)는 과제 명세 필수**다. 화면에 정렬 선택을 더한다(정민성·프론트)
+  - (#76, 정민성 2026-12-07) `GET /api/blogs/:userId/posts?category=&tag=&sort=latest|oldest&cursor=` → `{ data: [{ id, title, excerpt, categoryId, coverPhotoId, isNotice, visibility, publishedAt }], nextCursor }`. 20개씩, 발행 시각(`published_at`) 기준 `latest`(기본, 최신순)·`oldest`. 다른 `sort` 값은 400.
+  - 남이 보면 공개 글만, 주인은 모든 발행 글(8-1). 임시저장·휴지통 글은 빠진다. 로그인 없어도 된다.
+  - `category`: 위 단 카테고리를 고르면 그 하위 카테고리 글도 함께 나온다(카테고리 창의 위 단 → 하위 묶음과 같음). 남의·없는 카테고리 id면 빈 목록.
+  - `tag`: 그 태그가 달린 글만(앞의 `#`·앞뒤 공백은 지움, #74 태그 규칙).
+  - `excerpt`: 카드 보기의 "내용 3줄"용 `plain_text` 앞 150자.
+- **댓글 모음** (`/blog/me/comments`, 내 블로그 커버의 💬, 2026-11-25 추가): 내 글에 달린 댓글을 최신순으로, 줄을 누르면 그 글의 댓글로 간다.
+  - API: `GET /api/me/comments?cursor=` → `{ data: [{ id, postId, postTitle, userId, text, at }], nextCursor }` 20개씩. 본인만(비로그인 401). 지운 댓글·지운 글은 빠진다.
+  - 담당: 박세웅(댓글)
 
 ### 8-6. 홈편집
 
@@ -528,8 +651,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
   - 목록 탭 & 뷰 타입
   - 맨 아래 + (영역 추가) · ⇅ (순서 바꾸기)
 - **뺀 것:** 사용자 결정으로 글감과 클립은 뺐다.
-- **[적용]:** `PATCH /api/blogs/me { title, nickname, intro, phone, address, sections: [{ key, visible, order }], defaultView }`
+- **[적용]:** `PATCH /api/blog { title, nickname, intro, image, cover, phone, address, sections: [{ key, visible, order }], defaultView }`(보낸 칸만 바꾼다, `Idempotency-Key`·`If-Match`). 블로그 이름·별명·소개·사진은 8-13 블로그 설정, 8-15 블로그 정보와 **같은 API 하나**로 저장한다(2026-11-25 정리, 예전 `PATCH /api/blogs/me`는 쓰지 않는다). 담당: 박세웅(프로필)
   - 커버와 프로필 사진은 3-1과 같은 업로드 API를 쓴다.
+- **미정(팀장 결정 필요, 2026-11-25):**
+  - [커버 스타일]: 고르는 화면(스타일 목록)이 아직 없다. 스타일 종류가 정해지면 `PATCH /api/blog { coverStyle }`을 더한다.
+  - 소개의 [주소 검색]: 주소를 찾는 방법(외부 주소 검색 서비스)이 정해지지 않았다. 정해지기 전에는 주소를 직접 입력한다.
 - **개인정보:** 전화번호와 주소는 개인정보라 "개인정보 수집 및 이용 안내" 동의를 받은 뒤 저장한다. 공개 화면에는 사용자가 켠 것만 보인다.
 
 ### 8-7. 이웃목록
@@ -542,6 +668,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
   - `GET /api/neighbors?direction=out|in&q=&sort=`
   - `POST/DELETE /api/neighbors/:userId`
   - `POST /api/neighbor-groups`
+  - 그룹 목록·그룹 이동(⋮ 메뉴, 2026-11-25 추가): `GET /api/neighbor-groups` → `[{ id, name, count }]`, `PATCH /api/neighbors/:userId { groupId }`(`null`이면 그룹 없음, 내 그룹만). 담당: 최성원
 - **표:** `neighbors(user_id, target_id, created_at)`
   - 서로이웃은 양쪽 행이 다 있으면 참이다. 따로 저장하지 않는다.
 
@@ -568,7 +695,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
 - **탐색:**
   - 사진에 없는 화면이다. 검색칸 + 주제 칩 + 공개 글 그리드로 만들었다.
   - 검색하면 목록형으로 바뀐다.
-  - API: `GET /api/search?q=&topic=`(공개 글만)
+  - API: `GET /api/search?q=&topic=&sort=&cursor=`(공개 글만. 검색 결과도 글 목록이라 페이지 나누기·정렬을 받는다, 과제 명세 필수)
 - **알림:**
   - 사진에 없는 화면이다. 내 글 공감·댓글, 나를 이웃으로 추가한 사람을 이웃목록과 같은 줄 모양으로 보인다.
   - 안 읽은 알림이 있으면 🔔에 빨간 점을 붙인다.
@@ -658,8 +785,17 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
 - **[글 쓰기 ✎]** → 글쓰기.
 - **☐(머리):** 보이는 글 전체 선택. 체크가 없으면 **[변경 ⌄]**은 꺼져 있다.
 - **[변경 ⌄]:** 상태 변경(공개 · 비공개 · 보호 · 삭제), 카테고리 변경(카테고리 없음 · 각 카테고리). → `PATCH /api/posts/bulk { ids, visibility? , category? }`, 삭제는 `DELETE /api/posts { ids }`.
-- **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별. 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=`.
+  - (#76, 정민성 2026-12-07) 본문은 `{ ids, visibility?, categoryId? }`(카테고리 이름은 #75 발행 본문과 같은 `categoryId`, `null`이면 카테고리 없음). `ids` 1~100개, `visibility`·`categoryId` 중 하나 이상. `Idempotency-Key` 필요, 성공 200 `{ data: { count } }`.
+  - `visibility`는 `public`·`private`만(보호는 400 "보호 글은 아직 지원하지 않습니다.", 이웃 공개는 400 — #75와 같음).
+  - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
+  - 줄의 [공개 ⇕](그 글 상태만 변경)도 같은 API에 `ids: [id]`로 보낸다(`PATCH /api/posts/:id`는 #75에서 글 전체 고치기라 쓰지 않는다).
+- **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별. 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=&sort=`. 정렬 `sort`(최신순·오래된순 등)는 과제 명세 필수라 화면에 정렬 선택을 더한다.
 - **[검색]:** 칸이 검색 줄로 바뀜. 제목 · 내용 · 태그 고르고 Enter. [닫기]는 검색을 지운다. → 같은 API에 `field=&q=`.
+  - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt }], total, page, pageSize } }`. 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
+  - `state`: `all`(기본)·`public`·`private`. `protected`(보호)는 400 "보호 글은 아직 지원하지 않습니다.".
+  - `category`: 카테고리 id(그 카테고리만, 위 단이면 하위 포함 — 블로그 목록과 같음) 또는 `none`(카테고리 없음).
+  - `sort`: `latest`(기본)·`oldest`, 발행 시각 기준. `field`: `title`(기본)·`content`·`tag`, `q`: 1~100자. 제목·내용은 포함 검색(`%`·`_`는 글자 그대로), 태그는 같은 태그.
+  - 잘못된 값(모르는 `state`·`sort`·`field`, `page` 0·문자)은 400.
 - **줄에 마우스:** [수정] → 글쓰기(`/blog/write?id=`, 불러오기는 아직), [삭제] → 확인 창 뒤 삭제, [통계] → 방문 통계(티스토리는 글별 통계 `/manage/statistics/entry/:id`; 우리는 아직 블로그 전체 통계), [공개 ⇕] → 그 글 상태만 변경(`PATCH /api/posts/:id { visibility }`).
 - 아래 페이지 번호(‹ 1 ›).
 
@@ -669,11 +805,19 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
 - API: `GET/DELETE /api/manage/{pages|notices|templates}`.
 
 **카테고리 관리** (`category`)
+- **미정(2026-11-25):** 줄의 [관리](주제 연결 · 공개 설정)는 화면도 API도 아직 없다. 티스토리 실측이 필요하고, 정해지면 `PUT /api/categories`에 칸을 더한다.
 - [전체 펼치기] [전체 접기] → 하위 카테고리 보이기/숨기기. "n / 500"은 카테고리 수.
 - **줄에 마우스:** [추가] → 그 아래 하위 카테고리 입력(Enter 저장, Esc 취소), [수정] → 이름 입력, [관리] → 안내만(티스토리의 주제 연결 · 공개 설정 창은 누르면 "저장하지 않고 나가시겠습니까?"가 떠서 실측하지 않음), [이동] → "끌어서 옮겨 주세요" 안내(줄을 끌면 순서가 바뀜), [삭제] → 글이 있으면 꺼져 있다.
 - **[+ 카테고리 추가]** → 이름 칸 + [취소] [추가].
 - **[변경사항 저장]** → `PUT /api/categories { tree: [{ id?, name, children }] }` (순서 포함). 글이 있는 카테고리 삭제는 서버도 409.
+  - (#73) 트리 **전체**를 보낸다. `id`가 없으면 새 카테고리, 보내지 않은 id는 삭제. `Idempotency-Key`·`If-Match` 필요, 응답은 저장된 트리(새 id 포함) + 다음 `revision`.
+  - 서버도 **2단까지만** 받는다(하위 아래에 또 있으면 400 "카테고리는 2단까지 만들 수 있어요."). 500개는 위·하위 합친 수, 이름은 1~40자.
+  - 화면 `Cat.children`은 지금 이름(`string[]`)만 가진다. 서버 연결 때 `{ id, name }[]`로 바꿔야 이름 변경·이동을 id로 구분한다.
+  - 내 트리 불러오기: `GET /api/categories` → `[{ id, name, children: [{ id, name }] }]` + `revision`.
+  - (#73) 지우는 카테고리에 휴지통 밖 글(공개·비공개·임시저장)이 하나라도 있으면 409 "글이 있는 카테고리는 삭제할 수 없어요.…". 휴지통 글만 있으면 지우고, 그 글들은 같은 저장 묶음에서 카테고리 없음(`category_id` NULL)이 된다.
 - **카테고리 설정:** 이름 표시 글자 수, 글 수 표시, 새 글 표시와 기간(1~7일) → `PATCH /api/blog/settings { category: {...} }`.
+  - (#100) `category: { nameLength, showCount, showNew, newDays }`. `nameLength` 1~40(카테고리 이름 최대 40자), `showCount`·`showNew`는 `true`·`false`, `newDays` 1~7 정수. 보낸 칸만 바뀐다. 저장한 적 없으면 화면 기본값 `{ nameLength: 27, showCount: true, showNew: true, newDays: 3 }`.
+  - `showNew`·`newDays`는 블로그 카테고리 목록 `hasNew`(8-5)에 바로 쓰인다. `nameLength`·`showCount`는 화면이 그릴 때 쓰는 값인데, 남의 블로그 화면은 `GET /api/blog/settings`(본인만)를 못 읽으므로 블로그 정보 API(`GET /api/blogs/:userId`)에 표시 설정을 넣을 때 같이 정한다.
 
 **콘텐츠 설정** (`setting/contents`)
 - 기본 글 상태(공개 · 보호 · 비공개), 단락 앞뒤 공백(사용 · 사용 안 함), CCL(표시 · 표시 안 함). → `PATCH /api/blog/settings { contents }`. (CCL "표시합니다"를 고른 뒤 나오는 세부 항목은 실측하지 않음.)
@@ -688,6 +832,10 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
 - 댓글 작성(로그인한 사용자만 · 비로그인 사용자도), 방명록(허용 · 비허용, 허용이면 작성 권한 줄이 보임), 스팸 댓글 휴지통 보내기(사용 · 사용 안 함).
 - **스팸필터 4칸:** IP · 사이트 · 본문 · 이름. 칸에 쓰고 [+]/Enter → 목록에 추가, ✕ → 빼기. 같은 값은 한 번만.
 - API: `PATCH /api/blog/settings { comments }`, `PUT /api/blog/spam-filters { ip[], site[], body[], name[] }`. 서버는 새 댓글이 필터에 걸리면 휴지통으로 보낸다.
+- **하나로 합친 저장 위치(2026-11-25 정리):** 8-15의 댓글·안부글 권한과 차단 설정도 이 두 곳에 저장한다.
+  - `comments` = `{ login, guestbook, guestbookWho, spamToTrash, commentAudience, guestAudience }`. `login`(로그인한 사용자만 · 비로그인 사용자도)은 이 화면, `commentAudience`·`guestAudience`(전체공개 · 이웃 · 서로이웃 · 사용 안 함)는 8-15 화면이 바꾼다. 댓글을 쓰려면 두 조건을 모두 통과해야 한다.
+  - 8-15 차단 설정의 "스팸 차단"은 `comments.spamToTrash`, "차단할 단어"는 스팸 필터 `body[]`, "차단할 사용자"는 스팸 필터 `name[]`과 같은 값이다.
+  - 담당: 박세웅
 
 **방문 통계** (`statistics/blog`)
 - [조회수|방문자], [일간|주간|월간]. 막대에 마우스/누름 → 그 날짜(주) 제목과 "일간 조회수 n ▲차이". ‹ › → 이전/다음 21칸.
@@ -718,10 +866,12 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
 
 **블로그 설정** (`setting/blog`)
 - 블로그 사진(+ → 파일 고르기, 이 탭에서 미리보기), 블로그 이름 · 닉네임 · 설명, 아이콘 · 파비콘 [불러오기] → 안내만.
-- 주소 설정: 기본 도메인 · 사이트맵 주소(지금 주소로 표시), 포스트 주소(숫자 · 문자, 예시 주소가 바뀜).
+- 주소 설정: 기본 도메인 · 사이트맵 주소(지금 주소로 표시), 포스트 주소(숫자 · 문자, 예시 주소가 바뀜). 과제 명세 필수인 슬러그 주소(`/blog/p/:slug`, 8-0)가 기본이고 언제나 열린다. 숫자를 고른 블로그도 화면에 보이는 주소만 바뀌고, 검색엔진에 알리는 주소(`sitemap.xml`·Open Graph)는 슬러그 주소다.
 - [도메인 연결하기] · 데이터 관리하기 > → 안내만(실측하지 않음).
 - 기타 설정: RSS(전체 공개 · 부분 공개, 10~50개), 표시 시간(시간대).
-- API: `PATCH /api/blog { title, nickname, intro, image }`, `PATCH /api/blog/settings { address, rss, timezone }`.
+- API: `PATCH /api/blog { title, nickname, intro, image }`(8-6 홈편집·8-15 블로그 정보와 같은 API), `PATCH /api/blog/settings { address, rss, timezone }`.
+- **아이콘 · 파비콘 [불러오기] (2026-11-25 추가):** 3-1 업로드 API로 올린 뒤 `PATCH /api/blog { icon, favicon }`(사진 id). 담당: 박세웅
+- **미정(팀장 결정 필요, 2026-11-25):** [도메인 연결하기]는 운영 도메인이 정해진 뒤, 데이터 관리하기(블로그 폐쇄 · 백업)는 만들지 여부와 범위가 정해진 뒤 API를 적는다.
 
 **팀블로그** (`teamblog`)
 - [초대하기] → 안내만. 활동 중인 멤버: 소유자(강조색) · 프로필 · 이름 · "작성글 n · 가입 날짜". [변경 ⌄] → 권한 변경(안내만).
@@ -757,7 +907,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
   - 뺀 것: 네이버ID 타입 · 연령그룹(네이버 계정 정보), 공지사항 · 블로그 이용 Tip · 블로그 마켓.
 - **모바일 > 모바일 화면 관리:** 메뉴 맨 아래. 누르면 홈편집 화면(옛 꾸미기 설정 화면)이 본문에 나온다(`/blog/me/settings/home-edit`). 넓은 화면에서 `/blog/me/edit`도 여기로 연다. 휴대폰은 앱처럼 커버의 [홈편집] → 홈편집 화면 그대로(8-6).
 - **[확인]:** 바뀐 것이 있을 때만 켜지고, 누르면 "이 탭에서만 바뀌었어요" 안내.
-- **API:** `GET/PATCH /api/blog/settings { info: { title, nickname, intro, image }, font: { family, size }, share: { rightClick, source, ccl }, block: { spam, words[], users[] }, commentAuth: { comment, guestbook } }`, `GET /api/blog/blocked`, `GET /api/neighbors/requests`, `POST /api/blog/reset`(확인 문구 + 재로그인 확인, 내 글 · 사진 · 동영상 · 댓글 · 카테고리 삭제). 본인만, 남이면 403.
+- **API:** 블로그 정보는 `PATCH /api/blog { title, nickname, intro, image }`(8-6·8-13과 같은 API), 서체·공유는 `GET/PATCH /api/blog/settings { font: { font, size }, share: { rightClick, source, ccl } }`, 댓글·안부글 권한은 `PATCH /api/blog/settings { comments: { commentAudience, guestAudience } }`, 차단 설정은 `PATCH /api/blog/settings { comments: { spamToTrash } }`와 `PUT /api/blog/spam-filters`(8-13 "하나로 합친 저장 위치", 2026-11-25 정리), `GET /api/blog/blocked`, `GET /api/neighbors/requests`, `POST /api/blog/reset`(확인 문구 + 재로그인 확인, 내 글 · 사진 · 동영상 · 댓글 · 카테고리 삭제). 본인만, 남이면 403.
 - **휴대폰 아래 탭:** 탐색 아이콘을 나침반에서 돋보기로 바꿨다(사용자 2026-11-21). 누르면 탐색(검색) 화면.
 
 ---
@@ -765,6 +915,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === req.user.id
 ## 9. 로그인 · 로그아웃 · ☰ 메뉴 (React 앞단, 2026-11-21)
 
 - **지금:** 로그인 화면이 없다. 모든 화면이 더미 사용자 "나"(`front/src/dummy/blog.ts`의 `ME`)로 열린다. `/`는 `/blog`로 보낸다.
+- **로그인 화면:** `/login`(Google 버튼)은 #45에서 만드는 중이다. 과제 명세 필수인 이메일·비밀번호 입력과 회원가입 화면을 더한다(프론트).
 - **로그아웃(오른쪽 위 문 모양 버튼):** 누르면 "로그아웃은 백엔드 로그인 연결 후 동작해요." 안내만 뜬다.
-- **할 일(백엔드):** 로그인(팀이 정한 방식) → 세션 쿠키. `GET /api/me`(로그인 사용자·테마), `DELETE /api/session`(로그아웃 → 로그인 화면으로). 로그인 전이면 401을 돌려주고, 앞단은 로그인 화면으로 보낸다.
+- **할 일(백엔드, 과제 명세 필수):** 회원가입(이메일·비밀번호, bcrypt 해시 저장)·로그인(비밀번호 확인)·Google 로그인 → JWT(0절 로그인). API 이름(예: `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/google`)은 박세웅이 정한다. 프로필 수정은 `PATCH /api/blog`(8-6)·`PATCH /api/me`. `GET /api/me`(로그인 사용자·테마), `DELETE /api/session`(로그아웃 → 로그인 화면으로). 로그인 전이면 401을 돌려주고, 앞단은 로그인 화면으로 보낸다.
 - **☰ 메뉴:** 다이어리 묶음 = 홈 화면(`/blog`) · 내 블로그(`/blog/me`, 사용자 2026-11-21: 옛 "마이페이지") · 검색(`/blog/explore`) · 기록 분석(`/blog/me/stats`) · 북마크(`/blog/bookmarks`) · 설정(`/blog/me/settings`), 일기 관리 묶음 = 새 글 쓰기(`/blog/write`). 옛 다이어리 화면으로 가던 캘린더는 뺐다. 서버 작업 없음.

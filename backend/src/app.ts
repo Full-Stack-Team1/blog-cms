@@ -1,0 +1,80 @@
+// Express 앱. 각 기능 브랜치(feat/backend-<영역>)는 아래 두 곳의 자기 "[자리] <영역>" 줄 바로 밑에만 import와 app.use를 쓴다.
+// 자리마다 줄이 떨어져 있어서 기능 PR들을 어떤 순서로 병합해도 서로 충돌하지 않는다(다른 영역의 자리는 건드리지 않는다).
+// 요청 입구 순서(front/button_action.md 0절): 같은 출처 확인(403) → 로그인(401) → 요청 수 제한(429) → 처리
+import express from "express";
+import { apiNotFound, errorHandler } from "./http/error-handler";
+import { rateLimit } from "./http/rate-limit";
+import { sameOrigin } from "./http/same-origin";
+import { healthRouter } from "./routes/health";
+// [자리] auth
+import { authRouter } from "./routes/auth";
+import { meRouter, sessionRouter } from "./routes/auth-me";
+import { readLogin } from "./routes/auth-session";
+// [자리] comment
+// [자리] profile
+// [자리] post
+import { blogPostsRouter, managePostsRouter, postsRouter } from "./routes/posts";
+import { blogTagsRouter, tagsRouter } from "./routes/tags";
+// [자리] category
+import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
+// [자리] media
+import { mediaRouter } from "./routes/media";
+// [자리] editor
+// [자리] seo
+// [자리] perf
+// [자리] feed
+// [자리] search
+// [자리] reaction
+// [자리] neighbor
+import { neighborGroupsRouter } from "./routes/neighbor-groups";
+import { neighborsRouter } from "./routes/neighbors";
+// [자리] notification
+import { notificationsRouter } from "./routes/notifications";
+// [자리] stats
+// [자리] blog-setting
+import { blogSettingsRouter } from "./routes/blog-settings";
+
+export const app = express();
+
+app.use("/api", sameOrigin);
+// 로그인 미들웨어(feat/backend-auth-*)는 여기, sameOrigin과 rateLimit 사이에 넣는다.
+app.use("/api", readLogin);
+app.use("/api", rateLimit);
+app.use(express.json({ limit: "1mb" }));
+
+// 영역별 라우터
+app.use("/api/health", healthRouter);
+// [자리] auth
+app.use("/api/auth", authRouter);
+app.use("/api/me", meRouter);
+app.use("/api/session", sessionRouter);
+// [자리] comment
+// [자리] profile
+// [자리] post
+app.use("/api/posts", postsRouter);
+app.use("/api/tags", tagsRouter);
+app.use("/api/blogs/:userId/tags", blogTagsRouter);
+app.use("/api/blogs/:userId/posts", blogPostsRouter);
+app.use("/api/manage/posts", managePostsRouter);
+// [자리] category
+app.use("/api/categories", categoriesRouter);
+app.use("/api/blogs/:userId/categories", blogCategoriesRouter);
+// [자리] media
+app.use("/api/media", mediaRouter);
+// [자리] editor
+// [자리] seo
+// [자리] perf
+// [자리] feed
+// [자리] search
+// [자리] reaction
+// [자리] neighbor
+app.use("/api/neighbors", neighborsRouter);
+app.use("/api/neighbor-groups", neighborGroupsRouter);
+// [자리] notification
+app.use("/api/notifications", notificationsRouter);
+// [자리] stats
+// [자리] blog-setting
+app.use("/api/blog", blogSettingsRouter);
+
+app.use("/api", apiNotFound);
+app.use(errorHandler);
