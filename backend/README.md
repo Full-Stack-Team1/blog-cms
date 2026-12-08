@@ -267,7 +267,7 @@ import type { DraftSaved } from "@api/posts";
 - 새 글 기간(#100): 그 블로그 주인의 카테고리 설정 `category.newDays`(1~7일, 저장한 적 없으면 3일)이고, `category.showNew`가 `false`면 모두 `false`입니다. 설정은 블로그 설정 API(`PATCH /api/blog/settings { category }`, `blog-settings-schema.ts`의 `[자리] category`)로 저장합니다. 기간 계산은 `categories-schema.ts`의 `newSince`.
 <!-- [자리] media (사진·파일) -->
 
-### 사진 올리기·보기 (`src/routes/media-upload.ts`, `media.ts`, `media-image.ts`, 정민성 — #125)
+### 사진·파일 올리기·보기 (`src/routes/media-upload.ts`, `media.ts`, `media-image.ts`, `media-file.ts`, 정민성 — #125·#149)
 
 `button_action.md` 3-1, 3-2. 과제 명세 (1)-선택1 "에디터 내 이미지 업로드".
 
@@ -284,7 +284,9 @@ import type { DraftSaved } from "@api/posts";
 - 저장 위치는 서버가 정합니다: `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 표는 `migrations/0005_media.sql`(`media`), 타입은 `/api/media.ts`입니다.
 - **글에 사진 묶기(#136):** 임시저장·발행·고치기 때 본문 `photo:<id>`로 `post_media`(`migrations/0006_post_media.sql`)를 갈아끼웁니다(`media.ts`의 `replacePhotoWrites`, 태그와 같은 방식). 마지막 글 쓰기가 `PHOTOS_OK`(본문 사진이 모두 내 사진인지)를 카테고리 확인과 함께 보고, 아니면 묶음 전체가 되돌려져 400 "사진을 찾을 수 없어요." 같은 사진을 여러 글에 쓸 수 있어 `media.post_id`는 쓰지 않습니다.
 - **보기 권한(#136):** ① 글 밖에서 쓰는 사진(`USED_OUTSIDE_POSTS`, 지금은 0 — 박세웅 프로필 사진 이슈에서 표를 더함) → 누구나, ② 글에 쓰인 사진 → 그 글 중 하나라도 읽을 수 있는 사람, ③ 안 쓰인 사진 → 누구나. 판단은 `media-image.ts`의 `photoAccess`(테스트). 주인만 보는 사진은 `private, no-store`.
-- 파일 올리기(3-5), 편집 사본(`feat/backend-media-edit`), 정리 작업(`feat/backend-media-cleanup`, `USED_OUTSIDE_POSTS`를 같이 쓰고 프로필 사진 칸이 생긴 뒤 켬)은 이번 범위가 아닙니다.
+- **파일 올리기·내려받기(#149, 3-5):** `POST /api/media/files`(multipart `file`, `Idempotency-Key`) → 201 `{ id, fileName, bytes }`, `GET /api/media/:id/download`. 사진과 같은 입구·같은 Express 밖 경로(`media-upload.ts`). 10MB, 실행 파일은 확장자와 앞부분 바이트(`MZ`·`ELF`·Mach-O)로 거부(`media-file.ts`의 순수 함수, 테스트). `mime`은 `application/octet-stream` 고정, 내용은 그대로 저장.
+- 본문 `file:<id>`도 `post_media`에 묶고 마지막 쓰기에서 "모두 내 파일"을 확인합니다(`FILES_OK`, 아니면 400). 내려받기는 글에 쓰인 파일이면 그 글을 읽을 수 있는 사람, **안 쓰인 파일은 주인만**, 그 밖은 404. `Content-Disposition: attachment; filename*=UTF-8''…`.
+- 편집 사본(`feat/backend-media-edit`), 정리 작업(`feat/backend-media-cleanup`, `USED_OUTSIDE_POSTS`를 같이 쓰고 프로필 사진 칸이 생긴 뒤 켬)은 이번 범위가 아닙니다.
 <!-- [자리] editor (링크 카드·장소·맞춤법) -->
 <!-- [자리] seo (SEO — 최성원) -->
 <!-- [자리] perf (성능 — 최성원) -->
