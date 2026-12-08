@@ -290,3 +290,26 @@ export function storageName(name: string): string {
 
 /** media ids are crypto.randomUUID(); anything else cannot be one. */
 export const MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// ---- 사진 보기 권한 (#136) ----
+
+/** What GET /api/media/:id reads about one photo to decide who may see it. SQL gives 0/1 for the flags. */
+export interface PhotoUse {
+  owner_id: string;
+  /** Used outside posts (블로그 프로필 사진·커버 …). Always 0 until that table exists (#136, 세웅님 프로필 사진 이슈). */
+  outside: number;
+  /** In the body of at least one post (post_media). */
+  bound: number;
+  /** In the body of at least one published, public, not deleted post. */
+  public_post: number;
+}
+
+/**
+ * Who may see a photo (#136, 세웅님과 맞춘 순서): ① used outside posts → everyone; ② in a post → whoever can read one
+ * of those posts (a public published post: everyone; private, draft or trashed: only the author, who owns the photo);
+ * ③ not in any post yet → everyone (the id is a random UUID). "hidden" answers 404 as if the photo did not exist.
+ */
+export function photoAccess(use: PhotoUse, viewer: string | null): "everyone" | "owner" | "hidden" {
+  if (use.outside || !use.bound || use.public_post) return "everyone";
+  return viewer !== null && viewer === use.owner_id ? "owner" : "hidden";
+}
