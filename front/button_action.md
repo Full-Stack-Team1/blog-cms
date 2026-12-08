@@ -567,7 +567,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 | ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 새 공감 수 |
 | 💬 | 댓글 창 | 8-3 |
 | 보내기 | 휴대폰은 공유 창(`navigator.share`), PC는 주소 복사 | 공유 수를 세려면 `POST /api/posts/:id/share` |
-| ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { postId, reason }` |
+| ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { targetType: "post", targetId, reason }` |
 | ⋯ (내 글) | 수정하기 · 삭제하기 | 수정은 글쓰기 화면에 글 불러오기(1-1), 삭제는 1-4와 같은 확인 후 삭제 |
 | [이웃추가] | 이웃 켜기/끄기 | 8-7 |
 
