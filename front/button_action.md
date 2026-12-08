@@ -585,8 +585,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `POST/DELETE /api/comments/:id/like`
   - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
   - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
-- **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at)`
-- **지금 차이:** [답글]은 입력칸에 `@이름`을 넣는 데까지만 된다. 답글(대댓글)은 과제 명세 필수이므로 연결할 때 반드시 `parentId`로 저장한다(답글 깊이는 박세웅이 정한다).
+- **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at, updated_at, deleted_at NULL, deleted_by NULL)`(`backend/migrations/0013_comments.sql`)
+- **지금 차이:** [답글]은 입력칸에 `@이름`을 넣는 데까지만 된다. 답글(대댓글)은 과제 명세 필수이므로 연결할 때 반드시 `parentId`로 저장한다. 답글 깊이는 1단계다(#140): [답글]을 누른 댓글의 id를 `parentId`로 보내면, 답글에 단 답글은 서버가 그 첫 댓글 밑에 저장한다. `@이름` 넣기는 그대로 둔다.
+- **서버 규칙(#140, `backend/README.md` "댓글·답글"):** 목록은 첫 댓글 오래된 순 50개와 각자의 답글(`replies`), 다음 장은 `nextCursor`. 댓글을 막은 글(발행 창 "댓글 허용" 끔)은 목록만 보이고 쓰면 403 "댓글을 허용하지 않은 글이에요."(입력칸 대신 안내). 고치기는 작성자만, 지우기는 작성자·글 주인·관리자(그 밖 403 "관리자만 할 수 있어요."). 답글이 남은 지운 댓글은 "삭제된 댓글이에요." 줄로 남는다(`deleted: true`). [수정]·[삭제]는 응답의 `canEdit`·`canDelete`가 참일 때만 보인다. 글자는 앞뒤 공백을 지우고 1~3000자.
 - **관리자 페이지(명세 선택):** 신고된 댓글 목록·숨기기·삭제, 사용자 역할 변경. 관리자(`admin`)만, 아니면 403. API 이름은 박세웅이 정한다.
 - **비공개 글:** 댓글 API도 8-1 규칙으로 막는다.
 
