@@ -19,8 +19,9 @@ import {
   PostEditBody,
   PublishBody,
   categoryGone,
+  bodyMedia,
+  fileGone,
   photoGone,
-  uniquePhotoIds,
   draftNotFound,
   parseDraftSort,
   parsePostId,
@@ -42,7 +43,7 @@ import {
   toManageItem,
   type PostListRow,
 } from "./posts-schema";
-import { PHOTOS_OK, allPhotosMine, photoValues, replacePhotoWrites } from "./media";
+import { MEDIA_OK, mediaNotMine, mediaValues, replaceMediaWrites, type BodyMedia } from "./media";
 import { replaceTagWrites } from "./tags";
 import { parseBlogUserId } from "./tags-schema";
 
@@ -52,19 +53,19 @@ export const postsRouter = Router();
 const MY_DRAFT = "id = ? AND author_id = ? AND status = 'DRAFT' AND deleted_at IS NULL";
 
 /**
- * 처음 저장: makes the draft row, revision 1. Its photos go into post_media now (#136), so the clean-up job never
- * deletes a photo a long-kept draft still uses; a photo that is not mine makes the INSERT add nothing (400).
+ * 처음 저장: makes the draft row, revision 1. Its photos and files go into post_media now (#136, #149), so the clean-up job never
+ * deletes a photo a long-kept draft still uses; a photo or file that is not mine makes the INSERT add nothing (400).
  */
 postsRouter.post("/drafts", idempotent, async (req, res) => {
   const me = requireUser(res);
   const { title, doc } = parseInput(PostDocument, req.body);
-  const photos = uniquePhotoIds(doc);
+  const media = bodyMedia(doc);
   const saved: DraftSaved = { id: crypto.randomUUID(), savedAt: new Date().toISOString() };
   const write = env.DB.prepare(
     `INSERT INTO posts (id, author_id, title, content, plain_text, status, created_at, updated_at)
-     SELECT ?, ?, ?, ?, ?, 'DRAFT', ?, ? WHERE ${PHOTOS_OK}`,
-  ).bind(saved.id, me, title, JSON.stringify(doc), plainText(doc), saved.savedAt, saved.savedAt, ...photoValues(me, photos));
-  if (await saveOnce(res, [...replacePhotoWrites(saved.id, photos), write], saved, { status: 201, revision: 1 })) return;
+     SELECT ?, ?, ?, ?, ?, 'DRAFT', ?, ? WHERE ${MEDIA_OK}`,
+  ).bind(saved.id, me, title, JSON.stringify(doc), plainText(doc), saved.savedAt, saved.savedAt, ...mediaValues(me, media));
+  if (await saveOnce(res, [...replaceMediaWrites(saved.id, media), write], saved, { status: 201, revision: 1 })) return;
   throw photoGone();
 });
 
@@ -74,18 +75,19 @@ postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
   const id = parsePostId(String(req.params.id));
   const revision = parseIfMatch(req.get("If-Match"));
   const { title, doc } = parseInput(PostDocument, req.body);
-  const photos = uniquePhotoIds(doc);
+  const media = bodyMedia(doc);
   const saved: DraftSaved = { id, savedAt: new Date().toISOString() };
   const write = env.DB.prepare(
     `UPDATE posts SET title = ?, content = ?, plain_text = ?, revision = revision + 1, updated_at = ?
-      WHERE ${MY_DRAFT} AND revision = ? AND ${PHOTOS_OK}`,
-  ).bind(title, JSON.stringify(doc), plainText(doc), saved.savedAt, id, me, revision, ...photoValues(me, photos));
-  if (await saveOnce(res, [...replacePhotoWrites(id, photos), write], saved, { revision: revision + 1 })) return;
-  // Nothing changed: not my draft (404), someone saved first (409 with the revision to reload) or a photo is not mine (400).
+      WHERE ${MY_DRAFT} AND revision = ? AND ${MEDIA_OK}`,
+  ).bind(title, JSON.stringify(doc), plainText(doc), saved.savedAt, id, me, revision, ...mediaValues(me, media));
+  if (await saveOnce(res, [...replaceMediaWrites(id, media), write], saved, { revision: revision + 1 })) return;
+  // Nothing changed: not my draft (404), someone saved first (409 with the revision to reload) or a photo or file is not mine (400).
   const row = await env.DB.prepare(`SELECT revision FROM posts WHERE ${MY_DRAFT}`).bind(id, me).first<{ revision: number }>();
   if (!row) throw draftNotFound();
   if (row.revision !== revision) throw revisionConflict(row.revision);
-  if (!(await allPhotosMine(me, photos))) throw photoGone();
+  const notMine = await mediaNotMine(me, media);
+  if (notMine) throw notMine === "photo" ? photoGone() : fileGone();
   throw revisionConflict(row.revision);
 });
 
@@ -167,10 +169,10 @@ function fieldValues(body: PostFields): (string | number | null)[] {
 
 /**
  * Why the last write of publishing or editing changed nothing: not my post in that state (404), another save came
- * first (409 with the revision to reload), the category is not mine any more (400) or a photo is not mine (400, #136).
+ * first (409 with the revision to reload), the category is not mine any more (400) or a photo or file is not mine (400, #136·#149).
  */
 async function whySaveFailed(
-  id: string, me: string, status: "DRAFT" | "PUBLISHED", expected: number, categoryId: string | null, photos: string[],
+  id: string, me: string, status: "DRAFT" | "PUBLISHED", expected: number, categoryId: string | null, media: BodyMedia,
 ): Promise<ApiError> {
   const row = await env.DB.prepare("SELECT revision FROM posts WHERE id = ? AND author_id = ? AND status = ? AND deleted_at IS NULL")
     .bind(id, me, status)
@@ -181,7 +183,8 @@ async function whySaveFailed(
     const mine = await env.DB.prepare("SELECT 1 FROM categories WHERE id = ? AND user_id = ?").bind(categoryId, me).first();
     if (!mine) return categoryGone();
   }
-  if (!(await allPhotosMine(me, photos))) return photoGone();
+  const notMine = await mediaNotMine(me, media);
+  if (notMine) return notMine === "photo" ? photoGone() : fileGone();
   return revisionConflict(row.revision);
 }
 
@@ -191,17 +194,17 @@ postsRouter.post("/:id/publish", idempotent, async (req, res) => {
   const id = parsePostId(String(req.params.id), postNotFound);
   const revision = parseIfMatch(req.get("If-Match"));
   const body = parseInput(PublishBody, req.body);
-  const photos = uniquePhotoIds(body.doc);
+  const media = bodyMedia(body.doc);
   // YYYY-MM-DDTHH:MM:SS.sssZ, the same text as strftime('%Y-%m-%dT%H:%M:%fZ'); hasNew of the category list compares it as text.
   const now = new Date().toISOString();
   const publish = env.DB.prepare(
     `UPDATE posts SET ${FIELD_SET}, status = 'PUBLISHED', published_at = ?, revision = revision + 1, updated_at = ?
-      WHERE ${MY_DRAFT} AND revision = ? AND ${CATEGORY_OK} AND ${PHOTOS_OK}`,
-  ).bind(...fieldValues(body), now, now, id, me, revision, body.categoryId, body.categoryId, me, ...photoValues(me, photos));
+      WHERE ${MY_DRAFT} AND revision = ? AND ${CATEGORY_OK} AND ${MEDIA_OK}`,
+  ).bind(...fieldValues(body), now, now, id, me, revision, body.categoryId, body.categoryId, me, ...mediaValues(me, media));
   const saved: PostSaved = { id, url: postUrl(id) };
-  const writes = [...replacePhotoWrites(id, photos), ...replaceTagWrites(id, body.tags), publish];
+  const writes = [...replaceMediaWrites(id, media), ...replaceTagWrites(id, body.tags), publish];
   if (await saveOnce(res, writes, saved, { revision: revision + 1 })) return;
-  throw await whySaveFailed(id, me, "DRAFT", revision, body.categoryId, photos);
+  throw await whySaveFailed(id, me, "DRAFT", revision, body.categoryId, media);
 });
 
 /**
@@ -238,15 +241,15 @@ postsRouter.patch("/:id", idempotent, async (req, res) => {
   const id = parsePostId(String(req.params.id), postNotFound);
   const revision = parseIfMatch(req.get("If-Match"));
   const body = parseInput(PostEditBody, req.body);
-  const photos = uniquePhotoIds(body.doc);
+  const media = bodyMedia(body.doc);
   const edit = env.DB.prepare(
     `UPDATE posts SET ${FIELD_SET}, revision = revision + 1, updated_at = ?
-      WHERE ${MY_POST} AND revision = ? AND ${CATEGORY_OK} AND ${PHOTOS_OK}`,
-  ).bind(...fieldValues(body), new Date().toISOString(), id, me, revision, body.categoryId, body.categoryId, me, ...photoValues(me, photos));
+      WHERE ${MY_POST} AND revision = ? AND ${CATEGORY_OK} AND ${MEDIA_OK}`,
+  ).bind(...fieldValues(body), new Date().toISOString(), id, me, revision, body.categoryId, body.categoryId, me, ...mediaValues(me, media));
   const saved: PostSaved = { id, url: postUrl(id) };
-  const writes = [...replacePhotoWrites(id, photos), ...replaceTagWrites(id, body.tags), edit];
+  const writes = [...replaceMediaWrites(id, media), ...replaceTagWrites(id, body.tags), edit];
   if (await saveOnce(res, writes, saved, { revision: revision + 1 })) return;
-  throw await whySaveFailed(id, me, "PUBLISHED", revision, body.categoryId, photos);
+  throw await whySaveFailed(id, me, "PUBLISHED", revision, body.categoryId, media);
 });
 
 const POST_COLUMNS = `id, author_id, title, content, category_id, topic, visibility, allow_comment, allow_like, allow_search,

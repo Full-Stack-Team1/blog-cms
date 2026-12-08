@@ -5,9 +5,11 @@ import { Router } from "express";
 import { env } from "cloudflare:workers";
 import { optionalUser } from "../http/auth";
 import { ApiError } from "../http/errors";
+import { contentDisposition, downloadAccess, type FileUse } from "./media-file";
 import { MEDIA_ID, photoAccess, type PhotoUse } from "./media-image";
 
 const mediaNotFound = () => new ApiError(404, "NOT_FOUND", "사진을 찾을 수 없습니다.");
+const fileNotFound = () => new ApiError(404, "NOT_FOUND", "파일을 찾을 수 없습니다.");
 
 /**
  * "This photo is used outside posts" as an SQL expression on media m (블로그 프로필 사진·커버 …). It is 0 for now:
@@ -16,31 +18,47 @@ const mediaNotFound = () => new ApiError(404, "NOT_FOUND", "사진을 찾을 수
  */
 export const USED_OUTSIDE_POSTS = "0";
 
-/**
- * The body's photos must all be images I uploaded. Part of the last write of saving a draft, publishing and editing,
- * like CATEGORY_OK, so a photo that is not mine (or not there) leaves 0 rows and undoes the whole batch (400).
- * Values: photoValues(me, ids). The ids are distinct (uniquePhotoIds), so the count matches only when every one is mine.
- */
-export const PHOTOS_OK = "(SELECT count(*) FROM media WHERE owner_id = ? AND kind = 'IMAGE' AND id IN (SELECT value FROM json_each(?))) = ?";
-export const photoValues = (me: string, ids: string[]) => [me, JSON.stringify(ids), ids.length] as const;
+/** The photo:<id> and file:<id> of a body, each once (bodyMedia in posts-schema.ts). */
+export interface BodyMedia {
+  photos: string[];
+  files: string[];
+}
+
+/** "Every one of these ids is a media row of mine of this kind": the ids are distinct, so the count matches only then. */
+const ALL_MINE = (kind: "IMAGE" | "FILE") =>
+  `(SELECT count(*) FROM media WHERE owner_id = ? AND kind = '${kind}' AND id IN (SELECT value FROM json_each(?))) = ?`;
 
 /**
- * The two statements that replace a post's photos in post_media. Put them before the post's own write in the same
- * saveOnce batch: that write (with PHOTOS_OK, author and revision) is last, so a failed save undoes these too.
- * One JSON value through json_each, so any number of photos binds 3 values (D1 allows 100 per query).
+ * The body's photos must all be images I uploaded and its files files I uploaded (#136, #149). Part of the last write
+ * of saving a draft, publishing and editing, like CATEGORY_OK, so one that is not mine (or not there) leaves 0 rows
+ * and undoes the whole batch (400). Values: mediaValues(me, media).
  */
-export function replacePhotoWrites(postId: string, ids: string[]): D1PreparedStatement[] {
+export const MEDIA_OK = `${ALL_MINE("IMAGE")} AND ${ALL_MINE("FILE")}`;
+export const mediaValues = (me: string, { photos, files }: BodyMedia) =>
+  [me, JSON.stringify(photos), photos.length, me, JSON.stringify(files), files.length] as const;
+
+/**
+ * The two statements that replace a post's photos and files in post_media. Put them before the post's own write in
+ * the same saveOnce batch: that write (with MEDIA_OK, author and revision) is last, so a failed save undoes these too.
+ * One JSON value through json_each, so any number of ids binds 2 values (D1 allows 100 per query).
+ */
+export function replaceMediaWrites(postId: string, { photos, files }: BodyMedia): D1PreparedStatement[] {
   return [
     env.DB.prepare("DELETE FROM post_media WHERE post_id = ?").bind(postId),
-    env.DB.prepare("INSERT INTO post_media (post_id, media_id) SELECT ?, value FROM json_each(?)").bind(postId, JSON.stringify(ids)),
+    env.DB.prepare("INSERT INTO post_media (post_id, media_id) SELECT ?, value FROM json_each(?)")
+      .bind(postId, JSON.stringify([...photos, ...files])),
   ];
 }
 
-/** Whether all these photos are mine; used after a failed save to tell 400 (photo) from the other reasons. */
-export async function allPhotosMine(me: string, ids: string[]): Promise<boolean> {
-  if (ids.length === 0) return true;
-  const row = await env.DB.prepare(`SELECT ${PHOTOS_OK} AS ok`).bind(...photoValues(me, ids)).first<{ ok: number }>();
-  return row?.ok === 1;
+/** After a failed save: which kind is not all mine (400 photo or file), or null when both are fine. */
+export async function mediaNotMine(me: string, { photos, files }: BodyMedia): Promise<"photo" | "file" | null> {
+  const [photoOk, fileOk] = await env.DB.batch([
+    env.DB.prepare(`SELECT ${ALL_MINE("IMAGE")} AS ok`).bind(me, JSON.stringify(photos), photos.length),
+    env.DB.prepare(`SELECT ${ALL_MINE("FILE")} AS ok`).bind(me, JSON.stringify(files), files.length),
+  ]);
+  if ((photoOk?.results?.[0] as { ok: number } | undefined)?.ok !== 1) return "photo";
+  if ((fileOk?.results?.[0] as { ok: number } | undefined)?.ok !== 1) return "file";
+  return null;
 }
 
 export const mediaRouter = Router();
@@ -71,6 +89,39 @@ mediaRouter.get("/:id", async (req, res) => {
   if (!object) throw mediaNotFound();
   res.set({
     "Content-Type": row.mime,
+    "Cache-Control": access === "everyone" ? "public, max-age=31536000, immutable" : "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    ETag: object.httpEtag,
+  });
+  res.send(Buffer.from(await object.arrayBuffer()));
+});
+
+/**
+ * 파일 내려받기 (3-5, #149). Who may download is downloadAccess: a file in a public post is everyone's, a file only in
+ * private, draft or trashed posts or in no post yet is the author's, and anyone else gets 404. Always an attachment of
+ * application/octet-stream with nosniff, so the browser saves it and never opens or runs it.
+ */
+mediaRouter.get("/:id/download", async (req, res) => {
+  const id = req.params.id;
+  if (!MEDIA_ID.test(id)) throw fileNotFound();
+  const viewer = optionalUser(res);
+  const row = await env.DB.prepare(
+    `SELECT m.storage_key, m.file_name, m.owner_id,
+        EXISTS (SELECT 1 FROM post_media pm WHERE pm.media_id = m.id) AS bound,
+        EXISTS (SELECT 1 FROM post_media pm JOIN posts p ON p.id = pm.post_id
+                 WHERE pm.media_id = m.id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL AND p.visibility = 'public') AS public_post
+       FROM media m WHERE m.id = ? AND m.kind = 'FILE'`,
+  )
+    .bind(id)
+    .first<FileUse & { storage_key: string; file_name: string }>();
+  if (!row) throw fileNotFound();
+  const access = downloadAccess(row, viewer);
+  if (access === "hidden") throw fileNotFound();
+  const object = await env.MEDIA.get(row.storage_key);
+  if (!object) throw fileNotFound();
+  res.set({
+    "Content-Type": "application/octet-stream",
+    "Content-Disposition": contentDisposition(row.file_name),
     "Cache-Control": access === "everyone" ? "public, max-age=31536000, immutable" : "private, no-store",
     "X-Content-Type-Options": "nosniff",
     ETag: object.httpEtag,
