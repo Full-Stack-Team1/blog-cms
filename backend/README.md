@@ -347,6 +347,25 @@ import type { DraftSaved } from "@api/posts";
 - 값은 화면의 선택지 글자 그대로입니다(예: `"사용 안 함"`, `"임의순"`). 타입은 `/api/blog-settings.ts`, 선택지·한도는 `src/routes/blog-settings-schema.ts`에 있습니다.
 - 다른 담당의 설정 칸(댓글·차단 — 박세웅, 카테고리 표시 — 정민성 등)은 같은 문서에 칸을 더합니다. `blog-settings-schema.ts`의 `SettingsPatch`·`DEFAULT_SETTINGS`·`withDefaults`·`applyPatch`와 `/api/blog-settings.ts`의 `BlogSettings`·`BlogSettingsPatch`에 있는 **자기 `// [자리] <영역>` 줄 바로 밑에만** 그 칸을 씁니다(`app.ts`와 같은 방식, 어떤 순서로 병합해도 충돌 없음). 자리가 없는 영역은 이 파일 담당(최성원)에게 자리 추가를 요청합니다. 아직 추가하지 않은 칸도 이 API로 저장할 때 지워지지 않고 그대로 남습니다(`withDefaults`가 모르는 칸을 보존).
 
+<!-- [자리] report (신고 — 최성원) -->
+
+### 신고 (`src/routes/reports.ts`, 최성원)
+
+`button_action.md` 8-2절 [신고하기], 명세 (2)-필수2 "댓글 신고". 글·댓글(나중에 1:1 대화까지) 신고를 한 표 `reports`(`migrations/0023_reports.sql`)에 모으고, 관리자(`role='admin'`)가 기각하거나 조치합니다. 타입은 `/api/reports.ts`.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `POST /api/reports` | `{ targetType: 'post', targetId, reason, detail? }` | 201 `{ id, status: 'pending' }`. 처리 전 같은 대상을 다시 신고하면 200으로 첫 신고를 다시 줌 |
+| `GET /api/admin/reports?targetType=&status=&user=&cursor=` | — | 관리자: 신고 최신순 20개 `{ items }`, `nextCursor`. `user`는 그 사람의 글에 대한 신고 |
+| `GET /api/admin/reports/:id` | — | 관리자: `{ report, target }`. `target`은 글(제목·작성자·공개 범위·휴지통 여부) 또는 `{ kind: 'missing' }` |
+| `POST /api/admin/reports/:id/resolve` | `{ action: 'dismiss'\|'act', reason }` | 관리자: `null`. 기각 또는 조치(글 → 비공개, revision + 1). 이미 처리한 신고는 409 |
+
+- 사유 `reason`: `spam` 스팸·광고, `abuse` 욕설·괴롭힘, `sexual` 음란·선정적 내용, `privacy` 개인정보 노출, `copyright` 저작권 침해, `illegal` 불법 정보, `other` 기타(설명 `detail` 2자 이상 필수). `detail`은 500자까지, 처리 사유는 2~500자.
+- 쓰기는 `Idempotency-Key` 필수. 로그인 안 함 401, 관리자 API에 일반 사용자 403(`requireAdmin`).
+- 신고할 글은 신고한 사람이 읽을 수 있는 발행 글이어야 합니다. 남의 비공개 글·휴지통 글·없는 글은 404 "신고할 글을 찾을 수 없어요."(8-1, 글이 있다는 것도 알리지 않음), 내 글은 400. 신고당한 사람에게는 알리지 않습니다.
+- 처리 기록은 신고 행에 남습니다(`resolved_by` 관리자 id, `resolved_at`, `resolve_reason`). 대상이 지워져도 신고는 남습니다.
+- **댓글 신고(`targetType: 'comment'`)는 아직 400**("댓글 신고는 댓글 기능이 서버에 합쳐진 뒤 받을 수 있어요."). `feat/backend-comment-report`(박세웅)가 이 API를 재사용해 `reports.ts`의 `comment:` 표시 자리(대상 확인·`user` 거르기·상세·조치)를 채우고 `reports-schema.ts`의 `OPEN_TARGET_TYPES`에 `"comment"`를 더합니다. 조치는 `DELETE /api/comments/:id`와 같은 `deleted_at`·`deleted_by` 기록입니다. 1:1 대화 신고(`dm_room`·`dm_message`)도 대화 기능이 들어올 때까지 400입니다. 표와 타입은 이미 이 종류를 받습니다.
+
 
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
 
