@@ -113,6 +113,13 @@ export function uniqueFileIds(doc: TipTapDoc): string[] {
 /** The photos and files a body uses: post_media rows and the "all mine" check of saving (#136, #149). */
 export const bodyMedia = (doc: TipTapDoc) => ({ photos: uniquePhotoIds(doc), files: uniqueFileIds(doc) });
 
+/**
+ * The post_media rows of a body: photo and file ids together, each once. The same id as both photo:X and file:X would
+ * otherwise insert one (post_id, media_id) twice and fail the primary key (500); deduplicated, the save reaches the
+ * "all mine" check, which answers 400 because one id cannot be both an image and a file (#152 세웅님 리뷰).
+ */
+export const postMediaIds = ({ photos, files }: { photos: string[]; files: string[] }) => [...new Set([...photos, ...files])];
+
 /** The photo ids of a body (image nodes with src photo:<id>), in the order they appear. */
 export function photoIds(doc: TipTapDoc): string[] {
   const ids: string[] = [];

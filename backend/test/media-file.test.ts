@@ -1,7 +1,7 @@
 // 파일 올리기·내려받기 (button_action.md 3-5, #149): 실행 파일 거부, 내려받기 헤더·권한, 본문 파일 목록.
 import { describe, expect, it } from "vitest";
 import { contentDisposition, downloadAccess, extensionOf, isExecutable, type FileUse } from "../src/routes/media-file";
-import { bodyMedia, uniqueFileIds } from "../src/routes/posts-schema";
+import { bodyMedia, postMediaIds, uniqueFileIds } from "../src/routes/posts-schema";
 import type { TipTapDoc } from "@api/posts";
 
 const bytes = (...parts: (number[] | string)[]) =>
@@ -90,5 +90,10 @@ describe("본문 파일 목록 (post_media 줄)", () => {
     const body = doc(file("file:f1"), image("photo:p1"), { type: "blockquote", content: [file("file:f2"), file("file:f1")] });
     expect(uniqueFileIds(body)).toEqual(["f1", "f2"]);
     expect(bodyMedia(body)).toEqual({ photos: ["p1"], files: ["f1", "f2"] });
+  });
+
+  it("post_media 줄은 사진·파일 id를 합쳐 한 번씩: 같은 id를 photo:·file:에 넣어도 기본 키가 겹치지 않음(#152 리뷰)", () => {
+    const body = doc(image("photo:x"), file("file:x"), file("file:f1"));
+    expect(postMediaIds(bodyMedia(body))).toEqual(["x", "f1"]);
   });
 });

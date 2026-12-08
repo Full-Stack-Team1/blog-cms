@@ -5,6 +5,7 @@ import { Router } from "express";
 import { env } from "cloudflare:workers";
 import { optionalUser } from "../http/auth";
 import { ApiError } from "../http/errors";
+import { postMediaIds } from "./posts-schema";
 import { contentDisposition, downloadAccess, type FileUse } from "./media-file";
 import { MEDIA_ID, photoAccess, type PhotoUse } from "./media-image";
 
@@ -46,7 +47,7 @@ export function replaceMediaWrites(postId: string, { photos, files }: BodyMedia)
   return [
     env.DB.prepare("DELETE FROM post_media WHERE post_id = ?").bind(postId),
     env.DB.prepare("INSERT INTO post_media (post_id, media_id) SELECT ?, value FROM json_each(?)")
-      .bind(postId, JSON.stringify([...photos, ...files])),
+      .bind(postId, JSON.stringify(postMediaIds({ photos, files }))),
   ];
 }
 
