@@ -237,7 +237,7 @@ CREATE TABLE idempotency_keys (
   2. revision 확인.
   3. 0-1 검증(노드·마크 종류, 링크 `http(s)`만).
   4. `visibility`는 `public`·`private`만 받는다. `neighbor`·`mutual`은 이웃 기능이 생기기 전까지 400 "이웃 공개는 아직 지원하지 않습니다."
-  5. 본문 블록의 `photo:` id가 모두 이 사용자가 올린 사진(`media`)인지 확인하고 `post_media`에 이 글의 사진으로 묶는다(#136). 남의 사진·없는 id가 하나라도 있으면 400 "사진을 찾을 수 없어요. 다시 올려 주세요."(남의 카테고리와 같은 400이라 남의 사진이 있는지 드러나지 않음). 확인은 카테고리처럼 같은 묶음의 마지막 줄에서 한다. `video:`·`file:`은 그 기능이 생길 때 더한다.
+  5. 본문 블록의 `photo:` id가 모두 이 사용자가 올린 사진(`media`)인지 확인하고 `post_media`에 이 글의 사진으로 묶는다(#136). 남의 사진·없는 id가 하나라도 있으면 400 "사진을 찾을 수 없어요. 다시 올려 주세요."(남의 카테고리와 같은 400이라 남의 사진이 있는지 드러나지 않음). 확인은 카테고리처럼 같은 묶음의 마지막 줄에서 한다. `file:` id도 같은 방식으로 이 사용자가 올린 파일인지 확인하고 묶는다(#149, 아니면 400 "파일을 찾을 수 없어요. 다시 올려 주세요."). `video:`는 동영상을 빼서(3-4) 없다.
   6. 처음 발행이면 `slug`를 만든다(제목에서 만들고 겹치면 뒤에 짧은 id를 붙임, 규칙은 최성원 `feat/backend-seo-url`). `status='PUBLISHED'`, `published_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`(예약이면 `publish_at`만 넣고 스케줄러가 시간이 되면 발행).
   7. `post_tags` 갈아끼우기.
   8. 성공 응답에 글 주소 `/blog/p/:slug`를 넣고, 화면은 그 주소로 이동한다(실측: 발행 후 글 보기 화면).
@@ -429,12 +429,15 @@ CREATE TABLE idempotency_keys (
 ### 3-5. 파일
 
 - **지금:** 10MB 넘는 파일은 화면에서 막는다. 넣으면 파일 이름 블록이 들어간다.
-- **API:** `POST /api/media/files`(multipart) → `{ id, fileName, bytes }`
-- **서버:**
-  - 10MB 제한(화면과 같은 상수)
-  - 실행 파일 확장자(`.exe` 등) 거부
-  - 저장 이름은 서버가 정함
-  - 내려받기는 `GET /api/media/:id/download`(본인 글의 파일만, `Content-Disposition: attachment`)
+- **API:** `POST /api/media/files`(multipart, 필드 `file`, `Idempotency-Key`, 로그인 필요) → 201 `{ id, fileName, bytes }`. 내려받기는 `GET /api/media/:id/download`.
+- **서버(#149):**
+  - 사진처럼 Express 밖에서 `Request.formData()`로 받는다(10MB 본문을 Express로 읽으면 CPU가 큼, #129). 요청 입구·중복 저장 키도 사진과 같다.
+  - 10MB 제한(화면과 같은 상수), 넘으면 413 "파일은 10MB 이하만 올릴 수 있습니다."
+  - **실행 파일 거부:** 확장자(`.exe` `.msi` `.bat` `.cmd` `.com` `.scr` `.pif` `.ps1` `.vbs` `.js` `.jar` `.apk` `.dll` `.sh` `.app` 등)와, **확장자를 바꿔도** 앞부분 바이트(Windows `MZ`, Linux `ELF`, macOS Mach-O)로 판별해 400 "실행 파일은 올릴 수 없습니다."
+  - 저장 위치는 서버가 정함(`editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`, 사진과 같은 정리 규칙). 원래 이름(1~180자)은 `media.file_name`, `kind = 'FILE'`, `mime`은 `application/octet-stream` 고정. 파일 내용은 건드리지 않는다.
+  - 본문 `file:<id>`은 사진처럼 `post_media`에 묶는다(1-3 5번).
+  - **내려받기 권한:** 글에 쓰인 파일은 그 글 중 하나라도 보는 사람이 읽을 수 있으면(공개 발행 글은 누구나, 비공개·임시저장·휴지통 글은 주인만), **아직 어느 글에도 안 쓰인 파일은 주인만**(사진과 다름, "본인 글의 파일만"). 그 밖은 404.
+  - 내려받기 헤더: `Content-Type: application/octet-stream`, `Content-Disposition: attachment; filename*=UTF-8''<원래 이름>`(한글 이름 안 깨짐), `X-Content-Type-Options: nosniff`. 누구나 받는 파일은 1년 캐시, 주인만 받는 파일은 `private, no-store`.
 
 ---
 
