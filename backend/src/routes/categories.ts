@@ -6,7 +6,7 @@
 import { Router } from "express";
 import { env } from "cloudflare:workers";
 import type { BlogCategory, CategoryTree } from "@api/categories";
-import { requireUser } from "../http/auth";
+import { optionalUser, requireUser } from "../http/auth";
 import { ApiError } from "../http/errors";
 import { idempotent, saveOnce } from "../http/idempotency";
 import { parseIfMatch, revisionConflict } from "../http/request-guards";
@@ -106,7 +106,7 @@ export const blogCategoriesRouter = Router({ mergeParams: true });
 /** 블로그 카테고리 창·왼쪽 메뉴. The owner counts every published post; others count public posts only (8-1). No sign-in needed. */
 blogCategoriesRouter.get("/", async (req, res) => {
   const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
-  const viewer: unknown = res.locals.userId;
+  const viewer = optionalUser(res);
   const publicOnly = viewer !== userId;
   // The owner's 카테고리 설정 decides the red N: how many days back, or none (#100). Never saved: the starting values.
   const saved = await env.DB.prepare("SELECT settings FROM blog_settings WHERE user_id = ?").bind(userId).first<{ settings: string }>();

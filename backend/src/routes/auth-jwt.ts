@@ -95,7 +95,6 @@ export function clearedSessionCookie(): string {
   return `${SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`;
 }
 
-/** The value of one cookie from a Cookie header, or undefined. */
 /** The configured signing key when it is long enough, otherwise null (not set, or too short to sign safely). */
 export function usableSecret(value: unknown): string | null {
   return typeof value === "string" && value.length >= SECRET_MIN_LENGTH ? value : null;
@@ -113,6 +112,7 @@ export async function sessionFromCookie(
   return verifySession(token, secret, now);
 }
 
+/** The value of one cookie from a Cookie header, or undefined. */
 export function readCookie(header: string | undefined, name: string): string | undefined {
   if (!header) return undefined;
   for (const pair of header.split(";")) {
