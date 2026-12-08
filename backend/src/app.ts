@@ -11,6 +11,7 @@ import { authRouter } from "./routes/auth";
 import { meRouter, sessionRouter } from "./routes/auth-me";
 import { readLogin } from "./routes/auth-session";
 // [자리] comment
+import { commentsRouter, postCommentsRouter } from "./routes/comments";
 // [자리] profile
 // [자리] post
 import { blogPostsRouter, managePostsRouter, postsRouter } from "./routes/posts";
@@ -49,6 +50,8 @@ app.use("/api/auth", authRouter);
 app.use("/api/me", meRouter);
 app.use("/api/session", sessionRouter);
 // [자리] comment
+app.use("/api/posts/:postId/comments", postCommentsRouter);
+app.use("/api/comments", commentsRouter);
 // [자리] profile
 // [자리] post
 app.use("/api/posts", postsRouter);
