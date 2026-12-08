@@ -4,7 +4,7 @@
 import { Router } from "express";
 import { env } from "cloudflare:workers";
 import type { TagCount, TagSort } from "@api/posts";
-import { requireUser } from "../http/auth";
+import { optionalUser, requireUser } from "../http/auth";
 import { ok } from "../http/response";
 import { TAG_LIST_MAX, parseBlogUserId, parseTagSort } from "./tags-schema";
 
@@ -51,6 +51,6 @@ export const blogTagsRouter = Router({ mergeParams: true });
 /** 블로그 사이드바 태그 모듈. The owner sees every published post's tags; others see public posts' tags only. */
 blogTagsRouter.get("/", async (req, res) => {
   const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
-  const viewer: unknown = res.locals.userId;
+  const viewer = optionalUser(res);
   ok(res, await tagCounts(userId, viewer !== userId, parseTagSort(req.query.sort)));
 });
