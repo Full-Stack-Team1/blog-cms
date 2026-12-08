@@ -1,7 +1,7 @@
 // 로그인 JWT 서명·확인과 쿠키 (명세 (2)-필수1, button_action.md 0절 "로그인").
 import { describe, expect, it } from "vitest";
 import {
-  SECRET_MIN_LENGTH, SESSION_COOKIE, SESSION_SECONDS, readCookie, sessionCookie, sessionFromCookie, signSession, usableSecret,
+  SECRET_MIN_LENGTH, SESSION_COOKIE, clearedSessionCookie, SESSION_SECONDS, readCookie, sessionCookie, sessionFromCookie, signSession, usableSecret,
   verifySession,
 } from "../src/routes/auth-jwt";
 
@@ -72,6 +72,13 @@ describe("쿠키", () => {
     const cookie = sessionCookie("t.o.k");
     expect(cookie.startsWith(`${SESSION_COOKIE}=t.o.k;`)).toBe(true);
     for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/", `Max-Age=${SESSION_SECONDS}`]) expect(cookie).toContain(part);
+  });
+
+  it("로그아웃 쿠키는 같은 이름·경로·속성에 빈 값과 Max-Age=0이라 브라우저가 지운다", () => {
+    const cleared = clearedSessionCookie();
+    expect(cleared).toBe(`${SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`);
+    const flags = (cookie: string) => cookie.split("; ").slice(1).filter((part) => !part.startsWith("Max-Age="));
+    expect(flags(cleared)).toEqual(flags(sessionCookie("t.o.k")));
   });
 
   it("Cookie 헤더에서 이름이 정확히 같은 것만 꺼낸다", () => {
