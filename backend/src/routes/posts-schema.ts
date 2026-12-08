@@ -57,6 +57,8 @@ export function toDraftPage(rows: DraftRow[]): { items: DraftListItem[]; nextCur
 // ---- 글 발행·읽기·고치기·지우기 (#75) ----
 
 export const postNotFound = () => new ApiError(404, "NOT_FOUND", "글을 찾을 수 없습니다.");
+/** A body photo:<id> is not an image I uploaded (someone else's, missing). 400 like categoryGone, so it does not tell whose it is (#136). */
+export const photoGone = () => new ApiError(400, "VALIDATION_FAILED", "사진을 찾을 수 없어요. 다시 올려 주세요.");
 /** The chosen category is not one of mine (never was, or was deleted after the check). */
 export const categoryGone = () => new ApiError(400, "VALIDATION_FAILED", "카테고리를 찾을 수 없어요. 카테고리를 다시 골라 주세요.");
 
@@ -88,6 +90,11 @@ const Options = z.strictObject({
   share: z.boolean(),
   external: z.boolean(),
 });
+
+/** Each photo of a body once, in first-appearance order: the rows of post_media and the ownership check (#136). */
+export function uniquePhotoIds(doc: TipTapDoc): string[] {
+  return [...new Set(photoIds(doc))];
+}
 
 /** The photo ids of a body (image nodes with src photo:<id>), in the order they appear. */
 export function photoIds(doc: TipTapDoc): string[] {
