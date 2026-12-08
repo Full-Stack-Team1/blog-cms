@@ -5,7 +5,7 @@
 import { Router } from "express";
 import { env } from "cloudflare:workers";
 import type { BulkPostsResult, Draft, DraftCount, DraftSaved, ManagePostPage, Post, PostSaved } from "@api/posts";
-import { requireUser } from "../http/auth";
+import { optionalUser, requireUser } from "../http/auth";
 import { cursorParam } from "../http/cursor";
 import { idempotent, saveOnce } from "../http/idempotency";
 import { parseIfMatch, revisionConflict } from "../http/request-guards";
@@ -237,8 +237,7 @@ const POST_COLUMNS = `id, author_id, title, content, category_id, topic, visibil
 postsRouter.get("/:id", async (req, res) => {
   const forEdit = req.query.for === "edit";
   if (req.query.for !== undefined && !forEdit) throw new ApiError(400, "VALIDATION_FAILED", "for는 edit만 보낼 수 있어요.");
-  const viewer: unknown = res.locals.userId;
-  const me = forEdit ? requireUser(res) : typeof viewer === "string" && viewer !== "" ? viewer : null;
+  const me = forEdit ? requireUser(res) : optionalUser(res);
   const id = parsePostId(String(req.params.id), postNotFound);
   const [post, tags] = await env.DB.batch([
     env.DB.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL`).bind(id),
@@ -284,7 +283,7 @@ export const blogPostsRouter = Router({ mergeParams: true });
  */
 blogPostsRouter.get("/", async (req, res) => {
   const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
-  const viewer: unknown = res.locals.userId;
+  const viewer = optionalUser(res);
   const query = parseBlogPostsQuery(req.query);
   const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL"];
   const values: (string | number)[] = [userId];

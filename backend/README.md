@@ -187,7 +187,9 @@ import type { DraftSaved } from "@api/posts";
 - `PATCH /api/me`는 `Idempotency-Key`·`If-Match`를 받지 않습니다. 같은 테마를 두 번 저장해도 결과가 같고, 해·달 버튼은 마지막에 누른 값이 남는 게 맞기 때문입니다.
 - 로그아웃은 쿠키만 지웁니다. JWT를 서버에 저장하지 않으므로, 누가 토큰 값을 따로 복사해 두었다면 만료(7일)까지는 쓸 수 있습니다(#78 설계). 다른 사이트에서 보낸 로그아웃 요청은 같은 출처 확인(403)과 `SameSite=Lax`가 막습니다.
 - 표는 `migrations/0010_users.sql`(`users`: 이메일, bcrypt 해시, Google 계정 id, 역할 `user`·`admin`), `migrations/0011_users_login_id_nickname.sql`(아이디 `login_id`·닉네임 `nickname`, 이전 계정이 깨지지 않게 DB에서는 비워 둘 수 있음), `migrations/0012_users_theme.sql`(테마 `theme`, 기본 `light`), 타입은 `/api/users.ts`입니다.
-- Google 로그인, 관리자 403 확인은 각각 `feat/backend-auth-google-login`·`-permission`에서 만듭니다.
+- **로그인이 선택인 API**(남의 블로그 글·태그·카테고리 목록, 글 읽기처럼 비로그인도 되지만 주인에게는 더 보이는 곳)는 `optionalUser(res)`(`src/http/auth.ts`)로 보는 사람을 읽습니다. 로그인했으면 사용자 id, 아니면 `null`이고 401을 내지 않습니다. `res.locals.userId`를 직접 읽지 않습니다(#131).
+- **관리자만 되는 작업**은 `await requireAdmin(res, env.DB)`(`src/http/auth.ts`)로 막습니다. 비로그인·지워진 계정 401, `admin`이 아니면 403 `FORBIDDEN` "관리자만 할 수 있어요.", 통과하면 사용자 id. 역할은 `GET /api/me`처럼 JWT가 아니라 `users` 표에서 다시 읽습니다. 처음 쓰는 곳은 댓글 삭제(comment-crud)입니다(#131).
+- Google 로그인은 `feat/backend-auth-google-login`에서 만듭니다.
 
 <!-- [자리] comment (댓글 — 박세웅) -->
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
