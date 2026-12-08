@@ -73,7 +73,10 @@ async function replay(userId: string, key: string, hash: string): Promise<Respon
 
 async function upload(request: Request): Promise<Response> {
   checkOrigin(request);
-  const user = await sessionFromCookie(request.headers.get("cookie") ?? undefined, usableSecret(env.JWT_SECRET));
+  // Read like auth-session.ts: JWT_SECRET is in the generated Env type only where /.dev.vars exists, so `pnpm check`
+  // on a checkout without it would fail on env.JWT_SECRET (#129 review).
+  const secret = usableSecret((env as unknown as Record<string, unknown>).JWT_SECRET);
+  const user = await sessionFromCookie(request.headers.get("cookie") ?? undefined, secret);
   await checkRate(request, user?.userId);
   if (!user) throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.");
   const userId = user.userId;
