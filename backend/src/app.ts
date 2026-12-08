@@ -18,6 +18,7 @@ import { blogTagsRouter, tagsRouter } from "./routes/tags";
 // [자리] category
 import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
 // [자리] media
+import { mediaRouter } from "./routes/media";
 // [자리] editor
 // [자리] seo
 // [자리] perf
@@ -59,6 +60,7 @@ app.use("/api/manage/posts", managePostsRouter);
 app.use("/api/categories", categoriesRouter);
 app.use("/api/blogs/:userId/categories", blogCategoriesRouter);
 // [자리] media
+app.use("/api/media", mediaRouter);
 // [자리] editor
 // [자리] seo
 // [자리] perf
