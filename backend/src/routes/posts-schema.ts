@@ -1,0 +1,353 @@
+// Inputs and paging of the 임시저장 API (button_action.md 1-4) and the inputs and answers of publishing, reading,
+// editing and deleting a post (1-3, 8-1, 8-4, #75). No Workers imports, so it is unit-tested.
+import { z } from "zod";
+import type {
+  BlogPostListItem,
+  DraftListItem,
+  DraftSort,
+  ManagePostItem,
+  ManagePostState,
+  ManageSearchField,
+  Post,
+  PostOptions,
+  PostSort,
+  PostVisibility,
+  TipTapDoc,
+  TipTapNode,
+} from "@api/posts";
+import { cursorParam, encodeCursor, type Cursor } from "../http/cursor";
+import { ApiError } from "../http/errors";
+import { PostDocument } from "./post-document";
+import { Tag, Tags } from "./tags-schema";
+
+/** Drafts per page of the 임시저장 목록. */
+export const DRAFT_PAGE_SIZE = 20;
+
+/** ?sort=: latest (default, newest save first) or oldest (과제 명세 (1)-필수1 "정렬"). */
+export function parseDraftSort(value: unknown): DraftSort {
+  if (value === undefined || value === "latest") return "latest";
+  if (value === "oldest") return "oldest";
+  throw new ApiError(400, "VALIDATION_FAILED", "정렬(sort)은 latest 또는 oldest로 보내 주세요.");
+}
+
+/** A post id in the address. Anything else cannot be a post, so it is answered like a missing one. */
+export function parsePostId(value: string, notFound: () => ApiError = draftNotFound): string {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(value)) throw notFound();
+  return value;
+}
+
+export const draftNotFound = () => new ApiError(404, "NOT_FOUND", "임시저장 글을 찾을 수 없습니다.");
+
+export interface DraftRow {
+  id: string;
+  title: string;
+  updated_at: string;
+}
+
+/** Rows are fetched one past the page; that extra row only tells whether there is a next page. */
+export function toDraftPage(rows: DraftRow[]): { items: DraftListItem[]; nextCursor: string | null } {
+  const page = rows.slice(0, DRAFT_PAGE_SIZE);
+  const last = page[page.length - 1];
+  return {
+    items: page.map((row) => ({ id: row.id, title: row.title, savedAt: row.updated_at })),
+    nextCursor: rows.length > DRAFT_PAGE_SIZE && last ? encodeCursor({ at: last.updated_at, id: last.id }) : null,
+  };
+}
+
+// ---- 글 발행·읽기·고치기·지우기 (#75) ----
+
+export const postNotFound = () => new ApiError(404, "NOT_FOUND", "글을 찾을 수 없습니다.");
+/** The chosen category is not one of mine (never was, or was deleted after the check). */
+export const categoryGone = () => new ApiError(400, "VALIDATION_FAILED", "카테고리를 찾을 수 없어요. 카테고리를 다시 골라 주세요.");
+
+/** Posts one DELETE /api/posts may move to the trash. */
+export const DELETE_IDS_MAX = 100;
+/** posts.topic CHECK. */
+export const TOPIC_MAX = 30;
+
+const Id = (what: string) => z.string({ error: `${what} id를 글자로 보내 주세요.` }).regex(/^[A-Za-z0-9_-]{1,64}$/, `${what} id가 올바르지 않습니다.`);
+
+/** Why a visibility is refused: the neighbour ones and 보호 wait for features that do not exist yet (8-1, 8-13). */
+function visibilityMessage(value: string): string {
+  if (value === "neighbor" || value === "mutual") return "이웃 공개는 아직 지원하지 않습니다.";
+  if (value === "protected") return "보호 글은 아직 지원하지 않습니다.";
+  return "공개 범위는 public 또는 private로 보내 주세요.";
+}
+
+const Visibility = z.string({ error: "공개 범위를 보내 주세요." }).transform((value, ctx): "public" | "private" => {
+  if (value === "public" || value === "private") return value;
+  ctx.addIssue({ code: "custom", message: visibilityMessage(value) });
+  return z.NEVER;
+});
+
+const ALL_ON: PostOptions = { comment: true, like: true, search: true, share: true, external: true };
+const Options = z.strictObject({
+  comment: z.boolean(),
+  like: z.boolean(),
+  search: z.boolean(),
+  share: z.boolean(),
+  external: z.boolean(),
+});
+
+/** The photo ids of a body (image nodes with src photo:<id>), in the order they appear. */
+export function photoIds(doc: TipTapDoc): string[] {
+  const ids: string[] = [];
+  const visit = (node: TipTapNode) => {
+    const src = node.attrs?.src;
+    if (node.type === "image" && typeof src === "string" && src.startsWith("photo:")) ids.push(src.slice("photo:".length));
+    node.content?.forEach(visit);
+  };
+  doc.content.forEach(visit);
+  return ids;
+}
+
+const editShape = {
+  ...PostDocument.shape,
+  categoryId: Id("카테고리").nullable().default(null),
+  topic: z
+    .string({ error: "주제를 글자로 보내 주세요." })
+    .trim()
+    .max(TOPIC_MAX, `주제는 ${TOPIC_MAX}자까지 쓸 수 있어요.`)
+    .nullable()
+    .default(null)
+    .transform((topic) => (topic === "" ? null : topic)),
+  visibility: Visibility,
+  options: Options.default(ALL_ON),
+  tags: Tags.default([]),
+  isNotice: z.boolean().default(false),
+  coverPhotoId: Id("대표 사진").nullable().default(null),
+  keepDefault: z.boolean().optional(),
+};
+
+/** Fills coverPhotoId (null: the first photo) and refuses one that is not in the body. */
+function withCover<T extends { doc: TipTapDoc; coverPhotoId: string | null }>(body: T, ctx: z.RefinementCtx): T {
+  const photos = photoIds(body.doc);
+  if (body.coverPhotoId === null) return { ...body, coverPhotoId: photos[0] ?? null };
+  if (!photos.includes(body.coverPhotoId)) {
+    ctx.addIssue({ code: "custom", message: "대표 사진은 본문에 넣은 사진 중에서 골라 주세요.", path: ["coverPhotoId"] });
+    return z.NEVER;
+  }
+  return body;
+}
+
+/** PATCH /api/posts/:id body. */
+export const PostEditBody = z.strictObject(editShape).transform(withCover);
+
+/** POST /api/posts/:id/publish body. A date in publishAt is refused (scheduled publishing waits, 팀장님 2026-12-07). */
+export const PublishBody = z
+  .strictObject({
+    ...editShape,
+    publishAt: z.null({ error: "예약 발행은 아직 지원하지 않습니다." }).optional(),
+  })
+  .transform(({ publishAt: _publishAt, ...body }, ctx) => withCover(body, ctx));
+
+export type PostFields = z.infer<typeof PostEditBody>;
+
+/** DELETE /api/posts body. The same id twice counts once. */
+export const DeletePostsBody = z.strictObject({
+  ids: z
+    .array(Id("글"), { error: "지울 글 id를 목록으로 보내 주세요." })
+    .min(1, "지울 글을 하나 이상 골라 주세요.")
+    .max(DELETE_IDS_MAX, `글은 한 번에 ${DELETE_IDS_MAX}개까지 지울 수 있어요.`)
+    .transform((ids) => [...new Set(ids)]),
+});
+
+/** Where the screen goes after publishing or editing. Slugs come later (최성원 feat/backend-seo-url). */
+export const postUrl = (id: string) => `/blog/p/${id}`;
+
+/** A posts row as GET /api/posts/:id reads it. */
+export interface PostRow {
+  id: string;
+  author_id: string;
+  title: string;
+  content: string;
+  category_id: string | null;
+  topic: string | null;
+  visibility: PostVisibility;
+  allow_comment: number;
+  allow_like: number;
+  allow_search: number;
+  allow_share: number;
+  allow_external: number;
+  is_notice: number;
+  cover_photo_id: string | null;
+  published_at: string;
+  updated_at: string;
+}
+
+/**
+ * 공개 규칙 (8-1): anyone reads a public post, a private one only its author (others get 404, as if it did not exist).
+ * ?for=edit (filling the editor) is the author's only, public or not. `viewer` is null when nobody is signed in.
+ */
+export function canRead(post: { author_id: string; visibility: PostVisibility }, viewer: string | null, forEdit: boolean): boolean {
+  if (viewer !== null && viewer === post.author_id) return true;
+  return !forEdit && post.visibility === "public";
+}
+
+export function toPost(row: PostRow, tags: string[]): Post {
+  return {
+    id: row.id,
+    authorId: row.author_id,
+    title: row.title,
+    doc: JSON.parse(row.content) as TipTapDoc,
+    categoryId: row.category_id,
+    topic: row.topic,
+    visibility: row.visibility,
+    options: {
+      comment: row.allow_comment === 1,
+      like: row.allow_like === 1,
+      search: row.allow_search === 1,
+      share: row.allow_share === 1,
+      external: row.allow_external === 1,
+    },
+    tags,
+    isNotice: row.is_notice === 1,
+    coverPhotoId: row.cover_photo_id,
+    publishedAt: row.published_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// ---- 블로그 글 목록·글 관리 목록·일괄 변경 (#76) ----
+
+/** Posts per page of both lists. */
+export const POST_PAGE_SIZE = 20;
+/** Characters of plain text a blog list row carries for the card view. */
+export const EXCERPT_LENGTH = 150;
+/** Characters of a 글 관리 search. */
+export const SEARCH_MAX = 100;
+/** Posts one PATCH /api/posts/bulk may change. */
+export const BULK_IDS_MAX = 100;
+
+const invalid = (message: string) => new ApiError(400, "VALIDATION_FAILED", message);
+
+/** One query value. Express gives an array for ?a=1&a=2, which no list here accepts. */
+function oneValue(value: unknown, name: string): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") throw invalid(`${name}는 한 번만 보내 주세요.`);
+  return value;
+}
+
+/** ?sort= of the post lists (과제 명세 (1)-필수1 "정렬"): latest (default) or oldest, by publish time. */
+export function parsePostSort(value: unknown): PostSort {
+  const sort = oneValue(value, "정렬(sort)");
+  if (sort === undefined || sort === "latest") return "latest";
+  if (sort === "oldest") return "oldest";
+  throw invalid("정렬(sort)은 latest 또는 oldest로 보내 주세요.");
+}
+
+/** ?category= : a category id; anything else cannot be a category. */
+function categoryParam(value: unknown): string | undefined {
+  const category = oneValue(value, "카테고리(category)");
+  if (category === undefined || category === "") return undefined;
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(category)) throw invalid("카테고리 id가 올바르지 않습니다.");
+  return category;
+}
+
+/** ?tag= : the same cleaning as the tags a post is saved with (#74), so a typed "#여행" finds "여행". */
+function tagParam(value: unknown): string | undefined {
+  const tag = oneValue(value, "태그(tag)");
+  if (tag === undefined || tag === "") return undefined;
+  const result = Tag.safeParse(tag);
+  if (!result.success) throw invalid(result.error.issues[0]?.message ?? "태그가 올바르지 않습니다.");
+  return result.data;
+}
+
+export interface BlogPostsQuery {
+  category: string | undefined;
+  tag: string | undefined;
+  sort: PostSort;
+  cursor: Cursor | null;
+}
+
+/** GET /api/blogs/:userId/posts?category=&tag=&sort=&cursor= */
+export function parseBlogPostsQuery(query: Record<string, unknown>): BlogPostsQuery {
+  return { category: categoryParam(query.category), tag: tagParam(query.tag), sort: parsePostSort(query.sort), cursor: cursorParam(query.cursor) };
+}
+
+export interface ManagePostsQuery {
+  state: ManagePostState;
+  /** A category id, "none" (no category) or undefined (all). */
+  category: string | undefined;
+  page: number;
+  sort: PostSort;
+  field: ManageSearchField;
+  q: string | undefined;
+}
+
+/** GET /api/manage/posts?state=&category=&page=&sort=&field=&q= */
+export function parseManagePostsQuery(query: Record<string, unknown>): ManagePostsQuery {
+  const state = oneValue(query.state, "상태(state)") ?? "all";
+  if (state === "protected") throw invalid("보호 글은 아직 지원하지 않습니다.");
+  if (state !== "all" && state !== "public" && state !== "private") throw invalid("상태(state)는 all·public·private로 보내 주세요.");
+  const pageText = oneValue(query.page, "페이지(page)") ?? "1";
+  if (!/^[1-9]\d{0,5}$/.test(pageText)) throw invalid("페이지(page)는 1 이상의 숫자로 보내 주세요.");
+  const field = oneValue(query.field, "검색 칸(field)") ?? "title";
+  if (field !== "title" && field !== "content" && field !== "tag") throw invalid("검색 칸(field)은 title·content·tag로 보내 주세요.");
+  const qText = oneValue(query.q, "검색어(q)")?.trim();
+  if (qText !== undefined && qText.length > SEARCH_MAX) throw invalid(`검색어는 ${SEARCH_MAX}자까지 쓸 수 있어요.`);
+  const q = qText === undefined || qText === "" ? undefined : field === "tag" ? tagParam(qText) : qText;
+  const categoryText = oneValue(query.category, "카테고리(category)");
+  return {
+    state,
+    category: categoryText === "none" ? "none" : categoryParam(categoryText),
+    page: Number(pageText),
+    sort: parsePostSort(query.sort),
+    field,
+    q,
+  };
+}
+
+/** A search typed into LIKE: % and _ are letters here, not wildcards. Use with ESCAPE '\'. */
+export function likePattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+/** PATCH /api/posts/bulk body. The same id twice counts once. */
+export const BulkPostsBody = z
+  .strictObject({
+    ids: z
+      .array(Id("글"), { error: "바꿀 글 id를 목록으로 보내 주세요." })
+      .min(1, "바꿀 글을 하나 이상 골라 주세요.")
+      .max(BULK_IDS_MAX, `글은 한 번에 ${BULK_IDS_MAX}개까지 바꿀 수 있어요.`)
+      .transform((ids) => [...new Set(ids)]),
+    visibility: Visibility.optional(),
+    categoryId: Id("카테고리").nullable().optional(),
+  })
+  .refine((body) => body.visibility !== undefined || body.categoryId !== undefined, "바꿀 공개 범위나 카테고리를 보내 주세요.");
+
+/** A posts row as the lists read it. */
+export interface PostListRow {
+  id: string;
+  title: string;
+  /** The first EXCERPT_LENGTH characters of plain_text, cut by the query. */
+  excerpt: string;
+  category_id: string | null;
+  cover_photo_id: string | null;
+  is_notice: number;
+  visibility: PostVisibility;
+  published_at: string;
+}
+
+/** Rows are fetched one past the page; that extra row only tells whether there is a next page. */
+export function toBlogPostPage(rows: PostListRow[]): { items: BlogPostListItem[]; nextCursor: string | null } {
+  const page = rows.slice(0, POST_PAGE_SIZE);
+  const last = page[page.length - 1];
+  return {
+    items: page.map((row) => ({
+      id: row.id,
+      title: row.title,
+      excerpt: row.excerpt,
+      categoryId: row.category_id,
+      coverPhotoId: row.cover_photo_id,
+      isNotice: row.is_notice === 1,
+      visibility: row.visibility,
+      publishedAt: row.published_at,
+    })),
+    nextCursor: rows.length > POST_PAGE_SIZE && last ? encodeCursor({ at: last.published_at, id: last.id }) : null,
+  };
+}
+
+export function toManageItem(row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at">): ManagePostItem {
+  return { id: row.id, title: row.title, categoryId: row.category_id, visibility: row.visibility, publishedAt: row.published_at };
+}
