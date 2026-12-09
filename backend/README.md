@@ -475,3 +475,15 @@ import type { DraftSaved } from "@api/posts";
 - **실시간:** `GET /api/dm/socket`(WebSocket)은 사진 올리기처럼 Express보다 먼저 `src/index.ts`에서 받습니다(`src/realtime/socket.ts`: 같은 출처 → 로그인 쿠키 확인). 회원 한 명당 Durable Object `UserHub` 하나(`src/realtime/user-hub.ts`, WebSocket Hibernation, `{"type":"ping"}`은 깨우지 않고 `pong`). 저장이 끝난 뒤 `src/realtime/notify.ts`가 `waitUntil`로 두 사람의 UserHub에 이벤트를 넘깁니다. 이벤트 모양은 `/api/dm.ts`의 `DmSocketEvent`.
 - `/wrangler.jsonc`에 `durable_objects`(`USER_HUB`)와 `migrations`(`v1-user-hub`)를 추가했습니다. UserHub는 SQLite 저장 Durable Object라 무료 플랜에서도 됩니다.
 - 프로필 사진(`avatarUrl`)은 #108(블로그 프로필 수정)이 사진 위치를 정할 때까지 `null`입니다.
+
+### 블로그 초기화 (`src/routes/blog-reset.ts`, `blog-reset-schema.ts`, 최성원)
+
+타입은 `/api/blog-reset.ts`. 새 표는 없습니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `POST /api/blog/reset` | 로그인·`Idempotency-Key`, 본문 `{ confirm: "블로그 초기화" }`(다르면 400) → `{ posts, media, comments, categories }`(지운 수) |
+
+- 지우는 것: 내 글(임시저장·휴지통 포함)과 그 태그·사진 연결·댓글·알림, 내가 올린 사진·동영상·파일(D1 줄과 R2 파일), 카테고리, 블로그 설정(처음 값으로). `post_likes`·`bookmarks`·`post_reads`·`comment_likes`는 표가 있을 때만 내 글 것을 지웁니다(아직 다른 PR에 있는 표라서).
+- 남는 것: 계정·별명·블로그 이름·소개, 내가 남의 글에 쓴 댓글·공감·북마크, 신고 기록.
+- D1은 한 묶음(batch)이라 전부 지워지거나 하나도 안 지워집니다. R2 파일은 그 뒤에 1000개씩 지우고, 실패하면 기록만 남깁니다(가리키는 줄은 이미 없음).
