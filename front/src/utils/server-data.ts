@@ -28,13 +28,17 @@ export const signedIn = () => me;
 export const myName = () => me?.nickname ?? me?.loginId ?? "나";
 
 /** A user other than me, so useUser() finds their name. */
-function knowUser(id: string, nickname: string | null) {
+export function knowUser(id: string, nickname: string | null) {
   if (id === me?.id || USERS[id]) return;
   const name = nickname ?? "알 수 없음";
   USERS[id] = { id, name, blogTitle: `${name}님의 블로그`, avatar: USERS[ME].avatar, intro: "" };
 }
 /** Server user id → the id the screens use (ME for me). */
-const screenUser = (id: string) => (id === me?.id ? ME : id);
+export const screenUser = (id: string) => (id === me?.id ? ME : id);
+/** The screens' id → the server's (ME is my real id). */
+export const serverUser = (id: string) => (id === ME ? me?.id ?? ME : id);
+/** Tells screens reading the dummy lists to draw again. */
+export const touch = () => changed();
 
 /** Plain text of each top-level block: one paragraph each. */
 function paragraphs(doc: Node): string[] {
@@ -42,11 +46,11 @@ function paragraphs(doc: Node): string[] {
   return (doc.content ?? []).map(text).filter((t) => t.trim() !== "");
 }
 
-function putPost(post: BlogPost) {
+export function putPost(post: BlogPost) {
   const at = POSTS.findIndex((p) => p.id === post.id);
   if (at >= 0) POSTS[at] = post; else POSTS.unshift(post);
 }
-const toPost = (id: string, userId: string, title: string, body: string[], visibility: string, at: string): BlogPost => ({
+export const toPost = (id: string, userId: string, title: string, body: string[], visibility: string, at: string): BlogPost => ({
   id, userId, category: CATEGORY, title, body, photos: [], at, visibility: visibility === "private" ? "private" : "public", likes: 0, shares: 0, reads: 0,
 });
 

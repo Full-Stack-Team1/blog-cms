@@ -7,6 +7,7 @@ import LoginScreen from "@/screens/login";
 import OnboardingScreen from "@/screens/onboarding";
 import { PrivacyScreen, TermsScreen } from "@/screens/legal";
 import { BlogStateProvider } from "@/contexts/blog-state";
+import { ChatStateProvider } from "@/contexts/chat-context";
 import { ThemeProvider } from "@/contexts/theme";
 import { ME, USERS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
@@ -49,8 +50,8 @@ export function App() {
         <Route path={blogHref.terms} element={<TermsScreen />} />
         <Route path={blogHref.privacy} element={<PrivacyScreen />} />
         <Route path={blogHref.write} element={<SignedIn><PostEditor author={usesLocalAuth() ? USERS[ME].name : myName()} /></SignedIn>} />
-        {/* Likes, bookmarks and the folded sidebar stay while moving between /blog pages. */}
-        <Route element={<SignedIn><BlogStateProvider><Outlet /></BlogStateProvider></SignedIn>}>
+        {/* Likes, bookmarks, the folded sidebar and open conversations stay while moving between /blog pages. */}
+        <Route element={<SignedIn><BlogStateProvider><ChatStateProvider><Outlet /></ChatStateProvider></BlogStateProvider></SignedIn>}>
           <Route path={`${blogHref.feed}/*`} element={<BlogPage />} />
         </Route>
         <Route path="*" element={<Navigate to={blogHref.feed} replace />} />

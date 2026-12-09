@@ -479,6 +479,24 @@
   --bl-on-cover: var(--pe-on-dark);
   --bl-side-bg: var(--pe-hover-bg);
   --bl-dim: rgba(0, 0, 0, 0.45);
+  /* 1:1 메시지 (docs/dm-chat-design.md) */
+  --bl-avatar-dm: 56px;
+  --bl-tab-badge: 18px;
+  --bl-dm-dot: 8px;
+  /* 1:1 대화 상자 (desktop, R6 · 3-4) */
+  --bl-chat-w: 22.5rem;
+  --bl-chat-h: 70dvh;
+  --bl-chat-max-h: 38rem;
+  --bl-chat-launcher: 56px;
+  --bl-chat-edge: 24px;
+  --bl-chat-badge: 20px;
+  --bl-chat-ms: 0.2s;
+  --bl-chat-now: 0s;
+  --bl-chat-from: 0.6;
+  --bl-chat-bubble-max: 80%;
+  --bl-chat-cover-ratio: 4 / 5;
+  --bl-chat-input-max: 7.5rem;
+  --bl-chat-menu-w: 9rem;
   --bl-blur: blur(14px);
 }
 

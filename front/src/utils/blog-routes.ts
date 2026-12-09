@@ -2,7 +2,7 @@
 import { ME } from "@/dummy/blog";
 
 export type BlogRoute =
-  | { screen: "feed" } | { screen: "explore" } | { screen: "notice" } | { screen: "monthly" } | { screen: "bookmarks" }
+  | { screen: "feed" } | { screen: "explore" } | { screen: "notice" } | { screen: "messages" } | { screen: "monthly" } | { screen: "bookmarks" }
   | { screen: "blog"; owner: string; category: string | null }
   | { screen: "post"; id: string }
   | { screen: "edit" } | { screen: "neighbors" } | { screen: "stats" } | { screen: "statsDetail" } | { screen: "comments" }
@@ -33,7 +33,7 @@ export type SettingPage = (typeof SETTING_PAGES)[number];
 export function parseBlogPath(slug: string[], category: string | null = null): BlogRoute {
   const [a, b, c] = slug;
   if (!a) return { screen: "feed" };
-  if ((a === "explore" || a === "notice" || a === "monthly" || a === "bookmarks") && !b) return { screen: a };
+  if ((a === "explore" || a === "notice" || a === "messages" || a === "monthly" || a === "bookmarks") && !b) return { screen: a };
   if (a === "me" && !b) return { screen: "blog", owner: ME, category };
   if (a === "me" && (SUB as readonly string[]).includes(b) && !c) return { screen: b as (typeof SUB)[number] };
   if (a === "me" && b === "stats" && c === "detail" && slug.length === 3) return { screen: "statsDetail" };
@@ -51,6 +51,8 @@ export const blogHref = {
   feed: BASE,
   explore: `${BASE}/explore`,
   notice: `${BASE}/notice`,
+  /** 1:1 메시지 list (the phone 종이비행기 tab; docs/dm-chat-design.md). */
+  messages: `${BASE}/messages`,
   monthly: `${BASE}/monthly`,
   /** My bookmarked posts (☰ 북마크). */
   bookmarks: `${BASE}/bookmarks`,
