@@ -9,6 +9,7 @@ import { COMMENTS, DAILY_VIEWS, DAILY_VISITORS, INFLOW_CHANNELS, INFLOW_KEYWORDS
 import { blogHref } from "@/utils/blog-routes";
 import { ManageSummary } from "./manage-summary";
 import { ManageLineChart } from "./manage-line-chart";
+import { shownComments } from "@/utils/server-data";
 
 /** How many posts the 인기글 list and the 최근 글 row show. */
 const POPULAR_LIMIT = 9;
@@ -22,7 +23,7 @@ export function ManageHome() {
   const mine = POSTS.filter((p) => p.userId === ME);
   const popular = mine.filter((p) => p.visibility === "public").sort((a, b) => b.reads - a.reads).slice(0, POPULAR_LIMIT);
   const recent = [...mine].sort((a, b) => b.at.localeCompare(a.at)).slice(0, RECENT_LIMIT);
-  const comments = (id: string) => COMMENTS.filter((c) => c.postId === id).reduce((n, c) => n + 1 + c.replies.length, 0);
+  const comments = (id: string) => shownComments(id, COMMENTS.filter((c) => c.postId === id).reduce((n, c) => n + 1 + c.replies.length, 0));
   return (
     <section className="bm-page">
       <p className="bm-when">{TODAY} 기준</p>

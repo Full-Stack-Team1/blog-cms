@@ -9,13 +9,15 @@ import { commentCount, commentsOf, relTime } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { BookmarkButton } from "@/components/blog/bookmark-button";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
+import { shownComments, shownLikes, useServerData } from "@/utils/server-data";
 
 export function PortalPostRow({ post, recommended = false }: { post: BlogPost; recommended?: boolean }) {
   const { b } = useBlogCtx();
   const author = useUser(post.userId);
-  const liked = b.liked.has(post.id);
+  useServerData();
+  const liked = b.isLiked(post.id);
   const following = b.follows.has(post.userId) || MY_NEIGHBORS.some((n) => n.userId === post.userId);
-  const comments = commentCount(commentsOf(post.id, b.added));
+  const comments = shownComments(post.id, commentCount(commentsOf(post.id, b.added)));
   const share = async () => {
     const url = `${window.location.origin}${blogHref.post(post.id)}`;
     try { await navigator.clipboard.writeText(url); b.say("글 주소를 복사했어요."); } catch { b.say(url); }
@@ -40,7 +42,7 @@ export function PortalPostRow({ post, recommended = false }: { post: BlogPost; r
           <button type="button" className={liked ? "is-on" : undefined} aria-pressed={liked} aria-label={liked ? "공감 취소" : "공감"} onClick={() => b.toggleLike(post.id)}>
             <Heart size={icon.lg} aria-hidden />
           </button>
-          <span className="bp-row-count"><Heart className="bl-heart-mini" size={icon.xs} aria-hidden />{post.likes + (liked ? 1 : 0)}</span>
+          <span className="bp-row-count"><Heart className="bl-heart-mini" size={icon.xs} aria-hidden />{shownLikes(post, liked)}</span>
           {/* Wide screens: open the post scrolled down to its comments (user 2026-11-20), not a sheet. */}
           <Link className="bp-row-comment" to={blogHref.postComments(post.id)} aria-label={`댓글 ${comments}개`}>
             <MessageCircle size={icon.lg} aria-hidden /><span>{comments}</span>

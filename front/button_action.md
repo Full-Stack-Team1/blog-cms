@@ -227,7 +227,7 @@ CREATE TABLE idempotency_keys (
   | `categoryId` | 카테고리 선택 상자 |
   | `topic` | 주제 설정에서 고른 값. "주제 선택 안 함"이면 `null` |
   | `visibility` | 공개 설정 라디오 |
-  | `options` | 댓글·공감·검색·블로그/카페 공유·외부 공유 체크 |
+  | `options` | 댓글·공감·검색·블로그/카페 공유·외부 공유 체크. 발행·수정 발행 때 그대로 보내고(2026-12-09 전에는 보내지 않아 늘 켜짐), 수정하기는 글의 값으로 창을 연다. 이웃·서로이웃공개는 #245가 들어올 때까지 비공개로 저장. 주제(`topic`)도 함께 보내고(안 고르면 null), 수정하기는 글의 주제로 창을 연다 |
   | `keepDefault` | "이 설정을 기본값으로 유지" |
   | `tags` | 태그 입력. 최대 30개, 띄어쓰기·쉼표·`#` 구분(`parseTags`). 칸에서 Enter는 발행하지 않고 `, `를 붙여 다음 태그로 넘어간다(한글 조합 중 Enter는 무시) |
   | `publishAt` | "현재"면 `null`, "예약"이면 날짜·시각 |
@@ -574,7 +574,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 | 🔍 | 탐색 화면으로 | 8-9 |
 | 핫토픽 카드(맨 위) | 좌우로 밀거나 아래 점을 눌러 넘긴다. 카드를 누르면 그 글(`/blog/p/:id`), 뒤로 오면 보던 카드와 피드 위치 그대로 | `GET /api/home/hot-topics`(8-10). **아직 없음**: 담당 최성원 `feat/backend-feed-home`. 지금은 더미 `HOT_TOPICS` |
 | ☰ | 카테고리 창 | 8-5 |
-| ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 새 공감 수 |
+| ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 `{ liked, likeCount }`. 서버 글은 글·목록·피드를 불러올 때 `GET /api/post-counts?ids=`(50개씩)로 공감 수·내 공감 여부·댓글 수를 받아 ♡ 색과 수, 💬 수를 그린다(새로고침해도 유지. 댓글을 연 글은 불러온 댓글로 센다). 공감 허용을 끈 글은 "공감을 허용하지 않은 글이에요." 알림. 글쓴이는 "님이 글에 공감했어요." 알림을 한 사람·한 글마다 한 번 받는다 |
 | 💬 | 댓글 창 | 8-3 |
 | 보내기 | 휴대폰은 공유 창(`navigator.share`), PC는 주소 복사 | 공유 수를 세려면 `POST /api/posts/:id/share` |
 | ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { targetType: "post", targetId, reason }` |
@@ -597,7 +597,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **API:**
   - `GET /api/posts/:id/comments`
   - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지)
-  - `POST/DELETE /api/comments/:id/like`
+  - `POST/DELETE /api/comments/:id/like` → `{ liked, likeCount }`(#261). 화면의 ♡(공감 n)가 이 주소를 부르고 응답으로 다시 그린다. 댓글 목록(`GET /api/posts/:id/comments`)의 `likeCount`·`liked`로 새로고침해도 유지. 예시 댓글은 탭 안에서만
   - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
   - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
 - **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at, updated_at, deleted_at NULL, deleted_by NULL)`(`backend/migrations/0013_comments.sql`)
@@ -718,6 +718,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 사진에 없는 화면이다. 검색칸 + 주제 칩 + 공개 글 그리드로 만들었다.
   - 검색하면 목록형으로 바뀐다.
   - API: `GET /api/search?q=&topic=&sort=&cursor=`(공개 글만. 검색 결과도 글 목록이라 페이지 나누기·정렬을 받는다, 과제 명세 필수)
+  - 2026-12-09 연결: 로그인 필요. 공개·발행·검색허용(`options.search`) 켠 글만, `q`(100자까지)는 제목·본문에서 대소문자 무시로 찾는다. `topic`은 발행 창의 주제. `sort`는 `latest`(기본)·`popular`(♡ 많은 순). 20개씩 `nextCursor` → [더 보기]. 줄은 블로그 홈 새 글과 같고 `topic`·`likeCount`가 더 있다. 주제 칩은 발행 창 주제 목록, 정렬 칩 최신순·인기순. 위 막대 검색은 `?q=`로 이 화면을 연다.
 - **알림:**
   - 사진에 없는 화면이다. 내 글 공감·댓글, 나를 이웃으로 추가한 사람을 이웃목록과 같은 줄 모양으로 보인다.
   - 안 읽은 알림이 있으면 🔔에 빨간 점을 붙인다. 알림은 로그인할 때 한 번 받고, 탭이 보이는 동안 1분마다와 탭으로 돌아올 때 다시 받는다(새로고침 없이 점이 켜짐).
@@ -916,9 +917,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **블로그 안에서 ☰ 이동:** `/blog` 주소는 페이지를 새로 불러오지 않고 이동한다. 그래서 공감 · 북마크 · 메뉴 접힘이 블로그 화면끼리 이동해도 유지된다(`app/blog/layout.tsx`의 `BlogStateProvider`). 주소창에서 새로고침하면 처음 상태로 돌아간다(서버 연결 전).
 - **책갈피 버튼:** 글마다 있다. 휴대폰 피드 · 내 블로그 카드 · 글 화면은 반응 줄 오른쪽, 넓은 화면 첫 화면 목록은 공유 옆. 아이콘은 ☰ 북마크와 같은 책갈피.
   - 누르면 북마크(아이콘이 채워짐, "북마크했어요" 안내), 다시 누르면 해제.
-  - API: `PUT /api/bookmarks/:postId` / `DELETE /api/bookmarks/:postId`. 본인 것만, 읽을 수 없는 글(남의 비공개 글)은 404.
+  - API: `PUT /api/bookmarks/:postId` / `DELETE /api/bookmarks/:postId`. 본인 것만, 읽을 수 없는 글(남의 비공개 글)은 404. 목록에서 채워진 아이콘은 `GET /api/post-counts`의 `bookmarked`(2026-12-09 서버 연결, 예시 글은 이 탭에만).
 - **북마크 화면** (`/blog/bookmarks`): 내가 북마크한 글만, 최근에 북마크한 것부터 카드로. 읽을 수 없게 된 글은 빠진다. 비어 있으면 "북마크한 글이 없어요…".
-  - API: `GET /api/bookmarks?cursor=` → `[{ postId, bookmarkedAt, post }]`.
+  - API: `GET /api/bookmarks?cursor=` → `[{ postId, bookmarkedAt, post }]`, 20개씩 `nextCursor`. 화면을 열 때마다 다시 읽는다(10쪽=200개까지). 로그인할 때도 한 번 읽어 아이콘을 채운다.
 
 ### 8-15. 설정 (/blog/me/settings, 네이버 블로그 관리 화면 기준, 2026-11-21 사용자)
 
