@@ -193,9 +193,11 @@ adminReportsRouter.post("/:id/resolve", idempotent, async (req, res) => {
   if (action === "act" && !isOpenTarget(row.target_type)) throw notOpenYet(row.target_type);
 
   const writes: D1PreparedStatement[] = [];
+  // 글 조치: 비공개로 바꾸고 관리자 잠금(#190, 0007). 작성자는 이 글을 다시 공개할 수 없다(posts.ts 403). 이미 비공개였던 글도 잠근다.
   if (action === "act" && row.target_type === "post") {
     writes.push(
-      env.DB.prepare(`UPDATE posts SET visibility = 'private', revision = revision + 1, updated_at = ${NOW} WHERE id = ? AND visibility <> 'private'`).bind(
+      env.DB.prepare(`UPDATE posts SET visibility = 'private', admin_locked = 1, revision = revision + 1, updated_at = ${NOW}
+          WHERE id = ? AND (visibility <> 'private' OR admin_locked = 0)`).bind(
         row.target_id,
       ),
     );
