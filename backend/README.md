@@ -215,6 +215,24 @@ import type { DraftSaved } from "@api/posts";
   - 신고할 수 있는 댓글은 위 고치기·지우기와 같은 조건(지우지 않은 댓글, 발행·휴지통 아닌 글, 신고한 사람이 읽을 수 있는 글)입니다. 아니면 404 "신고할 댓글을 찾을 수 없어요."(없는 댓글·지운 댓글·남의 비공개 글 댓글이 같은 답), 내 댓글이면 400 "내가 쓴 댓글은 신고할 수 없어요." 답글, 글 주인이 자기 글에 달린 남의 댓글, 댓글을 막은 글의 이미 있는 댓글도 신고할 수 있습니다.
   - 관리자: 목록 `?user=`는 그 사람의 글과 댓글에 대한 신고, 상세 `target`은 `{ kind: "comment", commentId, postId, postTitle, authorId, text, deleted }`(지운 뒤에도 글자를 보여 줌). 조치(`act`)는 댓글을 지웁니다(`deleted_at`·`deleted_by` = 관리자, `DELETE /api/comments/:id`와 같은 열). 글 상태를 다시 보지 않고 댓글 id로 지우므로 신고 뒤 글이 비공개·휴지통이 돼도 조치됩니다(그때 `DELETE /api/comments/:id`는 관리자도 404). 이미 지운 댓글이면 댓글은 그대로 두고 신고만 `resolved`입니다.
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
+
+### 블로그 프로필 (`src/routes/blog-profile.ts`, `blog-profile-schema.ts`, 박세웅)
+
+명세 (2)-필수1 "프로필 수정", `button_action.md` 8-5·8-6·8-15, #108. 블로그 이름·별명·소개를 보고 고칩니다.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/blogs/:userId` | — | 200 `BlogProfile` `{ userId, title, nickname, intro }`. 로그인 안 해도 됩니다. 없는 사용자 404 "블로그를 찾을 수 없습니다." |
+| `GET /api/blog` | — | 200 `MyBlogProfile`(위 + `titleSaved`) + `revision`. 로그인 필요 |
+| `PATCH /api/blog` | `{ title?, nickname?, intro? }` | 200 `MyBlogProfile` + 새 `revision`. `Idempotency-Key`·`If-Match` 필수 |
+
+- **별명은 `users.nickname` 한 곳입니다.** `PATCH /api/blog { nickname }`은 가입 때 정한 닉네임을 바꾸므로 `GET /api/me`·댓글 작성자 이름도 함께 바뀝니다. 검사는 회원가입과 같은 `auth-schema.ts`의 `Nickname`(앞뒤 공백 지운 뒤 2~10자)입니다.
+- **블로그 이름을 정한 적 없으면** `title`은 화면 커버 문구와 같은 `"<닉네임>님의 블로그"`(닉네임도 없으면 `null`), `titleSaved: false`입니다. 편집 화면은 `titleSaved`가 `false`면 칸을 비워 두면 됩니다(기본 문구를 그대로 저장하면 닉네임을 바꿔도 이름이 안 따라감).
+- **보낸 칸만 바꿉니다.** 앞뒤 공백을 지우고 `title` 1~25자, `intro` 0~200자(빈 글 허용), 글자 단위로 세서 이모지도 1자입니다. 빈 본문·모르는 칸·글자 아닌 값은 400입니다. 블로그 이름을 다시 "정하지 않음"으로 되돌리는 값은 아직 없습니다.
+- **동시 수정:** `revision`은 세 칸을 함께 지킵니다. 처음 저장 전에는 1이고, 옛 `If-Match`는 409(`latestRevision`)입니다. 닉네임(`users`)과 이름·소개(`blog_profiles`)는 한 묶음으로 저장되어, 409·실패면 둘 다 안 바뀝니다. 같은 `Idempotency-Key`를 다시 보내면 첫 응답을 그대로 돌려줍니다.
+- 본인 것만 고칩니다(주소·본문의 사용자 id를 받지 않고 로그인한 사람만). 주소의 사용자 id가 형식에 안 맞으면 400 "사용자 id가 올바르지 않습니다."
+- 라우터는 각 주소 자체(`/`)만 받아 `/api/blogs/:userId/posts`·`/tags`·`/categories`와 `/api/blog/settings` 등 다른 영역과 겹치지 않습니다. 8-5의 나머지 칸(`avatar`·`cover`·`neighborCount`·`todayViews`·`totalViews`·`defaultView`)은 각 담당 작업에서 `BlogProfile`에 더합니다. 프로필 사진은 이 뒤 새 이슈입니다.
+- 표는 `migrations/0014_blog_profiles.sql`(`blog_profiles`, 사용자마다 한 줄), 타입은 `/api/blog-profile.ts`입니다.
 <!-- [자리] post (글·임시저장) -->
 
 ### 글·임시저장 (`src/routes/posts.ts`, `post-document.ts`, `posts-schema.ts`, 최성원 — #31 인계)
