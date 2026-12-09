@@ -40,9 +40,10 @@ const LoginId = z
  * Characters as SQLite length() counts them (code points). String .length counts UTF-16 units, so "😀" would be 2:
  * it would pass min 2 here and then fail the users CHECK as one character (a 500), or count 6 emoji as 12 (#112 review).
  */
-const characters = (value: string) => [...value].length;
+export const characters = (value: string) => [...value].length;
 
-const Nickname = z
+/** Also the 별명 of PATCH /api/blog (blog-profile-schema.ts), so sign-up and the blog settings accept the same names. */
+export const Nickname = z
   .string({ error: "닉네임을 글자로 보내 주세요." })
   .trim()
   .refine((value) => characters(value) >= NICKNAME_MIN, `닉네임은 ${NICKNAME_MIN}자 이상 입력해 주세요.`)
