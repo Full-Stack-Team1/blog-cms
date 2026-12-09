@@ -306,12 +306,19 @@ CREATE TABLE idempotency_keys (
 
 - **지금:**
   - **블록 단위 값**은 블록의 `look`에 저장된다: 서식·서체·정렬·목록·색.
-  - **글자 단위 표시**(굵게 등)는 브라우저 `document.execCommand`로 화면에만 적용된다.
+  - **본문 칸은 TipTap 편집기다(2026-12-09).** 굵게·기울임·밑줄·취소선 버튼은 TipTap 명령을 부르고, 서식은 TipTap JSON으로 저장된다(`rich-text-editable.tsx`). 마크다운 단축키(`# `, `- `, `> `, `**굵게**`)도 된다. 인용구 칸은 아직 브라우저 `document.execCommand`를 쓴다.
+  - 저장할 때 문단 모양(소제목·정렬·목록·서체·크기·줄간격·글자색·배경색)은 노드와 `textStyle` 마크로 바뀐다. 서버가 받지 않는 노드·마크·값은 보내기 전에 뺀다(`utils/rich-doc.ts`, 서버 `post-document.ts`와 같은 표). 인용구·소스코드·구분선·표도 `blockquote`·`codeBlock`·`horizontalRule`·`table`로 저장되고, 수정하기에서 다시 블록으로 돌아온다(`utils/editor-doc.ts`).
+  - 글 화면은 저장된 본문을 서식 그대로 그린다(`components/blog/rich-doc-view.tsx`). HTML로 넣지 않고 노드마다 React 요소로 만들어서, 글 속 텍스트가 태그가 되지 않는다(XSS 방지). 링크는 `http(s)`만 연다.
 - **할 일(프론트, 과제 명세 필수):** `TextEditable`(`text-editable.tsx`)을 **TipTap** 편집기로 바꾼다(2026-12-03 결정, 0-1). 툴바 버튼 모양은 그대로 두고 TipTap 명령을 부른다. 글자 단위 서식은 TipTap 마크로 저장되므로 `document.execCommand`는 쓰지 않는다.
   - 구성: `StarterKit`(문단·굵게·기울임·취소선·목록·링크) + `Image`(블록 이미지, `loading="lazy"`). 링크는 스킴 없이 쓴 주소에 `https://`를 붙이고, `target="_blank"`와 `rel="noopener noreferrer nofollow"`를 단다(회원이 건 광고·스팸 링크에 사이트 신뢰를 넘기지 않기 위해). 0-1 표의 나머지 확장도 넣는다. 저장 형식은 TipTap JSON이고, 서버는 `type: "doc"`인 JSON만 받는다.
 - **본문 링크:** 서버가 저장할 때 `href`가 `http(s)://`인지 다시 확인한다.
 - **서체 글꼴 파일(완성):** 서체 목록 9개 중 기본서체(기기 글꼴)를 뺀 8개의 woff2 13개를 `front/public/fonts/`에 두었다(네이버 작성기가 쓰는 파일과 같은 것, 약 4.5MB). 연결은 `app/post-editor-fonts.css`, 이름은 토큰 `--pe-font-*`, 서체 이름 → 글꼴 표는 `post-editor-config.ts`의 `FONT_FAMILY`. 서버 작업 없음.
   - **라이선스 확인 필요:** 파일 안의 저작권 표기는 NAVER(2016~2019)이고 라이선스 문구는 비어 있다. 나눔글꼴·마루부리·나눔손글씨는 무료 공개 글꼴이지만, 배포 전에 네이버 한글한글 아름답게(hangeul.naver.com) 라이선스 원문을 확인하고 `public/fonts/`에 라이선스 파일을 함께 둔다.
+
+### 2-2b. 마크다운 (1행 툴바 "마크다운", 2026-12-09)
+
+- 누르면 창이 열린다. 왼쪽에 마크다운을 쓰면 오른쪽에 글 화면과 같은 모양으로 바로 미리 보인다. **본문에 넣기**를 누르면 본문 칸 하나로 들어가고, 이후로는 다른 본문처럼 TipTap 서식으로 저장된다.
+- 변환은 공식 `@tiptap/markdown`(MIT)을 쓴다. 휴대폰은 ··· 도구 판에 같은 버튼이 있다.
 
 ### 2-3. 맞춤법
 
