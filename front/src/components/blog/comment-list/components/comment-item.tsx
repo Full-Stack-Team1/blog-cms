@@ -4,14 +4,16 @@ import { EllipsisVertical, Heart } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME, type BlogComment } from "@/dummy/blog";
 import { ReportDialog } from "@/components/blog/report-dialog";
-import { deleteComment, editComment, isServerId } from "@/utils/server-data";
+import { commentLikedOnServer, deleteComment, editComment, isServerId, likeComment, useServerData } from "@/utils/server-data";
+import { usesLocalAuth } from "@/utils/local-auth";
 import { dotDateTime } from "@/utils/blog-view";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 
 export function CommentItem({ c, reply = false, onReply }: { c: BlogComment; reply?: boolean; onReply: (name: string) => void }) {
   const { b } = useBlogCtx();
   const u = useUser(c.userId);
-  const [liked, setLiked] = useState(false);
+  useServerData();
+  const [localLiked, setLocalLiked] = useState(false);
   // ⋮ (8-3): my comment → 수정·삭제, someone else's → 신고. Real comments go to the server (PATCH·DELETE /api/comments/:id).
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -19,6 +21,15 @@ export function CommentItem({ c, reply = false, onReply }: { c: BlogComment; rep
   const real = isServerId(c.id);
   const mine = c.userId === ME;
   const gone = c.text === "삭제된 댓글이에요.";
+  // A real comment: the server keeps the ♡ (#262) and c.likes is its whole count. Example comments stay in this tab.
+  const onServer = real && !usesLocalAuth();
+  const liked = onServer ? commentLikedOnServer(c.id) : localLiked;
+  const likes = onServer ? c.likes : c.likes + (liked ? 1 : 0);
+  const toggleLike = () => {
+    if (!onServer) { setLocalLiked(!localLiked); return; }
+    if (gone) { b.say("삭제된 댓글이에요."); return; }
+    void likeComment(c.id, !liked).then((err) => { if (err) b.say(err); });
+  };
   const save = () => {
     if (editing === null || !editing.trim()) return;
     void editComment(c.postId, c.id, editing.trim()).then((err) => { if (err) b.say(err); else setEditing(null); });
@@ -61,8 +72,8 @@ export function CommentItem({ c, reply = false, onReply }: { c: BlogComment; rep
         <time className="bl-comment-time" dateTime={c.at}>{dotDateTime(c.at)}</time>
         <div className="bl-comment-actions">
           <button type="button" className="bl-chip is-faint" onClick={() => onReply(u.name)}>답글</button>
-          <button type="button" className={`bl-chip${liked ? " is-on" : ""}`} aria-pressed={liked} aria-label={`공감 ${c.likes + (liked ? 1 : 0)}`} onClick={() => setLiked(!liked)}>
-            <Heart size={icon.md} aria-hidden fill={liked ? "currentColor" : "none"} /> {c.likes + (liked ? 1 : 0)}
+          <button type="button" className={`bl-chip${liked ? " is-on" : ""}`} aria-pressed={liked} aria-label={`공감 ${likes}`} onClick={toggleLike}>
+            <Heart size={icon.md} aria-hidden fill={liked ? "currentColor" : "none"} /> {likes}
           </button>
         </div>
       </div>

@@ -12,7 +12,7 @@ export type SignedIn = { id: string; email: string; loginId: string | null; nick
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
 type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null };
 type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null };
-type ServerComment = { id: string; postId: string; parentId: string | null; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; replies?: ServerComment[] };
+type ServerComment = { id: string; postId: string; parentId: string | null; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; likeCount?: number; liked?: boolean; replies?: ServerComment[] };
 
 /** Real ids are UUIDs; the dummy posts have short ids like "p1". */
 export const isServerId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(id);
@@ -154,9 +154,10 @@ export async function loadPost(id: string): Promise<boolean> {
 
 function toComment(c: ServerComment): BlogComment {
   if (c.author) knowUser(c.author.id, c.author.nickname);
+  if (c.liked) COMMENT_LIKED.add(c.id); else COMMENT_LIKED.delete(c.id);
   return {
     id: c.id, postId: c.postId, userId: c.author ? screenUser(c.author.id) : ME, text: c.deleted ? "삭제된 댓글이에요." : c.text,
-    at: c.createdAt, likes: 0, replies: (c.replies ?? []).map(toComment),
+    at: c.createdAt, likes: c.likeCount ?? 0, replies: (c.replies ?? []).map(toComment),
   };
 }
 
@@ -466,6 +467,23 @@ export async function editComment(postId: string, id: string, text: string): Pro
   const r = await api("PATCH", `/api/comments/${encodeURIComponent(id)}`, { text });
   if (!r.ok) return r.error ?? "댓글을 고치지 못했어요.";
   await loadComments(postId);
+  return null;
+}
+/** Real comments I liked, as the server says (GET /api/posts/:id/comments gives likeCount and liked). */
+const COMMENT_LIKED = new Set<string>();
+export const commentLikedOnServer = (id: string) => COMMENT_LIKED.has(id);
+const findComment = (list: BlogComment[], id: string): BlogComment | undefined => {
+  for (const c of list) { if (c.id === id) return c; const r = findComment(c.replies, id); if (r) return r; }
+  return undefined;
+};
+/** ♡ on a real comment (POST/DELETE /api/comments/:id/like). The server's sentence on failure, else null. */
+export async function likeComment(id: string, on: boolean): Promise<string | null> {
+  const r = await api<{ liked: boolean; likeCount: number }>(on ? "POST" : "DELETE", `/api/comments/${encodeURIComponent(id)}/like`);
+  if (!r.ok) return r.error ?? "공감하지 못했어요.";
+  if (r.data.liked) COMMENT_LIKED.add(id); else COMMENT_LIKED.delete(id);
+  const c = findComment(COMMENTS, id);
+  if (c) c.likes = r.data.likeCount;
+  changed();
   return null;
 }
 export async function deleteComment(postId: string, id: string): Promise<string | null> {
