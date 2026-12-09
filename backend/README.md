@@ -211,6 +211,9 @@ import type { DraftSaved } from "@api/posts";
 - **목록:** 지운 첫 댓글은 남은 답글이 있으면 `deleted: true`, `author: null`, `text: ""`인 "삭제된 댓글이에요." 자리로 오고, 없으면 빠집니다. 지운 답글은 빠집니다. `canEdit`·`canDelete`는 보는 사람 기준이고, 관리자 여부는 로그인했을 때만 `users.role`을 한 번 읽습니다. 다음 장 위치는 `(created_at, id)`입니다(공통 `http/cursor.ts`).
 - **글자:** 앞뒤 공백을 지우고 1~3000자. SQLite `length()`처럼 글자 단위로 세서 이모지도 1자입니다. 글자 그대로 저장하므로 화면은 HTML이 아니라 글자로 그립니다. 고치기는 `If-Match` 없이 마지막 저장이 남습니다.
 - 표는 `migrations/0013_comments.sql`(`comments`, 인덱스 `(post_id, parent_id, created_at, id)`), 타입은 `/api/comments.ts`입니다.
+- **댓글 신고(#168):** 공용 신고 API(아래 `[자리] report` "신고")를 그대로 씁니다. `POST /api/reports { targetType: "comment", targetId: <댓글 id>, reason, detail? }` → 201(내 처리 전 신고가 이미 있으면 200 같은 신고). 새 표·마이그레이션은 없습니다.
+  - 신고할 수 있는 댓글은 위 고치기·지우기와 같은 조건(지우지 않은 댓글, 발행·휴지통 아닌 글, 신고한 사람이 읽을 수 있는 글)입니다. 아니면 404 "신고할 댓글을 찾을 수 없어요."(없는 댓글·지운 댓글·남의 비공개 글 댓글이 같은 답), 내 댓글이면 400 "내가 쓴 댓글은 신고할 수 없어요." 답글, 글 주인이 자기 글에 달린 남의 댓글, 댓글을 막은 글의 이미 있는 댓글도 신고할 수 있습니다.
+  - 관리자: 목록 `?user=`는 그 사람의 글과 댓글에 대한 신고, 상세 `target`은 `{ kind: "comment", commentId, postId, postTitle, authorId, text, deleted }`(지운 뒤에도 글자를 보여 줌). 조치(`act`)는 댓글을 지웁니다(`deleted_at`·`deleted_by` = 관리자, `DELETE /api/comments/:id`와 같은 열). 글 상태를 다시 보지 않고 댓글 id로 지우므로 신고 뒤 글이 비공개·휴지통이 돼도 조치됩니다(그때 `DELETE /api/comments/:id`는 관리자도 404). 이미 지운 댓글이면 댓글은 그대로 두고 신고만 `resolved`입니다.
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 <!-- [자리] post (글·임시저장) -->
 
@@ -385,7 +388,7 @@ import type { DraftSaved } from "@api/posts";
 - 쓰기는 `Idempotency-Key` 필수. 로그인 안 함 401, 관리자 API에 일반 사용자 403(`requireAdmin`).
 - 신고할 글은 신고한 사람이 읽을 수 있는 발행 글이어야 합니다. 남의 비공개 글·휴지통 글·없는 글은 404 "신고할 글을 찾을 수 없어요."(8-1, 글이 있다는 것도 알리지 않음), 내 글은 400. 신고당한 사람에게는 알리지 않습니다.
 - 처리 기록은 신고 행에 남습니다(`resolved_by` 관리자 id, `resolved_at`, `resolve_reason`). 대상이 지워져도 신고는 남습니다.
-- **댓글 신고(`targetType: 'comment'`)는 아직 400**("댓글 신고는 댓글 기능이 서버에 합쳐진 뒤 받을 수 있어요."). `feat/backend-comment-report`(박세웅)가 이 API를 재사용해 `reports.ts`의 `comment:` 표시 자리(대상 확인·`user` 거르기·상세·조치)를 채우고 `reports-schema.ts`의 `OPEN_TARGET_TYPES`에 `"comment"`를 더합니다. 조치는 `DELETE /api/comments/:id`와 같은 `deleted_at`·`deleted_by` 기록입니다. 1:1 대화 신고(`dm_room`·`dm_message`)도 대화 기능이 들어올 때까지 400입니다. 표와 타입은 이미 이 종류를 받습니다.
+- **댓글 신고(`targetType: 'comment'`)도 받습니다**(#168, 박세웅). 대상 확인·`user` 거르기·상세·조치(댓글 지우기)는 위 `[자리] comment` "댓글 신고"를 봅니다. 1:1 대화 신고(`dm_room`·`dm_message`)는 대화 기능이 들어올 때까지 400("대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.")입니다. 표와 타입은 이미 이 종류를 받습니다.
 
 
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
