@@ -3,6 +3,7 @@
 // 요청 입구 순서(front/button_action.md 0절): 같은 출처 확인(403) → 로그인(401) → 요청 수 제한(429) → 처리
 import express from "express";
 import { apiNotFound, errorHandler } from "./http/error-handler";
+import { rejectNul } from "./http/no-nul";
 import { rateLimit } from "./http/rate-limit";
 import { sameOrigin } from "./http/same-origin";
 import { healthRouter } from "./routes/health";
@@ -44,6 +45,7 @@ app.use("/api", sameOrigin);
 app.use("/api", readLogin);
 app.use("/api", rateLimit);
 app.use(express.json({ limit: "1mb" }));
+app.use("/api", rejectNul); // NUL 문자가 든 본문·쿼리·주소는 어느 영역이든 400
 
 // 영역별 라우터
 app.use("/api/health", healthRouter);
