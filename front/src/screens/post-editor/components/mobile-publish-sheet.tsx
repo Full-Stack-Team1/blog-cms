@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { endTagOnEnter, parseTags, type PostEditorState, type PublishStart } from "@/hooks/use-post-editor";
+import { DEFAULT_OPTIONS, endTagOnEnter, parseTags, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
 import { TOPICS } from "@/utils/post-editor-config";
 import { ATTACH_WIDTH } from "@/dummy/post-editor";
 import { editorCategories } from "./publish-layer";
@@ -28,13 +28,13 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
   const [page, setPage] = useState<"main" | "settings" | "topic" | "category">("main");
   const [topic, setTopic] = useState(NO_TOPIC);
   const [visibility, setVisibility] = useState<string>(start.visibility);
-  const [options, setOptions] = useState<Record<string, boolean>>({ comment: true, like: true, search: true, external: true });
+  const [options, setOptions] = useState<PublishOptions>(start.options ?? DEFAULT_OPTIONS);
   const [keepDefault, setKeepDefault] = useState(false);
   const [notice, setNotice] = useState(false);
   const [tags, setTags] = useState(start.tags);
   const categories = editorCategories(start.category);
   const [category, setCategory] = useState<string>(start.category ?? categories[0]);
-  useEffect(() => { onKeep?.({ visibility, tags, category }); }, [visibility, tags, category, onKeep]);
+  useEffect(() => { onKeep?.({ visibility, tags, category, options }); }, [visibility, tags, category, options, onKeep]);
   const close = () => s.setPopup(null);
   const toggle = (label: string, on: boolean, change: (on: boolean) => void) => (
     <label className="pe-m-row">
@@ -110,7 +110,7 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
           </label>
           {toggle("공지사항으로 등록", notice, setNotice)}
         </div>
-        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags) })}>발행</button>
+        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags), options })}>발행</button>
       </div>
     </div>
   );

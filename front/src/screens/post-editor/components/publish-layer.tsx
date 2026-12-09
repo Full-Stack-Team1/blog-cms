@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, CircleHelp, ChevronUp } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { endTagOnEnter, NO_CATEGORY, parseTags, TAG_MAX, type PostEditorState, type PublishStart } from "@/hooks/use-post-editor";
+import { DEFAULT_OPTIONS, endTagOnEnter, NO_CATEGORY, parseTags, TAG_MAX, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
 import { TOPICS } from "@/utils/post-editor-config";
 import { myCategoryTree } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
@@ -29,10 +29,10 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
   const [picked, setPicked] = useState(topic);
   const [visibility, setVisibility] = useState<string>(start.visibility);
   const [folded, setFolded] = useState(false);
-  const [options, setOptions] = useState<Record<string, boolean>>({ comment: true, like: true, search: true, share: true, external: true });
+  const [options, setOptions] = useState<PublishOptions>(start.options ?? DEFAULT_OPTIONS);
   const [tags, setTags] = useState(start.tags);
   const [when, setWhen] = useState<"now" | "reserve">("now");
-  useEffect(() => { onKeep?.({ visibility, tags, category }); }, [visibility, tags, category, onKeep]);
+  useEffect(() => { onKeep?.({ visibility, tags, category, options }); }, [visibility, tags, category, options, onKeep]);
   if (screen === "topic") {
     return (
       <div className="pe-publish-layer is-topic" role="dialog" aria-label="주제 설정">
@@ -112,7 +112,7 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
       </div>
       <div className="pe-publish-bottom">
         <label className="pe-check"><input type="checkbox" /> 공지사항으로 등록</label>
-        <button type="button" className="pe-publish-confirm" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags) })}>발행</button>
+        <button type="button" className="pe-publish-confirm" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags), options })}>발행</button>
       </div>
     </div>
   );
