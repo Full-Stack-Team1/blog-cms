@@ -1,5 +1,5 @@
 // 댓글 관리 · 방명록 관리 and their 휴지통 (Tistory /manage/comments, /guestbook, /comments/trash, measured 2026-11-20):
-// "댓글 관리 n"; toolbar ☐ · 변경 ⌄ · 보기 ⌄ (모든 댓글 보기 · 댓글 · 답글 · 고정 · 응원) · "댓글 휴지통 >" · 검색.
+// "댓글 관리 n"; toolbar ☐ · 변경 ⌄ · 보기 ⌄ (모든 댓글 보기 · 댓글 · 답글; 고정·응원은 그런 기능이 없어 뺐다, #266) · "댓글 휴지통 >" · 검색.
 // The trash swaps the link for "댓글 관리 >". The measured blog had no comments, so the row layout (name · text · post · date)
 // and the 변경 choices (휴지통으로 · 복구 · 영구 삭제) are ours (button_action.md 8-13).
 import { Link } from "react-router-dom";
@@ -15,7 +15,7 @@ import { ManageToolbar } from "./manage-toolbar";
 import { ManageEmpty } from "./manage-empty";
 
 type Row = { id: string; userId: string; text: string; postId?: string; at: string; reply: boolean };
-const VIEWS = ["댓글", "답글", "고정", "응원"] as const;
+const VIEWS = ["댓글", "답글"] as const;
 
 export function ManageComments({ kind, trash }: { kind: "comments" | "guestbook"; trash: boolean }) {
   const noun = kind === "comments" ? "댓글" : "방명록";
