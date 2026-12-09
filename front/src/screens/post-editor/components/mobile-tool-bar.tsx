@@ -3,14 +3,13 @@
 import { useRef, useState } from "react";
 import { AlignLeft, Camera, Ellipsis, Moon, Sun, Type } from "lucide-react";
 import { icon } from "@/ui/theme";
-import type { PostEditorState } from "@/hooks/use-post-editor";
+import { IMAGE_TYPES, type PostEditorState } from "@/hooks/use-post-editor";
 import { useDrafts } from "@/utils/drafts";
 import { PropertyToolbar } from "./property-toolbar";
 import { MobileToolsPanel } from "./mobile-tools-panel";
 import { MobileParagraphPanel } from "./mobile-paragraph-panel";
 
 type Panel = "text" | "paragraph" | "tools" | null;
-const IMAGE_TYPES = "image/jpeg,image/png,image/gif,image/webp,image/heic";
 
 export function MobileToolBar({ s, dark, onDark }: { s: PostEditorState; dark: boolean; onDark: (dark: boolean) => void }) {
   const [panel, setPanel] = useState<Panel>(null);

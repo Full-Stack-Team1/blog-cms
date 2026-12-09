@@ -16,9 +16,9 @@ import { ManageToolbar } from "./manage-toolbar";
 import { ManageEmpty } from "./manage-empty";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { categoryIdOf, categoryLabel, changePosts, deletePosts, loadManagePosts, useServerData, type ManageQuery } from "@/utils/server-data";
+import { NO_CATEGORY } from "@/hooks/use-post-editor";
 
 type Row = { id: string; title: string; body: string; category: string; state: PostState; at: string; locked?: boolean };
-const NO_CATEGORY = "카테고리 없음";
 const SEARCH_FIELDS = ["제목", "내용", "태그"] as const;
 const FIELD: Record<string, ManageQuery["field"]> = { 제목: "title", 내용: "content", 태그: "tag" };
 const SORTS = [{ label: "최신순", value: "latest" }, { label: "오래된순", value: "oldest" }] as const;

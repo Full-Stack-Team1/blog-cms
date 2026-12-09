@@ -1,11 +1,11 @@
 // Publish settings: 562 wide, right under the publish button. Category, topic, visibility, options, tags, time, notice, [발행].
 // "주제 선택 안 함 >" turns the same window into the 4-column topic list. Real publishing: button_action.md 1-3.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, CircleHelp, ChevronUp } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { endTagOnEnter, parseTags, TAG_MAX, type PostEditorState, type PublishStart } from "@/hooks/use-post-editor";
+import { endTagOnEnter, NO_CATEGORY, parseTags, TAG_MAX, type PostEditorState, type PublishStart } from "@/hooks/use-post-editor";
 import { TOPICS } from "@/utils/post-editor-config";
-import { CATEGORIES, ME } from "@/dummy/blog";
+import { myCategoryTree } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { EDITOR_CATEGORIES } from "@/dummy/post-editor";
 
@@ -19,7 +19,8 @@ const OPTIONS = [
   { key: "comment", label: "댓글허용" }, { key: "like", label: "공감허용" }, { key: "search", label: "검색허용", help: "검색 허용 도움말" },
   { key: "share", label: "블로그/카페 공유", link: "링크 허용", help: "링크 허용 도움말" }, { key: "external", label: "외부 공유 허용", help: "외부 공유 허용 도움말" },
 ] as const;
-export function PublishLayer({ s, start }: { s: PostEditorState; start: PublishStart }) {
+/** start: where the window opens; onKeep hears every change so closing and reopening keeps the choices (button_action.md 1-3). */
+export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: PublishStart; onKeep?: (now: PublishStart) => void }) {
   const [screen, setScreen] = useState<"main" | "topic">("main");
   const categories = editorCategories(start.category);
   const [category, setCategory] = useState<string>(start.category ?? categories[0]);
@@ -31,6 +32,7 @@ export function PublishLayer({ s, start }: { s: PostEditorState; start: PublishS
   const [options, setOptions] = useState<Record<string, boolean>>({ comment: true, like: true, search: true, share: true, external: true });
   const [tags, setTags] = useState(start.tags);
   const [when, setWhen] = useState<"now" | "reserve">("now");
+  useEffect(() => { onKeep?.({ visibility, tags, category }); }, [visibility, tags, category, onKeep]);
   if (screen === "topic") {
     return (
       <div className="pe-publish-layer is-topic" role="dialog" aria-label="주제 설정">
@@ -117,10 +119,11 @@ export function PublishLayer({ s, start }: { s: PostEditorState; start: PublishS
 }
 
 /**
- * My categories from the server (GET /api/categories); the stand-in list in vite dev. A post being edited keeps its
- * own choice in the list too: 카테고리 없음 for a post without one, so 발행 never moves it into the first category.
+ * My categories from the server (GET /api/categories); the stand-in list in vite dev, then 카테고리 없음 (sent as
+ * categoryId null). A post being edited keeps its own choice in the list too, even before my list has loaded.
  */
-function editorCategories(startCategory: string | null): readonly string[] {
-  const mine: readonly string[] = usesLocalAuth() ? EDITOR_CATEGORIES : CATEGORIES[ME] ?? EDITOR_CATEGORIES;
-  return startCategory === null || mine.includes(startCategory) ? mine : [...mine, startCategory];
+export function editorCategories(startCategory: string | null): readonly string[] {
+  const mine: readonly string[] = usesLocalAuth() ? EDITOR_CATEGORIES : myCategoryTree().tree.flatMap((c) => [c.name, ...(c.children ?? []).map((l) => l.name)]);
+  const all = [...mine, NO_CATEGORY];
+  return startCategory === null || all.includes(startCategory) ? all : [...all, startCategory];
 }

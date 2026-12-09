@@ -1,7 +1,7 @@
 // Row 2 property toolbar: buttons for the chosen block type. Lists and windows are PropertyMenu.
 import { useRef } from "react";
 import { icon } from "@/ui/theme";
-import type { PostEditorState, TextMarks } from "@/hooks/use-post-editor";
+import { IMAGE_TYPES, type PostEditorState, type TextMarks } from "@/hooks/use-post-editor";
 import { ALIGN_ICONS, HIGHLIGHT_ICON, PROP_ITEMS, type Align, type PropItem } from "@/utils/post-editor-config";
 import { GroupButtons } from "./group-buttons";
 import { PropertyMenu } from "./property-menu";
@@ -97,9 +97,9 @@ export function PropertyToolbar({ s }: { s: PostEditorState }) {
 
   return (
     <ul className={`pe-prop-toolbar is-${s.selectedType}`} aria-label="서식 도구">
-      <input ref={replacePicker} type="file" accept="image/*" hidden onChange={(e) => {
+      <input ref={replacePicker} type="file" accept={IMAGE_TYPES} hidden onChange={(e) => {
         const f = e.target.files?.[0];
-        if (f && block) s.update(block.id, { src: URL.createObjectURL(f), sub: f.name });
+        if (f && block) s.replaceImage(block.id, f);
         e.target.value = "";
       }} />
       {items.map(render)}

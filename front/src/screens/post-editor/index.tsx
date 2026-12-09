@@ -3,7 +3,7 @@
 // What to connect next: button_action.md.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { NEW_POST_START, NO_CATEGORY, tagsText, usePostEditor, type PublishStart, type Published } from "@/hooks/use-post-editor";
+import { isImageFile, NEW_POST_START, NO_CATEGORY, NOT_IMAGE, tagsText, usePostEditor, type PublishStart, type Published } from "@/hooks/use-post-editor";
 import { newBlock, type Block } from "@/utils/post-editor-config";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
@@ -82,6 +82,9 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
   const publishStart: PublishStart = editStart
     ? { visibility: editStart.visibility, tags: editStart.tags, category: editStart.categoryId ? categoryLabel(editStart.categoryId) || KEPT_CATEGORY : NO_CATEGORY }
     : NEW_POST_START;
+  // What the 발행 window last showed: closing and reopening it (or 취소 on the phone) keeps the choices made.
+  const [kept, setKept] = useState<PublishStart | null>(null);
+  const windowStart = kept ?? publishStart;
   // load and say are new functions each render; the post is read once per ?edit= id.
   const fill = useRef(editor);
   fill.current = editor;
@@ -94,6 +97,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       if (!post) { tell("고칠 글을 불러오지 못했어요."); return; }
       editing.current = post;
       setEditStart({ visibility: post.visibility, tags: tagsText(post.tags), categoryId: post.categoryId });
+      setKept(null);
       load(post.title, toBlocks(post.doc));
       if (post.adminLocked) tell("관리자가 비공개로 바꾼 글이에요. 비공개로만 저장할 수 있어요.");
     });
@@ -111,11 +115,20 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
     // Photos go up to the server first (POST /api/media/images) and show from there.
     addImages: (files: FileList | null) => {
       for (const f of files ? [...files] : []) {
+        if (!isImageFile(f)) { editor.say(NOT_IMAGE); continue; }
         void uploadPhoto(f).then((r) => {
           if ("error" in r) { editor.say(r.error); return; }
           editor.insert("image", "default", { src: `/api/media/${r.id}`, sub: f.name });
         });
       }
+    },
+    // 사진 교체 uploads the new photo too, or 발행 would drop it (only /api/media/ photos are saved).
+    replaceImage: (id: string, f: File) => {
+      if (!isImageFile(f)) { editor.say(NOT_IMAGE); return; }
+      void uploadPhoto(f).then((r) => {
+        if ("error" in r) { editor.say(r.error); return; }
+        editor.update(id, { src: `/api/media/${r.id}`, sub: f.name });
+      });
     },
     // Files go up first too (POST /api/media/files); the block keeps file:<id> and the name.
     addFile: (f: File) => {
@@ -207,7 +220,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
         <EditorCanvas s={s} phone={phone} />
       </div>
       {phone ? <MobileToolBar s={s} dark={dark} onDark={setDark} /> : <EditorUtils s={s} />}
-      {s.popup === "publish" && (phone ? <MobilePublishSheet s={s} start={publishStart} /> : <PublishLayer s={s} start={publishStart} />)}
+      {s.popup === "publish" && (phone ? <MobilePublishSheet s={s} start={windowStart} onKeep={setKept} /> : <PublishLayer s={s} start={windowStart} onKeep={setKept} />)}
       {s.popup === "temp" && <TempSaveList s={s} />}
       {s.popup === "file" && <FilePopup s={s} />}
       {s.popup === "place" && <PlacePopup s={s} />}
