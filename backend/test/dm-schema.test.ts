@@ -5,7 +5,7 @@ import { ApiError } from "../src/http/errors";
 import { parseInput } from "../src/http/validate";
 import {
   AdminBlockBody, MESSAGE_MAX, POST_PREVIEW, ROOM_PAGE_SIZE, SEND_PER_MINUTE, SendBody, UserSearchQuery, blockedBy, cardAllowed,
-  laterRead, messageLimit, pairOf, postCard, previewOf, roomIdOf, sendTimes, startsWith, toAdminRoom, toMessagePage, toRoom,
+  laterRead, messageLimit, pairOf, postCard, previewOf, roomIdOf, sendTimes, startsWithSql, containsSql, toAdminRoom, toMessagePage, toRoom,
   toRoomPage, withinSendLimit, type AdminRoomRow, type MessageRow, type RoomRow,
 } from "../src/routes/dm-schema";
 
@@ -172,8 +172,10 @@ describe("사람 찾기", () => {
     expect(UserSearchQuery.safeParse({}).success).toBe(false);
   });
 
-  it("%·_ 는 글자 그대로 찾는다", () => {
-    expect(startsWith("50%_off")).toBe("50\\%\\_off%");
+  it("이름 검색은 LIKE 대신 instr(D1 LIKE 50바이트 제한, %·_ 는 글자 그대로)", () => {
+    expect(startsWithSql("u.nickname")).toBe("instr(lower(u.nickname), lower(?)) = 1");
+    expect(containsSql("ua.nickname")).toBe("instr(lower(ua.nickname), lower(?)) > 0");
+    expect(startsWithSql("u.login_id")).not.toMatch(/LIKE/);
   });
 });
 

@@ -16,7 +16,7 @@ import { parseInput } from "../http/validate";
 import { push, type Delivery } from "../realtime/notify";
 import {
   AdminBlockBody, AdminDeleteBody, AdminRoomsQuery, OpenRoomBody, ROOM_PAGE_SIZE, ReadBody, SendBody, UserSearchQuery,
-  USER_SEARCH_MAX, blockedBy, cardAllowed, isUserId, messageLimit, pairOf, previewOf, roomIdOf, sendTimes, startsWith,
+  USER_SEARCH_MAX, blockedBy, cardAllowed, isUserId, messageLimit, pairOf, previewOf, roomIdOf, sendTimes, startsWithSql, containsSql,
   toAdminRoom, toAdminRoomPage, toMessage, toMessagePage, toRoom, toRoomPage, toUser, withinSendLimit,
   type AdminRoomRow, type MessageRow, type RoomRow, type UserRow,
 } from "./dm-schema";
@@ -268,14 +268,13 @@ dmRouter.post("/rooms/:id/hide", idempotent, async (req, res) => {
 dmRouter.get("/users", async (req, res) => {
   const me = requireUser(res);
   const { q } = parseInput(UserSearchQuery, { q: req.query.q });
-  const pattern = startsWith(q);
   const { results } = await env.DB.prepare(
     `SELECT u.id, u.nickname, u.login_id FROM users u
-     WHERE u.id <> ? AND (u.nickname LIKE ? ESCAPE '\\' OR u.login_id LIKE ? ESCAPE '\\')
+     WHERE u.id <> ? AND (${startsWithSql("u.nickname")} OR ${startsWithSql("u.login_id")})
        AND NOT EXISTS (SELECT 1 FROM user_blocks WHERE blocker_id = u.id AND blocked_id = ?)
      ORDER BY u.nickname, u.id LIMIT ?`,
   )
-    .bind(me, pattern, pattern.toLowerCase(), me, USER_SEARCH_MAX)
+    .bind(me, q, q, me, USER_SEARCH_MAX)
     .all<UserRow>();
   const data: DmUserSearch = { items: results.map(toUser) };
   ok(res, data);
@@ -342,9 +341,8 @@ adminDmRouter.get("/rooms", async (req, res) => {
       OR EXISTS (SELECT 1 FROM reports p WHERE p.status = 'pending' AND ((p.target_type = 'dm_room' AND p.target_id = r.id) OR (p.target_type = 'dm_message' AND p.target_id IN (SELECT m.id FROM dm_messages m WHERE m.room_id = r.id)))))`);
   }
   if (query.q) {
-    const like = `%${query.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    where.push("(ua.nickname LIKE ? ESCAPE '\\' OR ub.nickname LIKE ? ESCAPE '\\')");
-    binds.push(like, like);
+    where.push(`(${containsSql("ua.nickname")} OR ${containsSql("ub.nickname")})`);
+    binds.push(query.q, query.q);
   }
   if (cursor) {
     where.push("(COALESCE(r.last_message_at, r.created_at), r.id) < (?, ?)");
