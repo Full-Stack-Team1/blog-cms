@@ -12,6 +12,7 @@ import { ThemeProvider } from "@/contexts/theme";
 import { ME, USERS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
+import { useScrollMemory } from "@/hooks/use-scroll-memory";
 import { isServerId, loadBlog, loadSession, myName, useServerData } from "@/utils/server-data";
 
 /**
@@ -46,6 +47,8 @@ function BlogPage() {
 }
 
 export function App() {
+  // A new visit starts at the top; Back/Forward returns to where that visit was left (hooks/use-scroll-memory.ts).
+  useScrollMemory();
   return (
     <ThemeProvider>
       <Routes>

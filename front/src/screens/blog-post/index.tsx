@@ -1,7 +1,7 @@
 // One post. Wide screens follow the Tistory post page: centred title and info, a top bar that fills as you read, body, reaction row,
 // "같은 카테고리의 다른 글", author card, comments. Phones stack the same parts and open comments in the 💬 sheet.
 // Only the author can open a private post.
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { ChevronLeft, Lock } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -11,6 +11,7 @@ import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
 import { isServerId, loadComments, loadPost, useServerData } from "@/utils/server-data";
+import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
 
@@ -29,6 +30,7 @@ export function BlogPostPage({ id }: { id: string }) {
   }, [id]);
   const post = POSTS.find((p) => p.id === id);
   const author = useUser(post?.userId ?? ME);
+  const { key: visit, hash } = useLocation();
   const [progress, setProgress] = useState(0);
   useEffect(() => {
     const onScroll = () => {
@@ -41,11 +43,12 @@ export function BlogPostPage({ id }: { id: string }) {
   }, []);
 
   // Arriving from 💬 on the home page (#comments): scroll down to the comments once they are on the page.
+  // Back/Forward to such an address keeps the position that visit was left at instead (hooks/use-scroll-memory.ts).
   useEffect(() => {
-    if (phone || location.hash !== `#${COMMENTS_ID}`) return;
+    if (phone || hash !== `#${COMMENTS_ID}` || restoredVisit(visit)) return;
     const frame = requestAnimationFrame(() => document.getElementById(COMMENTS_ID)?.scrollIntoView({ behavior: "smooth", block: "start" }));
     return () => cancelAnimationFrame(frame);
-  }, [phone, id]);
+  }, [phone, id, visit, hash]);
 
   if (loading && !post) return <p className="bl-empty is-page">불러오는 중이에요…</p>;
   if (!canRead(post, ME)) return <p className="bl-empty is-page">글이 없거나 비공개 글이에요.</p>;
