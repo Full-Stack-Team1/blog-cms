@@ -1,6 +1,6 @@
 // 공용 신고 (명세 (2)-필수2 "댓글 신고", button_action.md 8-2). Types only.
 
-/** post 글 · comment 댓글 · dm_room 대화방 · dm_message 대화 메시지. comment·dm_* are answered 400 until their features take them. */
+/** post 글 · comment 댓글 · dm_room 대화방 · dm_message 대화 메시지. dm_* are answered 400 until the 1:1 대화 feature takes them. */
 export type ReportTargetType = "post" | "comment" | "dm_room" | "dm_message";
 
 /** 스팸·광고 / 욕설·괴롭힘 / 음란·선정적 내용 / 개인정보 노출 / 저작권 침해 / 불법 정보 / 기타(설명 필수). */
@@ -49,10 +49,12 @@ export interface AdminReportDetail {
   report: AdminReport;
   target:
     | { kind: "post"; postId: string; title: string; authorId: string; visibility: string; deleted: boolean }
+    /** A deleted comment still has its text. postTitle is null only if the post row is gone. */
+    | { kind: "comment"; commentId: string; postId: string; postTitle: string | null; authorId: string; text: string; deleted: boolean }
     | { kind: "missing" };
 }
 
-/** POST /api/admin/reports/:id/resolve body. dismiss 기각 · act 조치(글 → 비공개로 바꿈). reason 2–500자. */
+/** POST /api/admin/reports/:id/resolve body. dismiss 기각 · act 조치(글 → 비공개로 바꿈, 댓글 → 지움). reason 2–500자. */
 export interface ResolveReportBody {
   action: "dismiss" | "act";
   reason: string;
