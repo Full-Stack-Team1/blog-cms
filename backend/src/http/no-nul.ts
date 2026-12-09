@@ -45,7 +45,7 @@ function decodedPath(path: string): string {
   try {
     return decodeURIComponent(path);
   } catch {
-    return path; // 잘못된 %는 각 라우터의 id 검사가 400으로 막는다
+    return path; // 잘못된 %는 여기서 넘기고, 라우터가 주소 칸을 풀 때 던지는 오류를 error-handler.ts가 400으로 답한다
   }
 }
 
