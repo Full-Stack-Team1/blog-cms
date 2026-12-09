@@ -37,6 +37,8 @@ textarea.bs-input.is-tall { min-height: var(--bs-textarea-h); }
 .bl .bs-button.is-danger { border-color: var(--pe-error); color: var(--pe-error); }
 .bs-save { display: flex; justify-content: center; padding: var(--pe-s40) 0 0; }
 .bs-note { display: grid; gap: var(--pe-s8); padding: var(--pe-s29) var(--pe-s6); border-bottom: 1px solid var(--pe-line); line-height: var(--bl-lh-body); }
+/* 블로그 초기화: the sentence above the box where the confirm words are typed. */
+.bs-confirm { display: grid; gap: var(--pe-s8); max-width: var(--bs-confirm-w); }
 .bs-empty { padding: var(--pe-s40) 0; color: var(--pe-muted); text-align: center; border-bottom: 1px solid var(--pe-line); }
 /* 서로이웃 신청: name · when · [이웃추가] per row */
 .bs-list { list-style: none; margin: 0; padding: 0; }

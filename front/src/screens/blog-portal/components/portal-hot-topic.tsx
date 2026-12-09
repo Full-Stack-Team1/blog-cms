@@ -13,7 +13,9 @@ const post = (id: string) => POSTS.find((p) => p.id === id && p.visibility === "
 
 export function PortalHotTopic() {
   const [page, setPage] = useState(0);
-  const hot = HOT_TOPICS[page];
+  const hot = HOT_TOPICS[Math.min(page, HOT_TOPICS.length - 1)];
+  // No topic has posts yet (GET /api/home/hot-topics answered []): the band keeps only 오늘의 블로그.
+  if (!hot) return <div className="bp-band"><FeaturedBlog /></div>;
   return (
     <div className="bp-band">
       <section className="bp-hot" aria-label="핫토픽">

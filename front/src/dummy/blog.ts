@@ -129,9 +129,14 @@ export const USER_BARS: Record<string, [string, number][]> = {
   "기기별 분포": [["모바일", 71], ["PC", 29]],
   이웃방문현황: [["서로이웃", 12], ["이웃", 21], ["이웃 아님", 67]],
 };
-export const TODAY = "2026-11-20";
+export let TODAY = "2026-11-20";
 /** TODAY at noon in Korea, so day arithmetic never crosses midnight. */
-export const TODAY_DATE = new Date(`${TODAY}T12:00:00+09:00`);
+export let TODAY_DATE = new Date(`${TODAY}T12:00:00+09:00`);
+/** The server's today (GET /api/stats/summary), so dates on the 통계 screens are real ones. */
+export function setToday(day: string) {
+  TODAY = day;
+  TODAY_DATE = new Date(`${day}T12:00:00+09:00`);
+}
 
 /** 핫토픽 (Naver blog home band): a topic and three posts, paged 1..n. */
 export const HOT_TOPICS: { topic: string; postIds: string[] }[] = [

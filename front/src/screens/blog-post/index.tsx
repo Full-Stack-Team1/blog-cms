@@ -10,7 +10,8 @@ import { blogPosts, canRead, dotDateTime, fileSize } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
-import { isServerId, loadComments, loadPost, useServerData } from "@/utils/server-data";
+import { isServerId, loadComments, loadPost, recordRead, useServerData } from "@/utils/server-data";
+import { usesLocalAuth } from "@/utils/local-auth";
 import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
@@ -27,6 +28,8 @@ export function BlogPostPage({ id }: { id: string }) {
     let live = true;
     setLoading(true);
     Promise.all([loadPost(id), loadComments(id)]).finally(() => { if (live) setLoading(false); });
+    // 통계: one read each time a real post is opened (not in vite dev).
+    if (!usesLocalAuth()) recordRead(id);
     return () => { live = false; };
   }, [id]);
   const post = POSTS.find((p) => p.id === id);

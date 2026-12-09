@@ -37,6 +37,7 @@ import { NoticePage } from "@/screens/blog-notice";
 import { MessagesPage } from "@/screens/blog-messages";
 import { MonthlyPage } from "@/screens/blog-monthly";
 import { BookmarksPage } from "@/screens/blog-bookmarks";
+import { GuestbookPage } from "@/screens/blog-guestbook";
 import { CommentSheet } from "./components/comment-sheet";
 import { MoreSheet } from "./components/more-sheet";
 import { CategoryPanel } from "./components/category-panel";
@@ -70,7 +71,7 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
     return () => clearTimeout(t);
   }, [notice, say]);
 
-  const owner = route.screen === "blog" ? route.owner : null;
+  const owner = route.screen === "blog" || route.screen === "guestbook" ? route.owner : null;
   const inPortal = !phone && route.screen in PORTAL;
   const portal = inPortal ? PORTAL[route.screen as keyof typeof PORTAL] : null;
   // Wide 통계 is Tistory's 블로그관리 홈 / 방문 통계 (user 2026-11-20); phones keep the app's tabbed 통계 screen.
@@ -86,6 +87,7 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
       case "feed": return phone ? <BlogFeed /> : <BlogPortal />;
       case "blog": return <BlogHome owner={route.owner} category={route.category} />;
       case "post": return <BlogPostPage id={route.id} />;
+      case "guestbook": return <GuestbookPage owner={route.owner} />;
       case "edit": return <HomeEdit />;
       case "neighbors": return <NeighborsPage />;
       case "stats": return <StatsPage />;

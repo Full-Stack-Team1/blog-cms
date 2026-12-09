@@ -32,7 +32,6 @@ export function PropertyToolbar({ s }: { s: PostEditorState }) {
   };
   const action = (key: string) => {
     s.setMenu(null);
-    if (key === "speller") return s.setSpellcheck(true);
     if (key === "photoEdit") return s.setPopup("photoEditor");
     if (key === "placeEdit") return s.setPopup("place");
     if (key === "replace") return replacePicker.current?.click();

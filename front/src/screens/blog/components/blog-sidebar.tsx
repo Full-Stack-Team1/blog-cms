@@ -24,7 +24,7 @@ const MENU = [
 
 export function BlogSidebar({ route }: { route: BlogRoute }) {
   const navigate = useNavigate();
-  const owner = route.screen === "blog" ? route.owner : route.screen === "post" ? POSTS.find((p) => p.id === route.id)?.userId ?? ME : ME;
+  const owner = route.screen === "blog" || route.screen === "guestbook" ? route.owner : route.screen === "post" ? POSTS.find((p) => p.id === route.id)?.userId ?? ME : ME;
   const u = useUser(owner);
   const posts = blogPosts(owner, ME);
   const current = route.screen === "blog" ? route.category : null;
@@ -66,6 +66,9 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
             <li key={c}><Link to={blogHref.blog(owner, c)} aria-current={current === c ? "page" : undefined}>{c} <small>({posts.filter((p) => p.category === c).length})</small></Link></li>
           ))}
         </ul>
+      </nav>
+      <nav aria-label="방명록">
+        <Link className="bl-side-title" to={blogHref.guestbook(owner)} aria-current={route.screen === "guestbook" ? "page" : undefined}>방명록</Link>
       </nav>
       {tags.length > 0 && (
         <nav aria-label="태그">

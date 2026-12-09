@@ -9,6 +9,7 @@ import { ManageSimpleList } from "./components/manage-simple-list";
 import { ManageCategory } from "./components/manage-category";
 import { ManageSettingContents } from "./components/manage-setting-contents";
 import { ManageComments } from "./components/manage-comments";
+import { ManageGuestbook } from "./components/manage-guestbook";
 import { ManageSettingComments } from "./components/manage-setting-comments";
 import { ManageStatistics } from "./components/manage-statistics";
 import { ManageReferrer } from "./components/manage-referrer";
@@ -32,8 +33,8 @@ function pageBody(page: ManagePage) {
     case "setting/contents": return <ManageSettingContents />;
     case "comments": return <ManageComments kind="comments" trash={false} />;
     case "comments/trash": return <ManageComments kind="comments" trash />;
-    case "guestbook": return <ManageComments kind="guestbook" trash={false} />;
-    case "guestbook/trash": return <ManageComments kind="guestbook" trash />;
+    case "guestbook": return <ManageGuestbook trash={false} />;
+    case "guestbook/trash": return <ManageGuestbook trash />;
     case "setting/comments": return <ManageSettingComments />;
     case "statistics/blog": return <ManageStatistics />;
     case "statistics/referrer": return <ManageReferrer />;

@@ -19,12 +19,12 @@ describe("글쓰기 화면 — 휴대폰 배치", () => {
     expect(screen.getByRole("button", { name: /위치 추가/ })).toBeTruthy();
   });
 
-  it("더보기 판에는 뺀 기능(수식·일정·동영상·스티커 등) 없이 도구와 맞춤법 검사가 있고, 누르면 블록이 들어간다", () => {
+  it("더보기 판에는 뺀 기능(수식·일정·동영상·스티커·맞춤법 등) 없이 도구만 있고, 누르면 블록이 들어간다", () => {
     render(<PostEditor />);
     fireEvent.click(screen.getByRole("button", { name: "더보기" }));
     const panel = screen.getByRole("menu", { name: "더보기" });
     const names = within(panel).getAllByRole("menuitem").map((b) => b.textContent);
-    expect(names).toEqual(["장소", "링크", "인용구", "구분선", "파일", "소스코드", "표", "마크다운", "맞춤법 검사"]);
+    expect(names).toEqual(["장소", "링크", "인용구", "구분선", "파일", "소스코드", "표", "마크다운"]);
     fireEvent.click(within(panel).getByRole("menuitem", { name: "표" }));
     expect(document.querySelectorAll(".pe-table td")).toHaveLength(9);
     expect(screen.queryByRole("menu", { name: "더보기" })).toBeNull();

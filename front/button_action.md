@@ -24,7 +24,7 @@
 | 동시 수정 | 글마다 `revision` 숫자를 둔다. 수정 요청은 `If-Match: <revision>`. 다르면 **409**와 최신 revision을 돌려준다 | `UPDATE posts SET …, revision = revision + 1 WHERE id = ? AND author_id = ? AND revision = ?` → 바뀐 줄이 0이면 409 `{ latestRevision }` |
 | 응답 형식 | 성공 `{ data, revision }`, 실패 `{ error: "한국어 문구", code: "NOT_FOUND" }` | 목록은 `{ data, revision, nextCursor }`. 앞단은 `error` 문구를 그대로 화면에 띄운다 |
 | XSS | 본문은 TipTap JSON이라 HTML을 저장하지 않는다(0-1). 서버는 `zod`로 **0-1 표에 있는 노드·마크 종류만** 받고, 링크 `href`는 `http(s)://`만, 글자색·배경색은 색 값만 받는다. 화면에 그릴 때도 TipTap(읽기 전용 편집기 또는 TipTap이 만든 HTML)으로만 그리고 받은 HTML을 그대로 넣지 않는다 | 남이 심은 스크립트가 실행되지 않게 저장할 때와 그릴 때 모두 막는다 |
-| 비밀 키 | 지도·검색·맞춤법 API 키는 운영은 `wrangler secret`, 로컬은 저장소 맨 위 `/.dev.vars`(커밋 금지)에만 두고 브라우저로 보내지 않는다 | 코드에서는 `import { env } from "cloudflare:workers"`로 꺼낸다 |
+| 비밀 키 | 지도·검색 API 키는 운영은 `wrangler secret`, 로컬은 저장소 맨 위 `/.dev.vars`(커밋 금지)에만 두고 브라우저로 보내지 않는다 | 코드에서는 `import { env } from "cloudflare:workers"`로 꺼낸다 |
 
 ### 0-1. 글 본문 저장 형식 (TipTap JSON, 2026-12-03)
 
@@ -227,7 +227,7 @@ CREATE TABLE idempotency_keys (
   | `categoryId` | 카테고리 선택 상자 |
   | `topic` | 주제 설정에서 고른 값. "주제 선택 안 함"이면 `null` |
   | `visibility` | 공개 설정 라디오 |
-  | `options` | 댓글·공감·검색·블로그/카페 공유·외부 공유 체크 |
+  | `options` | 댓글·공감·검색·블로그/카페 공유·외부 공유 체크. 발행·수정 발행 때 그대로 보내고(2026-12-09 전에는 보내지 않아 늘 켜짐), 수정하기는 글의 값으로 창을 연다. 이웃·서로이웃공개는 #245가 들어올 때까지 비공개로 저장. 주제(`topic`)도 함께 보내고(안 고르면 null), 수정하기는 글의 주제로 창을 연다 |
   | `keepDefault` | "이 설정을 기본값으로 유지" |
   | `tags` | 태그 입력. 최대 30개, 띄어쓰기·쉼표·`#` 구분(`parseTags`). 칸에서 Enter는 발행하지 않고 `, `를 붙여 다음 태그로 넘어간다(한글 조합 중 Enter는 무시) |
   | `publishAt` | "현재"면 `null`, "예약"이면 날짜·시각 |
@@ -320,26 +320,9 @@ CREATE TABLE idempotency_keys (
 - 누르면 창이 열린다. 왼쪽에 마크다운을 쓰면 오른쪽에 글 화면과 같은 모양으로 바로 미리 보인다. **본문에 넣기**를 누르면 본문 칸 하나로 들어가고, 이후로는 다른 본문처럼 TipTap 서식으로 저장된다.
 - 변환은 공식 `@tiptap/markdown`(MIT)을 쓴다. 휴대폰은 ··· 도구 판에 같은 버튼이 있다.
 
-### 2-3. 맞춤법
+### 2-3. 맞춤법 (뺌)
 
-- **지금:** 검사 바만 열리고 "틀린 단어 0개"로 보인다. 취소·완료로 닫힌다(`spellcheck-bar.tsx`).
-- **API:** `POST /api/spellcheck` `{ text }` → `[{ start, end, wrong, suggestion, reason }]`
-- **서버:** 외부 맞춤법 API(예: 부산대 맞춤법 검사기 계열, 사용 약관 확인 필요)를 서버에서 호출한다.
-  - 키는 `wrangler secret`(로컬은 맨 위 `/.dev.vars`).
-  - 사용자당 분당 횟수 제한(`rateLimit`).
-- **화면:**
-  - 결과로 본문 단어에 밑줄(`inset 0 -2px #ec8285`)을 그린다. 지금 보는 단어는 빨간 칠이다.
-  - 오른쪽 상세 창(400×269)도 띄운다. 모양은 네이버 작성기 실측과 같다.
-- **버튼:**
-
-  | 버튼 | 동작 |
-  | --- | --- |
-  | 수정 | 그 단어 교체 |
-  | 제외 | 목록에서 빼기 |
-  | 모두 수정 | 남은 단어 일괄 교체 |
-  | 재검사 | API 다시 호출 |
-  | 완료 | 고친 내용 유지 |
-  | 취소 | 검사 중 고친 것 전부 되돌리기(검사 시작 때 블록 배열을 복사해 두었다가 되돌린다) |
+- **2026-12-09 팀장 결정으로 맞춤법 기능을 뺐다.** 서버 API(`POST /api/spellcheck`)를 만들지 않고, 글쓰기의 맞춤법 버튼(PC 글자·표 도구막대, 휴대폰 더보기 판)과 검사 바(`spellcheck-bar.tsx`)를 지웠다.
 
 ### 2-4. (뺌) 스티커
 
@@ -486,7 +469,7 @@ CREATE TABLE idempotency_keys (
 | `document-toolbar.tsx` · `property-toolbar.tsx` | 사진 업로드·교체(3-1) |
 | `file-popup.tsx` | 업로드 API(3-5) — 연결됨(#235, `s.addFile`) |
 | `photo-editor-overlay.tsx` | 편집 API(3-2) |
-| `place-popup.tsx` · `oglink-layer.tsx` · `spellcheck-bar.tsx` | 검색·미리보기·맞춤법 API(2-9·2-7·2-3) |
+| `place-popup.tsx` · `oglink-layer.tsx` | 검색·미리보기 API(2-9·2-7) |
 | `mobile-*.tsx` (휴대폰 배치) | 같은 상태·같은 API를 쓴다. 등록 시트(`mobile-publish-sheet.tsx`)는 1-3 발행 API, 아래 줄 저장·개수는 1-2, 사진 버튼은 3-1. 휴대폰 판정은 `hooks/use-phone-layout.ts`(CSS `--layout`) |
 | 새 파일 `lib/post-client.ts` | 모든 API 호출을 한곳에. 공통 함수 하나가: 쓰기 요청이면 새 `Idempotency-Key`(재시도는 같은 키)·`If-Match`(revision)를 붙이고, 응답이 실패면 `error` 문구로 오류를 던지고(연결 실패는 "인터넷 연결을 확인해 주세요."), 409면 `latestRevision`을 함께 넘긴다 |
 
@@ -515,7 +498,7 @@ CREATE TABLE idempotency_keys (
 | 장소 | 지도 핀 | 장소 검색 → 장소 블록 | 장소 |
 | 기본모드 ▾ | 글자 | 기본모드 / 마크다운 / HTML | 없음 |
 | 미리보기 | 글자 | 발행 모양 미리보기 | 없음 |
-| 맞춤법 | 글자 | 틀린 곳 표시, 넘기기·수정·종료 | 맞춤법(2-3) |
+| 맞춤법 | 글자 | 틀린 곳 표시, 넘기기·수정·종료 | 뺌(2-3) |
 | 임시저장 \| 0 | 글자 | 임시저장 / 목록 | 저장 \| 0 (1-2·1-4) |
 | 완료 | 글자 | 발행 설정 창(제목이 비면 제목 칸이 빨개짐) | 발행(1-3) |
 
@@ -579,9 +562,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 | --- | --- | --- |
 | blog ⌄ | 홈 피드 · 내 블로그 · 글쓰기로 가는 목록(**사진에 없어 임시로 만든 것, 확인 필요**) | 없음 |
 | 🔍 | 탐색 화면으로 | 8-9 |
-| 핫토픽 카드(맨 위) | 좌우로 밀거나 아래 점을 눌러 넘긴다. 카드를 누르면 그 글(`/blog/p/:id`), 뒤로 오면 보던 카드와 피드 위치 그대로 | `GET /api/home/hot-topics`(8-10). **아직 없음**: 담당 최성원 `feat/backend-feed-home`. 지금은 더미 `HOT_TOPICS` |
+| 핫토픽 카드(맨 위) | 좌우로 밀거나 아래 점을 눌러 넘긴다. 카드를 누르면 그 글(`/blog/p/:id`), 뒤로 오면 보던 카드와 피드 위치 그대로 | `GET /api/home/hot-topics`(8-10, 2026-12-09 연결). 서버에 로그인하면 `HOT_TOPICS`를 서버 값으로 바꾼다(`loadHome`). 핫토픽이 없으면 카드를 그리지 않는다 |
 | ☰ | 카테고리 창 | 8-5 |
-| ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 새 공감 수 |
+| ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 `{ liked, likeCount }`. 서버 글은 글·목록·피드를 불러올 때 `GET /api/post-counts?ids=`(50개씩)로 공감 수·내 공감 여부·댓글 수를 받아 ♡ 색과 수, 💬 수를 그린다(새로고침해도 유지. 댓글을 연 글은 불러온 댓글로 센다). 공감 허용을 끈 글은 "공감을 허용하지 않은 글이에요." 알림. 글쓴이는 "님이 글에 공감했어요." 알림을 한 사람·한 글마다 한 번 받는다 |
 | 💬 | 댓글 창 | 8-3 |
 | 보내기 | 휴대폰은 공유 창(`navigator.share`), PC는 주소 복사 | 공유 수를 세려면 `POST /api/posts/:id/share` |
 | ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { targetType: "post", targetId, reason }` |
@@ -604,7 +587,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **API:**
   - `GET /api/posts/:id/comments`
   - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지)
-  - `POST/DELETE /api/comments/:id/like`
+  - `POST/DELETE /api/comments/:id/like` → `{ liked, likeCount }`(#261). 화면의 ♡(공감 n)가 이 주소를 부르고 응답으로 다시 그린다. 댓글 목록(`GET /api/posts/:id/comments`)의 `likeCount`·`liked`로 새로고침해도 유지. 예시 댓글은 탭 안에서만
   - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
   - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
 - **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at, updated_at, deleted_at NULL, deleted_by NULL)`(`backend/migrations/0013_comments.sql`)
@@ -709,14 +692,14 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **뺀 것:** 네이버 전용인 Creator Advisor와 파란 안내 띠는 뺐다.
 - **API:** `GET /api/stats?metric=views|visitors|...&period=day|week|month&date=YYYY-MM-DD` → `[{ label, total, follower, mutual, other }]`
 - **원본 자료:** `post_reads(post_id, viewer_id NULL, referrer, device, created_at)`에서 집계한다. 하루 단위 요약 표를 밤마다 만들어 두면 빠르다.
-- **지금 숫자:** `DAILY_VIEWS` 더미다. 사용자분석의 비율도 더미다.
+- **지금 숫자(2026-12-09 서버 연결):** 로그인하면 `GET /api/stats/summary`(30일 조회수·방문자, 유입, 오늘 날짜)·`GET /api/stats?period=day&count=30`(피이웃·서로이웃 비율)·`GET /api/stats/referrers`로 채운다. 글 화면을 열 때마다 `POST /api/posts/:id/read { referrer }`(내 글·30분 안 같은 글은 안 셈, 유입 주소는 이 탭이 처음 연 글에서만). 사용자분석의 시간대·성별연령·기기 비율과 일간현황의 공감·이웃 변화는 아직 더미.
 - **넓은 화면 `/blog/me/stats` = 통계 대시보드** (티스토리 관리 홈 구성, 사용자 2026-11-20). 위의 4탭 화면은 [상세 통계] → `/blog/me/stats/detail`. 휴대폰은 `/blog/me/stats`에서 그대로 4탭 화면.
   - **숫자 7칸:** 오늘·어제·누적 조회수, 오늘·어제·누적 방문자, 구독자(나를 이웃 추가한 수)
   - **30일 선 그래프:** 조회수(진한 선) + 방문자(회색 선)
   - **최근 7일 통계:** 인기글(내 공개 글, 조회수 순, 최대 9개) · 유입 채널(검색·SNS·기타 %) · 유입 키워드(없으면 "유입된 키워드가 없어요.")
   - **최근 글:** 내 글 최신 4개(비공개 포함, "비공개" 표시), 누르면 글 화면
   - **API:** `GET /api/stats/summary` → `{ at, views: { today, yesterday, total }, visitors: { today, yesterday, total }, subscribers, daily: [{ date, views, visitors }] (30일), popular: [{ postId, title, reads }], channels: [{ name, percent }], keywords: [{ word, count }], recent: [{ postId, title, photo, excerpt, visibility }] }`. 본인만(남이면 403).
-  - **지금 숫자:** `DAILY_VIEWS` · `DAILY_VISITORS` · `INFLOW_CHANNELS` · `INFLOW_KEYWORDS` 더미.
+  - **지금 숫자:** 로그인하면 서버 값(2026-12-09). 인기글은 최근 7일 읽은 수. vite dev(서버 없음)만 더미.
 - **☰ '기록 분석'**은 이 블로그 통계(`/blog/me/stats`)로 간다.
 
 ### 8-9. 탐색 · 알림 · 아래 탭
@@ -725,6 +708,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 사진에 없는 화면이다. 검색칸 + 주제 칩 + 공개 글 그리드로 만들었다.
   - 검색하면 목록형으로 바뀐다.
   - API: `GET /api/search?q=&topic=&sort=&cursor=`(공개 글만. 검색 결과도 글 목록이라 페이지 나누기·정렬을 받는다, 과제 명세 필수)
+  - 2026-12-09 연결: 로그인 필요. 공개·발행·검색허용(`options.search`) 켠 글만, `q`(100자까지)는 제목·본문에서 대소문자 무시로 찾는다. `topic`은 발행 창의 주제. `sort`는 `latest`(기본)·`popular`(♡ 많은 순). 20개씩 `nextCursor` → [더 보기]. 줄은 블로그 홈 새 글과 같고 `topic`·`likeCount`가 더 있다. 주제 칩은 발행 창 주제 목록, 정렬 칩 최신순·인기순. 위 막대 검색은 `?q=`로 이 화면을 연다.
 - **알림:**
   - 사진에 없는 화면이다. 내 글 공감·댓글, 나를 이웃으로 추가한 사람을 이웃목록과 같은 줄 모양으로 보인다.
   - 안 읽은 알림이 있으면 🔔에 빨간 점을 붙인다. 알림은 로그인할 때 한 번 받고, 탭이 보이는 동안 1분마다와 탭으로 돌아올 때 다시 받는다(새로고침 없이 점이 켜짐).
@@ -763,7 +747,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 
 | 칸 | API |
 | --- | --- |
-| 핫토픽 | `GET /api/home/hot-topics` → `[{ topic, posts: [{ id, title, photo, author: { id, name } }] }]`(공개 글만). 넓은 화면 띠와 휴대폰 맨 위 카드가 함께 쓴다. **아직 없음**: 담당 최성원 `feat/backend-feed-home` |
+| 핫토픽 | `GET /api/home/hot-topics` → `[{ topic, posts: [{ id, title, excerpt, photo, author: { id, nickname, loginId }, publishedAt }] }]`(공개 글만, 최근 30일 글이 많은 주제 5개·주제마다 3개). 넓은 화면 띠와 휴대폰 맨 위 카드가 함께 쓴다(2026-12-09 연결). 핫토픽이 없으면 띠에는 오늘의 블로그만 |
 | 오늘의 블로그 | `GET /api/home/featured` |
 | 인기글 | `GET /api/home/popular?limit=5`(공개 글, 최근 7일 공감·읽음 순) |
 | FOCUS | `GET /api/home/focus` |
@@ -780,9 +764,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 넓은 화면: 위 메뉴 "이달의 블로그", 오른쪽 "이달의 블로그 더보기 >", 사이드바 메뉴
   - 휴대폰: "blog ⌄" 메뉴
 - **화면:** 블로그마다 프로필 · 블로그 이름 · 별명 · 글 수 · 소개 · 최근 공개 글 사진 3장 · [이웃추가]. 넓은 화면은 2칸, 휴대폰은 1칸.
-- **API:** `GET /api/home/monthly-blogs?month=YYYY-MM` → `[{ userId, blogTitle, nickname, avatar, intro, postCount, photos: [{ postId, url }] }]`
+- **API:** `GET /api/home/monthly-blogs?month=YYYY-MM` → `[{ userId, nickname, loginId, blogTitle, intro, postCount, monthPosts, photos: [{ postId, url }] }]`(2026-12-09 연결, 프로필 사진 기능이 없어 `avatar`는 아직 없음). 고른 블로그가 없으면 "이번 달에 글을 올린 블로그가 아직 없어요."
   - 사진과 글 수는 공개 글만 센다(8-1).
-- **고르기:** 운영자가 `home_picks(kind='monthly', user_id, order, from, to)`에 넣는다. 지금은 더미 `MONTHLY_BLOGS`.
+- **고르기:** 관리자 화면 전까지는 집계로 고른다: 그 달(한국 시각)에 공개 글을 많이 쓴 블로그 8개. 나중에 운영자가 `home_picks(kind='monthly', user_id, order, from, to)`에 넣는 방식으로 바꿀 수 있다.
 
 ### 8-12. 관리 화면 위치 (2026-11-20 사용자)
 
@@ -860,7 +844,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - [보기 ⌄]: 모든 댓글 보기 · 댓글 · 답글(고정·응원은 그런 기능이 없어 뺐다, #266). [댓글 휴지통 >] ↔ [댓글 관리 >].
 - [변경 ⌄]: 관리 화면은 "휴지통으로 이동", 휴지통은 "복구" · "영구 삭제". 줄의 [삭제]/[복구]도 같다.
 - 실측한 블로그에 댓글이 없어 **줄 모양(작성자 · 내용 · 글 제목 · 날짜)과 변경 항목은 우리가 정했다.**
-- API: `GET /api/manage/comments?kind=comment|guestbook&trash=&view=&q=`, `POST /api/manage/comments/trash { ids }`, `POST …/restore`, `DELETE …/comments { ids }`.
+- API(댓글): `GET /api/manage/comments?kind=comment&trash=&view=&q=`, `POST /api/manage/comments/trash { ids }`, `POST …/restore`, `DELETE …/comments { ids }`.
+- 방명록 관리 · 휴지통(2026-12-09 연결): `GET /api/manage/guestbook?trash=1&q=`, [변경] 휴지통으로 이동 · 복구 · 영구 삭제 → `POST /api/manage/guestbook/trash|restore { ids }`, `DELETE /api/manage/guestbook { ids }`(휴지통 것만, 확인 창). [더 보기]로 20개씩.
+
+**방명록** (`/blog/me/guestbook`, `/blog/u/:id/guestbook`; 넓은 화면은 사이드바 "방명록", 휴대폰은 블로그 홈 "방명록")
+- 위에 입력 칸(1000자) + [남기기] → `POST /api/blogs/:userId/guestbook { text }`, 아래에 최신순 목록(`GET …/guestbook`, [더 보기]). 쓴 사람·블로그 주인만 [삭제](확인 창) → `DELETE …/guestbook/:id`, 주인의 방명록 휴지통으로 간다.
 
 **댓글·방명록 설정** (`setting/comments`)
 - 댓글 작성(로그인한 사용자만 · 비로그인 사용자도), 방명록(허용 · 비허용, 허용이면 작성 권한 줄이 보임), 스팸 댓글 휴지통 보내기(사용 · 사용 안 함).
@@ -923,9 +911,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **블로그 안에서 ☰ 이동:** `/blog` 주소는 페이지를 새로 불러오지 않고 이동한다. 그래서 공감 · 북마크 · 메뉴 접힘이 블로그 화면끼리 이동해도 유지된다(`app/blog/layout.tsx`의 `BlogStateProvider`). 주소창에서 새로고침하면 처음 상태로 돌아간다(서버 연결 전).
 - **책갈피 버튼:** 글마다 있다. 휴대폰 피드 · 내 블로그 카드 · 글 화면은 반응 줄 오른쪽, 넓은 화면 첫 화면 목록은 공유 옆. 아이콘은 ☰ 북마크와 같은 책갈피.
   - 누르면 북마크(아이콘이 채워짐, "북마크했어요" 안내), 다시 누르면 해제.
-  - API: `PUT /api/bookmarks/:postId` / `DELETE /api/bookmarks/:postId`. 본인 것만, 읽을 수 없는 글(남의 비공개 글)은 404.
+  - API: `PUT /api/bookmarks/:postId` / `DELETE /api/bookmarks/:postId`. 본인 것만, 읽을 수 없는 글(남의 비공개 글)은 404. 목록에서 채워진 아이콘은 `GET /api/post-counts`의 `bookmarked`(2026-12-09 서버 연결, 예시 글은 이 탭에만).
 - **북마크 화면** (`/blog/bookmarks`): 내가 북마크한 글만, 최근에 북마크한 것부터 카드로. 읽을 수 없게 된 글은 빠진다. 비어 있으면 "북마크한 글이 없어요…".
-  - API: `GET /api/bookmarks?cursor=` → `[{ postId, bookmarkedAt, post }]`.
+  - API: `GET /api/bookmarks?cursor=` → `[{ postId, bookmarkedAt, post }]`, 20개씩 `nextCursor`. 화면을 열 때마다 다시 읽는다(10쪽=200개까지). 로그인할 때도 한 번 읽어 아이콘을 채운다.
 
 ### 8-15. 설정 (/blog/me/settings, 네이버 블로그 관리 화면 기준, 2026-11-21 사용자)
 
@@ -935,7 +923,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **왼쪽 메뉴(캡처 기준 + 사용자 요청):**
   - 기본 정보 관리: **블로그 정보**(블로그 주소 · 블로그명 25자 · 별명 10자 · 소개글 200자 · 프로필 이미지[등록]), 기본 서체 설정(서체 · 글자 크기). 블로그명을 저장하면 내 블로그 브라우저 탭 제목도 바로 그 이름이 된다(2026-12-09, 전에는 "별명님의 블로그" 그대로).
   - 사생활 보호: 블로그 초기화, 콘텐츠 공유 설정(오른쪽 버튼 금지 · 자동출처 · CCL). 방문집계 보호 설정은 뺐다(사용자 2026-11-21).
-  - **블로그 초기화:** 지금까지 내가 작성한 글과 업로드한 사진 · 동영상을 모두 지우고 블로그를 처음 상태로 되돌린다. [블로그 초기화] → 확인 창 → (서버 연결 전) 안내만. 서버는 내 글 · 첨부 파일(사진 · 동영상) · 댓글 · 카테고리를 지우고 블로그 설정을 기본값으로 돌린다. 되돌릴 수 없다.
+  - **블로그 초기화:** 지금까지 내가 작성한 글과 업로드한 사진 · 동영상을 모두 지우고 블로그를 처음 상태로 되돌린다. 확인 문구 "블로그 초기화"를 입력해야 [블로그 초기화]가 눌리고 → 확인 창 → `POST /api/blog/reset { confirm: "블로그 초기화" }`(2026-12-09) → 내 블로그를 새로 연다. 서버는 내 글(임시저장·휴지통 포함)과 태그 · 사진 연결 · 그 글의 댓글 · 공감 · 북마크 · 읽음 · 알림, 내가 올린 사진 · 동영상 · 파일(R2 파일까지), 카테고리를 지우고 블로그 설정을 기본값으로 돌린다. 계정 · 별명 · 블로그 이름 · 소개는 남는다. 되돌릴 수 없다.
   - 스팸 차단 관리: 차단 설정(스팸 차단 · 차단할 단어 · 차단할 사용자), 차단된 글목록(빈 목록), 댓글·안부글 권한(전체공개 · 이웃 · 서로이웃 · 사용 안 함).
   - 이웃 관리: 내가 추가한 이웃 · 나를 추가한 이웃(이웃목록 화면을 그 탭으로 연다), 서로이웃 신청(나를 이웃으로 추가했지만 내가 아직 추가하지 않은 사람, 최신순 → `GET /api/neighbors/requests`. 줄마다 이름(→ 그 블로그) · 시간 · [이웃추가] → `POST /api/neighbors/:userId`, "서로이웃이 되었어요." 뒤 목록에서 빠진다. 없으면 "받은 서로이웃 신청이 없습니다." 서버 연결됨(#233)).
   - 메뉴·글 관리 바로가기: 글 관리 · 카테고리 관리 · 댓글 관리(블로그 관리 화면).
