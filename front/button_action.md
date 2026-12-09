@@ -916,9 +916,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **블로그 안에서 ☰ 이동:** `/blog` 주소는 페이지를 새로 불러오지 않고 이동한다. 그래서 공감 · 북마크 · 메뉴 접힘이 블로그 화면끼리 이동해도 유지된다(`app/blog/layout.tsx`의 `BlogStateProvider`). 주소창에서 새로고침하면 처음 상태로 돌아간다(서버 연결 전).
 - **책갈피 버튼:** 글마다 있다. 휴대폰 피드 · 내 블로그 카드 · 글 화면은 반응 줄 오른쪽, 넓은 화면 첫 화면 목록은 공유 옆. 아이콘은 ☰ 북마크와 같은 책갈피.
   - 누르면 북마크(아이콘이 채워짐, "북마크했어요" 안내), 다시 누르면 해제.
-  - API: `PUT /api/bookmarks/:postId` / `DELETE /api/bookmarks/:postId`. 본인 것만, 읽을 수 없는 글(남의 비공개 글)은 404.
+  - API: `PUT /api/bookmarks/:postId` / `DELETE /api/bookmarks/:postId`. 본인 것만, 읽을 수 없는 글(남의 비공개 글)은 404. 목록에서 채워진 아이콘은 `GET /api/post-counts`의 `bookmarked`(2026-12-09 서버 연결, 예시 글은 이 탭에만).
 - **북마크 화면** (`/blog/bookmarks`): 내가 북마크한 글만, 최근에 북마크한 것부터 카드로. 읽을 수 없게 된 글은 빠진다. 비어 있으면 "북마크한 글이 없어요…".
-  - API: `GET /api/bookmarks?cursor=` → `[{ postId, bookmarkedAt, post }]`.
+  - API: `GET /api/bookmarks?cursor=` → `[{ postId, bookmarkedAt, post }]`, 20개씩 `nextCursor`. 화면을 열 때마다 다시 읽는다(10쪽=200개까지). 로그인할 때도 한 번 읽어 아이콘을 채운다.
 
 ### 8-15. 설정 (/blog/me/settings, 네이버 블로그 관리 화면 기준, 2026-11-21 사용자)
 
