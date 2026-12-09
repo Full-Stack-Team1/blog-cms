@@ -242,6 +242,23 @@ export async function readNotices(): Promise<void> {
   changed();
 }
 
+/** 알림 지우기: one (DELETE /api/notifications/:id) or all (DELETE /api/notifications). Returns the server's sentence on failure. */
+export async function deleteNotices(id?: string): Promise<string | null> {
+  const r = await api("DELETE", id ? `/api/notifications/${encodeURIComponent(id)}` : "/api/notifications");
+  if (!r.ok) return r.error ?? "알림을 지우지 못했어요.";
+  for (let i = NOTICES.length - 1; i >= 0; i -= 1) if (!id || NOTICES[i].id === id) NOTICES.splice(i, 1);
+  changed();
+  return null;
+}
+
+/** 서로이웃 신청: people who added me that I have not added back (GET /api/neighbors/requests). null when it failed. */
+export async function loadNeighborRequests(): Promise<{ userId: string; requestedAt: string }[] | null> {
+  const r = await api<{ userId: string; requestedAt: string }[]>("GET", "/api/neighbors/requests");
+  if (!r.ok) return null;
+  await Promise.all([...new Set(r.data.map((n) => n.userId))].map(ensureUser));
+  return r.data;
+}
+
 /** Someone else's blog: their name and public posts (GET /api/blogs/:id/posts). */
 export async function loadBlog(userId: string): Promise<void> {
   if (userId === me?.id) return;

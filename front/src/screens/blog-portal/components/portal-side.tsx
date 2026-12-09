@@ -9,6 +9,8 @@ import { relTime } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { Segmented } from "@/ui/components/segmented";
+import { usesLocalAuth } from "@/utils/local-auth";
+import { deleteNotices } from "@/utils/server-data";
 
 /** Rows per page in the 내 소식 box. */
 const BOX_SIZE = 5;
@@ -35,6 +37,12 @@ export function PortalSide() {
       }))
       : MY_NEIGHBORS.map((n) => ({ id: n.userId, who: USERS[n.userId].name, what: n.mutual ? "서로이웃" : "이웃", at: "", href: blogHref.blog(n.userId), closable: false }));
   const pages = Math.max(1, Math.ceil(rows.length / BOX_SIZE));
+  // 내 소식 rows are server notifications: ✕ and 모두 삭제 delete them there (DELETE /api/notifications[/:id]).
+  // 내 활동 rows are my comments, so they are only hidden in this tab; vite dev hides both.
+  const remove = (ids: string[], all: boolean) => {
+    if (tab !== "news" || usesLocalAuth()) { setRemoved((s) => new Set([...s, ...ids])); return; }
+    void deleteNotices(all ? undefined : ids[0]).then((err) => b.say(err ?? (all ? "알림을 모두 지웠어요." : "알림을 지웠어요.")));
+  };
   const shown = rows.slice(page * BOX_SIZE, (page + 1) * BOX_SIZE);
   const recommend = Object.values(USERS).filter((u) => u.id !== ME && !MY_NEIGHBORS.some((n) => n.userId === u.id));
   const monthly = MONTHLY_BLOGS.map((id) => USERS[id]);
@@ -61,12 +69,12 @@ export function PortalSide() {
             <li key={r.id}>
               <CornerDownRight size={icon.md} aria-hidden />
               <Link to={r.href}><span><em>{r.who}</em>{r.who === "내" ? " " : "님 · "}{r.what}</span>{r.at && <small>{relTime(r.at)}</small>}</Link>
-              {r.closable && <button type="button" aria-label="지우기" onClick={() => setRemoved((s) => new Set(s).add(r.id))}><X size={icon.md} aria-hidden /></button>}
+              {r.closable && <button type="button" aria-label="지우기" onClick={() => remove([r.id], false)}><X size={icon.md} aria-hidden /></button>}
             </li>
           ))}
         </ul>
         <div className="bp-box-foot">
-          {tab !== "neighbors" ? <button type="button" onClick={() => setRemoved((s) => new Set([...s, ...rows.map((r) => r.id)]))}>모두 삭제</button> : <Link to={blogHref.neighbors}>이웃 관리</Link>}
+          {tab !== "neighbors" ? <button type="button" disabled={rows.length === 0} onClick={() => remove(rows.map((r) => r.id), true)}>모두 삭제</button> : <Link to={blogHref.neighbors}>이웃 관리</Link>}
           <span>
             <button type="button" aria-label="이전" disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronLeft size={icon.md} aria-hidden /></button>
             <button type="button" aria-label="다음" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}><ChevronRight size={icon.md} aria-hidden /></button>
