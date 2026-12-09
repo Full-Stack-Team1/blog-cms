@@ -421,3 +421,30 @@ import type { DraftSaved } from "@api/posts";
 | `env.ALLOWED_ORIGINS` | 같은 출처 확인에서 추가로 허용할 주소 |
 
 비밀 값은 저장소 맨 위 `/.dev.vars`(커밋 금지)에 둡니다. `/wrangler.jsonc`와 같은 위치여야 wrangler가 읽습니다. 키 이름만 `/.dev.vars.example`에 값 없이 적습니다.
+
+<!-- [자리] dm (1:1 대화 — 최성원) -->
+
+### 1:1 대화 (`src/routes/dm.ts`, `src/realtime/`, 최성원)
+
+설계: `docs/dm-chat-design.md`. 표는 `migrations/0025_dm.sql`(`dm_rooms`·`dm_messages`·`user_blocks`·`dm_admin_log`), 타입은 `/api/dm.ts`입니다.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/dm/rooms?cursor=` | — | `{ items }` 내 대화 목록(숨긴 방·메시지 없는 방 제외) 20개, `nextCursor` |
+| `GET /api/dm/unread` | — | `{ total }` 배지 숫자 |
+| `POST /api/dm/rooms` | `{ targetUserId }` | `{ id }` 두 사람 방은 하나(id = `작은 id:큰 id`). 나 자신 400, 없는 회원 404 |
+| `GET /api/dm/rooms/:id/messages?before=&limit=` | — | `{ room, items, otherLastReadAt }` 오래된 순, `nextCursor`는 더 오래된 쪽. 남의 방 403 |
+| `POST /api/dm/rooms/:id/messages` | `{ items: [{kind:'post',postId}?, {kind:'text',body}] }` | 201 `{ items }` 카드 → 메시지 순서. 차단 403, 카드는 받는 사람의 공개 발행 글만(아니면 404), 1분 10개 넘으면 429 |
+| `POST /api/dm/rooms/:id/read` | `{ upTo }` | `null` 읽음 기준선은 앞으로만 |
+| `POST /api/dm/rooms/:id/hide` | — | `null` 내 목록에서만 숨김, 새 메시지가 오면 다시 보임 |
+| `GET /api/dm/users?q=` | — | `{ items }` 닉네임·아이디 앞부분, 10명(나·나를 차단한 사람 제외) |
+| `PUT`·`DELETE /api/users/:id/block` | — | `null` 회원 차단·해제 |
+| `GET /api/admin/dm/rooms?tab=all\|flagged&q=&cursor=` | — | 운영자: 모든 방, 신고됨·차단됨·삭제됨 |
+| `GET /api/admin/dm/rooms/:id/messages?before=` | — | 운영자 열람(읽음 안 바뀜, `dm_admin_log`에 view) |
+| `POST /api/admin/dm/rooms/:id/block` | `{ blocked, reason }` | 운영자 차단·해제(사유 2자 이상) |
+| `DELETE /api/admin/dm/rooms/:id` | `{ reason }` | 운영자 완전 삭제(신고 기록은 남음) |
+
+- 쓰기는 `Idempotency-Key` 필수. 운영자 API는 `requireAdmin`(사용자 표의 role).
+- **실시간:** `GET /api/dm/socket`(WebSocket)은 사진 올리기처럼 Express보다 먼저 `src/index.ts`에서 받습니다(`src/realtime/socket.ts`: 같은 출처 → 로그인 쿠키 확인). 회원 한 명당 Durable Object `UserHub` 하나(`src/realtime/user-hub.ts`, WebSocket Hibernation, `{"type":"ping"}`은 깨우지 않고 `pong`). 저장이 끝난 뒤 `src/realtime/notify.ts`가 `waitUntil`로 두 사람의 UserHub에 이벤트를 넘깁니다. 이벤트 모양은 `/api/dm.ts`의 `DmSocketEvent`.
+- `/wrangler.jsonc`에 `durable_objects`(`USER_HUB`)와 `migrations`(`v1-user-hub`)를 추가했습니다. UserHub는 SQLite 저장 Durable Object라 무료 플랜에서도 됩니다.
+- 프로필 사진(`avatarUrl`)은 #108(블로그 프로필 수정)이 사진 위치를 정할 때까지 `null`입니다.
