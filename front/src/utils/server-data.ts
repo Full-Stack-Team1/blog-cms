@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { CATEGORIES, COMMENTS, ME, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
 import { api } from "@/utils/api";
+import { usesLocalAuth } from "@/utils/local-auth";
 import { NO_CATEGORY } from "@/hooks/use-post-editor";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
@@ -131,6 +132,7 @@ export async function loadMyPosts(): Promise<void> {
     const known = POSTS.find((p) => p.id === item.id);
     putPost({ ...toPost(item.id, ME, item.title, known?.body.length ? known.body : [item.excerpt], item.visibility, item.publishedAt), category: categoryName(item.categoryId), photos: known?.photos ?? [], files: known?.files });
   }
+  await loadLikes(r.data.map((item) => item.id));
   changed();
 }
 
@@ -145,6 +147,7 @@ export async function loadPost(id: string): Promise<boolean> {
   post.files = fileList(p.doc);
   post.category = categoryName(p.categoryId);
   putPost(post);
+  await loadLikes([p.id]);
   changed();
   return true;
 }
@@ -221,6 +224,41 @@ function putListPost(id: string, userId: string, title: string, excerpt: string,
   putPost(post);
 }
 
+// ---- 글 공감 ♡ (POST/DELETE /api/posts/:id/like, GET /api/post-likes) ----
+
+/** Real posts I liked, as the server says. A real post's `likes` is the server's whole count, mine included. */
+const LIKED = new Set<string>();
+export const likedOnServer = (postId: string) => LIKED.has(postId);
+/** The ♡ number to show: a real post's count already has my like in it; a stand-in post adds this tab's like. */
+export const shownLikes = (post: BlogPost, liked: boolean) => (isServerId(post.id) && !usesLocalAuth() ? post.likes : post.likes + (liked ? 1 : 0));
+const LIKE_IDS_MAX = 50;
+
+function putLike(postId: string, liked: boolean, likeCount: number) {
+  if (liked) LIKED.add(postId); else LIKED.delete(postId);
+  const post = POSTS.find((p) => p.id === postId);
+  if (post) post.likes = likeCount;
+}
+
+/** The counts of the given real posts, 50 a request. Called by the loaders before they redraw. */
+async function loadLikes(ids: string[]): Promise<void> {
+  const real = [...new Set(ids.filter(isServerId))];
+  const parts: string[][] = [];
+  for (let i = 0; i < real.length; i += LIKE_IDS_MAX) parts.push(real.slice(i, i + LIKE_IDS_MAX));
+  await Promise.all(parts.map(async (part) => {
+    const r = await api<{ items: { postId: string; likeCount: number; liked: boolean }[] }>("GET", `/api/post-likes?ids=${part.map(encodeURIComponent).join(",")}`);
+    if (r.ok) for (const item of r.data.items) putLike(item.postId, item.liked, item.likeCount);
+  }));
+}
+
+/** ♡ on a real post. Returns the server's sentence on failure (403 공감을 허용하지 않은 글이에요.), else null. */
+export async function likePost(postId: string, on: boolean): Promise<string | null> {
+  const r = await api<{ liked: boolean; likeCount: number }>(on ? "POST" : "DELETE", `/api/posts/${encodeURIComponent(postId)}/like`);
+  if (!r.ok) return r.error ?? "공감하지 못했어요.";
+  putLike(postId, r.data.liked, r.data.likeCount);
+  changed();
+  return null;
+}
+
 /** 블로그 홈: the newest public posts of every blog. Not my neighbors' posts show as 추천글 with [이웃추가]. */
 export async function loadFeed(): Promise<void> {
   const r = await api<{ items: FeedItem[] }>("GET", "/api/feed");
@@ -229,6 +267,7 @@ export async function loadFeed(): Promise<void> {
     knowUser(item.author.id, item.author.nickname ?? item.author.loginId);
     putListPost(item.id, screenUser(item.author.id), item.title, item.excerpt, "public", item.publishedAt, item.coverUrl);
   }
+  await loadLikes(r.data.items.map((item) => item.id));
   changed();
 }
 
@@ -349,6 +388,7 @@ export async function loadBlog(userId: string): Promise<void> {
     const p = POSTS.find((x) => x.id === item.id);
     if (p) p.category = categoryName(item.categoryId);
   }
+  await loadLikes(r.data.map((item) => item.id));
   changed();
 }
 

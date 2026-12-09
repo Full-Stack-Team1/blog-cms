@@ -2,7 +2,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { MY_NEIGHBORS, type BlogComment } from "@/dummy/blog";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { isServerId, setNeighbor } from "@/utils/server-data";
+import { isServerId, likedOnServer, likePost, setNeighbor } from "@/utils/server-data";
 
 export type ListView = "grid" | "list" | "card";
 export type Sheet = { kind: "comments"; postId: string } | { kind: "more"; postId: string } | { kind: "category" } | null;
@@ -25,7 +25,12 @@ export function useBlog() {
     if (next.has(key)) next.delete(key); else next.add(key);
     return next;
   };
-  const toggleLike = useCallback((postId: string) => setLiked((s) => toggle(s, postId)), []);
+  // A real post: POST / DELETE /api/posts/:id/like, and the server says if I liked it (isLiked). Stand-in posts stay in this tab.
+  const toggleLike = useCallback((postId: string) => {
+    if (usesLocalAuth() || !isServerId(postId)) { setLiked((s) => toggle(s, postId)); return; }
+    void likePost(postId, !likedOnServer(postId)).then((err) => { if (err) setNotice(err); });
+  }, []);
+  const isLiked = useCallback((postId: string) => (!usesLocalAuth() && isServerId(postId) ? likedOnServer(postId) : liked.has(postId)), [liked]);
   // A real member: POST / DELETE /api/neighbors/:id, and MY_NEIGHBORS says who my neighbors are. Stand-in people stay in this tab.
   const follow = useCallback((userId: string) => {
     if (usesLocalAuth() || !isServerId(userId)) { setFollows((s) => toggle(s, userId)); return; }
@@ -38,7 +43,7 @@ export function useBlog() {
     setAdded((list) => [...list, { id: `new-${list.length + 1}`, postId, userId, text, at: new Date().toISOString(), likes: 0, replies: [] }]);
   }, []);
 
-  return useMemo(() => ({ liked, toggleLike, added, addComment, hidden, hide, follows, follow, view, setView, sheet, setSheet, notice, say: setNotice, sideOpen, setSideOpen, bookmarks, toggleBookmark }),
-    [liked, toggleLike, added, addComment, hidden, hide, follows, follow, view, sheet, notice, sideOpen, bookmarks, toggleBookmark]);
+  return useMemo(() => ({ liked, isLiked, toggleLike, added, addComment, hidden, hide, follows, follow, view, setView, sheet, setSheet, notice, say: setNotice, sideOpen, setSideOpen, bookmarks, toggleBookmark }),
+    [liked, isLiked, toggleLike, added, addComment, hidden, hide, follows, follow, view, sheet, notice, sideOpen, bookmarks, toggleBookmark]);
 }
 export type BlogState = ReturnType<typeof useBlog>;
