@@ -1,5 +1,6 @@
 // One post in the home feed (photo post 1·2): author, title, excerpt (2 lines with photos, else 5, then …), photo strip, time, reaction row.
 // Posts from blogs that are not my neighbours get "당신을 위한 추천글" and [이웃추가] on top.
+import { MY_NEIGHBORS } from "@/dummy/blog";
 import { Link } from "react-router-dom";
 import type { BlogPost } from "@/dummy/blog";
 import { relTime } from "@/utils/blog-view";
@@ -11,7 +12,7 @@ import { PostActions } from "@/components/blog/post-actions";
 export function FeedCard({ post, recommended }: { post: BlogPost; recommended: boolean }) {
   const { b } = useBlogCtx();
   const author = useUser(post.userId);
-  const following = b.follows.has(post.userId);
+  const following = b.follows.has(post.userId) || MY_NEIGHBORS.some((n) => n.userId === post.userId);
   return (
     <article className="bl-feed-card" aria-label={post.title}>
       <header className="bl-author">

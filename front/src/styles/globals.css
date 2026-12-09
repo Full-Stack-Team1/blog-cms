@@ -6,6 +6,8 @@
 @import "./blog.css";
 @import "./blog-manage.css";
 @import "./blog-settings.css";
+@import "./login.css";
+@import "./onboarding.css";
 * {
   box-sizing: border-box;
 }

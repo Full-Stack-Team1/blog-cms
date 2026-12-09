@@ -46,3 +46,18 @@ export const EDITOR_PALETTE = [
   "#141414", "#ba0000", "#b85c00", "#ac9a00", "#36851e", "#007433", "#00756a", "#007aa6", "#004e82", "#740060", "#bb005c", "#9c9c9c",
   "#000000",
 ] as const;
+
+/** The Google "G" mark on the sign-in button. Google's branding rules fix these colours, so they do not follow the theme. */
+export const googleMark = { yellow: "#FFC107", red: "#FF3D00", green: "#4CAF50", blue: "#1976D2" } as const;
+
+/** 장소 길찾기 지도 (vscodereader/harugil map-canvas.tsx colours): the route line per mode and the 출발지 pin. Map SDKs take plain values. */
+export const mapRoute = {
+  transit: "#256ef4",
+  driving: "#f07855",
+  walking: "#199477",
+  origin: "#9170e5",
+  onPin: "#ffffff",
+  /** Line width in screen pixels as the SDKs count them. */
+  weight: 5,
+  opacity: 0.85,
+} as const;

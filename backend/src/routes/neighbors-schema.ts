@@ -40,6 +40,20 @@ export const GroupBody = z.strictObject({
     .max(GROUP_NAME_MAX, `그룹 이름은 ${GROUP_NAME_MAX}자까지 쓸 수 있습니다.`),
 });
 
+/** A group id in the address or body (ids are UUIDs; checked loosely, the lookup decides). */
+export function parseGroupId(value: string): string {
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(value)) throw new ApiError(400, "VALIDATION_FAILED", "그룹 id가 올바르지 않습니다.");
+  return value;
+}
+
+/** ⋮ 그룹 이동: null takes the neighbor out of any group. */
+export const GroupMoveBody = z.strictObject({
+  groupId: z
+    .string({ error: "그룹 id를 글자로 보내 주세요. 그룹에서 빼려면 null을 보내 주세요." })
+    .regex(/^[A-Za-z0-9-]{1,64}$/, "그룹 id가 올바르지 않습니다.")
+    .nullable(),
+});
+
 export interface NeighborRow {
   other_id: string;
   created_at: string;

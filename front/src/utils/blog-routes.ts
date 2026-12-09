@@ -2,9 +2,10 @@
 import { ME } from "@/dummy/blog";
 
 export type BlogRoute =
-  | { screen: "feed" } | { screen: "explore" } | { screen: "notice" } | { screen: "monthly" } | { screen: "bookmarks" }
+  | { screen: "feed" } | { screen: "explore" } | { screen: "notice" } | { screen: "messages" } | { screen: "monthly" } | { screen: "bookmarks" }
   | { screen: "blog"; owner: string; category: string | null }
   | { screen: "post"; id: string }
+  | { screen: "guestbook"; owner: string }
   | { screen: "edit" } | { screen: "neighbors" } | { screen: "stats" } | { screen: "statsDetail" } | { screen: "comments" }
   | { screen: "manage"; page: ManagePage }
   | { screen: "settings"; page: SettingPage };
@@ -33,8 +34,10 @@ export type SettingPage = (typeof SETTING_PAGES)[number];
 export function parseBlogPath(slug: string[], category: string | null = null): BlogRoute {
   const [a, b, c] = slug;
   if (!a) return { screen: "feed" };
-  if ((a === "explore" || a === "notice" || a === "monthly" || a === "bookmarks") && !b) return { screen: a };
+  if ((a === "explore" || a === "notice" || a === "messages" || a === "monthly" || a === "bookmarks") && !b) return { screen: a };
   if (a === "me" && !b) return { screen: "blog", owner: ME, category };
+  if (a === "me" && b === "guestbook" && !c) return { screen: "guestbook", owner: ME };
+  if (a === "u" && b && c === "guestbook" && slug.length === 3) return { screen: "guestbook", owner: b };
   if (a === "me" && (SUB as readonly string[]).includes(b) && !c) return { screen: b as (typeof SUB)[number] };
   if (a === "me" && b === "stats" && c === "detail" && slug.length === 3) return { screen: "statsDetail" };
   if (a === "me" && b === "settings" && slug.length <= 3 && (SETTING_PAGES as readonly string[]).includes(c ?? "")) return { screen: "settings", page: (c ?? "") as SettingPage };
@@ -51,12 +54,16 @@ export const blogHref = {
   feed: BASE,
   explore: `${BASE}/explore`,
   notice: `${BASE}/notice`,
+  /** 1:1 메시지 list (the phone 종이비행기 tab; docs/dm-chat-design.md). */
+  messages: `${BASE}/messages`,
   monthly: `${BASE}/monthly`,
   /** My bookmarked posts (☰ 북마크). */
   bookmarks: `${BASE}/bookmarks`,
   write: `${BASE}/write`,
   blog: (owner: string, category?: string | null) => `${BASE}/${owner === ME ? "me" : `u/${owner}`}${category ? `?category=${encodeURIComponent(category)}` : ""}`,
   post: (id: string) => `${BASE}/p/${id}`,
+  /** One blog's 방명록 (/blog/me/guestbook, /blog/u/:id/guestbook). */
+  guestbook: (owner: string) => `${BASE}/${owner === ME ? "me" : `u/${owner}`}/guestbook`,
   /** The post scrolled down to its comments (wide screens open comments there, not in a sheet). */
   postComments: (id: string) => `${BASE}/p/${id}#${COMMENTS_ID}`,
   edit: `${BASE}/me/edit`,
@@ -69,4 +76,11 @@ export const blogHref = {
   /** 블로그 관리 pages; no argument is 블로그관리 홈. */
   manage: (page: ManagePage = "") => `${BASE}/manage${page ? `/${page}` : ""}`,
   comments: `${BASE}/me/comments`,
+  /** Sign-in screen (e-mail and password, Google); outside /blog so it opens without the blog's bars. */
+  login: "/login",
+  /** Slides shown once right after sign-up. */
+  onboarding: "/onboarding",
+  /** 이용약관 and 개인정보 처리방침, linked from the sign-up agreement and the footer. */
+  terms: "/terms",
+  privacy: "/privacy",
 };

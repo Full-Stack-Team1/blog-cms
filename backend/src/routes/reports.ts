@@ -10,7 +10,7 @@ import { decodeCursor } from "../http/cursor";
 import { idempotent, saveOnce } from "../http/idempotency";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
-import { canRead } from "./posts-schema";
+import { canRead, neighborColumns, type NeighborFlags } from "./posts-schema";
 import {
   CreateReportBody,
   REPORT_COLUMNS,
@@ -40,20 +40,26 @@ const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
  * missing one) and not their own. A comment is checked as comments.ts findComment does: not deleted, on a published,
  * untrashed post the reporter can read. Replies and comments on a post with comments closed can be reported too.
  */
+/** The reported post (or the comment's post) with the neighbour columns canRead needs (#245). */
+type TargetPost = { writer: string; author_id: string; visibility: PostVisibility } & NeighborFlags;
+
 async function checkTarget(me: string, body: CreateReportInput): Promise<void> {
   if (!isOpenTarget(body.targetType)) throw notOpenYet(body.targetType);
   const target =
     body.targetType === "comment"
       ? await env.DB.prepare(
-          `SELECT c.user_id AS writer, p.author_id, p.visibility FROM comments c
+          `SELECT c.user_id AS writer, p.author_id, p.visibility, ${neighborColumns("p")} FROM comments c
              JOIN posts p ON p.id = c.post_id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL
             WHERE c.id = ? AND c.deleted_at IS NULL`,
         )
-          .bind(body.targetId)
-          .first<{ writer: string; author_id: string; visibility: PostVisibility }>()
-      : await env.DB.prepare("SELECT author_id AS writer, author_id, visibility FROM posts WHERE id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL")
-          .bind(body.targetId)
-          .first<{ writer: string; author_id: string; visibility: PostVisibility }>();
+          .bind(me, me, body.targetId)
+          .first<TargetPost>()
+      : await env.DB.prepare(
+          `SELECT author_id AS writer, author_id, visibility, ${neighborColumns("posts")}
+             FROM posts WHERE id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL`,
+        )
+          .bind(me, me, body.targetId)
+          .first<TargetPost>();
   if (!target || !canRead(target, me, false)) throw reportTargetNotFound(body.targetType);
   if (target.writer === me) throw ownTarget(body.targetType);
 }

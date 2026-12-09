@@ -9,12 +9,10 @@ import { requireUser } from "../http/auth";
 import { cursorParam } from "../http/cursor";
 import { idempotent } from "../http/idempotency";
 import { ok } from "../http/response";
-import { canRead, parsePostId, postNotFound } from "./posts-schema";
+import { canRead, neighborColumns, parsePostId, postNotFound, readableSql, readableValues, type NeighborFlags } from "./posts-schema";
 import { BOOKMARK_EXCERPT, BOOKMARK_PAGE_SIZE, toBookmarkPage, type BookmarkRow } from "./bookmarks-schema";
 
 const LIVE_POST = "p.status = 'PUBLISHED' AND p.deleted_at IS NULL";
-/** The posts canRead lets the viewer read, as SQL (public or mine). Binds one value: the viewer. */
-const READABLE = "(p.visibility = 'public' OR p.author_id = ?)";
 
 export const bookmarksRouter = Router();
 
@@ -22,9 +20,9 @@ export const bookmarksRouter = Router();
 bookmarksRouter.put("/:postId", idempotent, async (req, res) => {
   const me = requireUser(res);
   const id = parsePostId(String(req.params.postId), postNotFound);
-  const post = await env.DB.prepare(`SELECT p.author_id, p.visibility FROM posts p WHERE p.id = ? AND ${LIVE_POST}`)
-    .bind(id)
-    .first<{ author_id: string; visibility: PostVisibility }>();
+  const post = await env.DB.prepare(`SELECT p.author_id, p.visibility, ${neighborColumns("p")} FROM posts p WHERE p.id = ? AND ${LIVE_POST}`)
+    .bind(me, me, id)
+    .first<{ author_id: string; visibility: PostVisibility } & NeighborFlags>();
   if (!post || !canRead(post, me, false)) throw postNotFound();
   await env.DB.prepare("INSERT OR IGNORE INTO bookmarks (user_id, post_id) VALUES (?, ?)").bind(me, id).run();
   const data: BookmarkState = { bookmarked: true };
@@ -54,10 +52,10 @@ bookmarksRouter.get("/", async (req, res) => {
        FROM bookmarks b
        JOIN posts p ON p.id = b.post_id
        LEFT JOIN users u ON u.id = p.author_id
-      WHERE b.user_id = ? AND ${LIVE_POST} AND ${READABLE} ${before}
+      WHERE b.user_id = ? AND ${LIVE_POST} AND ${readableSql("p")} ${before}
       ORDER BY b.created_at DESC, b.post_id DESC LIMIT ?`,
   )
-    .bind(me, me, ...(cursor ? [cursor.at, cursor.id] : []), BOOKMARK_PAGE_SIZE + 1)
+    .bind(me, ...readableValues(me), ...(cursor ? [cursor.at, cursor.id] : []), BOOKMARK_PAGE_SIZE + 1)
     .all<BookmarkRow>();
   const { items, nextCursor } = toBookmarkPage(results);
   ok(res, items, { nextCursor });

@@ -17,7 +17,7 @@ export function FilePopup({ s }: { s: PostEditorState }) {
         e.target.value = "";
         if (!f) return;
         if (f.size > FILE_MAX_MB * BYTES_PER_MB) return s.say(`파일당 ${FILE_MAX_MB}MB까지 첨부 가능합니다.`);
-        s.insert("file", "default", { sub: f.name });
+        s.addFile(f);
         s.setPopup(null);
       }} />
       <p className="pe-file-guide">파일당 {FILE_MAX_MB}MB까지 첨부 가능합니다.</p>

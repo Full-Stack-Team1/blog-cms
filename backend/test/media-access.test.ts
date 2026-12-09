@@ -25,7 +25,7 @@ describe("본문 사진 목록 (post_media 줄)", () => {
 });
 
 describe("사진 보기 권한 (세웅님과 맞춘 순서)", () => {
-  const use = (over: Partial<PhotoUse> = {}): PhotoUse => ({ owner_id: "A", outside: 0, bound: 0, public_post: 0, ...over });
+  const use = (over: Partial<PhotoUse> = {}): PhotoUse => ({ owner_id: "A", outside: 0, bound: 0, public_post: 0, reader_post: 0, ...over });
 
   it("③ 아직 어느 글에도 안 쓰인 사진은 누구나", () => {
     for (const viewer of [null, "A", "B"]) expect(photoAccess(use(), viewer)).toBe("everyone");
@@ -40,6 +40,12 @@ describe("사진 보기 권한 (세웅님과 맞춘 순서)", () => {
     expect(photoAccess(privateOnly, "A")).toBe("owner");
     expect(photoAccess(privateOnly, "B")).toBe("hidden");
     expect(photoAccess(privateOnly, null)).toBe("hidden");
+  });
+
+  it("② 이웃·서로이웃 글에 쓰인 사진은 그 글을 읽을 수 있는 사람(reader, 캐시 안 함)만(#245)", () => {
+    expect(photoAccess(use({ bound: 1, reader_post: 1 }), "B")).toBe("reader");
+    expect(photoAccess(use({ bound: 1, reader_post: 1 }), "A")).toBe("owner");
+    expect(photoAccess(use({ bound: 1 }), "B")).toBe("hidden");
   });
 
   it("① 글 밖에서 쓰는 사진(프로필 등)은 비공개 글에 들어 있어도 누구나", () => {

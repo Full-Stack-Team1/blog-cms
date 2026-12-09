@@ -2,12 +2,14 @@
 // (전체 · Best · 글쓰기 …) and 검색; cards 3 per row: coloured banner with the name (+ "사용중" tag), name, 3-line description,
 // #tags. Pressing a card opens a window: name + tags, preview, description, [자세히 보기 ↗] and [해제] [적용].
 // Plugins tied to outside brands (portal search, analytics) are left out; banners are drawn, not pictures (button_action.md 8-13).
+// [적용]·[해제] save at once with PUT /api/blog/plugins/:id { on }; the on/off state comes from GET /api/blog/settings.
 import { useState } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { Dialog } from "@/ui/components/dialog";
 import { PLUGIN_KINDS, PLUGINS } from "@/dummy/blog-manage";
 import { useBlogCtx } from "@/contexts/blog-context";
+import { putSettingsThen, useBlogSettings } from "@/utils/blog-settings";
 import { ManageHead } from "./manage-head";
 import { ManageDropdown } from "./manage-dropdown";
 
@@ -17,12 +19,14 @@ export function ManagePlugins() {
   const [kind, setKind] = useState<(typeof PLUGIN_KINDS)[number]>("전체");
   const [q, setQ] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  useBlogSettings((s) => setOn(new Set(Object.entries(s.plugins).filter(([, p]) => p.on).map(([id]) => id))));
   const shown = PLUGINS.filter((p) => (kind === "전체" || (p.tags as readonly string[]).includes(kind)) && (!q || p.name.includes(q)));
   const plugin = PLUGINS.find((p) => p.id === open);
   const turn = (id: string, value: boolean) => {
-    setOn((s) => { const n = new Set(s); if (value) n.add(id); else n.delete(id); return n; });
-    setOpen(null);
-    b.say(`${value ? "적용" : "해제"}했어요. 이 탭에서만 바뀌었어요 (button_action.md 8-13)`);
+    putSettingsThen({ path: `/api/blog/plugins/${encodeURIComponent(id)}`, body: { on: value } }, () => {
+      setOn((s) => { const n = new Set(s); if (value) n.add(id); else n.delete(id); return n; });
+      setOpen(null);
+    }, b.say);
   };
   return (
     <section className="bm-page">

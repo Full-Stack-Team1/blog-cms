@@ -10,7 +10,7 @@ import { requireUser } from "../http/auth";
 import { idempotent } from "../http/idempotency";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
-import { canRead, parsePostId, postNotFound } from "./posts-schema";
+import { canRead, neighborColumns, parsePostId, postNotFound, type NeighborFlags } from "./posts-schema";
 import {
   addDays, cleanReferrer, dayStartUtc, daysUntil, kstDay, KST_DAY_SQL, parseReferrerQuery, parseStatsQuery, periodLabels,
   periodLabelSql, POPULAR_MAX, READ_AGAIN_MINUTES, RECENT_DAYS, RECENT_POSTS, REFERRER_ROWS_MAX, REFERRERS_MAX, SUMMARY_DAYS,
@@ -28,9 +28,9 @@ postReadRouter.post("/:id/read", idempotent, async (req, res) => {
   const me = requireUser(res);
   const id = parsePostId(String(req.params.id), postNotFound);
   const { referrer } = parseInput(ReadBody, req.body ?? {});
-  const post = await env.DB.prepare(`SELECT p.author_id, p.visibility FROM posts p WHERE p.id = ? AND ${LIVE_POST}`)
-    .bind(id)
-    .first<{ author_id: string; visibility: PostVisibility }>();
+  const post = await env.DB.prepare(`SELECT p.author_id, p.visibility, ${neighborColumns("p")} FROM posts p WHERE p.id = ? AND ${LIVE_POST}`)
+    .bind(me, me, id)
+    .first<{ author_id: string; visibility: PostVisibility } & NeighborFlags>();
   if (!post || !canRead(post, me, false)) throw postNotFound();
   let counted = false;
   if (post.author_id !== me) {
