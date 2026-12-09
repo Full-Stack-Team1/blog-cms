@@ -686,14 +686,14 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **뺀 것:** 네이버 전용인 Creator Advisor와 파란 안내 띠는 뺐다.
 - **API:** `GET /api/stats?metric=views|visitors|...&period=day|week|month&date=YYYY-MM-DD` → `[{ label, total, follower, mutual, other }]`
 - **원본 자료:** `post_reads(post_id, viewer_id NULL, referrer, device, created_at)`에서 집계한다. 하루 단위 요약 표를 밤마다 만들어 두면 빠르다.
-- **지금 숫자:** `DAILY_VIEWS` 더미다. 사용자분석의 비율도 더미다.
+- **지금 숫자(2026-12-09 서버 연결):** 로그인하면 `GET /api/stats/summary`(30일 조회수·방문자, 유입, 오늘 날짜)·`GET /api/stats?period=day&count=30`(피이웃·서로이웃 비율)·`GET /api/stats/referrers`로 채운다. 글 화면을 열 때마다 `POST /api/posts/:id/read { referrer }`(내 글·30분 안 같은 글은 안 셈, 유입 주소는 이 탭이 처음 연 글에서만). 사용자분석의 시간대·성별연령·기기 비율과 일간현황의 공감·이웃 변화는 아직 더미.
 - **넓은 화면 `/blog/me/stats` = 통계 대시보드** (티스토리 관리 홈 구성, 사용자 2026-11-20). 위의 4탭 화면은 [상세 통계] → `/blog/me/stats/detail`. 휴대폰은 `/blog/me/stats`에서 그대로 4탭 화면.
   - **숫자 7칸:** 오늘·어제·누적 조회수, 오늘·어제·누적 방문자, 구독자(나를 이웃 추가한 수)
   - **30일 선 그래프:** 조회수(진한 선) + 방문자(회색 선)
   - **최근 7일 통계:** 인기글(내 공개 글, 조회수 순, 최대 9개) · 유입 채널(검색·SNS·기타 %) · 유입 키워드(없으면 "유입된 키워드가 없어요.")
   - **최근 글:** 내 글 최신 4개(비공개 포함, "비공개" 표시), 누르면 글 화면
   - **API:** `GET /api/stats/summary` → `{ at, views: { today, yesterday, total }, visitors: { today, yesterday, total }, subscribers, daily: [{ date, views, visitors }] (30일), popular: [{ postId, title, reads }], channels: [{ name, percent }], keywords: [{ word, count }], recent: [{ postId, title, photo, excerpt, visibility }] }`. 본인만(남이면 403).
-  - **지금 숫자:** `DAILY_VIEWS` · `DAILY_VISITORS` · `INFLOW_CHANNELS` · `INFLOW_KEYWORDS` 더미.
+  - **지금 숫자:** 로그인하면 서버 값(2026-12-09). 인기글은 최근 7일 읽은 수. vite dev(서버 없음)만 더미.
 - **☰ '기록 분석'**은 이 블로그 통계(`/blog/me/stats`)로 간다.
 
 ### 8-9. 탐색 · 알림 · 아래 탭
@@ -702,6 +702,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 사진에 없는 화면이다. 검색칸 + 주제 칩 + 공개 글 그리드로 만들었다.
   - 검색하면 목록형으로 바뀐다.
   - API: `GET /api/search?q=&topic=&sort=&cursor=`(공개 글만. 검색 결과도 글 목록이라 페이지 나누기·정렬을 받는다, 과제 명세 필수)
+  - 2026-12-09 연결: 로그인 필요. 공개·발행·검색허용(`options.search`) 켠 글만, `q`(100자까지)는 제목·본문에서 대소문자 무시로 찾는다. `topic`은 발행 창의 주제. `sort`는 `latest`(기본)·`popular`(♡ 많은 순). 20개씩 `nextCursor` → [더 보기]. 줄은 블로그 홈 새 글과 같고 `topic`·`likeCount`가 더 있다. 주제 칩은 발행 창 주제 목록, 정렬 칩 최신순·인기순. 위 막대 검색은 `?q=`로 이 화면을 연다.
 - **알림:**
   - 사진에 없는 화면이다. 내 글 공감·댓글, 나를 이웃으로 추가한 사람을 이웃목록과 같은 줄 모양으로 보인다.
   - 안 읽은 알림이 있으면 🔔에 빨간 점을 붙인다.
@@ -895,9 +896,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **블로그 안에서 ☰ 이동:** `/blog` 주소는 페이지를 새로 불러오지 않고 이동한다. 그래서 공감 · 북마크 · 메뉴 접힘이 블로그 화면끼리 이동해도 유지된다(`app/blog/layout.tsx`의 `BlogStateProvider`). 주소창에서 새로고침하면 처음 상태로 돌아간다(서버 연결 전).
 - **책갈피 버튼:** 글마다 있다. 휴대폰 피드 · 내 블로그 카드 · 글 화면은 반응 줄 오른쪽, 넓은 화면 첫 화면 목록은 공유 옆. 아이콘은 ☰ 북마크와 같은 책갈피.
   - 누르면 북마크(아이콘이 채워짐, "북마크했어요" 안내), 다시 누르면 해제.
-  - API: `PUT /api/bookmarks/:postId` / `DELETE /api/bookmarks/:postId`. 본인 것만, 읽을 수 없는 글(남의 비공개 글)은 404.
+  - API: `PUT /api/bookmarks/:postId` / `DELETE /api/bookmarks/:postId`. 본인 것만, 읽을 수 없는 글(남의 비공개 글)은 404. 목록에서 채워진 아이콘은 `GET /api/post-counts`의 `bookmarked`(2026-12-09 서버 연결, 예시 글은 이 탭에만).
 - **북마크 화면** (`/blog/bookmarks`): 내가 북마크한 글만, 최근에 북마크한 것부터 카드로. 읽을 수 없게 된 글은 빠진다. 비어 있으면 "북마크한 글이 없어요…".
-  - API: `GET /api/bookmarks?cursor=` → `[{ postId, bookmarkedAt, post }]`.
+  - API: `GET /api/bookmarks?cursor=` → `[{ postId, bookmarkedAt, post }]`, 20개씩 `nextCursor`. 화면을 열 때마다 다시 읽는다(10쪽=200개까지). 로그인할 때도 한 번 읽어 아이콘을 채운다.
 
 ### 8-15. 설정 (/blog/me/settings, 네이버 블로그 관리 화면 기준, 2026-11-21 사용자)
 

@@ -113,10 +113,13 @@ export const UserSearchQuery = z.strictObject({
   q: z.string().trim().min(1, "찾을 닉네임이나 아이디를 입력해 주세요.").max(30, "검색어는 30자까지 쓸 수 있습니다."),
 });
 
-/** A LIKE pattern for "starts with": % and _ typed by the user are matched as they are (ESCAPE '\'). */
-export function startsWith(text: string): string {
-  return `${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-}
+/**
+ * Name search as SQL, one bind each (the search text). instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes
+ * (500 "LIKE or GLOB pattern too complex"), and q may be 30 Korean letters (90 bytes). instr takes % and _ as plain
+ * letters, and lower() on both sides ignores ASCII case as LIKE did. A NULL column matches nothing.
+ */
+export const startsWithSql = (column: string) => `instr(lower(${column}), lower(?)) = 1`;
+export const containsSql = (column: string) => `instr(lower(${column}), lower(?)) > 0`;
 
 export interface UserRow {
   id: string;
