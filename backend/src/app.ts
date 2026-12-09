@@ -23,6 +23,7 @@ import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
 // [자리] media
 import { mediaRouter } from "./routes/media";
 // [자리] editor
+import { placesRouter } from "./routes/places";
 // [자리] seo
 // [자리] perf
 // [자리] feed
@@ -75,6 +76,7 @@ app.use("/api/blogs/:userId/categories", blogCategoriesRouter);
 // [자리] media
 app.use("/api/media", mediaRouter);
 // [자리] editor
+app.use("/api/places", placesRouter);
 // [자리] seo
 // [자리] perf
 // [자리] feed
