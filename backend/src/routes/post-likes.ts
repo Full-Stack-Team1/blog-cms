@@ -9,7 +9,7 @@ import type { PostLikeState } from "@api/likes";
 import { optionalUser, requireUser } from "../http/auth";
 import { idempotent, saveOnce } from "../http/idempotency";
 import { ok } from "../http/response";
-import { canRead, parsePostId, postNotFound } from "./posts-schema";
+import { canRead, neighborColumns, parsePostId, postNotFound, type NeighborFlags } from "./posts-schema";
 import { likesClosed, parseLikeIds, toPostCounts, type LikeCountRow } from "./post-likes-schema";
 
 const LIVE_POST = "p.status = 'PUBLISHED' AND p.deleted_at IS NULL";
@@ -20,7 +20,7 @@ const LIKE_COLUMNS =
   // Comments and replies not deleted (comments_post_parent_created starts with post_id).
   "(SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comment_count";
 
-interface LikePostRow extends LikeCountRow {
+interface LikePostRow extends LikeCountRow, NeighborFlags {
   author_id: string;
   visibility: PostVisibility;
   allow_like: number;
@@ -29,9 +29,9 @@ interface LikePostRow extends LikeCountRow {
 /** The post with its likes when the viewer can read it, else the same 404 as a missing post (8-1). */
 async function findPost(id: string, viewer: string | null): Promise<LikePostRow> {
   const row = await env.DB.prepare(
-    `SELECT p.id, p.author_id, p.visibility, p.allow_like, ${LIKE_COLUMNS} FROM posts p WHERE p.id = ? AND ${LIVE_POST}`,
+    `SELECT p.id, p.author_id, p.visibility, p.allow_like, ${LIKE_COLUMNS}, ${neighborColumns("p")} FROM posts p WHERE p.id = ? AND ${LIVE_POST}`,
   )
-    .bind(viewer, id)
+    .bind(viewer, viewer, viewer, id)
     .first<LikePostRow>();
   if (!row || !canRead(row, viewer, false)) throw postNotFound();
   return row;
@@ -90,11 +90,11 @@ postCountsRouter.get("/", async (req, res) => {
   const ids = parseLikeIds(req.query.ids);
   // The ids travel as one JSON value read by json_each, so 50 ids bind 3 values (D1 allows 100 per query).
   const { results } = await env.DB.prepare(
-    `SELECT p.id, p.author_id, p.visibility, p.allow_like, ${LIKE_COLUMNS},
+    `SELECT p.id, p.author_id, p.visibility, p.allow_like, ${LIKE_COLUMNS}, ${neighborColumns("p")},
             EXISTS (SELECT 1 FROM bookmarks b WHERE b.user_id = ? AND b.post_id = p.id) AS bookmarked
        FROM posts p WHERE p.id IN (SELECT value FROM json_each(?)) AND ${LIVE_POST}`,
   )
-    .bind(viewer, viewer, JSON.stringify(ids))
+    .bind(viewer, viewer, viewer, viewer, JSON.stringify(ids))
     .all<LikePostRow>();
   ok(res, toPostCounts(ids, results.filter((row) => canRead(row, viewer, false))));
 });
