@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ME } from "@/dummy/blog";
 import { MESSAGE_MAX, POST_PREVIEW, SEND_PER_MINUTE, unreadIn, type ChatBlock, type ChatMessage, type ChatRoomSeed } from "@/dummy/chat";
-import { api } from "@/utils/api";
+import { api, type ApiResult } from "@/utils/api";
 import { knowUser, putPost, screenUser, serverUser, signedIn, toPost, touch } from "@/utils/server-data";
 import type { ChatRoomSummary, ChatView, SendResult } from "./use-chat";
 
@@ -19,10 +19,13 @@ type SocketEvent =
   | { type: "dm:message:created"; roomId: string; message: DmMessage }
   | { type: "dm:message:read"; roomId: string; readerId: string; upTo: string }
   | { type: "dm:room:updated"; roomId: string }
+  | { type: "dm:unread:updated"; roomId: string; total: number; roomUnread: number }
   | { type: string; roomId?: string };
 
 const MINUTE_MS = 60_000;
 const RECONNECT_MS = 3000;
+/** At most this many pages of rooms (20 each) are read on start. */
+const ROOM_PAGES = 10;
 const byTime = (a: ChatMessage, b: ChatMessage) => Date.parse(a.at) - Date.parse(b.at);
 const nameOf = (u: DmUser) => u.nickname ?? u.loginId;
 
@@ -82,10 +85,20 @@ export function useServerChat() {
   }, []);
 
   /** My whole list (GET /api/dm/rooms), each room with its messages. */
+  // The badge's number from the server (GET /api/dm/unread, then dm:unread:updated); null until it answers.
+  const [serverUnread, setServerUnread] = useState<number | null>(null);
   const loadAll = useCallback(async () => {
-    const r = await api<{ items: DmRoom[] } | DmRoom[]>("GET", "/api/dm/rooms");
-    if (!r.ok) return;
-    const items = Array.isArray(r.data) ? r.data : r.data.items;
+    void api<{ total: number }>("GET", "/api/dm/unread").then((u) => { if (u.ok) setServerUnread(u.data.total); });
+    // Rooms come a page at a time (nextCursor); read on so older conversations are in the list too.
+    const items: DmRoom[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < ROOM_PAGES; page += 1) {
+      const r: ApiResult<{ items: DmRoom[] } | DmRoom[]> = await api("GET", `/api/dm/rooms${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
+      if (!r.ok) break;
+      items.push(...(Array.isArray(r.data) ? r.data : r.data.items));
+      cursor = r.nextCursor;
+      if (!cursor) break;
+    }
     await Promise.all(items.map((room) => loadRoom(room.id)));
   }, [loadRoom]);
 
@@ -94,7 +107,10 @@ export function useServerChat() {
       const last = upTo ?? list.filter((m) => m.roomId === id).sort(byTime).at(-1)?.at;
       if (last) {
         setRooms((rs) => rs.map((r) => (r.id === id ? { ...r, myReadAt: last } : r)));
-        void api("POST", `/api/dm/rooms/${encodeURIComponent(id)}/read`, { upTo: last });
+        // The socket also sends the new count; reading it here keeps the badge right when the socket is down.
+        void api("POST", `/api/dm/rooms/${encodeURIComponent(id)}/read`, { upTo: last })
+          .then(() => api<{ total: number }>("GET", "/api/dm/unread"))
+          .then((u) => { if (u.ok) setServerUnread(u.data.total); });
       }
       return list;
     });
@@ -121,6 +137,8 @@ export function useServerChat() {
           if (showing.current === ev.roomId && m.senderId !== ME) markRead(ev.roomId, m.at);
         } else if (ev.type === "dm:message:read" && "readerId" in ev && screenUser(ev.readerId) !== ME) {
           setRooms((rs) => rs.map((r) => (r.id === ev.roomId ? { ...r, otherReadAt: ev.upTo } : r)));
+        } else if (ev.type === "dm:unread:updated" && "total" in ev) {
+          setServerUnread(ev.total);
         } else if (ev.type === "dm:room:updated" && ev.roomId) {
           void loadRoom(ev.roomId);
         }
@@ -148,7 +166,8 @@ export function useServerChat() {
       .sort((a, b) => Date.parse(b.last?.at ?? "") - Date.parse(a.last?.at ?? ""));
   }, [rooms, messages]);
 
-  const unreadTotal = useMemo(() => summaries.reduce((n, r) => n + r.unread, 0), [summaries]);
+  // The server's count covers every room; the sum of the loaded rooms is only the stand-in until it answers.
+  const unreadTotal = useMemo(() => serverUnread ?? summaries.reduce((n, r) => n + r.unread, 0), [serverUnread, summaries]);
   const room = rooms.find((r) => r.id === roomId) ?? null;
   const roomMessages = useMemo(() => (roomId ? messages.filter((m) => m.roomId === roomId).sort(byTime) : []), [messages, roomId]);
 
