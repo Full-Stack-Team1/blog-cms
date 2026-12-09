@@ -10,6 +10,7 @@ import { SettingsBlogInfo } from "./components/settings-blog-info";
 import { SettingsForm } from "./components/settings-form";
 import { SettingsReset } from "./components/settings-reset";
 import { SettingsEmptyList } from "./components/settings-empty-list";
+import { SettingsRequests } from "./components/settings-requests";
 
 /** The page body for an address (a plain function, so this file holds one component). */
 function pageBody(page: SettingPage) {
@@ -19,7 +20,7 @@ function pageBody(page: SettingPage) {
     case "block": case "comment-auth": return <SettingsForm form={SETTING_FORMS[page]} />;
     case "reset": return <SettingsReset />;
     case "blocked": return <SettingsEmptyList title="차단된 글목록" empty="차단된 글이 없습니다." />;
-    case "mutual": return <SettingsEmptyList title="서로이웃 신청" empty="받은 서로이웃 신청이 없습니다." />;
+    case "mutual": return <SettingsRequests />;
     case "neighbors-mine": return <NeighborsPage initialTab="mine" />;
     case "neighbors-me": return <NeighborsPage initialTab="me" />;
     case "home-edit": return <HomeEdit />;
