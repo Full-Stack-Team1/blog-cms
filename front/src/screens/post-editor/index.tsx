@@ -1,13 +1,13 @@
 // Write screen: the Naver blog editor's layout, sizes and behaviour as measured (2026-11-19).
 // [발행] saves the post on the server (draft, then publish) and opens it; the other buttons only change screen state.
 // What to connect next: button_action.md.
-import { useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { usePostEditor, type Published } from "@/hooks/use-post-editor";
-import type { Block } from "@/utils/post-editor-config";
+import { newBlock, type Block } from "@/utils/post-editor-config";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { publishPost } from "@/utils/server-data";
+import { categoryIdOf, loadForEdit, publishPost, updatePost, uploadPhoto, type EditablePost } from "@/utils/server-data";
 import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { MobileTopBar } from "./components/mobile-top-bar";
@@ -37,31 +37,88 @@ function lines(html: string): string[] {
   return (box.textContent ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 }
 
-/** The editor's blocks as the server's TipTap document: one paragraph per line of text, quotation and code. */
-export function toDoc(blocks: Block[]) {
-  const content = blocks
-    .filter((b) => b.type === "text" || b.type === "quotation" || b.type === "code")
-    .flatMap((b) => lines(b.text))
-    .map((text) => ({ type: "paragraph", content: [{ type: "text", text }] }));
+/** A photo block shows /api/media/<id> once it is uploaded; the document keeps it as photo:<id>. */
+const MEDIA = "/api/media/";
+
+/** The editor's blocks as the server's TipTap document: one paragraph per line of text, quotation and code; uploaded photos as image nodes. */
+type DocOut = { type: string; attrs?: { src: string }; content?: { type: string; text: string }[] };
+export function toDoc(blocks: Block[]): { type: string; content: DocOut[] } {
+  const content = blocks.flatMap((b): DocOut[] => {
+    if (b.type === "image") return b.src.startsWith(MEDIA) ? [{ type: "image", attrs: { src: `photo:${b.src.slice(MEDIA.length)}` } }] : [];
+    if (b.type !== "text" && b.type !== "quotation" && b.type !== "code") return [];
+    return lines(b.text).map((text) => ({ type: "paragraph", content: [{ type: "text", text }] }));
+  });
   return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
+}
+
+type DocNode = { type: string; text?: string; attrs?: { src?: string }; content?: DocNode[] };
+/** A saved document back into editor blocks (the text boxes hold plain text): one text block per paragraph, photos their own block. */
+function toBlocks(doc: DocNode): Block[] {
+  const plain = (n: DocNode): string => n.text ?? (n.content ?? []).map(plain).join("");
+  return (doc.content ?? []).flatMap((n): Block[] => {
+    const src = n.attrs?.src;
+    if (n.type === "image" && src?.startsWith("photo:")) return [{ ...newBlock("image"), src: `${MEDIA}${src.slice(6)}` }];
+    const text = plain(n);
+    return text.trim() ? [{ ...newBlock("text"), text }] : [];
+  });
 }
 
 export default function PostEditor({ author = "나" }: { author?: string }) {
   const editor = usePostEditor();
   const navigate = useNavigate();
+  // 수정하기 (?edit=<id>): the saved post fills the editor, and 발행 saves it with PATCH.
+  const editId = useSearchParams()[0].get("edit");
+  const editing = useRef<EditablePost | null>(null);
+  // load and say are new functions each render; the post is read once per ?edit= id.
+  const fill = useRef(editor);
+  fill.current = editor;
+  useEffect(() => {
+    if (!editId || usesLocalAuth()) return;
+    const { load, say: tell } = fill.current;
+    let live = true;
+    void loadForEdit(editId).then((post) => {
+      if (!live) return;
+      if (!post) { tell("고칠 글을 불러오지 못했어요."); return; }
+      editing.current = post;
+      load(post.title, toBlocks(post.doc));
+      if (post.adminLocked) tell("관리자가 비공개로 바꾼 글이에요. 비공개로만 저장할 수 있어요.");
+    });
+    return () => { live = false; };
+  }, [editId]);
   // 발행 goes to the server unless this is the dummy-only dev mode.
   const s = useMemo(() => usesLocalAuth() ? editor : {
     ...editor,
+    // Photos go up to the server first (POST /api/media/images) and show from there.
+    addImages: (files: FileList | null) => {
+      for (const f of files ? [...files] : []) {
+        void uploadPhoto(f).then((r) => {
+          if ("error" in r) { editor.say(r.error); return; }
+          editor.insert("image", "default", { src: `/api/media/${r.id}`, sub: f.name });
+        });
+      }
+    },
     publish: (p: Omit<Published, "at">) => {
       const title = editor.title.trim();
       if (!title) { editor.say("제목을 입력해 주세요."); return; }
+      const visibility = p.visibility === "public" ? "public" : "private";
+      const categoryId = categoryIdOf(p.category);
+      const doc = toDoc(editor.blocks);
+      const saved = editing.current;
+      if (editId && saved) {
+        editor.say("고친 글을 저장하는 중이에요…");
+        void updatePost(editId, saved.revision, title, doc, visibility, p.tags, categoryId).then((err) => {
+          if (err) { editor.say(err); return; }
+          navigate(blogHref.post(editId), { replace: true });
+        });
+        return;
+      }
       editor.say("발행하는 중이에요…");
-      void publishPost(title, toDoc(editor.blocks), p.visibility === "public" ? "public" : "private", p.tags).then((r) => {
+      void publishPost(title, doc, visibility, p.tags, categoryId).then((r) => {
         if ("error" in r) { editor.say(r.error); return; }
         navigate(blogHref.post(r.id), { replace: true });
       });
     },
-  }, [editor, navigate]);
+  }, [editor, navigate, editId]);
   const { notice, say } = s;
   // Same light/dark setting as the other 다이어리 screens, saved with the account (⋮ menu).
   const [dark, setDark] = useTheme();

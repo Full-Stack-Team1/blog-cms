@@ -3,13 +3,13 @@
 // my dummy posts are replaced by my real posts, and comments of real posts come from the server. Screens that are not
 // connected yet (피드·이웃·통계 …) keep their dummy data. `useServerData()` re-renders a screen when this data changes.
 import { useSyncExternalStore } from "react";
-import { COMMENTS, ME, MY_NEIGHBORS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor } from "@/dummy/blog";
+import { CATEGORIES, COMMENTS, ME, MY_NEIGHBORS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor } from "@/dummy/blog";
 import { api } from "@/utils/api";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
-type Node = { type: string; text?: string; content?: Node[] };
-type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string };
-type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string };
+type Node = { type: string; text?: string; attrs?: { src?: string }; content?: Node[] };
+type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null };
+type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null };
 type ServerComment = { id: string; postId: string; parentId: string | null; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; replies?: ServerComment[] };
 
 /** Real ids are UUIDs; the dummy posts have short ids like "p1". */
@@ -40,6 +40,14 @@ export const serverUser = (id: string) => (id === ME ? me?.id ?? ME : id);
 /** Tells screens reading the dummy lists to draw again. */
 export const touch = () => changed();
 
+/** The body's photos (image nodes with src photo:<id>) as addresses the screen can show. */
+export function photoUrls(doc: Node): string[] {
+  const out: string[] = [];
+  const visit = (n: Node) => { const src = n.attrs?.src; if (n.type === "image" && src?.startsWith("photo:")) out.push(`/api/media/${src.slice(6)}`); (n.content ?? []).forEach(visit); };
+  visit(doc);
+  return out;
+}
+
 /** Plain text of each top-level block: one paragraph each. */
 function paragraphs(doc: Node): string[] {
   const text = (n: Node): string => n.text ?? (n.content ?? []).map(text).join("");
@@ -54,17 +62,32 @@ export const toPost = (id: string, userId: string, title: string, body: string[]
   id, userId, category: CATEGORY, title, body, photos: [], at, visibility: visibility === "private" ? "private" : "public", likes: 0, shares: 0, reads: 0,
 });
 
-/** GET /api/me. false when signed out (401). */
-export async function loadSession(): Promise<boolean> {
-  const r = await api<SignedIn>("GET", "/api/me");
-  me = r.ok ? r.data : null;
-  if (me) {
+/** The first load after sign-in; later screens (블로그 ↔ 글쓰기) reuse it instead of asking again (rate limit 120/min). */
+let loading: Promise<boolean> | null = null;
+/** After 로그인·회원가입 the next screen loads the new account afresh. */
+export function forgetSession() { me = null; loading = null; }
+
+/**
+ * GET /api/me, then everything the server already has. false only when signed out (401); a busy server (429) or a
+ * dropped network keeps the screen and tries again shortly instead of sending a signed-in person to 로그인.
+ */
+export function loadSession(): Promise<boolean> {
+  if (me && loading) return loading;
+  loading = (async () => {
+    for (let tries = 0; ; tries += 1) {
+      const r = await api<SignedIn>("GET", "/api/me");
+      if (r.ok) { me = r.data; break; }
+      if (r.status === 401 || tries >= 5) { me = null; loading = null; changed(); return false; }
+      await new Promise((ok) => setTimeout(ok, 2000 * (tries + 1)));
+    }
     USERS[ME] = { ...USERS[ME], name: myName(), blogTitle: `${myName()}님의 블로그` };
     // Everything the server already has; the rest of the screens keep their stand-in data (button_action.md 8절).
+    await Promise.all([loadCategories(me.id), loadProfile(me.id)]);
     await Promise.all([loadMyPosts(), loadFeed(), loadNeighbors(), loadNotices()]);
-  }
-  changed();
-  return me !== null;
+    changed();
+    return true;
+  })();
+  return loading;
 }
 
 /** My blog: my dummy posts go, my real posts (newest first) take their place. */
@@ -75,7 +98,7 @@ export async function loadMyPosts(): Promise<void> {
   for (let i = POSTS.length - 1; i >= 0; i -= 1) if (POSTS[i].userId === ME && !isServerId(POSTS[i].id)) POSTS.splice(i, 1);
   for (const item of [...r.data].reverse()) {
     const known = POSTS.find((p) => p.id === item.id);
-    putPost(toPost(item.id, ME, item.title, known?.body.length ? known.body : [item.excerpt], item.visibility, item.publishedAt));
+    putPost({ ...toPost(item.id, ME, item.title, known?.body.length ? known.body : [item.excerpt], item.visibility, item.publishedAt), category: categoryName(item.categoryId) });
   }
   changed();
 }
@@ -86,7 +109,10 @@ export async function loadPost(id: string): Promise<boolean> {
   if (!r.ok) return false;
   const p = r.data;
   if (p.authorId !== me?.id) knowUser(p.authorId, null);
-  putPost(toPost(p.id, screenUser(p.authorId), p.title, paragraphs(p.doc), p.visibility, p.publishedAt));
+  const post = toPost(p.id, screenUser(p.authorId), p.title, paragraphs(p.doc), p.visibility, p.publishedAt);
+  post.photos = photoUrls(p.doc);
+  post.category = categoryName(p.categoryId);
+  putPost(post);
   changed();
   return true;
 }
@@ -117,10 +143,10 @@ export async function addComment(postId: string, text: string, parentId: string 
 }
 
 /** 발행: a draft first (POST /api/posts/drafts), then publish it. Returns the new post id, or the server's sentence. */
-export async function publishPost(title: string, doc: Node, visibility: "public" | "private", tags: string[]): Promise<{ id: string } | { error: string }> {
+export async function publishPost(title: string, doc: Node, visibility: "public" | "private", tags: string[], categoryId: string | null = null): Promise<{ id: string } | { error: string }> {
   const draft = await api<{ id: string }>("POST", "/api/posts/drafts", { title, doc });
   if (!draft.ok) return { error: draft.error ?? "저장하지 못했어요." };
-  const done = await api("POST", `/api/posts/${draft.data.id}/publish`, { title, doc, visibility, tags }, { "If-Match": String(draft.revision ?? 1) });
+  const done = await api("POST", `/api/posts/${draft.data.id}/publish`, { title, doc, visibility, tags, categoryId }, { "If-Match": String(draft.revision ?? 1) });
   if (!done.ok) return { error: done.error ?? "발행하지 못했어요." };
   await loadPost(draft.data.id);
   return { id: draft.data.id };
@@ -130,6 +156,7 @@ export async function publishPost(title: string, doc: Node, visibility: "public"
 export async function signOut(): Promise<void> {
   await api("DELETE", "/api/session");
   me = null;
+  loading = null;
   changed();
 }
 
@@ -151,7 +178,9 @@ async function ensureUser(id: string): Promise<void> {
 function putListPost(id: string, userId: string, title: string, excerpt: string, visibility: string, at: string, cover: string | null = null) {
   const known = POSTS.find((p) => p.id === id);
   const post = toPost(id, userId, title, known?.body.length ? known.body : [excerpt], visibility, at);
-  if (cover) post.photos = [cover];
+  // A list knows less than what was read before: keep the category and photos already known.
+  if (known) { post.category = known.category; post.photos = known.photos; }
+  if (cover && !post.photos.length) post.photos = [cover];
   putPost(post);
 }
 
@@ -212,8 +241,136 @@ export async function readNotices(): Promise<void> {
 export async function loadBlog(userId: string): Promise<void> {
   if (userId === me?.id) return;
   await ensureUser(userId);
-  const r = await api<{ id: string; title: string; excerpt: string; visibility: string; publishedAt: string }[]>("GET", `/api/blogs/${encodeURIComponent(userId)}/posts`);
+  await Promise.all([loadCategories(userId), loadProfile(userId)]);
+  const r = await api<ListItem[]>("GET", `/api/blogs/${encodeURIComponent(userId)}/posts`);
   if (!r.ok) return;
-  for (const item of [...r.data].reverse()) putListPost(item.id, userId, item.title, item.excerpt, item.visibility, item.publishedAt);
+  for (const item of [...r.data].reverse()) {
+    putListPost(item.id, userId, item.title, item.excerpt, item.visibility, item.publishedAt);
+    const p = POSTS.find((x) => x.id === item.id);
+    if (p) p.category = categoryName(item.categoryId);
+  }
   changed();
+}
+
+// ---- 카테고리·블로그 프로필·글 삭제·댓글 고치기/지우기·신고·테마 ----
+
+type CategoryNode = { id: string; name: string; children: { id: string; name: string }[] };
+/** Category id → name, for every blog read so far. Posts without a category go under 게시판 like before. */
+const categoryNames = new Map<string, string>();
+const categoryName = (id: string | null | undefined) => (id && categoryNames.get(id)) || CATEGORY;
+/** My tree as the server has it, and its revision for the next save (If-Match). */
+let myTree: { tree: CategoryNode[]; revision: number } = { tree: [], revision: 1 };
+export const myCategoryTree = () => myTree;
+export const categoryIdOf = (name: string) => [...categoryNames.entries()].find(([, n]) => n === name)?.[0] ?? null;
+
+/** A blog's categories (GET /api/blogs/:id/categories; mine from GET /api/categories with its revision). */
+export async function loadCategories(userId: string): Promise<void> {
+  const mine = userId === me?.id;
+  const r = await api<CategoryNode[]>("GET", mine ? "/api/categories" : `/api/blogs/${encodeURIComponent(userId)}/categories`);
+  if (!r.ok) return;
+  const names: string[] = [];
+  for (const node of r.data) {
+    categoryNames.set(node.id, node.name);
+    names.push(node.name);
+    for (const leaf of node.children ?? []) { categoryNames.set(leaf.id, leaf.name); names.push(leaf.name); }
+  }
+  CATEGORIES[mine ? ME : userId] = names.length ? names : [CATEGORY];
+  if (mine) myTree = { tree: r.data, revision: r.revision ?? 1 };
+  changed();
+}
+
+/** [변경사항 저장] of 카테고리 관리: the whole tree (PUT /api/categories, If-Match). Returns the server's sentence when it fails. */
+export async function saveCategories(tree: { id?: string; name: string; children: { id?: string; name: string }[] }[]): Promise<string | null> {
+  const r = await api("PUT", "/api/categories", { tree }, { "If-Match": String(myTree.revision) });
+  if (!r.ok) return r.error ?? "카테고리를 저장하지 못했어요.";
+  if (me) await loadCategories(me.id);
+  return null;
+}
+
+type Profile = { userId: string; title: string | null; nickname: string | null; intro: string };
+/** 블로그 이름·별명·소개 (GET /api/blogs/:id). */
+export async function loadProfile(userId: string): Promise<void> {
+  const r = await api<Profile>("GET", `/api/blogs/${encodeURIComponent(userId)}`);
+  if (!r.ok) return;
+  const key = screenUser(userId);
+  const name = r.data.nickname ?? USERS[key]?.name ?? "알 수 없음";
+  USERS[key] = { ...(USERS[key] ?? { id: key, avatar: USERS[ME].avatar }), id: key, name, blogTitle: r.data.title ?? `${name}님의 블로그`, intro: r.data.intro };
+  changed();
+}
+
+/** 블로그 정보 저장 (PATCH /api/blog, If-Match from GET /api/blog). */
+export async function saveMyProfile(patch: { title?: string; nickname?: string; intro?: string }): Promise<string | null> {
+  const cur = await api("GET", "/api/blog");
+  if (!cur.ok) return cur.error ?? "블로그 정보를 불러오지 못했어요.";
+  const r = await api("PATCH", "/api/blog", patch, { "If-Match": String(cur.revision ?? 1) });
+  if (!r.ok) return r.error ?? "블로그 정보를 저장하지 못했어요.";
+  if (me) { if (patch.nickname) me = { ...me, nickname: patch.nickname }; await loadProfile(me.id); }
+  return null;
+}
+
+/** 글 삭제 = 휴지통 (DELETE /api/posts { ids }). */
+export async function deletePosts(ids: string[]): Promise<string | null> {
+  const r = await api("DELETE", "/api/posts", { ids });
+  if (!r.ok) return r.error ?? "삭제하지 못했어요.";
+  for (let i = POSTS.length - 1; i >= 0; i -= 1) if (ids.includes(POSTS[i].id)) POSTS.splice(i, 1);
+  changed();
+  return null;
+}
+
+/** 댓글 수정 (PATCH /api/comments/:id) / 삭제 (DELETE). Then the post's comments again. */
+export async function editComment(postId: string, id: string, text: string): Promise<string | null> {
+  const r = await api("PATCH", `/api/comments/${encodeURIComponent(id)}`, { text });
+  if (!r.ok) return r.error ?? "댓글을 고치지 못했어요.";
+  await loadComments(postId);
+  return null;
+}
+export async function deleteComment(postId: string, id: string): Promise<string | null> {
+  const r = await api("DELETE", `/api/comments/${encodeURIComponent(id)}`);
+  if (!r.ok) return r.error ?? "댓글을 지우지 못했어요.";
+  await loadComments(postId);
+  return null;
+}
+
+/** 신고하기 (POST /api/reports). */
+export async function sendReport(targetType: string, targetId: string, reason: string, detail?: string): Promise<string | null> {
+  const r = await api("POST", "/api/reports", { targetType, targetId, reason, ...(detail ? { detail } : {}) });
+  return r.ok ? null : r.error ?? "신고하지 못했어요.";
+}
+
+/** 테마 저장 (PATCH /api/me { theme }); the account remembers it. */
+export async function saveTheme(dark: boolean): Promise<void> {
+  if (!me) return;
+  await api("PATCH", "/api/me", { theme: dark ? "dark" : "light" });
+  me = { ...me, theme: dark ? "dark" : "light" };
+}
+
+// ---- 글쓰기: 사진 올리기·수정하기 ----
+
+/** 사진 올리기 (POST /api/media/images, multipart "file"). Returns the photo id or the server's sentence. */
+export async function uploadPhoto(file: File): Promise<{ id: string } | { error: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  try {
+    const res = await fetch("/api/media/images", { method: "POST", credentials: "same-origin", headers: { "Idempotency-Key": crypto.randomUUID() }, body: form });
+    const json = (await res.json().catch(() => null)) as { data?: { id: string }; error?: string } | null;
+    return res.ok && json?.data ? { id: json.data.id } : { error: json?.error ?? "사진을 올리지 못했어요." };
+  } catch {
+    return { error: "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+}
+
+export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; revision: number; adminLocked: boolean };
+/** 수정하기: my post as the editor needs it (GET /api/posts/:id?for=edit, with its revision). */
+export async function loadForEdit(id: string): Promise<EditablePost | null> {
+  const r = await api<{ title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; adminLocked?: boolean }>("GET", `/api/posts/${encodeURIComponent(id)}?for=edit`);
+  if (!r.ok) return null;
+  return { ...r.data, adminLocked: r.data.adminLocked === true, revision: r.revision ?? 1 };
+}
+
+/** 수정 발행 (PATCH /api/posts/:id, If-Match). */
+export async function updatePost(id: string, revision: number, title: string, doc: Node, visibility: "public" | "private", tags: string[], categoryId: string | null): Promise<string | null> {
+  const r = await api("PATCH", `/api/posts/${encodeURIComponent(id)}`, { title, doc, visibility, tags, categoryId }, { "If-Match": String(revision) });
+  if (!r.ok) return r.error ?? "고치지 못했어요.";
+  await loadPost(id);
+  return null;
 }

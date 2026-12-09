@@ -12,6 +12,8 @@ import { ManageHead } from "./manage-head";
 import { ManageSave } from "./manage-save";
 import { ManageAddRow } from "./manage-add-row";
 import { ManageSelect } from "./manage-select";
+import { usesLocalAuth } from "@/utils/local-auth";
+import { categoryIdOf, myCategoryTree, saveCategories } from "@/utils/server-data";
 
 type Cat = { id: string; name: string; children: string[] };
 const SHOW = ["표시합니다", "표시하지 않습니다"] as const;
@@ -20,7 +22,19 @@ const NOT_YET = "카테고리별 관리(주제 연결·공개 설정)는 아직 
 export function ManageCategory() {
   const { b } = useBlogCtx();
   const mine = POSTS.filter((p) => p.userId === ME);
-  const [cats, setCats] = useState<Cat[]>(() => (CATEGORIES[ME] ?? []).map((name) => ({ id: name, name, children: [] })));
+  // On the server the tree comes from GET /api/categories (top level and sub categories); a row's id is its first name.
+  const [cats, setCats] = useState<Cat[]>(() => usesLocalAuth()
+    ? (CATEGORIES[ME] ?? []).map((name) => ({ id: name, name, children: [] }))
+    : myCategoryTree().tree.map((n) => ({ id: n.name, name: n.name, children: n.children.map((c) => c.name) })));
+  // [변경사항 저장]: the whole tree (PUT /api/categories). Kept ids are renamed or moved; left-out ones are deleted.
+  const save = () => {
+    if (usesLocalAuth()) { setDirty(false); return; }
+    const withId = (key: string, name: string) => { const id = categoryIdOf(key); return id ? { id, name } : { name }; };
+    void saveCategories(cats.map((c) => ({ ...withId(c.id, c.name), children: c.children.map((ch) => withId(ch, ch)) }))).then((err) => {
+      b.say(err ?? "카테고리를 저장했어요.");
+      if (!err) setDirty(false);
+    });
+  };
   const [open, setOpen] = useState(true);
   const [editing, setEditing] = useState<{ id: string; mode: "rename" | "child"; text: string } | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
@@ -83,7 +97,7 @@ export function ManageCategory() {
           </ul>
           <ManageAddRow label="카테고리 추가" fields={["카테고리 이름"]} count={total} max={CATEGORY_MAX} onAdd={([name]) => change((cs) => [...cs, { id: `${name}-${cs.length}`, name, children: [] }])} />
         </div>
-        <ManageSave dirty={dirty} onSave={() => setDirty(false)} />
+        <ManageSave dirty={dirty} onSave={save} />
       </div>
 
       <ManageHead title="카테고리 설정" />

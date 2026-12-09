@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { ME } from "@/dummy/blog";
 import { BLOG_INFO_MAX } from "@/dummy/blog-settings";
 import { blogHref } from "@/utils/blog-routes";
-import { useUser } from "@/contexts/blog-context";
+import { useBlogCtx, useUser } from "@/contexts/blog-context";
+import { usesLocalAuth } from "@/utils/local-auth";
+import { saveMyProfile } from "@/utils/server-data";
 import { SettingsHead } from "./settings-head";
 import { SettingsRow } from "./settings-row";
 import { SettingsSave } from "./settings-save";
@@ -18,6 +20,15 @@ export function SettingsBlogInfo() {
   // The address is only known in the browser; reading it after the first render keeps server and client HTML the same.
   useEffect(() => setOrigin(window.location.origin), []);
   const file = useRef<HTMLInputElement>(null);
+  const { b } = useBlogCtx();
+  // 저장: 블로그명·별명·소개글 (PATCH /api/blog). The profile photo has no server place yet (#108 later).
+  const save = () => {
+    if (usesLocalAuth()) { setDirty(false); return; }
+    void saveMyProfile({ ...(v.name.trim() ? { title: v.name.trim() } : {}), nickname: v.nick.trim(), intro: v.intro.trim() }).then((err) => {
+      b.say(err ?? "블로그 정보를 저장했어요.");
+      if (!err) setDirty(false);
+    });
+  };
   const set = (k: keyof typeof v, value: string) => { setV((s) => ({ ...s, [k]: value })); setDirty(true); };
   return (
     <section className="bs-page">
@@ -39,7 +50,7 @@ export function SettingsBlogInfo() {
           <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setPic(URL.createObjectURL(f)); setDirty(true); } e.target.value = ""; }} />
         </span>
       </SettingsRow>
-      <SettingsSave dirty={dirty} onSave={() => setDirty(false)} />
+      <SettingsSave dirty={dirty} onSave={save} />
     </section>
   );
 }

@@ -126,7 +126,7 @@ function RoomView({ room, onClose }: { room: ChatRoomSeed; onClose?: () => void 
           {draft.length >= COUNT_FROM && <p className="bl-chat-count" aria-live="polite">{draft.length}/{MESSAGE_MAX}</p>}
         </form>
       )}
-      {report && <ReportDialog target="dm_room" onClose={() => setReport(false)} />}
+      {report && <ReportDialog target="dm_room" targetId={room.id} onClose={() => setReport(false)} />}
     </section>
   );
 }

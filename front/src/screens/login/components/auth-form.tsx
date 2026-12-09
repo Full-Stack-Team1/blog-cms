@@ -6,6 +6,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { blogHref } from "@/utils/blog-routes";
+import { forgetSession } from "@/utils/server-data";
 import { localSignIn, localSignUp, usesLocalAuth } from "@/utils/local-auth";
 import {
   LOGIN_FORM_ERRORS, LOGIN_ID_HELP, checkLoginForm, clipNickname, checkSignupForm, safeNext, signInWithEmail, signUpWithEmail,
@@ -48,6 +49,7 @@ export function AuthForm({ mode, next }: { mode: AuthMode; next: string | null }
     const result = await send();
     if (result.ok) {
       const target = safeNext(next);
+      forgetSession();
       navigate(isSignUp ? `${blogHref.onboarding}?${new URLSearchParams({ next: target })}` : target, { replace: true });
       return;
     }
