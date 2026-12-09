@@ -347,6 +347,47 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] feed (피드 — 최성원) -->
 <!-- [자리] search (검색 — 최성원) -->
 <!-- [자리] reaction (공감·북마크 — 최성원) -->
+
+### 검색 (`src/routes/search.ts`, `search-schema.ts`, 최성원)
+
+타입은 `/api/search.ts`. 표는 따로 없고 `posts`·`post_likes`(0026)를 읽습니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/search?q=&topic=&sort=&cursor=` | 탐색·위 막대 검색. 로그인 필요. 공개·발행·휴지통 아님·검색허용 켠 글만 → `[{ id, author, title, excerpt, coverUrl, publishedAt, topic, likeCount }]` 20개씩, `nextCursor` |
+
+- `q`: 100자까지, 제목·본문에서 대소문자 무시(`instr(lower())` — D1의 LIKE는 긴 검색어에서 오류라 쓰지 않음). 없으면 전체.
+- `topic`: 30자까지, 발행 때 고른 주제와 같은 글만. `sort`: `latest`(기본, 발행 시각) · `popular`(♡ 수, 같으면 최신).
+- 두 번 보낸 값·이상한 `sort`·`cursor`·너무 긴 값은 400.
+
+### 글 공감 ♡ (`src/routes/post-likes.ts`, `post-likes-schema.ts`, 최성원)
+
+타입은 `/api/likes.ts`, 표는 `migrations/0026_post_likes.sql`(`post_likes`, 한 사람이 한 글에 한 줄).
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `POST /api/posts/:id/like` | 공감. 로그인·`Idempotency-Key` 필요, 본문 없음 → `{ liked: true, likeCount }` |
+| `DELETE /api/posts/:id/like` | 공감 취소 → `{ liked: false, likeCount }` |
+| `GET /api/post-counts?ids=a,b,c` | 글 여러 개(50개까지)의 `{ postId, likeCount, liked, commentCount, bookmarked }`를 보낸 순서대로(목록·피드의 ♡·💬 수). `commentCount`는 지우지 않은 댓글·답글 수. 로그인 없어도 됨(liked는 false) |
+
+- 글 읽기 규칙(`canRead`)을 그대로 따릅니다. 없는 글·임시저장·휴지통·못 읽는 글은 404, 목록에서는 빠집니다.
+- 두 번 누르기·없는 공감 취소는 오류가 아니라 지금 상태를 200으로 돌려줍니다. 동시에 두 번 눌러도 한 줄만 생깁니다.
+- 발행 창의 공감 허용(`options.like`)을 끈 글은 새 공감이 403 "공감을 허용하지 않은 글이에요."입니다. 이미 한 공감의 취소는 됩니다.
+- 공감 알림(`kind: "like"`)은 글쓴이에게 한 사람·한 글마다 한 번만 갑니다(취소 후 다시 눌러도 더 안 감). 내 글에 내가 누르면 알림 없음.
+
+### 북마크(책갈피) (`src/routes/bookmarks.ts`, `bookmarks-schema.ts`, 최성원)
+
+타입은 `/api/bookmarks.ts`, 표는 `migrations/0027_bookmarks.sql`(`bookmarks`, 한 사람이 한 글에 한 줄). 모두 로그인 필요, 내 북마크만 다룹니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `PUT /api/bookmarks/:postId` | 북마크. `Idempotency-Key` 필요, 본문 없음 → `{ bookmarked: true }`. 읽을 수 없는 글(남의 비공개·휴지통·없는 글)은 404 |
+| `DELETE /api/bookmarks/:postId` | 해제 → `{ bookmarked: false }`. 글이 비공개·휴지통이 되었어도 내 줄은 지울 수 있음 |
+| `GET /api/bookmarks?cursor=` | ☰ 북마크: `[{ postId, bookmarkedAt, post }]` 최근에 북마크한 것부터 20개씩, `nextCursor`. 지금 읽을 수 없는 글은 빠짐 |
+
+- 두 번 누르기·없는 북마크 해제는 오류가 아니라 200입니다.
+- 목록·피드의 책갈피 표시는 `GET /api/post-counts`의 `bookmarked`(로그아웃이면 false)로 같이 옵니다.
+
 <!-- [자리] neighbor (이웃 — 최성원) -->
 
 ### 이웃 (`src/routes/neighbors.ts`, `src/routes/neighbor-groups.ts`, 최성원)
@@ -385,7 +426,7 @@ import type { DraftSaved } from "@api/posts";
 - 쓰기는 `Idempotency-Key` 필수(알림은 revision이 없어 `If-Match`는 받지 않음). 읽을 것·지울 것이 없어도 성공(200)입니다.
 - `nextCursor`는 주소에 그대로 붙여도 되는 값입니다(`?cursor=<값>`, base64url).
 - 알림 한 줄: `{ id, kind: "like" | "comment" | "neighbor", actorId, postId, at, read }`. 보낸 사람 이름·사진은 사용자 API가 생기면 붙입니다. 타입은 `/api/notifications.ts`.
-- 알림을 만드는 쪽(댓글·공감·이웃 신청 때)은 `feat/backend-notification-create`에서 만듭니다.
+- 알림은 일이 생기는 곳에서 만듭니다: 공감은 `post-likes.ts`, 이웃은 `neighbors.ts`(댓글은 #268에서 `comments.ts`).
 
 <!-- [자리] stats (통계 — 최성원) -->
 <!-- [자리] blog-setting (블로그 설정 — 최성원) -->
@@ -426,6 +467,21 @@ import type { DraftSaved } from "@api/posts";
 - 처리 기록은 신고 행에 남습니다(`resolved_by` 관리자 id, `resolved_at`, `resolve_reason`). 대상이 지워져도 신고는 남습니다.
 - **댓글 신고(`targetType: 'comment'`)도 받습니다**(#168, 박세웅). 대상 확인·`user` 거르기·상세·조치(댓글 지우기)는 위 `[자리] comment` "댓글 신고"를 봅니다. 1:1 대화 신고(`dm_room`·`dm_message`)는 대화 기능이 들어올 때까지 400("대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.")입니다. 표와 타입은 이미 이 종류를 받습니다.
 
+
+### 장소 검색·지도 설정 (`src/routes/places.ts`, `places-schema.ts`, 최성원)
+
+글쓰기 "장소"에서 쓴다(`/api/places.ts`). 검색 코드는 `vscodereader/harugil`의 네이버·구글 장소 검색을 옮겼다.
+
+| 메서드 | 주소 | 로그인 | 설명 |
+| --- | --- | --- | --- |
+| GET | `/api/places/search?q=&provider=naver\|google` | 필요 | 2~100자. 네이버 지역 검색(최대 5개) 또는 Google Places Text Search(최대 10개). 결과는 `{ places: PlaceItem[] }` |
+| GET | `/api/places/config` | 없음 | 브라우저 지도 키 `{ naverMapKeyId, googleMapsKey }`, 설정 안 됐으면 `null` |
+
+- 키는 `wrangler secret put`(운영)이나 `/.dev.vars`(로컬)에 둔다. 운영 키는 **팀장만 넣는다.**
+  - 검색(서버 전용): `NAVER_SEARCH_CLIENT_ID`·`NAVER_SEARCH_CLIENT_SECRET`(NAVER API HUB 지역 검색), `GOOGLE_PLACES_API_KEY`(Places API (New), API 제한 키)
+  - 지도(브라우저로 보냄): `NAVER_MAP_CLIENT_ID`(Dynamic Map, 허용 URL에 사이트 주소 등록), `GOOGLE_MAPS_BROWSER_KEY`(Maps JavaScript API, HTTP 리퍼러 제한 키)
+- 키가 없으면 검색은 503 "… 검색이 아직 설정되지 않았습니다."를 준다.
+- 외부 응답은 8초 안에 받고, 429는 429로, 그 밖의 실패는 502로 답한다. 링크는 네이버·구글 지도 `https` 주소만 남긴다.
 
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
 
@@ -484,3 +540,53 @@ import type { DraftSaved } from "@api/posts";
 - **실시간:** `GET /api/dm/socket`(WebSocket)은 사진 올리기처럼 Express보다 먼저 `src/index.ts`에서 받습니다(`src/realtime/socket.ts`: 같은 출처 → 로그인 쿠키 확인). 회원 한 명당 Durable Object `UserHub` 하나(`src/realtime/user-hub.ts`, WebSocket Hibernation, `{"type":"ping"}`은 깨우지 않고 `pong`). 저장이 끝난 뒤 `src/realtime/notify.ts`가 `waitUntil`로 두 사람의 UserHub에 이벤트를 넘깁니다. 이벤트 모양은 `/api/dm.ts`의 `DmSocketEvent`.
 - `/wrangler.jsonc`에 `durable_objects`(`USER_HUB`)와 `migrations`(`v1-user-hub`)를 추가했습니다. UserHub는 SQLite 저장 Durable Object라 무료 플랜에서도 됩니다.
 - 프로필 사진(`avatarUrl`)은 #108(블로그 프로필 수정)이 사진 위치를 정할 때까지 `null`입니다.
+
+### 핫토픽 · 이달의 블로그 (`src/routes/home.ts`, `home-schema.ts`, 최성원)
+
+타입은 `/api/home.ts`. 새 표는 없고, 운영자 고르기(`home_picks`) 대신 공개 글 수로 집계합니다. 로그인 없이 읽습니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/home/hot-topics` | 최근 30일 공개 글이 많은 글 주제 5개까지(많은 순), 주제마다 글 3개(사진 있는 글 먼저, 그다음 최신) |
+| `GET /api/home/monthly-blogs?month=YYYY-MM` | 그 달(한국 시각, 없으면 이번 달)에 공개 글을 많이 쓴 블로그 8개까지. 블로그 이름·소개·공개 글 수·그 달 글 수·사진 있는 최신 공개 글 3장. 모양이 다르면 400 |
+
+### 방명록 (`src/routes/guestbook.ts`, `guestbook-schema.ts`, 최성원)
+
+타입은 `/api/guestbook.ts`, 표는 `0029_guestbook.sql`.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/blogs/:userId/guestbook?cursor=` | 누구나. 지우지 않은 방명록 최신순 20개(`nextCursor`). 줄마다 `canDelete`(쓴 사람·블로그 주인). 없는 블로그 404 |
+| `POST /api/blogs/:userId/guestbook` | 로그인·`Idempotency-Key`, `{ text }`(앞뒤 공백 자르고 1~1000자) → 쓴 줄 |
+| `DELETE /api/blogs/:userId/guestbook/:id` | 쓴 사람이나 블로그 주인(아니면 403) → 주인의 방명록 휴지통으로 |
+| `GET /api/manage/guestbook?trash=1&q=&cursor=` | 내 블로그의 방명록 관리·휴지통, `q`는 본문 찾기(대소문자 무시) |
+| `POST /api/manage/guestbook/trash` · `/restore`, `DELETE /api/manage/guestbook` | `{ ids }`(1~100) → `{ changed }`. 영구 삭제는 휴지통에 있는 것만. 내 블로그 것이 아니거나 그 상태가 아닌 id는 건너뜀 |
+
+- 댓글·방명록 설정의 "방명록 허용 · 작성 권한"은 아직 서버 설정에 없어서(`[자리] comment`) 지금은 로그인한 사람 누구나 쓸 수 있습니다.
+
+### 블로그 초기화 (`src/routes/blog-reset.ts`, `blog-reset-schema.ts`, 최성원)
+
+타입은 `/api/blog-reset.ts`. 새 표는 없습니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `POST /api/blog/reset` | 로그인·`Idempotency-Key`, 본문 `{ confirm: "블로그 초기화" }`(다르면 400) → `{ posts, media, comments, categories }`(지운 수) |
+
+- 지우는 것: 내 글(임시저장·휴지통 포함)과 그 태그·사진 연결·댓글·알림, 내가 올린 사진·동영상·파일(D1 줄과 R2 파일), 카테고리, 블로그 설정(처음 값으로). `post_likes`·`bookmarks`·`post_reads`·`comment_likes`는 표가 있을 때만 내 글 것을 지웁니다(아직 다른 PR에 있는 표라서).
+- 남는 것: 계정·별명·블로그 이름·소개, 내가 남의 글에 쓴 댓글·공감·북마크, 신고 기록.
+- D1은 한 묶음(batch)이라 전부 지워지거나 하나도 안 지워집니다. R2 파일은 그 뒤에 1000개씩 지우고, 실패하면 기록만 남깁니다(가리키는 줄은 이미 없음).
+
+### 통계 (`src/routes/stats.ts`, `stats-schema.ts`, 최성원)
+
+타입은 `/api/stats.ts`, 표는 `migrations/0028_post_reads.sql`(`post_reads`, 남의 글을 읽을 때마다 한 줄). 날짜는 모두 한국 날짜(UTC+9). 모두 로그인 필요, 숫자는 내 블로그 것만.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `POST /api/posts/:id/read` | 글 보기 때 읽음 기록. `Idempotency-Key`, 본문 `{ referrer? }` → `{ counted }`. 내 글·30분 안에 같은 사람이 같은 글은 안 셈(동시에 여러 번 와도 한 줄). 못 읽는 글 404 |
+| `GET /api/stats/summary` | 블로그관리 홈: 오늘·어제·누적 조회수/방문자, 구독자, 30일, 최근 7일 인기글 9개·유입 채널 %·키워드 10개, 최근 글 4개 |
+| `GET /api/stats?metric=views\|visitors&period=day\|week\|month&to=&count=` | 기간마다 `{ label, total, follower, mutual, other }`(피이웃·서로이웃·기타). count 1~60(기본 21), 주는 월요일부터, 오늘 이후 400 |
+| `GET /api/stats/referrers?days=&sort=latest\|count` | 유입 경로 `{ url, count, lastAt }` 50개까지, days 1~30(기본 3) |
+
+- 방문자는 한 사람이 하루 한 번. 누적 방문자는 (사람, 날)의 수.
+- `referrer`는 이 사이트가 아닌 http(s) 주소만 남깁니다(아이디·비밀번호 부분은 지움, 500자까지). 검색 사이트(구글·네이버·다음·빙 등)면 "검색", SNS면 "SNS", 나머지·없음은 "기타". 키워드는 검색 사이트 주소의 `q`·`query` 등.
+- `0026`·`0027`은 글 공감·북마크 PR이 쓰고 있어서 `0028`입니다.
