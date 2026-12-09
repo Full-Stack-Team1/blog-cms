@@ -94,4 +94,14 @@ export function nicknameFrom(name: string | null): string | null {
 }
 
 /** Where the callback sends the browser when something fails; the screen shows LOGIN_ERRORS[code]. */
-export const loginErrorPath = (code: "denied" | "failed") => `/login?error=${code}`;
+export const loginErrorPath = (code: "denied" | "failed" | "exists") => `/login?error=${code}`;
+
+/**
+ * The Google e-mail already belongs to an e-mail-and-password account. It is never linked on its own: sign-up does not
+ * prove the e-mail, so someone could sign up with another person's address first and then share their Google account.
+ */
+export class EmailAccountExists extends Error {
+  constructor() {
+    super("An e-mail account already uses this Google e-mail");
+  }
+}

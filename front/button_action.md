@@ -968,7 +968,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   | 로컬 모드(개발용) | `pnpm dev`에서는 서버 없이 회원가입·로그인이 바로 성공한다. 계정(닉네임·아이디·이메일)과 로그인 상태를 이 브라우저의 `localStorage`(`blog.localAccounts`, `blog.localSession`)에 두고, **비밀번호는 저장하지 않는다**. `VITE_AUTH_MODE=api`로 켜면 dev에서도 서버로 보낸다. 배포 빌드에서는 항상 서버로 보낸다. 코드: `front/src/utils/local-auth.ts` | 서버 연결 뒤 지운다 |
   | [Google로 로그인] | `/api/auth/google/start?next=<돌아갈 주소>`로 이동(새로 불러오기). 서버에 `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`이 없으면 `/login?error=failed`로 돌아온다(`backend/README.md` "Google 로그인") | 서버가 Google 로그인 화면으로 보내고, 콜백(`/api/auth/google/callback`)에서 사용자를 찾거나 만든 뒤(처음이면 회원가입) 세션 쿠키를 심고 `next`로 돌려보낸다 |
   | 돌아갈 주소 `?next=` | 같은 사이트 안 주소(`/`로 시작, `//`·`/\` 아님)만 쓰고, 아니면 `/blog` | 서버도 같은 규칙으로 다시 검사한다(다른 사이트로 보내지 않기) |
-  | 오류 문구 `?error=` | `denied` → "Google 로그인을 취소했어요.", `failed` → "로그인하지 못했어요. 잠시 후 다시 시도해 주세요.", 그 밖의 값은 `failed` 문구(주소의 글자를 그대로 보이지 않음) | 콜백이 실패하면 `/login?error=denied`(사용자가 취소) 또는 `/login?error=failed`(그 밖)로 보낸다 |
+  | 오류 문구 `?error=` | `denied` → "Google 로그인을 취소했어요.", `exists` → "이 이메일로 가입한 계정이 있어요. 이메일과 비밀번호로 로그인해 주세요.", `failed` → "로그인하지 못했어요. 잠시 후 다시 시도해 주세요.", 그 밖의 값은 `failed` 문구(주소의 글자를 그대로 보이지 않음) | 콜백이 실패하면 `/login?error=denied`(사용자가 취소), `/login?error=exists`(그 이메일로 가입한 계정이 있음. 자동으로 연결하지 않는다), `/login?error=failed`(그 밖)로 보낸다 |
 
   - **권한:** 누구나 연다. 이미 로그인한 사용자가 열면(연결 후) `GET /api/me`가 성공하므로 `next`로 바로 보낸다.
   - **담당:** 로그인 시작·콜백·세션 API는 박세웅(`feat/backend-auth-google-login`), 화면은 프론트(팀장). 로그인 사용자 id는 `res.locals.userId`(0절).

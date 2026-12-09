@@ -277,6 +277,9 @@ describe("Google 로그인 버튼", () => {
     render(<LoginScreen />, "/login?error=denied");
     expect(screen.getByRole("alert").textContent).toBe(LOGIN_ERRORS.denied);
     cleanup();
+    render(<LoginScreen />, "/login?error=exists");
+    expect(screen.getByRole("alert").textContent).toBe(LOGIN_ERRORS.exists);
+    cleanup();
     render(<LoginScreen />, "/login?error=%EA%B0%80%EC%A7%9C%20%EC%95%88%EB%82%B4");
     expect(screen.getByRole("alert").textContent).toBe(LOGIN_ERROR_FALLBACK);
   });

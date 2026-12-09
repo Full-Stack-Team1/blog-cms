@@ -8,7 +8,7 @@ import { ApiError } from "../http/errors";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import {
-  GOOGLE_TOKEN_URL, GOOGLE_USERINFO_URL, authUrl, callbackUrl, clearedStateCookie, loginErrorPath, nicknameFrom,
+  EmailAccountExists, GOOGLE_TOKEN_URL, GOOGLE_USERINFO_URL, authUrl, callbackUrl, clearedStateCookie, loginErrorPath, nicknameFrom,
   readGoogleAccount, readStateCookie, safeNext, sameState, stateCookie, type GoogleAccount,
 } from "./auth-google";
 import { sessionCookie, signSession } from "./auth-jwt";
@@ -137,6 +137,10 @@ authRouter.get("/google/callback", async (req, res) => {
     res.append("Set-Cookie", sessionCookie(token));
     res.redirect(302, saved.next);
   } catch (error) {
+    if (error instanceof EmailAccountExists) {
+      res.redirect(302, loginErrorPath("exists"));
+      return;
+    }
     console.error("Google login failed", error);
     res.redirect(302, loginErrorPath("failed"));
   }
@@ -166,26 +170,32 @@ async function fetchGoogleAccount(code: string, config: { clientId: string; clie
 }
 
 /**
- * The same Google account always signs in as the same user. An existing e-mail account with the same verified e-mail
- * gets the Google id added, so one person does not end up with two accounts. Otherwise a new user is made
- * (no password; 아이디 empty until they set one).
+ * The same Google account always signs in as the same user; otherwise a new user is made (no password; 아이디 empty
+ * until they set one). An account that already has this e-mail is not linked (EmailAccountExists, see auth-google.ts):
+ * the person signs in with the e-mail and password instead.
  */
 async function findOrCreateGoogleUser(account: GoogleAccount): Promise<SignedInUser> {
-  const toUser = (row: UserRow): SignedInUser => ({ id: row.id, email: row.email, loginId: row.login_id, nickname: row.nickname, role: row.role });
-  const byGoogle = await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE google_id = ?`).bind(account.sub).first<UserRow>();
-  if (byGoogle) return toUser(byGoogle);
-  const byEmail = await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE email = ?`).bind(account.email).first<UserRow>();
-  if (byEmail) {
-    await env.DB.prepare(
-      "UPDATE users SET google_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND google_id IS NULL",
-    )
-      .bind(account.sub, byEmail.id)
-      .run();
-    return toUser(byEmail);
-  }
+  const findByGoogle = () => env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE google_id = ?`).bind(account.sub).first<UserRow>();
+  const byGoogle = await findByGoogle();
+  if (byGoogle) return toSignedIn(byGoogle);
+  const byEmail = await env.DB.prepare("SELECT 1 AS x FROM users WHERE email = ?").bind(account.email).first();
+  if (byEmail) throw new EmailAccountExists();
   const user: SignedInUser = { id: crypto.randomUUID(), email: account.email, loginId: null, nickname: nicknameFrom(account.name), role: "user" };
-  await env.DB.prepare("INSERT INTO users (id, email, google_id, nickname) VALUES (?, ?, ?, ?)")
-    .bind(user.id, user.email, account.sub, user.nickname)
-    .run();
+  try {
+    await env.DB.prepare("INSERT INTO users (id, email, google_id, nickname) VALUES (?, ?, ?, ?)")
+      .bind(user.id, user.email, account.sub, user.nickname)
+      .run();
+  } catch (error) {
+    // Two first sign-ins at the same moment: the other one made the user, so use it.
+    if (/UNIQUE constraint failed: users\.google_id/.test(String(error))) {
+      const made = await findByGoogle();
+      if (made) return toSignedIn(made);
+    }
+    // An e-mail account was made with this address in between.
+    if (/UNIQUE constraint failed: users\.email/.test(String(error))) throw new EmailAccountExists();
+    throw error;
+  }
   return user;
 }
+
+const toSignedIn = (row: UserRow): SignedInUser => ({ id: row.id, email: row.email, loginId: row.login_id, nickname: row.nickname, role: row.role });

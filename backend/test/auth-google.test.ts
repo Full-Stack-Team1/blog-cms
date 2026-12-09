@@ -1,7 +1,7 @@
 // Google 로그인 규칙 (명세 (2)-필수1, button_action.md 9절).
 import { describe, expect, it } from "vitest";
 import {
-  CALLBACK_PATH, STATE_COOKIE, authUrl, callbackUrl, nicknameFrom, readGoogleAccount, readStateCookie, safeNext, sameState, stateCookie,
+  CALLBACK_PATH, EmailAccountExists, STATE_COOKIE, authUrl, callbackUrl, loginErrorPath, nicknameFrom, readGoogleAccount, readStateCookie, safeNext, sameState, stateCookie,
 } from "../src/routes/auth-google";
 
 describe("돌아갈 주소", () => {
@@ -58,5 +58,12 @@ describe("Google 계정 정보", () => {
     expect(nicknameFrom("가나다라마바사아자차카")).toBe("가나다라마바사아자차");
     expect(nicknameFrom("A")).toBeNull();
     expect(nicknameFrom(null)).toBeNull();
+  });
+});
+
+describe("같은 이메일 계정", () => {
+  it("자동으로 연결하지 않고 /login?error=exists로 보낸다", () => {
+    expect(new EmailAccountExists()).toBeInstanceOf(Error);
+    expect(loginErrorPath("exists")).toBe("/login?error=exists");
   });
 });
