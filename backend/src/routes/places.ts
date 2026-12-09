@@ -22,8 +22,10 @@ const notReady = (what: string) => new ApiError(503, "INTERNAL", `${what} 검색
 async function call(url: string, init: RequestInit): Promise<unknown> {
   let r: Response;
   try {
-    r = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
-  } catch {
+    // Workers는 redirect "error"를 지원하지 않아 fetch가 바로 실패한다. "manual"로 받고 3xx는 아래 !r.ok에서 실패 처리한다.
+    r = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "manual" });
+  } catch (e) {
+    console.error("place api fetch failed", e instanceof Error ? e.message : e);
     throw new ApiError(502, "INTERNAL", "장소 검색 서비스가 응답하지 않습니다. 잠시 후 다시 해 주세요.");
   }
   if (r.status === 429) throw new ApiError(429, "TOO_MANY_REQUESTS", "장소 검색 한도에 도달했습니다. 잠시 후 다시 해 주세요.");
