@@ -854,7 +854,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - [보기 ⌄]: 모든 댓글 보기 · 댓글 · 답글(고정·응원은 그런 기능이 없어 뺐다, #266). [댓글 휴지통 >] ↔ [댓글 관리 >].
 - [변경 ⌄]: 관리 화면은 "휴지통으로 이동", 휴지통은 "복구" · "영구 삭제". 줄의 [삭제]/[복구]도 같다.
 - 실측한 블로그에 댓글이 없어 **줄 모양(작성자 · 내용 · 글 제목 · 날짜)과 변경 항목은 우리가 정했다.**
-- API: `GET /api/manage/comments?kind=comment|guestbook&trash=&view=&q=`, `POST /api/manage/comments/trash { ids }`, `POST …/restore`, `DELETE …/comments { ids }`.
+- API(댓글): `GET /api/manage/comments?kind=comment&trash=&view=&q=`, `POST /api/manage/comments/trash { ids }`, `POST …/restore`, `DELETE …/comments { ids }`.
+- 방명록 관리 · 휴지통(2026-12-09 연결): `GET /api/manage/guestbook?trash=1&q=`, [변경] 휴지통으로 이동 · 복구 · 영구 삭제 → `POST /api/manage/guestbook/trash|restore { ids }`, `DELETE /api/manage/guestbook { ids }`(휴지통 것만, 확인 창). [더 보기]로 20개씩.
+
+**방명록** (`/blog/me/guestbook`, `/blog/u/:id/guestbook`; 넓은 화면은 사이드바 "방명록", 휴대폰은 블로그 홈 "방명록")
+- 위에 입력 칸(1000자) + [남기기] → `POST /api/blogs/:userId/guestbook { text }`, 아래에 최신순 목록(`GET …/guestbook`, [더 보기]). 쓴 사람·블로그 주인만 [삭제](확인 창) → `DELETE …/guestbook/:id`, 주인의 방명록 휴지통으로 간다.
 
 **댓글·방명록 설정** (`setting/comments`)
 - 댓글 작성(로그인한 사용자만 · 비로그인 사용자도), 방명록(허용 · 비허용, 허용이면 작성 권한 줄이 보임), 스팸 댓글 휴지통 보내기(사용 · 사용 안 함).

@@ -50,6 +50,10 @@ export function pageTitle(route: BlogRoute, meName: string, posts = POSTS): stri
       const post = posts.find((p) => p.id === route.id);
       return canRead(post, ME) ? post.title : POST_FALLBACK;
     }
+    case "guestbook": {
+      const name = route.owner === ME ? `${meName}님의 블로그` : USERS[route.owner]?.blogTitle ?? BLOG_FALLBACK;
+      return `방명록 - ${name}`;
+    }
     case "manage":
       return MANAGE_TITLES[route.page];
     case "settings":

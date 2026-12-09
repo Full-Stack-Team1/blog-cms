@@ -5,6 +5,7 @@ export type BlogRoute =
   | { screen: "feed" } | { screen: "explore" } | { screen: "notice" } | { screen: "messages" } | { screen: "monthly" } | { screen: "bookmarks" }
   | { screen: "blog"; owner: string; category: string | null }
   | { screen: "post"; id: string }
+  | { screen: "guestbook"; owner: string }
   | { screen: "edit" } | { screen: "neighbors" } | { screen: "stats" } | { screen: "statsDetail" } | { screen: "comments" }
   | { screen: "manage"; page: ManagePage }
   | { screen: "settings"; page: SettingPage };
@@ -35,6 +36,8 @@ export function parseBlogPath(slug: string[], category: string | null = null): B
   if (!a) return { screen: "feed" };
   if ((a === "explore" || a === "notice" || a === "messages" || a === "monthly" || a === "bookmarks") && !b) return { screen: a };
   if (a === "me" && !b) return { screen: "blog", owner: ME, category };
+  if (a === "me" && b === "guestbook" && !c) return { screen: "guestbook", owner: ME };
+  if (a === "u" && b && c === "guestbook" && slug.length === 3) return { screen: "guestbook", owner: b };
   if (a === "me" && (SUB as readonly string[]).includes(b) && !c) return { screen: b as (typeof SUB)[number] };
   if (a === "me" && b === "stats" && c === "detail" && slug.length === 3) return { screen: "statsDetail" };
   if (a === "me" && b === "settings" && slug.length <= 3 && (SETTING_PAGES as readonly string[]).includes(c ?? "")) return { screen: "settings", page: (c ?? "") as SettingPage };
@@ -59,6 +62,8 @@ export const blogHref = {
   write: `${BASE}/write`,
   blog: (owner: string, category?: string | null) => `${BASE}/${owner === ME ? "me" : `u/${owner}`}${category ? `?category=${encodeURIComponent(category)}` : ""}`,
   post: (id: string) => `${BASE}/p/${id}`,
+  /** One blog's 방명록 (/blog/me/guestbook, /blog/u/:id/guestbook). */
+  guestbook: (owner: string) => `${BASE}/${owner === ME ? "me" : `u/${owner}`}/guestbook`,
   /** The post scrolled down to its comments (wide screens open comments there, not in a sheet). */
   postComments: (id: string) => `${BASE}/p/${id}#${COMMENTS_ID}`,
   edit: `${BASE}/me/edit`,

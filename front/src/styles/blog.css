@@ -123,6 +123,13 @@
 .bl .bl-chip { display: inline-flex; align-items: center; gap: var(--pe-s4); height: var(--bl-chip-h); padding: 0 var(--pe-s12); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-sm); background: var(--pe-surface); color: var(--pe-text); font-size: var(--bl-fs-meta); }
 .bl .bl-chip.is-faint { color: var(--pe-muted); }
 .bl .bl-chip.is-on { color: var(--pe-error); }
+.bl .bl-board-guestbook { margin-left: auto; margin-right: var(--pe-s12); color: var(--pe-muted); font-size: var(--bl-fs-meta); }
+/* 방명록 (screens/blog-guestbook): the write box on top, the notes as comment rows, [더 보기] below. */
+.bl.is-wide .bl-guestbook { max-width: var(--bl-wide-list); margin: 0 auto; }
+.bl-guestbook-list { border-top: 1px solid var(--pe-line); }
+.bl .bl-comment-form.is-guestbook { border-top: none; }
+.bl .bl-guestbook-more { display: block; margin: var(--pe-s16) auto; padding: var(--pe-s8) var(--pe-s24); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-sm); color: var(--pe-text); font-size: var(--bl-fs-body); }
+.bl .bl-guestbook-blog { color: var(--pe-muted); font-size: var(--bl-fs-meta); }
 .bl-comments-top { padding: var(--pe-s20) 0; text-align: center; }
 .bl .bl-comments-top button { display: inline-flex; align-items: center; gap: var(--pe-s6); color: var(--pe-text); font-size: var(--bl-fs-body); }
 .bl-comment-form { display: flex; align-items: center; gap: var(--pe-s8); min-height: var(--bl-input-h); padding: var(--pe-s6) var(--pe-s8) calc(var(--pe-s6) + env(safe-area-inset-bottom)) var(--pe-s16); border-top: 1px solid var(--pe-line); background: var(--pe-surface); }
