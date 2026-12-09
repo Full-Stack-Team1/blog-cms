@@ -351,7 +351,7 @@ import type { DraftSaved } from "@api/posts";
 | --- | --- |
 | `POST /api/posts/:id/like` | 공감. 로그인·`Idempotency-Key` 필요, 본문 없음 → `{ liked: true, likeCount }` |
 | `DELETE /api/posts/:id/like` | 공감 취소 → `{ liked: false, likeCount }` |
-| `GET /api/post-likes?ids=a,b,c` | 글 여러 개(50개까지)의 `{ postId, likeCount, liked }`를 보낸 순서대로. 로그인 없어도 됨(liked는 false) |
+| `GET /api/post-counts?ids=a,b,c` | 글 여러 개(50개까지)의 `{ postId, likeCount, liked, commentCount }`를 보낸 순서대로(목록·피드의 ♡·💬 수). `commentCount`는 지우지 않은 댓글·답글 수. 로그인 없어도 됨(liked는 false) |
 
 - 글 읽기 규칙(`canRead`)을 그대로 따릅니다. 없는 글·임시저장·휴지통·못 읽는 글은 404, 목록에서는 빠집니다.
 - 두 번 누르기·없는 공감 취소는 오류가 아니라 지금 상태를 200으로 돌려줍니다. 동시에 두 번 눌러도 한 줄만 생깁니다.
