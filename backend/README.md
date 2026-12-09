@@ -459,6 +459,21 @@ import type { DraftSaved } from "@api/posts";
 - **댓글 신고(`targetType: 'comment'`)도 받습니다**(#168, 박세웅). 대상 확인·`user` 거르기·상세·조치(댓글 지우기)는 위 `[자리] comment` "댓글 신고"를 봅니다. 1:1 대화 신고(`dm_room`·`dm_message`)는 대화 기능이 들어올 때까지 400("대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.")입니다. 표와 타입은 이미 이 종류를 받습니다.
 
 
+### 장소 검색·지도 설정 (`src/routes/places.ts`, `places-schema.ts`, 최성원)
+
+글쓰기 "장소"에서 쓴다(`/api/places.ts`). 검색 코드는 `vscodereader/harugil`의 네이버·구글 장소 검색을 옮겼다.
+
+| 메서드 | 주소 | 로그인 | 설명 |
+| --- | --- | --- | --- |
+| GET | `/api/places/search?q=&provider=naver\|google` | 필요 | 2~100자. 네이버 지역 검색(최대 5개) 또는 Google Places Text Search(최대 10개). 결과는 `{ places: PlaceItem[] }` |
+| GET | `/api/places/config` | 없음 | 브라우저 지도 키 `{ naverMapKeyId, googleMapsKey }`, 설정 안 됐으면 `null` |
+
+- 키는 `wrangler secret put`(운영)이나 `/.dev.vars`(로컬)에 둔다. 운영 키는 **팀장만 넣는다.**
+  - 검색(서버 전용): `NAVER_SEARCH_CLIENT_ID`·`NAVER_SEARCH_CLIENT_SECRET`(NAVER API HUB 지역 검색), `GOOGLE_PLACES_API_KEY`(Places API (New), API 제한 키)
+  - 지도(브라우저로 보냄): `NAVER_MAP_CLIENT_ID`(Dynamic Map, 허용 URL에 사이트 주소 등록), `GOOGLE_MAPS_BROWSER_KEY`(Maps JavaScript API, HTTP 리퍼러 제한 키)
+- 키가 없으면 검색은 503 "… 검색이 아직 설정되지 않았습니다."를 준다.
+- 외부 응답은 8초 안에 받고, 429는 429로, 그 밖의 실패는 502로 답한다. 링크는 네이버·구글 지도 `https` 주소만 남긴다.
+
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
 
 [공동작업규칙 1절 "과제 명세"](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md)의 필수 항목 중 백엔드 몫입니다. 필수는 반드시 만들고, 자세한 API·표는 `front/button_action.md`의 해당 절에 있습니다(이름은 제안, 담당자가 확정).
