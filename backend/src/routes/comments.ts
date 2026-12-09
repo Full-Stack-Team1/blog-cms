@@ -16,6 +16,7 @@ import {
   CreateCommentBody,
   EditCommentBody,
   commentNotFound,
+  commentNotifyTargets,
   commentsClosed,
   notMyComment,
   parentNotFound,
@@ -111,15 +112,17 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
   const [postResult, userResult, parentResult] = await env.DB.batch([
     postOf(postId),
     env.DB.prepare("SELECT nickname FROM users WHERE id = ?").bind(me),
-    ...(parentId ? [env.DB.prepare("SELECT id, parent_id FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL").bind(parentId, postId)] : []),
+    ...(parentId ? [env.DB.prepare("SELECT id, parent_id, user_id FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL").bind(parentId, postId)] : []),
   ]);
   const post = readable((postResult?.results as PostRow[] | undefined)?.[0], me);
   if (post.allow_comment !== 1) throw commentsClosed();
   let root: string | null = null;
+  let parentWriter: string | null = null;
   if (parentId) {
-    const parent = (parentResult?.results as { id: string; parent_id: string | null }[] | undefined)?.[0];
+    const parent = (parentResult?.results as { id: string; parent_id: string | null; user_id: string }[] | undefined)?.[0];
     if (!parent) throw parentNotFound();
     root = replyRoot(parent);
+    parentWriter = parent.user_id;
   }
 
   const now = new Date().toISOString();
@@ -142,8 +145,14 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
       WHERE EXISTS (SELECT 1 FROM posts WHERE id = ? AND ${LIVE_POST} AND allow_comment = 1)
         AND (? IS NULL OR EXISTS (SELECT 1 FROM comments WHERE id = ? AND post_id = ? AND parent_id IS NULL))`,
   ).bind(row.id, postId, me, root, text, now, now, postId, root, root, postId);
+  // 알림 (8-9 "님이 댓글을 남겼어요."): the post's writer and, for a reply, the writer of the comment answered.
+  // They go before the comment's INSERT in the same batch, so a comment that is not saved takes them back too.
+  const notify = commentNotifyTargets(me, post.author_id, parentWriter).map((userId) =>
+    env.DB.prepare("INSERT INTO notifications (id, user_id, kind, actor_id, post_id) VALUES (?, ?, 'comment', ?, ?)")
+      .bind(crypto.randomUUID(), userId, me, postId),
+  );
   // The writer can always edit and delete what they just wrote.
-  if (await saveOnce(res, [write], toComment(row, post.author_id, { id: me, isAdmin: false }), { status: 201 })) return;
+  if (await saveOnce(res, [...notify, write], toComment(row, post.author_id, { id: me, isAdmin: false }), { status: 201 })) return;
   throw postNotFound();
 });
 
