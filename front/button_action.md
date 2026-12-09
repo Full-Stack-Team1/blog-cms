@@ -777,7 +777,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 ### 8-13. 블로그 관리 화면별 버튼 (티스토리 관리 실측 2026-11-20)
 
 **공통**
-- **서버 연결 전:** 모든 변경은 이 탭 안에서만 바뀐다. [변경사항 저장]은 바뀐 것이 있을 때만 켜지고, 누르면 "이 탭에서만 바뀌었어요…" 안내 뒤 다시 꺼진다.
+- **[변경사항 저장]:** 바뀐 것이 있을 때만 켜진다. 서버에 연결된 칸(2026-12-09 #231까지: 콘텐츠 설정 · 카테고리 · 사이드바 · 메뉴 · 나의 링크 · 모바일 · 플러그인 · 블로그 설정의 블로그 정보 · 표시 시간)은 저장되면 "저장했어요."(블로그 정보는 "블로그 정보를 저장했어요.") 뒤 꺼지고, 실패하면 서버 문장(잘못된 값이면 칸별 이유, 예: "1 이상으로 입력해 주세요.")이 뜨고 켜진 채로 남는다. 아직 서버 자리가 없는 칸(댓글 설정 · 블로그 설정의 포스트 주소)은 "이 탭에서만 바뀌었어요…" 안내 뒤 꺼진다.
+- **불러오기:** 화면을 열면 `GET /api/blog/settings`로 저장된 값을 채운다. 저장은 모두 설정 하나의 revision을 `If-Match`로 보낸다.
 - **권한:** 모든 관리 API는 블로그 주인만(남이면 403, 비로그인 401). 저장 요청은 `Idempotency-Key`와 `If-Match`(revision)를 지킨다.
 - **더미:** `front/src/dummy/blog-manage.ts` (플러그인 · 사이드바 모듈 · 유입 경로 등), 글·카테고리·댓글은 `dummy/blog.ts`.
 
@@ -862,12 +863,12 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 **사이드바** (`design/sidebar`)
 - 기본 모듈 [+] → 사이드바1로, 사이드바1 [—] → 기본 모듈로. 사이드바1 줄은 끌어서 순서 변경. [↻ 초기화] → 처음 상태. [미리보기 ↗] → 안내만.
 - 사이드바 설정: 최근 글/댓글/공지 개수 · 글자 수, 글 보관함 개월, 링크 글자 수, 태그 개수 · 순서(임의순 · 이름순 · 인기순).
-- API: `PUT /api/blog/sidebar { modules: string[] }`, `PATCH /api/blog/settings { sidebar }`.
+- API: `PUT /api/blog/sidebar { modules: string[] }`(위 [변경사항 저장]), `PATCH /api/blog/settings { sidebar }`(아래 [변경사항 저장]). 서버 연결됨(#231).
 
 **메뉴** (`design/menu`) · **나의 링크** (`link/my`)
 - 줄 끌어서 순서 변경, ✕ → 빼기(티스토리 줄의 마우스 버튼은 실측하지 않아 ✕로 만듦).
 - [+ 메뉴 추가] → 이름, [+ 링크 추가] → "url을 입력해주세요" · "이름" + [취소] [추가](둘 다 써야 켜짐). 링크는 "n / 100".
-- API: `PUT /api/blog/menu { items }`, `PUT /api/blog/links { items: [{ url, name }] }` (http/https만, 100개까지).
+- API: `PUT /api/blog/menu { items }`, `PUT /api/blog/links { items: [{ url, name }] }` (http/https만, 100개까지). 서버 연결됨(#231). 링크 줄은 "이름 (주소)"로 보인다. http/https가 아닌 주소는 "http:// 또는 https://로 시작하는 주소를 입력해 주세요."
 
 **모바일** (`design/mobile`)
 - 모바일웹 자동 연결(사용 · 사용 안 함) + 휴대폰 크기 미리보기.
@@ -875,7 +876,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 
 **플러그인** (`plugins`)
 - [보기 ⌄](전체 · Best · 글쓰기 · 글보내기 · 꾸미기 · 관리 및 통계 · 스팸/불펌 방지 · 멀티미디어 · PC · 모바일), [검색] → 이름으로 거름.
-- 카드 누름 → 설명 창: [자세히 보기 ↗] → 안내만, [해제](켜진 것만) · [적용] → "사용중" 표시가 바뀐다. → `PUT /api/blog/plugins/:id { on, options }`.
+- 카드 누름 → 설명 창: [자세히 보기 ↗] → 안내만, [해제](켜진 것만) · [적용] → 바로 저장되고 "사용중" 표시가 바뀐다. → `PUT /api/blog/plugins/:id { on }`(서버 연결됨, #231). 플러그인별 설정 값(`options`)은 서버에 칸이 없다.
 - 다른 회사 이름이 붙은 플러그인(포털 검색창, 분석 도구)은 넣지 않았고, 배너는 색 상자로 그렸다. 플러그인별 설정 칸(예: 검색창 폭)은 아직 없다.
 
 **블로그 설정** (`setting/blog`)
@@ -884,6 +885,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - [도메인 연결하기] · 데이터 관리하기 > → 안내만(실측하지 않음).
 - 기타 설정: RSS(전체 공개 · 부분 공개, 10~50개), 표시 시간(시간대).
 - API: `PATCH /api/blog { title, nickname, intro, image }`(8-6 홈편집·8-15 블로그 정보와 같은 API), `PATCH /api/blog/settings { address, rss, timezone }`.
+- **서버 연결됨(#231):** 블로그 이름 · 닉네임 · 설명 → `PATCH /api/blog { title, nickname, intro }`, 표시 시간 → `PATCH /api/blog/settings { timezone }`. 블로그 사진 · 포스트 주소 · RSS는 서버에 칸이 없어 이 탭에서만 바뀐다(포스트 주소 상자는 "이 탭에서만 바뀌었어요…", 기타 설정 상자는 표시 시간만 저장).
 - **아이콘 · 파비콘 [불러오기] (2026-11-25 추가):** 3-1 업로드 API로 올린 뒤 `PATCH /api/blog { icon, favicon }`(사진 id). 담당: 박세웅
 - **미정(팀장 결정 필요, 2026-11-25):** [도메인 연결하기]는 운영 도메인이 정해진 뒤, 데이터 관리하기(블로그 폐쇄 · 백업)는 만들지 여부와 범위가 정해진 뒤 API를 적는다.
 
@@ -920,7 +922,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 메뉴·글 관리 바로가기: 글 관리 · 카테고리 관리 · 댓글 관리(블로그 관리 화면).
   - 뺀 것: 네이버ID 타입 · 연령그룹(네이버 계정 정보), 공지사항 · 블로그 이용 Tip · 블로그 마켓.
 - **모바일 > 모바일 화면 관리:** 메뉴 맨 아래. 누르면 홈편집 화면(옛 꾸미기 설정 화면)이 본문에 나온다(`/blog/me/settings/home-edit`). 넓은 화면에서 `/blog/me/edit`도 여기로 연다. 휴대폰은 앱처럼 커버의 [홈편집] → 홈편집 화면 그대로(8-6).
-- **[확인]:** 바뀐 것이 있을 때만 켜지고, 누르면 "이 탭에서만 바뀌었어요" 안내.
+- **[확인]:** 바뀐 것이 있을 때만 켜진다. 블로그 정보 · 기본 서체 · 콘텐츠 공유는 서버에 저장된다(#231, 블로그 정보는 "블로그 정보를 저장했어요.", 서체·공유는 "저장했어요."). 서버 칸이 없는 차단 설정 · 댓글·안부글 권한은 "이 탭에서만 바뀌었어요" 안내.
 - **API:** 블로그 정보는 `PATCH /api/blog { title, nickname, intro, image }`(8-6·8-13과 같은 API), 서체·공유는 `GET/PATCH /api/blog/settings { font: { font, size }, share: { rightClick, source, ccl } }`, 댓글·안부글 권한은 `PATCH /api/blog/settings { comments: { commentAudience, guestAudience } }`, 차단 설정은 `PATCH /api/blog/settings { comments: { spamToTrash } }`와 `PUT /api/blog/spam-filters`(8-13 "하나로 합친 저장 위치", 2026-11-25 정리), `GET /api/blog/blocked`, `GET /api/neighbors/requests`, `POST /api/blog/reset`(확인 문구 + 재로그인 확인, 내 글 · 사진 · 동영상 · 댓글 · 카테고리 삭제). 본인만, 남이면 403.
 - **휴대폰 아래 탭:** 탐색 아이콘을 나침반에서 돋보기로 바꿨다(사용자 2026-11-21). 누르면 탐색(검색) 화면.
 
