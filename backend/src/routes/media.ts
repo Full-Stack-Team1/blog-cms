@@ -5,7 +5,7 @@ import { Router } from "express";
 import { env } from "cloudflare:workers";
 import { optionalUser } from "../http/auth";
 import { ApiError } from "../http/errors";
-import { neighborReadableSql, neighborReadableValues, postMediaIds } from "./posts-schema";
+import { neighborReadableSql, neighborReadableValues, postMediaIds, protectedShownSql } from "./posts-schema";
 import { contentDisposition, downloadAccess, type FileUse } from "./media-file";
 import { MEDIA_ID, photoAccess, type PhotoUse } from "./media-image";
 
@@ -66,7 +66,8 @@ export const mediaRouter = Router();
 
 /**
  * 사진 보기 (3-1 미리보기, 글 보기). Who may see it is photoAccess (#136): photos used outside posts, photos in a public
- * post and photos not in any post yet are everyone's; a photo in a neighbour post is also its readers' (#245); a photo
+ * post and photos not in any post yet are everyone's; a photo in a neighbour post is also its readers' (#245), in a 보호 post anyone's
+ * who has its id — only the unlocked body shows it (#254); a photo
  * only in private, draft or trashed posts is the author's,
  * and anyone else gets 404. A photo never changes (an edit is a new id): everyone's photos are cached for a year,
  * the author's and readers' ones are private, no-store so no shared cache keeps them.
@@ -81,7 +82,7 @@ mediaRouter.get("/:id", async (req, res) => {
         EXISTS (SELECT 1 FROM post_media pm JOIN posts p ON p.id = pm.post_id
                  WHERE pm.media_id = m.id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL AND p.visibility = 'public') AS public_post,
         EXISTS (SELECT 1 FROM post_media pm JOIN posts p ON p.id = pm.post_id
-                 WHERE pm.media_id = m.id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL AND ${neighborReadableSql("p")}) AS reader_post
+                 WHERE pm.media_id = m.id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL AND (${neighborReadableSql("p")} OR ${protectedShownSql("p")})) AS reader_post
        FROM media m WHERE m.id = ? AND m.kind = 'IMAGE'`,
   )
     .bind(...neighborReadableValues(viewer), id)
@@ -115,7 +116,7 @@ mediaRouter.get("/:id/download", async (req, res) => {
         EXISTS (SELECT 1 FROM post_media pm JOIN posts p ON p.id = pm.post_id
                  WHERE pm.media_id = m.id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL AND p.visibility = 'public') AS public_post,
         EXISTS (SELECT 1 FROM post_media pm JOIN posts p ON p.id = pm.post_id
-                 WHERE pm.media_id = m.id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL AND ${neighborReadableSql("p")}) AS reader_post
+                 WHERE pm.media_id = m.id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL AND (${neighborReadableSql("p")} OR ${protectedShownSql("p")})) AS reader_post
        FROM media m WHERE m.id = ? AND m.kind = 'FILE'`,
   )
     .bind(...neighborReadableValues(viewer), id)

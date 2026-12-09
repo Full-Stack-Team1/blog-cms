@@ -70,10 +70,11 @@ export interface Draft {
 // 글 발행·읽기·고치기·지우기 (button_action.md 1-3, 8-1, 8-4, #75).
 
 /**
- * posts.visibility (8-1). neighbor: readers who added the author as a neighbour; mutual: only when both added each
- * other (#245). Others get 404 as for a private post. 보호 (protected) waits for its own issue.
+ * 공개 범위 (8-1). neighbor: readers who added the author as a neighbour; mutual: only when both added each other (#245).
+ * protected (보호, #254): a password opens it — others see the title only until POST /api/posts/:id/unlock. The DB keeps a
+ * protected post as private with a bcrypt hash; the password itself is never in any answer.
  */
-export type PostVisibility = "public" | "neighbor" | "mutual" | "private";
+export type PostVisibility = "public" | "neighbor" | "mutual" | "private" | "protected";
 
 /** The checkboxes of the publish dialog (댓글·공감·검색·블로그/카페 공유·외부 공유). */
 export interface PostOptions {
@@ -98,6 +99,11 @@ export interface PostEditBody extends PostDocumentBody {
   coverPhotoId?: string | null;
   /** "이 설정을 기본값으로 유지". Accepted but not stored yet. */
   keepDefault?: boolean;
+  /**
+   * 보호 글 비밀번호 (#254), only with visibility "protected": 4–30 characters, spaces count. Publishing a protected post
+   * needs it; editing one that is already protected may leave it out to keep the old password.
+   */
+  password?: string;
 }
 
 /** POST /api/posts/:id/publish body. publishAt must be null or left out: scheduled publishing is not supported yet. */
@@ -130,6 +136,24 @@ export interface Post {
   updatedAt: string;
   /** Only with ?for=edit: the post was made private by an admin (#190), so the editor must not offer "공개". */
   adminLocked?: boolean;
+}
+
+/**
+ * GET /api/posts/:id → data when someone else opens a protected post (#254): no body until POST /api/posts/:id/unlock
+ * with the right password, which answers the whole Post.
+ */
+export interface ProtectedPostPreview {
+  id: string;
+  authorId: string;
+  title: string;
+  visibility: "protected";
+  protected: true;
+  publishedAt: string;
+}
+
+/** POST /api/posts/:id/unlock body (#254). Needs sign-in; 10 tries a minute per user. */
+export interface UnlockPostBody {
+  password: string;
 }
 
 /** DELETE /api/posts body: 1–100 of my published posts, moved to the trash together. */

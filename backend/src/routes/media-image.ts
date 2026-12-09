@@ -302,7 +302,7 @@ export interface PhotoUse {
   bound: number;
   /** In the body of at least one published, public, not deleted post. */
   public_post: number;
-  /** In the body of a published, not deleted neighbor or mutual post the viewer may read (#245). */
+  /** In the body of a published, not deleted neighbor or mutual post the viewer may read (#245), or of a 보호 post (#254). */
   reader_post: number;
 }
 

@@ -27,6 +27,12 @@ import {
   postNotFound,
   postUrl,
   toPost,
+  PASSWORD_MAX,
+  fitsBcrypt,
+  UnlockBody,
+  storedVisibility,
+  toProtectedPreview,
+  wrongPassword,
   postLocked,
   type PostRow,
 } from "../src/routes/posts-schema";
@@ -69,9 +75,8 @@ describe("PublishBody", () => {
     for (const visibility of ["public", "neighbor", "mutual", "private"]) {
       expect(parseInput(PublishBody, { ...base, visibility }).visibility).toBe(visibility);
     }
-    expect(messagesOf(PublishBody, { ...base, visibility: "protected" })).toEqual(["보호 글은 아직 지원하지 않습니다."]);
-    expect(messagesOf(PublishBody, { ...base, visibility: "all" })).toEqual(["공개 범위는 public·neighbor·mutual·private 중 하나로 보내 주세요."]);
-    expect(messagesOf(PublishBody, { ...base, visibility: "Public" })).toEqual(["공개 범위는 public·neighbor·mutual·private 중 하나로 보내 주세요."]);
+    expect(messagesOf(PublishBody, { ...base, visibility: "all" })).toEqual(["공개 범위는 public·neighbor·mutual·private·protected 중 하나로 보내 주세요."]);
+    expect(messagesOf(PublishBody, { ...base, visibility: "Public" })).toEqual(["공개 범위는 public·neighbor·mutual·private·protected 중 하나로 보내 주세요."]);
     expect(messagesOf(PublishBody, { title: "제목", doc: base.doc }).length).toBe(1);
   });
 
@@ -202,6 +207,7 @@ describe("toPost", () => {
       published_at: "2026-12-07T01:02:03.456Z",
       updated_at: "2026-12-07T01:02:03.456Z",
       admin_locked: 1,
+      is_protected: 0,
     };
     expect(toPost(row, ["여행"])).toEqual({
       id: "p1",
@@ -224,7 +230,7 @@ describe("toPost", () => {
   it("관리자 잠금은 ?for=edit(작성자 편집)에만 담는다(#190)", () => {
     const row = { id: "p1", author_id: "u1", title: "t", content: JSON.stringify(base.doc), category_id: null, topic: null,
       visibility: "private" as const, allow_comment: 1, allow_like: 1, allow_search: 1, allow_share: 1, allow_external: 1,
-      is_notice: 0, cover_photo_id: null, published_at: "x", updated_at: "x", admin_locked: 1 };
+      is_notice: 0, cover_photo_id: null, published_at: "x", updated_at: "x", admin_locked: 1, is_protected: 0 };
     expect(toPost(row, [], true).adminLocked).toBe(true);
     expect(toPost({ ...row, admin_locked: 0 }, [], true).adminLocked).toBe(false);
     expect(toPost(row, [])).not.toHaveProperty("adminLocked");
@@ -295,8 +301,8 @@ describe("parseManagePostsQuery (8-13 글 관리)", () => {
   });
 
   it("보호·모르는 값·0쪽·긴 검색어는 400", () => {
-    expect(errorOf(() => parseManagePostsQuery({ state: "protected" }))).toBe("보호 글은 아직 지원하지 않습니다.");
-    expect(errorOf(() => parseManagePostsQuery({ state: "draft" }))).toBe("상태(state)는 all·public·neighbor·mutual·private로 보내 주세요.");
+    expect(parseManagePostsQuery({ state: "protected" }).state).toBe("protected");
+    expect(errorOf(() => parseManagePostsQuery({ state: "draft" }))).toBe("상태(state)는 all·public·neighbor·mutual·private·protected로 보내 주세요.");
     expect(parseManagePostsQuery({ state: "neighbor" }).state).toBe("neighbor");
     expect(parseManagePostsQuery({ state: "mutual" }).state).toBe("mutual");
     for (const page of ["0", "-1", "1.5", "abc", "1234567"]) {
@@ -322,7 +328,7 @@ describe("BulkPostsBody (8-13 [변경])", () => {
   });
 
   it("보호는 400, 이웃·서로이웃은 됨(#245), 1~100개", () => {
-    expect(messagesOf(BulkPostsBody, { ids: ["a"], visibility: "protected" })).toEqual(["보호 글은 아직 지원하지 않습니다."]);
+    expect(messagesOf(BulkPostsBody, { ids: ["a"], visibility: "protected" })).toEqual(["보호 글은 일괄 변경으로 바꿀 수 없어요. 글마다 비밀번호를 정해 주세요."]);
     expect(parseInput(BulkPostsBody, { ids: ["a"], visibility: "neighbor" }).visibility).toBe("neighbor");
     expect(parseInput(BulkPostsBody, { ids: ["a"], visibility: "mutual" }).visibility).toBe("mutual");
     expect(messagesOf(BulkPostsBody, { ids: [], visibility: "public" })).toEqual(["바꿀 글을 하나 이상 골라 주세요."]);
@@ -343,11 +349,13 @@ describe("toBlogPostPage·toManageItem", () => {
     visibility: "public",
     published_at: `2026-12-07T00:00:${String(59 - i).padStart(2, "0")}.000Z`,
     admin_locked: i === 1 ? 1 : 0,
+    author_id: "me",
+    is_protected: 0,
   });
 
   it("한 쪽 + 1줄을 받으면 다음 cursor는 그 쪽 마지막 글", () => {
     const rows = Array.from({ length: POST_PAGE_SIZE + 1 }, (_, i) => row(i));
-    const { items, nextCursor } = toBlogPostPage(rows);
+    const { items, nextCursor } = toBlogPostPage(rows, null);
     expect(items).toHaveLength(POST_PAGE_SIZE);
     expect(items[0]).toMatchObject({ id: "p0", coverPhotoId: "c1", isNotice: true });
     expect(items[0]?.excerpt).toHaveLength(EXCERPT_LENGTH);
@@ -356,8 +364,8 @@ describe("toBlogPostPage·toManageItem", () => {
   });
 
   it("마지막 쪽이면 nextCursor null", () => {
-    expect(toBlogPostPage([row(0), row(1)]).nextCursor).toBeNull();
-    expect(toBlogPostPage([]).items).toEqual([]);
+    expect(toBlogPostPage([row(0), row(1)], null).nextCursor).toBeNull();
+    expect(toBlogPostPage([], null).items).toEqual([]);
   });
 
   it("관리 목록 줄 모양", () => {
@@ -368,6 +376,82 @@ describe("toBlogPostPage·toManageItem", () => {
   });
 
   it("블로그 목록 줄에는 관리자 잠금을 넣지 않음(#190)", () => {
-    expect(toBlogPostPage([row(1)]).items[0]).not.toHaveProperty("adminLocked");
+    expect(toBlogPostPage([row(1)], null).items[0]).not.toHaveProperty("adminLocked");
+  });
+});
+
+// ---- #254 보호 글 ----
+
+describe("보호 글 비밀번호 입력(#254)", () => {
+  const prot = { ...base, visibility: "protected" };
+  it("발행: 보호 + 4~30자 비밀번호는 통과, 공백도 글자로 셈", () => {
+    expect(parseInput(PublishBody, { ...prot, password: "abcd" }).password).toBe("abcd");
+    expect(parseInput(PublishBody, { ...prot, password: " 비 번 " }).password).toBe(" 비 번 ");
+    expect(parseInput(PublishBody, { ...prot, password: "😀😀😀😀" }).password).toBe("😀😀😀😀");
+  });
+  it("발행: 보호인데 비밀번호 없음·3자·31자·제어 문자·글자 아님은 400", () => {
+    expect(messagesOf(PublishBody, prot)).toEqual(["보호 글 비밀번호를 입력해 주세요."]);
+    expect(messagesOf(PublishBody, { ...prot, password: "abc" })).toEqual(["보호 글 비밀번호는 4~30자로 정해 주세요."]);
+    expect(messagesOf(PublishBody, { ...prot, password: "a".repeat(PASSWORD_MAX + 1) })).toEqual(["보호 글 비밀번호는 4~30자로 정해 주세요."]);
+    expect(messagesOf(PublishBody, { ...prot, password: "ab\tcd" })).toEqual(["비밀번호에 쓸 수 없는 글자가 있어요."]);
+    expect(messagesOf(PublishBody, { ...prot, password: 1234 })).toEqual(["보호 글 비밀번호를 글자로 보내 주세요."]);
+  });
+  it("bcrypt 72바이트: 한글 24자 통과·25자 400, 영문 30자 통과·31자 400(세웅님 #254)", () => {
+    const TOO_LONG = "보호 글 비밀번호가 너무 길어요(한글 24자까지).";
+    expect(parseInput(PublishBody, { ...prot, password: "가".repeat(24) }).password).toHaveLength(24);
+    expect(messagesOf(PublishBody, { ...prot, password: "가".repeat(25) })).toEqual([TOO_LONG]);
+    expect(parseInput(PublishBody, { ...prot, password: "a".repeat(30) }).password).toHaveLength(30);
+    expect(messagesOf(PublishBody, { ...prot, password: "a".repeat(31) })).toEqual(["보호 글 비밀번호는 4~30자로 정해 주세요."]);
+  });
+
+  it("잠금 풀기용 72바이트 확인: 한글 24자 true, 24자 + 한 글자 false(세웅님 #255 리뷰)", () => {
+    expect(fitsBcrypt("가".repeat(24))).toBe(true);
+    expect(fitsBcrypt("가".repeat(24) + "a")).toBe(false);
+    expect(fitsBcrypt("a".repeat(72))).toBe(true);
+    expect(fitsBcrypt("a".repeat(73))).toBe(false);
+  });
+
+  it("고치기: 보호인데 비밀번호를 안 보내면 통과(기존 비밀번호 유지는 서버가 확인)", () => {
+    expect(parseInput(PostEditBody, prot).password).toBeUndefined();
+  });
+  it("보호가 아닌데 비밀번호를 보내면 400(발행·고치기)", () => {
+    expect(messagesOf(PublishBody, { ...base, password: "abcd" })).toEqual(["보호 글이 아니면 비밀번호를 보내지 않아요."]);
+    expect(messagesOf(PostEditBody, { ...base, visibility: "private", password: "abcd" })).toEqual(["보호 글이 아니면 비밀번호를 보내지 않아요."]);
+  });
+  it("DB에는 보호를 비공개로 저장", () => {
+    expect(storedVisibility("protected")).toBe("private");
+    for (const v of ["public", "neighbor", "mutual", "private"] as const) expect(storedVisibility(v)).toBe(v);
+  });
+  it("잠금 풀기 입력: 빈 값·글자 아님 400, 4자 규칙은 안 봄", () => {
+    expect(parseInput(UnlockBody, { password: "a" }).password).toBe("a");
+    expect(messagesOf(UnlockBody, { password: "" })).toEqual(["비밀번호를 입력해 주세요."]);
+    expect(messagesOf(UnlockBody, {})).toEqual(["비밀번호를 글자로 보내 주세요."]);
+    expect(messagesOf(UnlockBody, { password: "abcd", extra: 1 }).length).toBe(1);
+    const e = wrongPassword();
+    expect([e.status, e.code, e.message]).toEqual([403, "FORBIDDEN", "비밀번호가 틀렸어요."]);
+  });
+});
+
+describe("보호 글 응답 모양(#254)", () => {
+  const listRow = (over: Partial<PostListRow> = {}): PostListRow => ({
+    id: "p1", title: "보호", excerpt: "비밀 내용", category_id: null, cover_photo_id: "c1", is_notice: 0, visibility: "private",
+    published_at: "2026-12-09T00:00:00.000Z", admin_locked: 0, author_id: "me", is_protected: 1, ...over,
+  });
+  it("남이 보는 블로그 목록: 제목만(요약·대표 사진 없음), 공개 범위 protected", () => {
+    expect(toBlogPostPage([listRow()], "other").items[0]).toMatchObject({ title: "보호", excerpt: "", coverPhotoId: null, visibility: "protected" });
+    expect(toBlogPostPage([listRow()], null).items[0]?.excerpt).toBe("");
+  });
+  it("작성자 본인 목록은 요약·대표 사진 그대로", () => {
+    expect(toBlogPostPage([listRow()], "me").items[0]).toMatchObject({ excerpt: "비밀 내용", coverPhotoId: "c1", visibility: "protected" });
+    expect(toBlogPostPage([listRow({ is_protected: 0 })], "other").items[0]).toMatchObject({ excerpt: "비밀 내용", visibility: "private" });
+  });
+  it("글 관리 줄: 보호면 protected", () => {
+    expect(toManageItem(listRow()).visibility).toBe("protected");
+    expect(toManageItem(listRow({ is_protected: 0 })).visibility).toBe("private");
+  });
+  it("남이 연 보호 글: 본문 없이 제목·protected만", () => {
+    const preview = toProtectedPreview({ id: "p1", author_id: "me", title: "보호", published_at: "x" });
+    expect(preview).toEqual({ id: "p1", authorId: "me", title: "보호", visibility: "protected", protected: true, publishedAt: "x" });
+    expect(preview).not.toHaveProperty("doc");
   });
 });
