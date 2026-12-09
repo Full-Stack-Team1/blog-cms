@@ -1,7 +1,13 @@
 // Write screen: the Naver blog editor's layout, sizes and behaviour as measured (2026-11-19).
-// Only screen state changes; nothing is sent to the server. What to connect: button_action.md.
-import { useEffect } from "react";
-import { usePostEditor } from "@/hooks/use-post-editor";
+// [발행] saves the post on the server (draft, then publish) and opens it; the other buttons only change screen state.
+// What to connect next: button_action.md.
+import { useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
+import { usePostEditor, type Published } from "@/hooks/use-post-editor";
+import type { Block } from "@/utils/post-editor-config";
+import { blogHref } from "@/utils/blog-routes";
+import { usesLocalAuth } from "@/utils/local-auth";
+import { publishPost } from "@/utils/server-data";
 import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { MobileTopBar } from "./components/mobile-top-bar";
@@ -24,8 +30,38 @@ import { OglinkLayer } from "./components/oglink-layer";
 /** How long a "not connected yet" notice stays. */
 const NOTICE_MS = 2600;
 
+/** Lines of a block's text (the editable box keeps HTML; tags and entities are read as the browser shows them). */
+function lines(html: string): string[] {
+  const box = document.createElement("div");
+  box.innerHTML = html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li)>/gi, "\n");
+  return (box.textContent ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+}
+
+/** The editor's blocks as the server's TipTap document: one paragraph per line of text, quotation and code. */
+export function toDoc(blocks: Block[]) {
+  const content = blocks
+    .filter((b) => b.type === "text" || b.type === "quotation" || b.type === "code")
+    .flatMap((b) => lines(b.text))
+    .map((text) => ({ type: "paragraph", content: [{ type: "text", text }] }));
+  return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
+}
+
 export default function PostEditor({ author = "나" }: { author?: string }) {
-  const s = usePostEditor();
+  const editor = usePostEditor();
+  const navigate = useNavigate();
+  // 발행 goes to the server unless this is the dummy-only dev mode.
+  const s = useMemo(() => usesLocalAuth() ? editor : {
+    ...editor,
+    publish: (p: Omit<Published, "at">) => {
+      const title = editor.title.trim();
+      if (!title) { editor.say("제목을 입력해 주세요."); return; }
+      editor.say("발행하는 중이에요…");
+      void publishPost(title, toDoc(editor.blocks), p.visibility === "public" ? "public" : "private", p.tags).then((r) => {
+        if ("error" in r) { editor.say(r.error); return; }
+        navigate(blogHref.post(r.id), { replace: true });
+      });
+    },
+  }, [editor, navigate]);
   const { notice, say } = s;
   // Same light/dark setting as the other 다이어리 screens, saved with the account (⋮ menu).
   const [dark, setDark] = useTheme();
