@@ -3,7 +3,7 @@
 // my dummy posts are replaced by my real posts, and comments of real posts come from the server. Screens that are not
 // connected yet (피드·이웃·통계 …) keep their dummy data. `useServerData()` re-renders a screen when this data changes.
 import { useSyncExternalStore } from "react";
-import { COMMENTS, ME, POSTS, USERS, type BlogComment, type BlogPost } from "@/dummy/blog";
+import { COMMENTS, ME, MY_NEIGHBORS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor } from "@/dummy/blog";
 import { api } from "@/utils/api";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
@@ -60,7 +60,8 @@ export async function loadSession(): Promise<boolean> {
   me = r.ok ? r.data : null;
   if (me) {
     USERS[ME] = { ...USERS[ME], name: myName(), blogTitle: `${myName()}님의 블로그` };
-    await loadMyPosts();
+    // Everything the server already has; the rest of the screens keep their stand-in data (button_action.md 8절).
+    await Promise.all([loadMyPosts(), loadFeed(), loadNeighbors(), loadNotices()]);
   }
   changed();
   return me !== null;
@@ -129,5 +130,90 @@ export async function publishPost(title: string, doc: Node, visibility: "public"
 export async function signOut(): Promise<void> {
   await api("DELETE", "/api/session");
   me = null;
+  changed();
+}
+
+// ---- 블로그 홈·이웃·알림·남의 블로그 (GET /api/feed, /api/neighbors, /api/notifications, /api/blogs/:id/posts) ----
+
+type PublicUser = { id: string; nickname: string | null; loginId: string | null };
+type FeedItem = { id: string; author: PublicUser; title: string; excerpt: string; coverUrl: string | null; publishedAt: string };
+type NeighborItem = { userId: string; mutual: boolean; addedAt: string };
+type NoticeItem = { id: string; kind: BlogNotice["kind"]; actorId: string; postId: string | null; at: string; read: boolean };
+
+/** A member's name when a list gave only the id (GET /api/users/:id). */
+async function ensureUser(id: string): Promise<void> {
+  if (id === me?.id || USERS[id]) return;
+  const r = await api<PublicUser>("GET", `/api/users/${encodeURIComponent(id)}`);
+  knowUser(id, r.ok ? r.data.nickname ?? r.data.loginId : null);
+}
+
+/** Puts a list post in POSTS without throwing away a whole body read before. */
+function putListPost(id: string, userId: string, title: string, excerpt: string, visibility: string, at: string, cover: string | null = null) {
+  const known = POSTS.find((p) => p.id === id);
+  const post = toPost(id, userId, title, known?.body.length ? known.body : [excerpt], visibility, at);
+  if (cover) post.photos = [cover];
+  putPost(post);
+}
+
+/** 블로그 홈: the newest public posts of every blog. Not my neighbors' posts show as 추천글 with [이웃추가]. */
+export async function loadFeed(): Promise<void> {
+  const r = await api<{ items: FeedItem[] }>("GET", "/api/feed");
+  if (!r.ok) return;
+  for (const item of [...r.data.items].reverse()) {
+    knowUser(item.author.id, item.author.nickname ?? item.author.loginId);
+    putListPost(item.id, screenUser(item.author.id), item.title, item.excerpt, "public", item.publishedAt, item.coverUrl);
+  }
+  changed();
+}
+
+/** 이웃목록: the stand-in neighbors make way for my real ones (내가 추가한 · 나를 추가한). */
+export async function loadNeighbors(): Promise<void> {
+  const [out, inc] = await Promise.all([
+    api<{ items: NeighborItem[] }>("GET", "/api/neighbors?direction=out"),
+    api<{ items: NeighborItem[] }>("GET", "/api/neighbors?direction=in"),
+  ]);
+  const fill = (list: Neighbor[], items: NeighborItem[]) => list.splice(0, list.length, ...items.map((n) => ({ userId: n.userId, mutual: n.mutual, addedAt: n.addedAt })));
+  const all = [...(out.ok ? out.data.items : []), ...(inc.ok ? inc.data.items : [])];
+  await Promise.all([...new Set(all.map((n) => n.userId))].map(ensureUser));
+  if (out.ok) fill(MY_NEIGHBORS, out.data.items);
+  if (inc.ok) fill(NEIGHBORS_OF_ME, inc.data.items);
+  changed();
+}
+
+/** [이웃추가] / [이웃] (POST·DELETE /api/neighbors/:userId). Returns the server's sentence when it fails. */
+export async function setNeighbor(userId: string, on: boolean): Promise<string | null> {
+  const r = await api(on ? "POST" : "DELETE", `/api/neighbors/${encodeURIComponent(userId)}`);
+  if (!r.ok) return r.error ?? "이웃을 바꾸지 못했어요.";
+  await Promise.all([loadNeighbors(), loadFeed()]);
+  return null;
+}
+
+/** 알림: likes and comments on my posts and people who added me, from the server. */
+export async function loadNotices(): Promise<void> {
+  const r = await api<{ items: NoticeItem[] }>("GET", "/api/notifications");
+  if (!r.ok) return;
+  await Promise.all([...new Set(r.data.items.map((n) => n.actorId))].map(ensureUser));
+  NOTICES.splice(0, NOTICES.length, ...r.data.items.map((n): BlogNotice => ({
+    id: n.id, kind: n.kind, userId: screenUser(n.actorId), ...(n.postId ? { postId: n.postId } : {}), at: n.at, read: n.read,
+  })));
+  changed();
+}
+
+/** Opening 알림 reads them all (POST /api/notifications/read). */
+export async function readNotices(): Promise<void> {
+  if (!NOTICES.some((n) => !n.read)) return;
+  const r = await api("POST", "/api/notifications/read", {});
+  if (!r.ok) return;
+  NOTICES.forEach((n) => { n.read = true; });
+  changed();
+}
+
+/** Someone else's blog: their name and public posts (GET /api/blogs/:id/posts). */
+export async function loadBlog(userId: string): Promise<void> {
+  if (userId === me?.id) return;
+  await ensureUser(userId);
+  const r = await api<{ id: string; title: string; excerpt: string; visibility: string; publishedAt: string }[]>("GET", `/api/blogs/${encodeURIComponent(userId)}/posts`);
+  if (!r.ok) return;
+  for (const item of [...r.data].reverse()) putListPost(item.id, userId, item.title, item.excerpt, item.visibility, item.publishedAt);
   changed();
 }

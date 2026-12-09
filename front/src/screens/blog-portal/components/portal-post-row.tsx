@@ -1,5 +1,6 @@
 // One post row on wide screens (Naver 이웃새글 and the Tistory list): avatar, name, time, title, 3 lines (…), ♡ likes, 💬 comments, share,
 // and a small square photo on the right (count if 2+). Posts from non-neighbours get "당신을 위한 추천글" + [이웃추가], like the phone feed.
+import { MY_NEIGHBORS } from "@/dummy/blog";
 import { Link } from "react-router-dom";
 import { Heart, MessageCircle, Share } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -13,7 +14,7 @@ export function PortalPostRow({ post, recommended = false }: { post: BlogPost; r
   const { b } = useBlogCtx();
   const author = useUser(post.userId);
   const liked = b.liked.has(post.id);
-  const following = b.follows.has(post.userId);
+  const following = b.follows.has(post.userId) || MY_NEIGHBORS.some((n) => n.userId === post.userId);
   const comments = commentCount(commentsOf(post.id, b.added));
   const share = async () => {
     const url = `${window.location.origin}${blogHref.post(post.id)}`;

@@ -12,7 +12,7 @@ import { ThemeProvider } from "@/contexts/theme";
 import { ME, USERS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { loadSession, myName, useServerData } from "@/utils/server-data";
+import { isServerId, loadBlog, loadSession, myName, useServerData } from "@/utils/server-data";
 
 /**
  * The blog and the editor need a signed-in account (GET /api/me): signed out → /login?next=<this address>.
@@ -38,6 +38,10 @@ function BlogPage() {
   const rest = useParams()["*"] ?? "";
   const category = useSearchParams()[0].get("category");
   useServerData();
+  const [first, second] = rest.split("/").filter(Boolean);
+  const owner = first === "u" ? second ?? "" : "";
+  // Someone else's blog by address: their real posts (button_action.md 8-5).
+  useEffect(() => { if (!usesLocalAuth() && isServerId(owner)) void loadBlog(owner); }, [owner]);
   return <BlogApp slug={rest.split("/").filter(Boolean).map(decodeURIComponent)} category={category} me={usesLocalAuth() ? USERS[ME].name : myName()} />;
 }
 
