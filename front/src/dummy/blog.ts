@@ -5,9 +5,13 @@
 export type Visibility = "public" | "private";
 export type BlogUser = { id: string; name: string; blogTitle: string; avatar: string; intro: string };
 export type BlogComment = { id: string; postId: string; userId: string; text: string; at: string; likes: number; replies: BlogComment[] };
+/** A file attached to a post (서버 글만): downloaded from /api/media/<id>/download. */
+export type PostFile = { id: string; name: string; size: number };
 export type BlogPost = {
   id: string; userId: string; category: string; title: string; body: string[]; photos: string[];
   at: string; visibility: Visibility; likes: number; shares: number; reads: number;
+  /** 첨부파일 (button_action.md 3-5); the dummy posts have none. */
+  files?: PostFile[];
 };
 export type BlogNotice = { id: string; kind: "like" | "comment" | "neighbor"; userId: string; postId?: string; at: string; read: boolean };
 export type Neighbor = { userId: string; mutual: boolean; addedAt: string };

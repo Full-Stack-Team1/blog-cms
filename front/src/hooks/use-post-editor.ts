@@ -95,11 +95,14 @@ export function usePostEditor() {
     for (const f of files ? [...files] : []) insert("image", "default", { src: URL.createObjectURL(f), sub: f.name });
   };
 
+  /** 내 컴퓨터 → a file block showing its name only (upload: the server version in screens/post-editor, 3-5). */
+  const addFile = (f: File) => insert("file", "default", { sub: f.name });
+
   return {
     title, setTitle: (t: string) => { setTitle(t); touch(); }, blocks, selected, setSelected, current, selectedType,
     menu, setMenu, toggleMenu, popup, setPopup, view, nextView,
     spellcheck, setSpellcheck, marks, setMarks, style, setStyle, titleLook, notice, say, changedAt,
-    insert, update, remove, move, runTool, addImages,
+    insert, update, remove, move, runTool, addImages, addFile,
     /** [저장] and 임시저장 글 → 불러오기; the server version is in screens/post-editor (utils/drafts.ts). */
     saveDraft: () => say("저장은 서버에 연결된 화면에서 돼요 (button_action.md 1-2)"),
     openDraft: (_id: string) => {},

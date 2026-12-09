@@ -72,7 +72,15 @@ async function send(method: "PATCH" | "PUT", path: string, body: unknown): Promi
   // A wrong value: the field's own sentence ("1 이상으로 입력해 주세요.") says more than "입력값을 확인해 주세요.".
   if (!r.ok) return r.fields[0]?.message ?? r.error ?? "저장하지 못했어요.";
   revision = r.revision ?? (revision ?? 1) + 1;
+  sidebarRead = null;
   return null;
+}
+
+let sidebarRead: Promise<SidebarSetting | null> | null = null;
+/** My 사이드바 설정 (태그 개수·순서) for the blog sidebar, read once and again after a save. */
+export function mySidebarSetting(): Promise<SidebarSetting | null> {
+  sidebarRead ??= api<BlogSettings>("GET", "/api/blog/settings").then((r) => (r.ok ? r.data.sidebar : null));
+  return sidebarRead;
 }
 
 /** [변경사항 저장]: only the part this screen shows. Returns the server's sentence on failure; vite dev saves nothing. */

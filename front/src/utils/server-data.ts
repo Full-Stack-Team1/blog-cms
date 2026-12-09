@@ -3,11 +3,11 @@
 // my dummy posts are replaced by my real posts, and comments of real posts come from the server. Screens that are not
 // connected yet (피드·이웃·통계 …) keep their dummy data. `useServerData()` re-renders a screen when this data changes.
 import { useSyncExternalStore } from "react";
-import { CATEGORIES, COMMENTS, ME, MY_NEIGHBORS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor } from "@/dummy/blog";
+import { CATEGORIES, COMMENTS, ME, MY_NEIGHBORS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type PostFile } from "@/dummy/blog";
 import { api } from "@/utils/api";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
-type Node = { type: string; text?: string; attrs?: { src?: string }; content?: Node[] };
+type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
 type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null };
 type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null };
 type ServerComment = { id: string; postId: string; parentId: string | null; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; replies?: ServerComment[] };
@@ -44,6 +44,18 @@ export const touch = () => changed();
 export function photoUrls(doc: Node): string[] {
   const out: string[] = [];
   const visit = (n: Node) => { const src = n.attrs?.src; if (n.type === "image" && src?.startsWith("photo:")) out.push(`/api/media/${src.slice(6)}`); (n.content ?? []).forEach(visit); };
+  visit(doc);
+  return out;
+}
+
+/** The body's attached files (file nodes with src file:<id>), in order. */
+export function fileList(doc: Node): PostFile[] {
+  const out: PostFile[] = [];
+  const visit = (n: Node) => {
+    const src = n.attrs?.src;
+    if (n.type === "file" && src?.startsWith("file:")) out.push({ id: src.slice(5), name: n.attrs?.name ?? "파일", size: n.attrs?.size ?? 0 });
+    (n.content ?? []).forEach(visit);
+  };
   visit(doc);
   return out;
 }
@@ -90,15 +102,33 @@ export function loadSession(): Promise<boolean> {
   return loading;
 }
 
+/** A blog's list comes 20 at a time with nextCursor; read on up to LIST_PAGES pages so posts past the 20th show too. */
+const LIST_PAGES = 10;
+async function blogList(userId: string, query = ""): Promise<{ ok: true; data: ListItem[] } | { ok: false }> {
+  const out: ListItem[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < LIST_PAGES; page += 1) {
+    const params = new URLSearchParams(query);
+    if (cursor) params.set("cursor", cursor);
+    const qs = params.toString();
+    const r = await api<ListItem[]>("GET", `/api/blogs/${encodeURIComponent(userId)}/posts${qs ? `?${qs}` : ""}`);
+    if (!r.ok) return page === 0 ? { ok: false } : { ok: true, data: out };
+    out.push(...r.data);
+    cursor = r.nextCursor;
+    if (!cursor) break;
+  }
+  return { ok: true, data: out };
+}
+
 /** My blog: my dummy posts go, my real posts (newest first) take their place. */
 export async function loadMyPosts(): Promise<void> {
   if (!me) return;
-  const r = await api<ListItem[]>("GET", `/api/blogs/${me.id}/posts`);
+  const r = await blogList(me.id);
   if (!r.ok) return;
   for (let i = POSTS.length - 1; i >= 0; i -= 1) if (POSTS[i].userId === ME && !isServerId(POSTS[i].id)) POSTS.splice(i, 1);
   for (const item of [...r.data].reverse()) {
     const known = POSTS.find((p) => p.id === item.id);
-    putPost({ ...toPost(item.id, ME, item.title, known?.body.length ? known.body : [item.excerpt], item.visibility, item.publishedAt), category: categoryName(item.categoryId) });
+    putPost({ ...toPost(item.id, ME, item.title, known?.body.length ? known.body : [item.excerpt], item.visibility, item.publishedAt), category: categoryName(item.categoryId), photos: known?.photos ?? [], files: known?.files });
   }
   changed();
 }
@@ -111,6 +141,7 @@ export async function loadPost(id: string): Promise<boolean> {
   if (p.authorId !== me?.id) knowUser(p.authorId, null);
   const post = toPost(p.id, screenUser(p.authorId), p.title, paragraphs(p.doc), p.visibility, p.publishedAt);
   post.photos = photoUrls(p.doc);
+  post.files = fileList(p.doc);
   post.category = categoryName(p.categoryId);
   putPost(post);
   changed();
@@ -184,7 +215,7 @@ function putListPost(id: string, userId: string, title: string, excerpt: string,
   const known = POSTS.find((p) => p.id === id);
   const post = toPost(id, userId, title, known?.body.length ? known.body : [excerpt], visibility, at);
   // A list knows less than what was read before: keep the category and photos already known.
-  if (known) { post.category = known.category; post.photos = known.photos; }
+  if (known) { post.category = known.category; post.photos = known.photos; post.files = known.files; }
   if (cover && !post.photos.length) post.photos = [cover];
   putPost(post);
 }
@@ -264,7 +295,7 @@ export async function loadBlog(userId: string): Promise<void> {
   if (userId === me?.id) return;
   await ensureUser(userId);
   await Promise.all([loadCategories(userId), loadProfile(userId)]);
-  const r = await api<ListItem[]>("GET", `/api/blogs/${encodeURIComponent(userId)}/posts`);
+  const r = await blogList(userId);
   if (!r.ok) return;
   for (const item of [...r.data].reverse()) {
     putListPost(item.id, userId, item.title, item.excerpt, item.visibility, item.publishedAt);
@@ -368,18 +399,23 @@ export async function saveTheme(dark: boolean): Promise<void> {
 
 // ---- 글쓰기: 사진 올리기·수정하기 ----
 
-/** 사진 올리기 (POST /api/media/images, multipart "file"). Returns the photo id or the server's sentence. */
-export async function uploadPhoto(file: File): Promise<{ id: string } | { error: string }> {
+/** One multipart upload (field "file", Idempotency-Key): the 201 data or the server's sentence. */
+async function upload<T>(path: string, file: File, failed: string): Promise<T | { error: string }> {
   const form = new FormData();
   form.append("file", file);
   try {
-    const res = await fetch("/api/media/images", { method: "POST", credentials: "same-origin", headers: { "Idempotency-Key": crypto.randomUUID() }, body: form });
-    const json = (await res.json().catch(() => null)) as { data?: { id: string }; error?: string } | null;
-    return res.ok && json?.data ? { id: json.data.id } : { error: json?.error ?? "사진을 올리지 못했어요." };
+    const res = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "Idempotency-Key": crypto.randomUUID() }, body: form });
+    const json = (await res.json().catch(() => null)) as { data?: T; error?: string } | null;
+    return res.ok && json?.data ? json.data : { error: json?.error ?? failed };
   } catch {
     return { error: "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 }
+
+/** 사진 올리기 (POST /api/media/images). Returns the photo id or the server's sentence. */
+export const uploadPhoto = (file: File) => upload<{ id: string }>("/api/media/images", file, "사진을 올리지 못했어요.");
+/** 파일 첨부 (POST /api/media/files, 3-5). Returns the file's id, name and size or the server's sentence. */
+export const uploadFile = (file: File) => upload<{ id: string; fileName: string; bytes: number }>("/api/media/files", file, "파일을 올리지 못했어요.");
 
 export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; revision: number; adminLocked: boolean };
 /** 수정하기: my post as the editor needs it (GET /api/posts/:id?for=edit, with its revision). */
@@ -404,4 +440,46 @@ export async function changePosts(ids: string[], change: { visibility?: "public"
   await loadMyPosts();
   changed();
   return null;
+}
+
+// ---- 글 관리 목록 (GET /api/manage/posts, 8-13) ----
+
+export type ManageQuery = { state: "all" | "public" | "private"; category?: string; field: "title" | "content" | "tag"; q: string; sort: "latest" | "oldest"; page: number };
+export type ManageRow = { id: string; title: string; categoryId: string | null; visibility: "public" | "private"; publishedAt: string; adminLocked: boolean };
+export type ManagePage = { items: ManageRow[]; total: number; page: number; pageSize: number };
+/** My category's name for a manage row; "" when the post has none (the screen shows "카테고리 없음"). */
+export const categoryLabel = (id: string | null) => (id ? categoryNames.get(id) ?? "" : "");
+
+/** One page of my published posts with the 보기·검색·정렬 the screen picked. category is an id or "none". */
+export async function loadManagePosts(query: ManageQuery): Promise<ManagePage | { error: string }> {
+  const params = new URLSearchParams({ state: query.state, sort: query.sort, page: String(query.page), field: query.field });
+  if (query.category) params.set("category", query.category);
+  if (query.q.trim()) params.set("q", query.q.trim());
+  const r = await api<ManagePage>("GET", `/api/manage/posts?${params}`);
+  return r.ok ? r.data : { error: r.error ?? "글 목록을 불러오지 못했어요." };
+}
+
+// ---- 태그 (GET /api/tags, GET /api/blogs/:id/tags, 1-3) ----
+
+export type TagCount = { tag: string; count: number };
+/** A blog's tags with their post counts: mine are every published post's, someone else's public posts' only. */
+export async function loadTags(owner: string, sort: "popular" | "name"): Promise<TagCount[]> {
+  if (!me) return [];
+  const path = owner === ME ? "/api/tags" : `/api/blogs/${encodeURIComponent(serverUser(owner))}/tags`;
+  const r = await api<TagCount[]>("GET", `${path}?sort=${sort}`);
+  return r.ok ? r.data : [];
+}
+
+/** The posts of one blog with this tag (GET /api/blogs/:id/posts?tag=), put into the lists; null when it failed. */
+export async function loadTagPosts(owner: string, tag: string): Promise<string[] | null> {
+  if (!me) return null;
+  const r = await blogList(serverUser(owner), `tag=${encodeURIComponent(tag)}`);
+  if (!r.ok) return null;
+  for (const item of [...r.data].reverse()) {
+    if (!POSTS.some((p) => p.id === item.id)) putListPost(item.id, owner, item.title, item.excerpt, item.visibility, item.publishedAt);
+    const p = POSTS.find((x) => x.id === item.id);
+    if (p) p.category = categoryName(item.categoryId);
+  }
+  changed();
+  return r.data.map((i) => i.id);
 }
