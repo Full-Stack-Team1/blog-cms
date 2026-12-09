@@ -234,14 +234,6 @@
 .pe-notice { position: fixed; left: 50%; bottom: var(--pe-util-bottom); transform: translateX(-50%); z-index: var(--pe-z-overlay); margin: 0; padding: var(--pe-s10) var(--pe-s16); border-radius: var(--pe-radius-md); background: var(--pe-tooltip-bg); color: var(--pe-on-dark); font-size: var(--pe-fs-small); }
 
 /* Spell check bar */
-.pe-spell-bar { position: sticky; top: var(--pe-topbar-h); z-index: var(--pe-z-sticky); display: flex; align-items: center; gap: var(--pe-s10); height: var(--pe-spell-bar-h); padding: 0 var(--pe-s20) 0 var(--pe-s15); background: var(--pe-surface); box-shadow: var(--pe-shadow-bar); color: var(--pe-text); }
-.pe .pe-spell-recheck { display: inline-flex; align-items: center; gap: var(--pe-s4); padding: 0 var(--pe-s5); height: var(--pe-topbtn-h); }
-.pe-spell-message { margin: 0 0 0 auto; font-size: var(--pe-fs-small); }
-.pe-spell-message b { color: var(--pe-error); }
-.pe-spell-aside { display: flex; gap: var(--pe-s6); margin-left: auto; }
-.pe .pe-spell-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--pe-s4); min-width: var(--pe-spell-btn-w); height: var(--pe-topbtn-h); padding: 0 var(--pe-s10); border: 1px solid var(--pe-hairline); font-size: var(--pe-fs-ui); }
-.pe .pe-spell-button.is-done { color: var(--pe-green); font-weight: var(--pe-fw-bold); }
-.pe .pe-spell-button:disabled { color: var(--pe-disabled); cursor: default; }
 
 /* Shared window frame */
 .pe-popup, .pe-temp { position: fixed; inset: 0; z-index: var(--pe-z-popup); display: grid; place-items: center; }
@@ -278,8 +270,8 @@
 
 /* Photo editor */
 .pe-photo-editor { position: fixed; inset: 0; z-index: var(--pe-z-overlay); display: flex; flex-direction: column; background: var(--pe-photo-editor-bg); color: var(--pe-photo-editor-ink); }
-.pe-photo-head { display: flex; align-items: center; gap: var(--pe-s8); height: calc(var(--pe-spell-bar-h) + 1px); padding: 0 var(--pe-s20); }
-.pe .pe-photo-head button { min-width: var(--pe-spell-btn-w); height: var(--pe-s30); border: 1px solid var(--pe-label); }
+.pe-photo-head { display: flex; align-items: center; gap: var(--pe-s8); height: calc(var(--pe-photo-head-h) + 1px); padding: 0 var(--pe-s20); }
+.pe .pe-photo-head button { min-width: var(--pe-photo-btn-w); height: var(--pe-s30); border: 1px solid var(--pe-label); }
 .pe .pe-photo-head button.is-primary, .pe .pe-photo-actions .is-primary { background: var(--pe-green); border-color: var(--pe-green); color: var(--pe-on-primary); }
 .pe-photo-main { flex: 1; display: flex; min-height: 0; }
 .pe-photo-stage { flex: 1; display: grid; place-items: center; min-width: 0; padding: var(--pe-s40); }
