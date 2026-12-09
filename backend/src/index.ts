@@ -4,6 +4,10 @@ import { httpServerHandler } from "cloudflare:node";
 import { app } from "./app";
 import { handleUpload, isUploadPath } from "./routes/media-upload";
 import { scheduled } from "./scheduled";
+import { DM_SOCKET_PATH, handleDmSocket } from "./realtime/socket";
+
+// 1:1 대화 실시간: one Durable Object per member (UserHub, WebSocket Hibernation). Bound as USER_HUB in /wrangler.jsonc.
+export { UserHub } from "./realtime/user-hub";
 
 const PORT = 8080;
 
@@ -18,6 +22,8 @@ export default {
   fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (request.method === "POST" && isUploadPath(pathname)) return handleUpload(request, pathname);
+    // The 1:1 대화 WebSocket is also read before Express: Express cannot hand a socket to a Durable Object.
+    if (request.method === "GET" && pathname === DM_SOCKET_PATH) return handleDmSocket(request);
     return http.fetch!(request, env, ctx);
   },
   scheduled,

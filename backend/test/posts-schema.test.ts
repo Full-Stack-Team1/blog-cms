@@ -27,6 +27,7 @@ import {
   postNotFound,
   postUrl,
   toPost,
+  postLocked,
   type PostRow,
 } from "../src/routes/posts-schema";
 
@@ -179,6 +180,7 @@ describe("toPost", () => {
       cover_photo_id: null,
       published_at: "2026-12-07T01:02:03.456Z",
       updated_at: "2026-12-07T01:02:03.456Z",
+      admin_locked: 1,
     };
     expect(toPost(row, ["여행"])).toEqual({
       id: "p1",
@@ -196,6 +198,20 @@ describe("toPost", () => {
       updatedAt: "2026-12-07T01:02:03.456Z",
     });
     expect(postUrl("p1")).toBe("/blog/p/p1");
+  });
+
+  it("관리자 잠금은 ?for=edit(작성자 편집)에만 담는다(#190)", () => {
+    const row = { id: "p1", author_id: "u1", title: "t", content: JSON.stringify(base.doc), category_id: null, topic: null,
+      visibility: "private" as const, allow_comment: 1, allow_like: 1, allow_search: 1, allow_share: 1, allow_external: 1,
+      is_notice: 0, cover_photo_id: null, published_at: "x", updated_at: "x", admin_locked: 1 };
+    expect(toPost(row, [], true).adminLocked).toBe(true);
+    expect(toPost({ ...row, admin_locked: 0 }, [], true).adminLocked).toBe(false);
+    expect(toPost(row, [])).not.toHaveProperty("adminLocked");
+  });
+
+  it("잠긴 글을 공개로 바꾸면 403 FORBIDDEN(#190)", () => {
+    const error = postLocked();
+    expect([error.status, error.code, error.message]).toEqual([403, "FORBIDDEN", "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."]);
   });
 });
 
@@ -302,6 +318,7 @@ describe("toBlogPostPage·toManageItem", () => {
     is_notice: i === 0 ? 1 : 0,
     visibility: "public",
     published_at: `2026-12-07T00:00:${String(59 - i).padStart(2, "0")}.000Z`,
+    admin_locked: i === 1 ? 1 : 0,
   });
 
   it("한 쪽 + 1줄을 받으면 다음 cursor는 그 쪽 마지막 글", () => {
@@ -320,6 +337,13 @@ describe("toBlogPostPage·toManageItem", () => {
   });
 
   it("관리 목록 줄 모양", () => {
-    expect(toManageItem(row(1))).toEqual({ id: "p1", title: "글 1", categoryId: null, visibility: "public", publishedAt: "2026-12-07T00:00:58.000Z" });
+    expect(toManageItem(row(1))).toEqual({
+      id: "p1", title: "글 1", categoryId: null, visibility: "public", publishedAt: "2026-12-07T00:00:58.000Z", adminLocked: true,
+    });
+    expect(toManageItem(row(2)).adminLocked).toBe(false);
+  });
+
+  it("블로그 목록 줄에는 관리자 잠금을 넣지 않음(#190)", () => {
+    expect(toBlogPostPage([row(1)]).items[0]).not.toHaveProperty("adminLocked");
   });
 });
