@@ -24,6 +24,8 @@ export interface LikeCountRow {
   like_count: number;
   liked: number;
   comment_count: number;
+  /** Only GET /api/post-counts reads it. */
+  bookmarked?: number;
 }
 
 /** Rows (any order) → the answer in the order asked; ids without a row are left out. */
@@ -32,7 +34,7 @@ export function toPostCounts(ids: string[], rows: LikeCountRow[]): PostCounts {
   const items: PostCount[] = [];
   for (const id of ids) {
     const row = byId.get(id);
-    if (row) items.push({ postId: id, likeCount: row.like_count, liked: row.liked === 1, commentCount: row.comment_count });
+    if (row) items.push({ postId: id, likeCount: row.like_count, liked: row.liked === 1, commentCount: row.comment_count, bookmarked: row.bookmarked === 1 });
   }
   return { items };
 }

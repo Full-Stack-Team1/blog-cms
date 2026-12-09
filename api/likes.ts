@@ -9,10 +9,14 @@ export interface PostLikeState {
   likeCount: number;
 }
 
-/** One post in GET /api/post-counts. commentCount: its comments and replies not deleted. */
+/**
+ * One post in GET /api/post-counts. commentCount: its comments and replies not deleted. bookmarked: I put a 책갈피 on
+ * it (8-14; false when signed out).
+ */
 export interface PostCount extends PostLikeState {
   postId: string;
   commentCount: number;
+  bookmarked: boolean;
 }
 
 /**
