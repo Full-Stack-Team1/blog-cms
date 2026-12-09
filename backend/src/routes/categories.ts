@@ -14,7 +14,7 @@ import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { withDefaults, type SavedSettings } from "./blog-settings-schema";
 import { CategoryTreeBody, newSince, removedIds, sentIds, toBlogCategories, toRows, toTree, type CategoryCount, type CategoryRow } from "./categories-schema";
-import { readableSql, readableValues } from "./posts-schema";
+import { listedSql, readableValues } from "./posts-schema";
 import { parseBlogUserId } from "./tags-schema";
 
 export const categoriesRouter = Router();
@@ -104,7 +104,8 @@ categoriesRouter.put("/", idempotent, async (req, res) => {
 /** Mounted at /api/blogs/:userId/categories, so the router needs the parent's :userId. */
 export const blogCategoriesRouter = Router({ mergeParams: true });
 
-/** 블로그 카테고리 창·왼쪽 메뉴. The owner counts every published post; others the posts they may read (8-1, #245). No sign-in needed. */
+/** 블로그 카테고리 창·왼쪽 메뉴. The owner counts every published post; others the posts they may read (8-1, #245)
+ * and 보호 posts, whose titles the blog list shows (#254). No sign-in needed. */
 blogCategoriesRouter.get("/", async (req, res) => {
   const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
   const viewer = optionalUser(res);
@@ -116,7 +117,7 @@ blogCategoriesRouter.get("/", async (req, res) => {
     env.DB.prepare(
       `SELECT category_id AS id, count(*) AS count, ${since === null ? "0" : "max(published_at >= ?)"} AS hasNew
          FROM posts p
-        WHERE author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND category_id IS NOT NULL AND ${readableSql("p")}
+        WHERE author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND category_id IS NOT NULL AND ${listedSql("p")}
         GROUP BY category_id`,
     ).bind(...(since === null ? [userId] : [since, userId]), ...readableValues(viewer)),
   ]);

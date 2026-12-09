@@ -43,6 +43,12 @@
       "name": "API_RATE_LIMITER",
       "namespace_id": "1001",
       "simple": { "limit": 120, "period": 60 }
+    },
+    {
+      // 보호 글 잠금 풀기(POST /api/posts/:id/unlock, #254): 비밀번호 맞히기를 사용자당 1분 10번으로 막는다.
+      "name": "UNLOCK_RATE_LIMITER",
+      "namespace_id": "1002",
+      "simple": { "limit": 10, "period": 60 }
     }
   ],
 
