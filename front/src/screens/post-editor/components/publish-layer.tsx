@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronDown, CircleHelp, ChevronUp } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { parseTags, TAG_MAX, type PostEditorState } from "@/hooks/use-post-editor";
+import { endTagOnEnter, parseTags, TAG_MAX, type PostEditorState, type PublishStart } from "@/hooks/use-post-editor";
 import { TOPICS } from "@/utils/post-editor-config";
 import { CATEGORIES, ME } from "@/dummy/blog";
 import { usesLocalAuth } from "@/utils/local-auth";
@@ -19,19 +19,17 @@ const OPTIONS = [
   { key: "comment", label: "댓글허용" }, { key: "like", label: "공감허용" }, { key: "search", label: "검색허용", help: "검색 허용 도움말" },
   { key: "share", label: "블로그/카페 공유", link: "링크 허용", help: "링크 허용 도움말" }, { key: "external", label: "외부 공유 허용", help: "외부 공유 허용 도움말" },
 ] as const;
-/** A new post starts as 비공개; the server default is also private (button_action.md 0-2, 8-1). */
-const START_VISIBILITY = "private";
-
-export function PublishLayer({ s }: { s: PostEditorState }) {
+export function PublishLayer({ s, start }: { s: PostEditorState; start: PublishStart }) {
   const [screen, setScreen] = useState<"main" | "topic">("main");
-  const [category, setCategory] = useState<string>(editorCategories()[0]);
+  const categories = editorCategories(start.category);
+  const [category, setCategory] = useState<string>(start.category ?? categories[0]);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [topic, setTopic] = useState("주제 선택 안 함");
   const [picked, setPicked] = useState(topic);
-  const [visibility, setVisibility] = useState<string>(START_VISIBILITY);
+  const [visibility, setVisibility] = useState<string>(start.visibility);
   const [folded, setFolded] = useState(false);
   const [options, setOptions] = useState<Record<string, boolean>>({ comment: true, like: true, search: true, share: true, external: true });
-  const [tags, setTags] = useState("");
+  const [tags, setTags] = useState(start.tags);
   const [when, setWhen] = useState<"now" | "reserve">("now");
   if (screen === "topic") {
     return (
@@ -63,7 +61,7 @@ export function PublishLayer({ s }: { s: PostEditorState }) {
           <button type="button" className="pe-select-button" aria-expanded={categoryOpen} onClick={() => setCategoryOpen(!categoryOpen)}>{category}<ChevronDown size={icon.xs} aria-hidden /></button>
           {categoryOpen && (
             <ul className="pe-menu-list" role="listbox">
-              {editorCategories().map((c) => <li key={c}><button type="button" role="option" aria-selected={category === c} onClick={() => { setCategory(c); setCategoryOpen(false); }}>{c}</button></li>)}
+              {categories.map((c) => <li key={c}><button type="button" role="option" aria-selected={category === c} onClick={() => { setCategory(c); setCategoryOpen(false); }}>{c}</button></li>)}
             </ul>
           )}
         </div>
@@ -101,7 +99,7 @@ export function PublishLayer({ s }: { s: PostEditorState }) {
       <label className="pe-check pe-keep-default"><input type="checkbox" /> 이 설정을 기본값으로 유지</label>
       <div className="pe-publish-row">
         <span className="pe-publish-label">태그 편집</span>
-        <input className="pe-tag-input" value={tags} placeholder={`태그 입력 (최대 ${TAG_MAX}개)`} aria-label="태그" onChange={(e) => setTags(e.target.value)} />
+        <input className="pe-tag-input" value={tags} placeholder={`태그 입력 (최대 ${TAG_MAX}개)`} aria-label="태그" onChange={(e) => setTags(e.target.value)} onKeyDown={(e) => endTagOnEnter(e, setTags)} />
       </div>
       <div className="pe-publish-row">
         <span className="pe-publish-label">발행 시간</span>
@@ -118,7 +116,11 @@ export function PublishLayer({ s }: { s: PostEditorState }) {
   );
 }
 
-/** My categories from the server (GET /api/categories); the stand-in list in vite dev. */
-function editorCategories(): readonly string[] {
-  return usesLocalAuth() ? EDITOR_CATEGORIES : CATEGORIES[ME] ?? EDITOR_CATEGORIES;
+/**
+ * My categories from the server (GET /api/categories); the stand-in list in vite dev. A post being edited keeps its
+ * own choice in the list too: 카테고리 없음 for a post without one, so 발행 never moves it into the first category.
+ */
+function editorCategories(startCategory: string | null): readonly string[] {
+  const mine: readonly string[] = usesLocalAuth() ? EDITOR_CATEGORIES : CATEGORIES[ME] ?? EDITOR_CATEGORIES;
+  return startCategory === null || mine.includes(startCategory) ? mine : [...mine, startCategory];
 }

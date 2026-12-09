@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { parseTags, type PostEditorState } from "@/hooks/use-post-editor";
+import { endTagOnEnter, parseTags, type PostEditorState, type PublishStart } from "@/hooks/use-post-editor";
 import { TOPICS } from "@/utils/post-editor-config";
 import { CATEGORIES, ME } from "@/dummy/blog";
 import { usesLocalAuth } from "@/utils/local-auth";
@@ -23,17 +23,16 @@ const NO_TOPIC = "주제 선택 안 함";
 /** 외부 공유 sits in its own group under the other three. */
 const EXTERNAL = OPTIONS.find((o) => o.key === "external")!;
 const INNER_OPTIONS = OPTIONS.filter((o) => o !== EXTERNAL);
-/** A new post starts as 비공개; the server default is also private (button_action.md 0-2, 8-1). */
-const START_VISIBILITY = "private";
-
-export function MobilePublishSheet({ s }: { s: PostEditorState }) {
+export function MobilePublishSheet({ s, start }: { s: PostEditorState; start: PublishStart }) {
   const [page, setPage] = useState<"main" | "settings" | "topic">("main");
   const [topic, setTopic] = useState(NO_TOPIC);
-  const [visibility, setVisibility] = useState<string>(START_VISIBILITY);
+  const [visibility, setVisibility] = useState<string>(start.visibility);
   const [options, setOptions] = useState<Record<string, boolean>>({ comment: true, like: true, search: true, external: true });
   const [keepDefault, setKeepDefault] = useState(false);
   const [notice, setNotice] = useState(false);
-  const [tags, setTags] = useState("");
+  const [tags, setTags] = useState(start.tags);
+  // The sheet has no category list yet: a post being edited keeps its own (or 카테고리 없음), a new one gets the first.
+  const category = start.category ?? editorCategories()[0];
   const close = () => s.setPopup(null);
   const toggle = (label: string, on: boolean, change: (on: boolean) => void) => (
     <label className="pe-m-row">
@@ -77,7 +76,7 @@ export function MobilePublishSheet({ s }: { s: PostEditorState }) {
           <button type="button" aria-label="닫기" onClick={close}><X size={icon.xxl} /></button>
         </header>
         <div className="pe-m-rows">
-          <button type="button" className="pe-m-row"><strong>카테고리</strong><span className="pe-m-value">{editorCategories()[0]} <ChevronRight size={icon.md} aria-hidden /></span></button>
+          <button type="button" className="pe-m-row"><strong>카테고리</strong><span className="pe-m-value">{category} <ChevronRight size={icon.md} aria-hidden /></span></button>
           <button type="button" className="pe-m-row" onClick={() => setPage("topic")}>
             <span><strong>주제</strong> <small>선택하면 더 많은 곳에 추천됩니다.</small></span>
             <span className="pe-m-value">{topic} <ChevronRight size={icon.md} aria-hidden /></span>
@@ -99,11 +98,11 @@ export function MobilePublishSheet({ s }: { s: PostEditorState }) {
         <div className="pe-m-rows is-second">
           <label className="pe-m-row">
             <strong>태그 편집</strong>
-            <input className="pe-m-tag" value={tags} placeholder="#태그 입력" aria-label="태그" onChange={(e) => setTags(e.target.value)} />
+            <input className="pe-m-tag" value={tags} placeholder="#태그 입력" aria-label="태그" onChange={(e) => setTags(e.target.value)} onKeyDown={(e) => endTagOnEnter(e, setTags)} />
           </label>
           {toggle("공지사항으로 등록", notice, setNotice)}
         </div>
-        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category: editorCategories()[0], topic, visibility, tags: parseTags(tags) })}>발행</button>
+        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags) })}>발행</button>
       </div>
     </div>
   );

@@ -38,4 +38,12 @@ describe("데스크톱 대화 상자", () => {
     fireEvent.click(screen.getByRole("button", { name: "보낼 글 빼기" }));
     expect(screen.queryByText("보낼 글")).toBeNull();
   });
+
+  it("넓은 화면 메시지 페이지의 ✎ 새 메시지는 대화 상자를 열고 새 메시지 화면을 보여 준다", () => {
+    render(<BlogApp slug={["messages"]} category={null} />, "/blog/messages");
+    const panel = document.getElementById("bl-chat-panel")!;
+    expect(panel.className).not.toContain("is-open");
+    fireEvent.click(screen.getAllByRole("button", { name: "새 메시지" })[0]);
+    expect(panel.className).toContain("is-open");
+  });
 });

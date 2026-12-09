@@ -88,7 +88,8 @@ export function BlogPostPage({ id }: { id: string }) {
           ))}</ul>
         </section>
       )}
-      <PostActions post={post} more={post.userId !== ME} />
+      {/* ⋯ on every post: mine opens 수정하기·삭제하기, others' 숨기기·신고하기 (more-sheet.tsx, 8-4). */}
+      <PostActions post={post} />
       {others.length > 0 && (
         <section className="bl-related" aria-label={`'${post.category}' 카테고리의 다른 글`}>
           <h2>&apos;{post.category}&apos; 카테고리의 다른 글</h2>

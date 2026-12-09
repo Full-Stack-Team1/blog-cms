@@ -1,14 +1,14 @@
 // Write screen: the Naver blog editor's layout, sizes and behaviour as measured (2026-11-19).
 // [발행] saves the post on the server (draft, then publish) and opens it; the other buttons only change screen state.
 // What to connect next: button_action.md.
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { usePostEditor, type Published } from "@/hooks/use-post-editor";
+import { NEW_POST_START, NO_CATEGORY, tagsText, usePostEditor, type PublishStart, type Published } from "@/hooks/use-post-editor";
 import { newBlock, type Block } from "@/utils/post-editor-config";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { currentDraft, draftPublished, forgetDraft, loadDrafts, openDraft, saveDraft } from "@/utils/drafts";
-import { categoryIdOf, loadForEdit, publishPost, updatePost, uploadFile, uploadPhoto, type EditablePost } from "@/utils/server-data";
+import { categoryIdOf, categoryLabel, loadForEdit, publishPost, updatePost, uploadFile, uploadPhoto, type EditablePost } from "@/utils/server-data";
 import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { usePageTitle } from "@/hooks/use-page-title";
@@ -29,6 +29,8 @@ import { PlacePopup } from "./components/place-popup";
 import { PhotoEditorOverlay } from "./components/photo-editor-overlay";
 import { OglinkLayer } from "./components/oglink-layer";
 
+/** Shown for an edited post's category before my category list has loaded; 발행 then keeps the post's own category. */
+const KEPT_CATEGORY = "기존 카테고리";
 /** How long a "not connected yet" notice stays. */
 const NOTICE_MS = 2600;
 
@@ -73,6 +75,13 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
   // 수정하기 (?edit=<id>): the saved post fills the editor, and 발행 saves it with PATCH.
   const editId = useSearchParams()[0].get("edit");
   const editing = useRef<EditablePost | null>(null);
+  // The 발행 window starts from the saved post's 공개 설정·태그·카테고리, else 발행 would turn it private and drop its tags.
+  // State, not a ref: the post arrives after the first render.
+  const [editStart, setEditStart] = useState<{ visibility: string; tags: string; categoryId: string | null } | null>(null);
+  // The category name is looked up when the window opens: my category list may arrive after the post.
+  const publishStart: PublishStart = editStart
+    ? { visibility: editStart.visibility, tags: editStart.tags, category: editStart.categoryId ? categoryLabel(editStart.categoryId) || KEPT_CATEGORY : NO_CATEGORY }
+    : NEW_POST_START;
   // load and say are new functions each render; the post is read once per ?edit= id.
   const fill = useRef(editor);
   fill.current = editor;
@@ -84,6 +93,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       if (!live) return;
       if (!post) { tell("고칠 글을 불러오지 못했어요."); return; }
       editing.current = post;
+      setEditStart({ visibility: post.visibility, tags: tagsText(post.tags), categoryId: post.categoryId });
       load(post.title, toBlocks(post.doc));
       if (post.adminLocked) tell("관리자가 비공개로 바꾼 글이에요. 비공개로만 저장할 수 있어요.");
     });
@@ -132,9 +142,10 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       const title = editor.title.trim();
       if (!title) { editor.say("제목을 입력해 주세요."); return; }
       const visibility = p.visibility === "public" ? "public" : "private";
-      const categoryId = categoryIdOf(p.category);
       const doc = toDoc(editor.blocks);
       const saved = editing.current;
+      // An edited post whose category was left as it started keeps its own id, whatever name the window showed.
+      const categoryId = editId && saved && p.category === publishStart.category ? saved.categoryId : categoryIdOf(p.category);
       if (editId && saved) {
         editor.say("고친 글을 저장하는 중이에요…");
         void updatePost(editId, saved.revision, title, doc, visibility, p.tags, categoryId).then((err) => {
@@ -150,7 +161,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
         navigate(blogHref.post(r.id), { replace: true });
       });
     },
-  }, [editor, navigate, editId]);
+  }, [editor, navigate, editId, publishStart.category]);
   const { notice, say } = s;
   // Same light/dark setting as the other 다이어리 screens, saved with the account (⋮ menu).
   const [dark, setDark] = useTheme();
@@ -196,7 +207,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
         <EditorCanvas s={s} phone={phone} />
       </div>
       {phone ? <MobileToolBar s={s} dark={dark} onDark={setDark} /> : <EditorUtils s={s} />}
-      {s.popup === "publish" && (phone ? <MobilePublishSheet s={s} /> : <PublishLayer s={s} />)}
+      {s.popup === "publish" && (phone ? <MobilePublishSheet s={s} start={publishStart} /> : <PublishLayer s={s} start={publishStart} />)}
       {s.popup === "temp" && <TempSaveList s={s} />}
       {s.popup === "file" && <FilePopup s={s} />}
       {s.popup === "place" && <PlacePopup s={s} />}
