@@ -73,15 +73,18 @@ export const TOPIC_MAX = 30;
 
 const Id = (what: string) => z.string({ error: `${what} id를 글자로 보내 주세요.` }).regex(/^[A-Za-z0-9_-]{1,64}$/, `${what} id가 올바르지 않습니다.`);
 
-/** Why a visibility is refused: the neighbour ones and 보호 wait for features that do not exist yet (8-1, 8-13). */
+/** The visibilities a post can be saved with (8-1, #245). */
+const VISIBILITIES: readonly PostVisibility[] = ["public", "neighbor", "mutual", "private"];
+const isVisibility = (value: string): value is PostVisibility => (VISIBILITIES as readonly string[]).includes(value);
+
+/** Why a visibility is refused: 보호 waits for its own issue (8-1, 8-13). */
 function visibilityMessage(value: string): string {
-  if (value === "neighbor" || value === "mutual") return "이웃 공개는 아직 지원하지 않습니다.";
   if (value === "protected") return "보호 글은 아직 지원하지 않습니다.";
-  return "공개 범위는 public 또는 private로 보내 주세요.";
+  return "공개 범위는 public·neighbor·mutual·private 중 하나로 보내 주세요.";
 }
 
-const Visibility = z.string({ error: "공개 범위를 보내 주세요." }).transform((value, ctx): "public" | "private" => {
-  if (value === "public" || value === "private") return value;
+const Visibility = z.string({ error: "공개 범위를 보내 주세요." }).transform((value, ctx): PostVisibility => {
+  if (isVisibility(value)) return value;
   ctx.addIssue({ code: "custom", message: visibilityMessage(value) });
   return z.NEVER;
 });
@@ -211,13 +214,53 @@ export interface PostRow {
 }
 
 /**
- * 공개 규칙 (8-1): anyone reads a public post, a private one only its author (others get 404, as if it did not exist).
- * ?for=edit (filling the editor) is the author's only, public or not. `viewer` is null when nobody is signed in.
+ * The neighbour rows between the viewer and a post's author (8-1, #245), as two 0/1 columns for a query on posts aliased
+ * `p`: viewer_follows = the viewer added the author, author_follows = the author added the viewer. Binds: viewer, viewer.
+ * neighbors is 0022 (최성원's range), read without a foreign key. A null viewer matches no row, so both are 0.
  */
-export function canRead(post: { author_id: string; visibility: PostVisibility }, viewer: string | null, forEdit: boolean): boolean {
-  if (viewer !== null && viewer === post.author_id) return true;
-  return !forEdit && post.visibility === "public";
+export const neighborColumns = (p: string) =>
+  `EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = ? AND nb.target_id = ${p}.author_id) AS viewer_follows,
+   EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = ${p}.author_id AND nb.target_id = ?) AS author_follows`;
+
+/** The neighbour columns of a post row; missing ones (a query that did not read them) count as no neighbour. */
+export interface NeighborFlags {
+  viewer_follows?: number;
+  author_follows?: number;
 }
+
+/**
+ * 공개 규칙 (8-1, #245): the author reads every post of theirs. Anyone else: public → yes; neighbor → when they added the
+ * author; mutual → when both added each other; private → no. Not allowed is 404 as if the post did not exist.
+ * ?for=edit (filling the editor) is the author's only. `viewer` is null when nobody is signed in. A caller that did not
+ * read the neighbour columns gets "no" for neighbour posts, so forgetting them never shows a post.
+ */
+export function canRead(
+  post: { author_id: string; visibility: PostVisibility } & NeighborFlags,
+  viewer: string | null,
+  forEdit: boolean,
+): boolean {
+  if (viewer !== null && viewer === post.author_id) return true;
+  if (forEdit || viewer === null) return !forEdit && post.visibility === "public";
+  if (post.visibility === "public") return true;
+  if (post.visibility === "neighbor") return post.viewer_follows === 1;
+  if (post.visibility === "mutual") return post.viewer_follows === 1 && post.author_follows === 1;
+  return false;
+}
+
+/**
+ * The same rule as canRead in SQL, for lists and counts over posts aliased `p`: the viewer may read the post.
+ * Binds: readableValues(viewer). With a null viewer only public posts pass (= NULL is never true).
+ */
+export const readableSql = (p: string) =>
+  `(${p}.visibility = 'public' OR ${p}.author_id = ? OR ${neighborReadableSql(p)})`;
+export const readableValues = (viewer: string | null) => [viewer, ...neighborReadableValues(viewer)];
+
+/** Only the neighbour half of readableSql: a neighbor or mutual post the viewer may read. Binds: neighborReadableValues. */
+export const neighborReadableSql = (p: string) =>
+  `((${p}.visibility = 'neighbor' AND EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = ? AND nb.target_id = ${p}.author_id))
+    OR (${p}.visibility = 'mutual' AND EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = ? AND nb.target_id = ${p}.author_id)
+        AND EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = ${p}.author_id AND nb.target_id = ?)))`;
+export const neighborReadableValues = (viewer: string | null) => [viewer, viewer, viewer];
 
 /** `forEdit` adds adminLocked (#190): only the author filling the editor needs it. */
 export function toPost(row: PostRow, tags: string[], forEdit = false): Post {
@@ -316,7 +359,7 @@ export interface ManagePostsQuery {
 export function parseManagePostsQuery(query: Record<string, unknown>): ManagePostsQuery {
   const state = oneValue(query.state, "상태(state)") ?? "all";
   if (state === "protected") throw invalid("보호 글은 아직 지원하지 않습니다.");
-  if (state !== "all" && state !== "public" && state !== "private") throw invalid("상태(state)는 all·public·private로 보내 주세요.");
+  if (state !== "all" && !isVisibility(state)) throw invalid("상태(state)는 all·public·neighbor·mutual·private로 보내 주세요.");
   const pageText = oneValue(query.page, "페이지(page)") ?? "1";
   if (!/^[1-9]\d{0,5}$/.test(pageText)) throw invalid("페이지(page)는 1 이상의 숫자로 보내 주세요.");
   const field = oneValue(query.field, "검색 칸(field)") ?? "title";

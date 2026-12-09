@@ -69,7 +69,10 @@ export interface Draft {
 
 // 글 발행·읽기·고치기·지우기 (button_action.md 1-3, 8-1, 8-4, #75).
 
-/** posts.visibility. Publishing and editing accept only public and private until the neighbour feature exists. */
+/**
+ * posts.visibility (8-1). neighbor: readers who added the author as a neighbour; mutual: only when both added each
+ * other (#245). Others get 404 as for a private post. 보호 (protected) waits for its own issue.
+ */
 export type PostVisibility = "public" | "neighbor" | "mutual" | "private";
 
 /** The checkboxes of the publish dialog (댓글·공감·검색·블로그/카페 공유·외부 공유). */
@@ -87,7 +90,7 @@ export interface PostEditBody extends PostDocumentBody {
   categoryId?: string | null;
   /** null when "주제 선택 안 함". */
   topic?: string | null;
-  visibility: "public" | "private";
+  visibility: PostVisibility;
   options?: PostOptions;
   tags?: string[];
   isNotice?: boolean;
@@ -153,7 +156,7 @@ export interface BlogPostListItem {
 }
 
 /** ?state= of GET /api/manage/posts. */
-export type ManagePostState = "all" | "public" | "private";
+export type ManagePostState = "all" | PostVisibility;
 /** ?field= of GET /api/manage/posts: what ?q= searches. */
 export type ManageSearchField = "title" | "content" | "tag";
 
@@ -179,7 +182,7 @@ export interface ManagePostPage {
 /** PATCH /api/posts/bulk body: 1–100 of my published posts, and at least one of the two changes. */
 export interface BulkPostsBody {
   ids: string[];
-  visibility?: "public" | "private";
+  visibility?: PostVisibility;
   /** One of my categories, or null for none. */
   categoryId?: string | null;
 }
