@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | 스택 | TypeScript + Express를 Cloudflare Workers에서 실행(`httpServerHandler`, `nodejs_compat`). DB는 Cloudflare D1(SQLite, 바인딩 `env.DB`), 파일은 R2(`env.MEDIA`), 입력 검증은 `zod`. 응답·오류·검증·요청 입구는 `backend/src/http/`의 공통 함수(`ok`, `ApiError`, `parseInput`)를 쓴다 | 설정은 저장소 맨 위 `/wrangler.jsonc`, 표 변경은 `/backend/migrations/`의 D1 마이그레이션. 사용법은 `backend/README.md` |
 | 로그인 | 이메일·비밀번호 회원가입·로그인(비밀번호는 **bcrypt** 해시로만 저장) 또는 Google 로그인 뒤 서버가 **JWT**를 발급해 HttpOnly 쿠키로 보낸다(과제 명세 필수, 2026-12-03). 사용자 id·역할은 **JWT에서만** 꺼낸다(요청 본문의 id·역할은 무시). 로그인 미들웨어가 그 id를 `res.locals.userId`에 넣고, 모든 API는 이 값만 쓴다(2026-11-25 결정) | JWT 서명은 서버 비밀 키(운영 `wrangler secret`, 로컬 `/.dev.vars`)로 하고, 읽을 때 서명·만료를 확인해 하나라도 틀리면 로그인 안 된 것으로 본다. 만료 기간·갱신 방식과 bcrypt 반복 횟수(Workers CPU 제한 안에서 직접 측정)는 박세웅이 `feat/backend-auth`에서 정한다 |
-| 권한 | **글마다 공개·비공개를 정한다**(8-1절, 사용자 결정 2026-11-20). 작성자는 자기 글을 모두, 다른 사람은 공개 글만 본다. 수정·삭제는 작성자만(`author_id = res.locals.userId`). 읽을 수 없는 글(남의 비공개 글)과 남의 글 수정·삭제는 403이 아니라 **404**. 사용자 역할은 일반 `user`·관리자 `admin` 두 가지이고(`users.role`, 과제 명세 필수), 댓글 삭제·신고 처리처럼 관리자도 할 수 있는 일은 API마다 적는다 | 404를 쓰는 이유: 403이면 "그 글이 있다"는 사실이 드러난다 |
+| 권한 | **글마다 공개·비공개를 정한다**(8-1절, 사용자 결정 2026-11-20). 작성자는 자기 글을 모두, 다른 사람은 공개 글과 읽을 수 있는 이웃공개·서로이웃공개 글만 본다(8-1, #245). 수정·삭제는 작성자만(`author_id = res.locals.userId`). 읽을 수 없는 글(남의 비공개 글)과 남의 글 수정·삭제는 403이 아니라 **404**. 사용자 역할은 일반 `user`·관리자 `admin` 두 가지이고(`users.role`, 과제 명세 필수), 댓글 삭제·신고 처리처럼 관리자도 할 수 있는 일은 API마다 적는다 | 404를 쓰는 이유: 403이면 "그 글이 있다"는 사실이 드러난다 |
 | 요청 입구 | 순서: 같은 출처 확인(403) → 로그인(401) → 요청 수 제한(429) → 처리 | 같은 출처: `Origin` 헤더가 있으면 서버 주소와 같아야 한다. 요청 수: 사용자마다 1분 창에서 개수를 세고 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." Express 미들웨어 하나로 모든 `/api`에 건다 |
 | 쓰기 중복 방지 | 쓰기 요청은 `Idempotency-Key` 헤더를 받는다. 같은 키로 다시 오면 저장 없이 처음 결과를 돌려준다(키·사용자·응답을 `idempotency_keys` 표에 24시간 보관) | 저장과 키 기록을 `env.DB.batch([...])` 한 번으로 보낸다(D1은 `BEGIN`/`COMMIT` 대신 batch가 전부 성공 또는 전부 실패). 같은 키인데 요청 내용이 다르면 409 |
 | 동시 수정 | 글마다 `revision` 숫자를 둔다. 수정 요청은 `If-Match: <revision>`. 다르면 **409**와 최신 revision을 돌려준다 | `UPDATE posts SET …, revision = revision + 1 WHERE id = ? AND author_id = ? AND revision = ?` → 바뀐 줄이 0이면 409 `{ latestRevision }` |
@@ -182,7 +182,7 @@ CREATE TABLE idempotency_keys (
   - 인덱스는 표 안 `INDEX (...)`가 아니라 `CREATE INDEX`로 따로 만든다.
   - 여러 쿼리를 함께 성공·실패시키려면 `env.DB.batch([...])`를 쓴다(`BEGIN`/`COMMIT` 직접 사용 불가).
   - 바뀐 줄 수는 `run()` 결과의 `meta.changes`로 본다.
-- `visibility`는 화면 값과 같은 소문자로 저장하고 **`private`가 기본**이다. 보는 규칙은 8-1절(공개 글은 누구나, 비공개 글은 작성자만). `neighbor`(이웃공개)·`mutual`(서로이웃공개)은 글쓰기 화면에만 있고, 이웃 기능이 생기기 전까지 서버는 `public`·`private`만 받는다(아래 1-3).
+- `visibility`는 화면 값과 같은 소문자로 저장하고 **`private`가 기본**이다. 보는 규칙은 8-1절(공개 글은 누구나, `neighbor`(이웃공개)는 작성자를 이웃으로 추가한 사람, `mutual`(서로이웃공개)은 서로 추가한 사람, 비공개 글은 작성자만). 서버는 네 값을 모두 받는다(#245, 아래 1-3). 보호 글은 따로 정한다.
 
 ---
 
@@ -236,7 +236,7 @@ CREATE TABLE idempotency_keys (
   1. 본인 글인지 확인(아니면 404).
   2. revision 확인.
   3. 0-1 검증(노드·마크 종류, 링크 `http(s)`만).
-  4. `visibility`는 `public`·`private`만 받는다. `neighbor`·`mutual`은 이웃 기능이 생기기 전까지 400 "이웃 공개는 아직 지원하지 않습니다."
+  4. `visibility`는 `public`·`neighbor`·`mutual`·`private`를 받는다(#245). 그 밖의 값은 400 "공개 범위는 public·neighbor·mutual·private 중 하나로 보내 주세요.", `protected`는 보호 글 작업 전까지 400 "보호 글은 아직 지원하지 않습니다."
   5. 본문 블록의 `photo:` id가 모두 이 사용자가 올린 사진(`media`)인지 확인하고 `post_media`에 이 글의 사진으로 묶는다(#136). 남의 사진·없는 id가 하나라도 있으면 400 "사진을 찾을 수 없어요. 다시 올려 주세요."(남의 카테고리와 같은 400이라 남의 사진이 있는지 드러나지 않음). 확인은 카테고리처럼 같은 묶음의 마지막 줄에서 한다. `file:` id도 같은 방식으로 이 사용자가 올린 파일인지 확인하고 묶는다(#149, 아니면 400 "파일을 찾을 수 없어요. 다시 올려 주세요."). `video:`는 동영상을 빼서(3-4) 없다.
   6. 처음 발행이면 `slug`를 만든다(제목에서 만들고 겹치면 뒤에 짧은 id를 붙임, 규칙은 최성원 `feat/backend-seo-url`). `status='PUBLISHED'`, `published_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`(예약이면 `publish_at`만 넣고 스케줄러가 시간이 되면 발행).
   7. `post_tags` 갈아끼우기.
@@ -400,7 +400,7 @@ CREATE TABLE idempotency_keys (
   - `fileName`은 multipart의 파일 이름(1~180자). 저장 위치에는 위처럼 정리한 이름만 쓴다.
   - `GET /api/media/:id`는 판별해 둔 `Content-Type`, `X-Content-Type-Options: nosniff`로 준다.
   - **글에 사진 묶기(#136):** 임시저장·발행·고치기 때마다 본문 `photo:<id>` 목록으로 그 글의 `post_media`(글·사진 한 쌍씩)를 갈아끼운다. 같은 사진을 여러 글에 쓸 수 있다. 본문에서 사진을 빼면 그 글의 줄만 사라지고, 글을 휴지통에 보내도 줄은 남는다(되살리면 그대로). 임시저장 글을 영구 삭제하면 줄도 지운다.
-  - **보기 권한(#136, 박세웅과 맞춤):** ① 글 밖에서 쓰는 사진(블로그 프로필 사진·커버 등)은 누구나 → ② 글에 쓰인 사진은 그 글 중 하나라도 보는 사람이 읽을 수 있으면(공개 발행 글은 누구나, 비공개·임시저장·휴지통 글은 주인만) → ③ 아직 어느 글에도 안 쓰인 사진은 누구나(id는 무작위 UUID). 그 밖은 404. 누구나 보는 사진은 `public, max-age=31536000, immutable`(사진은 바뀌지 않고 바꾸면 새 id), 주인만 보는 사진은 `private, no-store`. ①은 그 사진을 저장할 표가 생기면(박세웅 프로필 사진 이슈) 더한다.
+  - **보기 권한(#136, 박세웅과 맞춤):** ① 글 밖에서 쓰는 사진(블로그 프로필 사진·커버 등)은 누구나 → ② 글에 쓰인 사진은 그 글 중 하나라도 보는 사람이 읽을 수 있으면(공개 발행 글은 누구나, 이웃공개·서로이웃공개 글은 그 글을 읽을 수 있는 이웃(#245), 비공개·임시저장·휴지통 글은 주인만) → ③ 아직 어느 글에도 안 쓰인 사진은 누구나(id는 무작위 UUID). 그 밖은 404. 누구나 보는 사진은 `public, max-age=31536000, immutable`(사진은 바뀌지 않고 바꾸면 새 id), 주인·이웃만 보는 사진은 `private, no-store`. ①은 그 사진을 저장할 표가 생기면(박세웅 프로필 사진 이슈) 더한다.
   - **정리 작업:** 어느 글에도 안 쓰인 사진을 하루 뒤 지운다(`feat/backend-media-cleanup`). ①의 사진은 지우지 않아야 하므로 **프로필 사진 칸이 정해진 뒤에 켠다**.
   - **CPU 시간·요금제(#129, 팀장님 2026-12-07):** 실제 Cloudflare Worker(무료 플랜)에서 재 보니 10MB 가까운 사진 올리기가 업로드를 Express 밖으로 뺀 뒤에도 CPU 27~146ms(보통 ~70ms)로 무료 한도(요청당 10ms)를 넘는다(수십 KB 사진은 2~8ms). 그래서 **운영은 Workers 유료 플랜(월 5달러, 요청당 CPU 기본 30초)으로 가정**하고, 배포 전에 팀장님이 요금제만 유료로 바꾼다. 측정값은 PR #129 검증 절(로컬 `pnpm dev`는 이 제한이 없음).
 - **화면 연결:** `document-toolbar.tsx`의 `pickImages`에서 업로드 → 받은 id로 `src: "photo:<id>"`. 미리보기는 `GET /api/media/:id`로 그린다.
@@ -542,12 +542,14 @@ CREATE TABLE idempotency_keys (
 
 ### 8-1. 공개/비공개 규칙 (사용자 2026-11-20)
 
-**글마다** 공개/비공개를 정한다.
+**글마다** 공개 범위를 정한다: 공개(`public`)·이웃공개(`neighbor`)·서로이웃공개(`mutual`)·비공개(`private`).
 
 | 보는 사람 | 보이는 글 |
 | --- | --- |
 | 작성자 본인 | 자기 블로그에서 모든 글 |
-| 다른 사람 | 공개 글만. 전부 비공개면 목록이 비어 있다 |
+| 작성자를 이웃으로 추가한 사람 | 공개 글 + 이웃공개 글(#245, `neighbors`에 `user_id`=보는 사람, `target_id`=작성자) |
+| 작성자와 서로 이웃 | 공개 글 + 이웃공개 글 + 서로이웃공개 글(양쪽 줄이 다 있을 때) |
+| 다른 사람·비로그인 | 공개 글만. 전부 비공개면 목록이 비어 있다 |
 
 **서버에서 반드시 같은 규칙으로 거른다.** 화면에서 숨기는 것만으로는 막히지 않는다.
 
@@ -555,9 +557,10 @@ CREATE TABLE idempotency_keys (
 // GET /api/blogs/:userId/posts?category=&sort=&cursor=
 const where = { userId: req.params.userId, ...(req.params.userId === res.locals.userId ? {} : { visibility: "public" }) };  // 값은 0-2절 표와 같은 소문자
 // GET /api/posts/:id — 비공개이고 작성자가 아니면 404 (있다는 것도 알리지 않는다)
+// 이웃공개·서로이웃공개(#245)는 위 표대로 neighbors를 함께 본다 — 서버는 posts-schema.ts의 canRead·readableSql
 ```
 
-- 표: 0-2절 `posts.visibility`(소문자, 기본 `private`). 이웃공개·서로이웃공개는 이웃 기능이 생긴 뒤 이 규칙에 더한다.
+- 표: 0-2절 `posts.visibility`(소문자, 기본 `private`). 이웃공개·서로이웃공개(#245, 정민성 2026-12-09): 이웃 관계는 저장하지 않고 읽을 때마다 `neighbors`(0022)를 보므로, 이웃을 끊으면 바로 못 본다. 같은 규칙을 글 읽기·블로그 글 목록·태그·카테고리 글 수·글 속 사진과 파일·댓글·신고에 쓴다(서버 `canRead`·`readableSql`). 못 보면 비공개 글처럼 404.
 - 테스트: `front/test/blog.test.tsx` "공개/비공개 규칙" 5개와 같은 경우를 API 테스트로도 넣는다.
 
 ### 8-2. 홈 피드 · ♡ · 보내기 · ⋯
@@ -608,10 +611,10 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **휴대폰:** 같은 내용을 한 줄로 쌓고, 댓글은 💬 창으로 연다.
 - **서버:** `GET /api/posts/:id`(8-1) + 읽음 수 `POST /api/posts/:id/read`. 같은 사람이 하루에 여러 번 열어도 1로 센다.
 - **#75 응답 모양(정민성, 2026-12-07):**
-  - `GET /api/posts/:id` → `{ data: { id, authorId, title, doc, categoryId, topic, visibility, options, tags, isNotice, coverPhotoId, publishedAt, updatedAt } }`. 발행한 글(휴지통 제외)만. 비공개 글은 작성자만, 아니면 404. 임시저장 글은 `/api/posts/drafts/:id`로만 받는다(여기서는 404). 로그인 없어도 된다.
+  - `GET /api/posts/:id` → `{ data: { id, authorId, title, doc, categoryId, topic, visibility, options, tags, isNotice, coverPhotoId, publishedAt, updatedAt } }`. 발행한 글(휴지통 제외)만. 보는 규칙은 8-1(이웃공개·서로이웃공개 포함), 못 보면 404. 임시저장 글은 `/api/posts/drafts/:id`로만 받는다(여기서는 404). 로그인 없어도 된다.
   - `GET /api/posts/:id?for=edit` → 같은 `data` + `revision`. 작성자만(아니면 404), 로그인 필요. `data`에 `adminLocked`(관리자 잠금, #190)도 담는다 — `true`면 발행 창의 "공개"를 막는다.
   - `PATCH /api/posts/:id`(`If-Match`, `Idempotency-Key`) → 본문은 발행과 같은 값 전체(`title`·`doc`·`categoryId`·`topic`·`visibility`·`options`·`tags`·`isNotice`·`coverPhotoId`). 200 `{ data: { id, url }, revision }`. `published_at`은 그대로 둔다.
-  - **관리자 잠금(#190, 정민성 2026-12-09):** 신고 조치로 관리자가 비공개로 바꾼 글은 `posts.admin_locked = 1`이다. 작성자가 고치기에서 `visibility: "public"`을 보내면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(글 그대로). 비공개인 채로 내용 고치기·카테고리 바꾸기·휴지통 보내기는 된다. 실패 원인은 404(내 글 아님) → 409(옛 revision) → 403(잠금) → 400(카테고리) → 400(사진·파일) 순서로 답한다(옛 revision이면 다시 불러온 화면이 `adminLocked`를 보고 공개를 막는다). 잠금 켜기는 신고 조치, 풀기는 관리자 화면 작업 때.
+  - **관리자 잠금(#190, 정민성 2026-12-09):** 신고 조치로 관리자가 비공개로 바꾼 글은 `posts.admin_locked = 1`이다. 작성자가 고치기에서 `visibility`를 `private` 말고 다른 값(`public`·`neighbor`·`mutual`, #245)으로 보내면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(글 그대로). 비공개인 채로 내용 고치기·카테고리 바꾸기·휴지통 보내기는 된다. 실패 원인은 404(내 글 아님) → 409(옛 revision) → 403(잠금) → 400(카테고리) → 400(사진·파일) 순서로 답한다(옛 revision이면 다시 불러온 화면이 `adminLocked`를 보고 공개를 막는다). 잠금 켜기는 신고 조치, 풀기는 관리자 화면 작업 때.
   - `DELETE /api/posts { ids }`(`Idempotency-Key`, 1~100개) → 200 `{ data: null }`. `deleted_at`에 지운 시각을 넣는다(휴지통). 하나라도 남의 글·없는 글·이미 지운 글이면 아무것도 지우지 않고 404.
 - **⋯ 메뉴 (2026-11-25 추가):**
 
@@ -636,11 +639,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 고른 보기는 지금 탭 안에서만 기억한다. 홈편집의 기본 뷰 타입(8-6)으로 저장한다.
 - **API:**
   - `GET /api/blogs/:userId` → `{ title, nickname, avatar, cover, intro, neighborCount, todayViews, totalViews, defaultView }`
-  - `GET /api/blogs/:userId/categories` → `[{ id, parentId, name, count, hasNew }]`(남이 보면 공개 글만 센다)
+  - `GET /api/blogs/:userId/categories` → `[{ id, parentId, name, count, hasNew }]`(남이 보면 그 사람이 읽을 수 있는 글만 센다, 8-1)
   - (#73) 화면 순서(위 단 → 그 하위)로 펼친 목록. `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수, `hasNew`는 그중 그 블로그 주인의 `category.newDays`일(1~7, 저장한 적 없으면 3일) 안에 발행한 글이 있으면 `true`, `category.showNew`가 `false`면 모두 `false`(#100). 로그인 없어도 된다.
   - `GET /api/blogs/:userId/posts?category=&sort=&cursor=` → 글 목록(8-1 공개 규칙). **페이지 나누기와 정렬 `sort`(최신순 `latest` 기본·오래된순 `oldest` 등)는 과제 명세 필수**다. 화면에 정렬 선택을 더한다(정민성·프론트)
   - (#76, 정민성 2026-12-07) `GET /api/blogs/:userId/posts?category=&tag=&sort=latest|oldest&cursor=` → `{ data: [{ id, title, excerpt, categoryId, coverPhotoId, isNotice, visibility, publishedAt }], nextCursor }`. 20개씩, 발행 시각(`published_at`) 기준 `latest`(기본, 최신순)·`oldest`. 다른 `sort` 값은 400.
-  - 남이 보면 공개 글만, 주인은 모든 발행 글(8-1). 임시저장·휴지통 글은 빠진다. 로그인 없어도 된다.
+  - 남이 보면 그 사람이 읽을 수 있는 글만(공개 + 8-1 이웃 규칙), 주인은 모든 발행 글(8-1). 임시저장·휴지통 글은 빠진다. 로그인 없어도 된다.
   - `category`: 위 단 카테고리를 고르면 그 하위 카테고리 글도 함께 나온다(카테고리 창의 위 단 → 하위 묶음과 같음). 남의·없는 카테고리 id면 빈 목록.
   - `tag`: 그 태그가 달린 글만(앞의 `#`·앞뒤 공백은 지움, #74 태그 규칙).
   - `excerpt`: 카드 보기의 "내용 3줄"용 `plain_text` 앞 150자.
@@ -795,10 +798,10 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `visibility`는 `public`·`private`만(보호는 400 "보호 글은 아직 지원하지 않습니다.", 이웃 공개는 400 — #75와 같음).
   - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
   - 줄의 [공개 ⇕](그 글 상태만 변경)도 같은 API에 `ids: [id]`로 보낸다(`PATCH /api/posts/:id`는 #75에서 글 전체 고치기라 쓰지 않는다).
-  - (#190) `visibility: "public"`인데 ids 중 하나라도 관리자 잠금 글이면 아무것도 바꾸지 않고 403 "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(404 다음, 카테고리 400 앞). 공개 범위를 안 바꾸는(카테고리만) 일괄 변경은 잠긴 글도 된다.
+  - (#190·#245) `visibility`가 `private`가 아닌데(`public`·`neighbor`·`mutual`) ids 중 하나라도 관리자 잠금 글이면 아무것도 바꾸지 않고 403 "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(404 다음, 카테고리 400 앞). 공개 범위를 안 바꾸는(카테고리만) 일괄 변경은 잠긴 글도 된다.
 - **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별. 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=&sort=`. 정렬 `sort`(최신순·오래된순 등)는 과제 명세 필수라 화면에 정렬 선택을 더한다.
 - **[검색]:** 칸이 검색 줄로 바뀜. 제목 · 내용 · 태그 고르고 Enter. [닫기]는 검색을 지운다. → 같은 API에 `field=&q=`.
-  - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt, adminLocked }], total, page, pageSize } }`(`adminLocked`는 #190, 줄에 자물쇠 표시). 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
+  - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt, adminLocked }], total, page, pageSize } }`(`adminLocked`는 #190, 줄에 자물쇠 표시). 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). `state`는 `all`·`public`·`neighbor`·`mutual`·`private`(#245, `protected`는 보호 글 작업 전까지 400). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
   - `state`: `all`(기본)·`public`·`private`. `protected`(보호)는 400 "보호 글은 아직 지원하지 않습니다.".
   - `category`: 카테고리 id(그 카테고리만, 위 단이면 하위 포함 — 블로그 목록과 같음) 또는 `none`(카테고리 없음).
   - `sort`: `latest`(기본)·`oldest`, 발행 시각 기준. `field`: `title`(기본)·`content`·`tag`, `q`: 1~100자. 제목·내용은 포함 검색(`%`·`_`는 글자 그대로), 태그는 같은 태그.

@@ -14,6 +14,7 @@ import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { withDefaults, type SavedSettings } from "./blog-settings-schema";
 import { CategoryTreeBody, newSince, removedIds, sentIds, toBlogCategories, toRows, toTree, type CategoryCount, type CategoryRow } from "./categories-schema";
+import { readableSql, readableValues } from "./posts-schema";
 import { parseBlogUserId } from "./tags-schema";
 
 export const categoriesRouter = Router();
@@ -103,11 +104,10 @@ categoriesRouter.put("/", idempotent, async (req, res) => {
 /** Mounted at /api/blogs/:userId/categories, so the router needs the parent's :userId. */
 export const blogCategoriesRouter = Router({ mergeParams: true });
 
-/** 블로그 카테고리 창·왼쪽 메뉴. The owner counts every published post; others count public posts only (8-1). No sign-in needed. */
+/** 블로그 카테고리 창·왼쪽 메뉴. The owner counts every published post; others the posts they may read (8-1, #245). No sign-in needed. */
 blogCategoriesRouter.get("/", async (req, res) => {
   const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
   const viewer = optionalUser(res);
-  const publicOnly = viewer !== userId;
   // The owner's 카테고리 설정 decides the red N: how many days back, or none (#100). Never saved: the starting values.
   const saved = await env.DB.prepare("SELECT settings FROM blog_settings WHERE user_id = ?").bind(userId).first<{ settings: string }>();
   const since = newSince(withDefaults(saved ? (JSON.parse(saved.settings) as SavedSettings) : null).category, Date.now());
@@ -115,10 +115,10 @@ blogCategoriesRouter.get("/", async (req, res) => {
     env.DB.prepare("SELECT id, parent_id AS parentId, name, position FROM categories WHERE user_id = ?").bind(userId),
     env.DB.prepare(
       `SELECT category_id AS id, count(*) AS count, ${since === null ? "0" : "max(published_at >= ?)"} AS hasNew
-         FROM posts
-        WHERE author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND category_id IS NOT NULL ${publicOnly ? "AND visibility = 'public'" : ""}
+         FROM posts p
+        WHERE author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND category_id IS NOT NULL AND ${readableSql("p")}
         GROUP BY category_id`,
-    ).bind(...(since === null ? [userId] : [since, userId])),
+    ).bind(...(since === null ? [userId] : [since, userId]), ...readableValues(viewer)),
   ]);
   const list = ((counts?.results ?? []) as { id: string; count: number; hasNew: number | null }[]).map(
     (c): CategoryCount => ({ id: c.id, count: c.count, hasNew: c.hasNew === 1 }),

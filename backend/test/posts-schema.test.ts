@@ -65,11 +65,13 @@ describe("PublishBody", () => {
     expect("publishAt" in body).toBe(false);
   });
 
-  it("keeps public and private, refuses the neighbour ones with their own message", () => {
-    expect(parseInput(PublishBody, { ...base, visibility: "private" }).visibility).toBe("private");
-    expect(messagesOf(PublishBody, { ...base, visibility: "neighbor" })).toEqual(["이웃 공개는 아직 지원하지 않습니다."]);
-    expect(messagesOf(PublishBody, { ...base, visibility: "mutual" })).toEqual(["이웃 공개는 아직 지원하지 않습니다."]);
-    expect(messagesOf(PublishBody, { ...base, visibility: "all" })).toEqual(["공개 범위는 public 또는 private로 보내 주세요."]);
+  it("공개·이웃·서로이웃·비공개를 받고, 보호와 모르는 값은 400(#245)", () => {
+    for (const visibility of ["public", "neighbor", "mutual", "private"]) {
+      expect(parseInput(PublishBody, { ...base, visibility }).visibility).toBe(visibility);
+    }
+    expect(messagesOf(PublishBody, { ...base, visibility: "protected" })).toEqual(["보호 글은 아직 지원하지 않습니다."]);
+    expect(messagesOf(PublishBody, { ...base, visibility: "all" })).toEqual(["공개 범위는 public·neighbor·mutual·private 중 하나로 보내 주세요."]);
+    expect(messagesOf(PublishBody, { ...base, visibility: "Public" })).toEqual(["공개 범위는 public·neighbor·mutual·private 중 하나로 보내 주세요."]);
     expect(messagesOf(PublishBody, { title: "제목", doc: base.doc }).length).toBe(1);
   });
 
@@ -157,7 +159,26 @@ describe("canRead (8-1 공개/비공개 규칙)", () => {
   it("?for=edit is the author's only, even for a public post", () => {
     expect(canRead(pub, "me", true)).toBe(true);
     expect(canRead(pub, "other", true)).toBe(false);
+    expect(canRead({ author_id: "me", visibility: "neighbor", viewer_follows: 1 }, "other", true)).toBe(false);
+  });
+
+  it("이웃 글은 나를 이웃으로 추가한 사람이 아니라, 내가 이웃으로 추가한 작성자의 글(#245)", () => {
+    const nb = { author_id: "me", visibility: "neighbor" as const };
+    expect(canRead({ ...nb, viewer_follows: 1 }, "other", false)).toBe(true);
+    expect(canRead({ ...nb, author_follows: 1 }, "other", false)).toBe(false);
+    expect(canRead({ ...nb, viewer_follows: 0 }, "other", false)).toBe(false);
+    expect(canRead({ ...nb, viewer_follows: 1 }, null, false)).toBe(false);
+    expect(canRead(nb, "me", false)).toBe(true);
+  });
+
+  it("서로이웃 글은 둘 다 추가했을 때만, 이웃 칸을 안 읽은 호출은 못 봄(#245)", () => {
+    const mu = { author_id: "me", visibility: "mutual" as const };
+    expect(canRead({ ...mu, viewer_follows: 1, author_follows: 1 }, "other", false)).toBe(true);
+    expect(canRead({ ...mu, viewer_follows: 1, author_follows: 0 }, "other", false)).toBe(false);
+    expect(canRead({ ...mu, viewer_follows: 0, author_follows: 1 }, "other", false)).toBe(false);
+    expect(canRead(mu, "other", false)).toBe(false);
     expect(canRead({ author_id: "me", visibility: "neighbor" }, "other", false)).toBe(false);
+    expect(canRead({ author_id: "me", visibility: "private", viewer_follows: 1, author_follows: 1 }, "other", false)).toBe(false);
   });
 });
 
@@ -275,7 +296,9 @@ describe("parseManagePostsQuery (8-13 글 관리)", () => {
 
   it("보호·모르는 값·0쪽·긴 검색어는 400", () => {
     expect(errorOf(() => parseManagePostsQuery({ state: "protected" }))).toBe("보호 글은 아직 지원하지 않습니다.");
-    expect(errorOf(() => parseManagePostsQuery({ state: "draft" }))).toBe("상태(state)는 all·public·private로 보내 주세요.");
+    expect(errorOf(() => parseManagePostsQuery({ state: "draft" }))).toBe("상태(state)는 all·public·neighbor·mutual·private로 보내 주세요.");
+    expect(parseManagePostsQuery({ state: "neighbor" }).state).toBe("neighbor");
+    expect(parseManagePostsQuery({ state: "mutual" }).state).toBe("mutual");
     for (const page of ["0", "-1", "1.5", "abc", "1234567"]) {
       expect(errorOf(() => parseManagePostsQuery({ page }))).toBe("페이지(page)는 1 이상의 숫자로 보내 주세요.");
     }
@@ -298,9 +321,10 @@ describe("BulkPostsBody (8-13 [변경])", () => {
     expect(messagesOf(BulkPostsBody, { ids: ["a"] })).toEqual(["바꿀 공개 범위나 카테고리를 보내 주세요."]);
   });
 
-  it("보호·이웃 공개는 400, 1~100개", () => {
+  it("보호는 400, 이웃·서로이웃은 됨(#245), 1~100개", () => {
     expect(messagesOf(BulkPostsBody, { ids: ["a"], visibility: "protected" })).toEqual(["보호 글은 아직 지원하지 않습니다."]);
-    expect(messagesOf(BulkPostsBody, { ids: ["a"], visibility: "neighbor" })).toEqual(["이웃 공개는 아직 지원하지 않습니다."]);
+    expect(parseInput(BulkPostsBody, { ids: ["a"], visibility: "neighbor" }).visibility).toBe("neighbor");
+    expect(parseInput(BulkPostsBody, { ids: ["a"], visibility: "mutual" }).visibility).toBe("mutual");
     expect(messagesOf(BulkPostsBody, { ids: [], visibility: "public" })).toEqual(["바꿀 글을 하나 이상 골라 주세요."]);
     const many = Array.from({ length: BULK_IDS_MAX + 1 }, (_, i) => `p${i}`);
     expect(messagesOf(BulkPostsBody, { ids: many, visibility: "public" })).toEqual([`글은 한 번에 ${BULK_IDS_MAX}개까지 바꿀 수 있어요.`]);
