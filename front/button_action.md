@@ -566,6 +566,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 | --- | --- | --- |
 | blog ⌄ | 홈 피드 · 내 블로그 · 글쓰기로 가는 목록(**사진에 없어 임시로 만든 것, 확인 필요**) | 없음 |
 | 🔍 | 탐색 화면으로 | 8-9 |
+| 핫토픽 카드(맨 위) | 좌우로 밀거나 아래 점을 눌러 넘긴다. 카드를 누르면 그 글(`/blog/p/:id`), 뒤로 오면 보던 카드와 피드 위치 그대로 | `GET /api/home/hot-topics`(8-10). **아직 없음**: 담당 최성원 `feat/backend-feed-home`. 지금은 더미 `HOT_TOPICS` |
 | ☰ | 카테고리 창 | 8-5 |
 | ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 새 공감 수 |
 | 💬 | 댓글 창 | 8-3 |
@@ -573,6 +574,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 | ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { targetType: "post", targetId, reason }` |
 | ⋯ (내 글) | 수정하기 · 삭제하기 | 수정은 글쓰기 화면에 글 불러오기(1-1), 삭제는 1-4와 같은 확인 후 삭제 |
 | [이웃추가] | 이웃 켜기/끄기 | 8-7 |
+
+**맨 위 핫토픽 (팀장 2026-12-07, #126):** 휴대폰 홈 피드 맨 위에 둔다. 주제마다 아래로 쌓지 않고 "오늘의 블로그"(8-10) 같은 큰 사진 카드(사진 · “제목” · 블로그 이름 · 오른쪽 위 주제)를 한 장씩 좌우로 넘긴다. 제목줄은 "핫토픽 › 지금 카드의 주제".
+
+- 카드는 모든 핫토픽의 공개 글을 주제 순서대로 한 줄로 이은 것이다.
+- 보던 카드 번호는 이 화면의 기록(history state)에만 둔다(브라우저 저장소 아님). 그래서 글에서 [뒤로]나 브라우저 뒤로로 오면 같은 카드와 같은 스크롤 위치가 보인다.
 
 **피드 목록:** `GET /api/feed?cursor=`
 
@@ -722,7 +728,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 보기 고르기 "전체"는 **휴대폰 피드와 같은 글**(이웃 글 + 추천글, 같은 순서)이다. 추천글에는 "당신을 위한 추천글"과 [이웃추가]가 붙는다. "이웃만" · "서로이웃"으로 줄일 수 있다(사용자 2026-11-20).
 - 오른쪽 카드: 이름 · 오늘 n명 방문 · [내 블로그] [글쓰기] · 탭 내 소식 / 내 활동 / 이웃 목록(✕ · 모두 삭제 · ‹ ›)
 
-탐색·알림도 같은 위 막대를 쓴다. 한 사람의 블로그(/blog/me, /blog/u/:id)와 글 화면은 티스토리 개인 블로그처럼 왼쪽 사이드바를 그대로 쓴다. 휴대폰은 블로그 앱 배치 그대로다.
+탐색·알림도 같은 위 막대를 쓴다. 한 사람의 블로그(/blog/me, /blog/u/:id)와 글 화면은 티스토리 개인 블로그처럼 왼쪽 사이드바를 그대로 쓴다. 휴대폰은 블로그 앱 배치 그대로다. 다만 홈 피드 맨 위에 핫토픽 카드 넘기기를 둔다(8-2, 팀장 2026-12-07).
 
 **티스토리에만 있어서 더한 것:**
 
@@ -739,7 +745,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 
 | 칸 | API |
 | --- | --- |
-| 핫토픽 | `GET /api/home/hot-topics` → `[{ topic, posts: [{ id, title, photo }] }]` |
+| 핫토픽 | `GET /api/home/hot-topics` → `[{ topic, posts: [{ id, title, photo, author: { id, name } }] }]`(공개 글만). 넓은 화면 띠와 휴대폰 맨 위 카드가 함께 쓴다. **아직 없음**: 담당 최성원 `feat/backend-feed-home` |
 | 오늘의 블로그 | `GET /api/home/featured` |
 | 인기글 | `GET /api/home/popular?limit=5`(공개 글, 최근 7일 공감·읽음 순) |
 | FOCUS | `GET /api/home/focus` |

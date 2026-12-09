@@ -8,6 +8,7 @@ import { feedItems } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { FeedCard } from "./components/feed-card";
+import { FeedHotTopic } from "./components/feed-hot-topic";
 import { BlogMenuButtons } from "@/components/blog/blog-menu-buttons";
 
 /** What "blog ⌄" lists. Not in the photos, so this is a stand-in: moving between the main places (button_action.md 8절, 확인 필요). */
@@ -40,6 +41,7 @@ export function BlogFeed() {
           <BlogMenuButtons />
         </header>
       )}
+      {phone && <FeedHotTopic />}
       {!phone && <h1 className="bl-page-title">홈 피드</h1>}
       {items.length ? items.map(({ post, recommended }) => <FeedCard key={post.id} post={post} recommended={recommended} />)
         : <p className="bl-empty">새 글이 없어요.</p>}

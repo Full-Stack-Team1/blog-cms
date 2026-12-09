@@ -543,6 +543,8 @@
   --bp-popular-thumb-h: 60px;
   --bp-featured-fs: 22px;
   --bp-featured-shade: 192px;
+  /* 휴대폰 홈 맨 위 핫토픽 카드 높이 (feed-hot-topic.tsx) */
+  --bl-hot-h: 360px;
   --bp-caption-shade: rgba(20, 24, 40, 0.62);
 }
 
