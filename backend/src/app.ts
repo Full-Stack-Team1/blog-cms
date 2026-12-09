@@ -35,6 +35,7 @@ import { neighborsRouter } from "./routes/neighbors";
 // [자리] notification
 import { notificationsRouter } from "./routes/notifications";
 // [자리] stats
+import { postReadRouter, statsRouter } from "./routes/stats";
 // [자리] blog-setting
 import { blogSettingsRouter } from "./routes/blog-settings";
 // [자리] dm
@@ -87,6 +88,8 @@ app.use("/api/neighbor-groups", neighborGroupsRouter);
 // [자리] notification
 app.use("/api/notifications", notificationsRouter);
 // [자리] stats
+app.use("/api/posts", postReadRouter);
+app.use("/api/stats", statsRouter);
 // [자리] blog-setting
 app.use("/api/blog", blogSettingsRouter);
 // [자리] dm
