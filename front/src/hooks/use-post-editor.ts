@@ -27,7 +27,9 @@ export const tagsText = (tags: readonly string[]) => tags.join(", ");
 /** The category choice for a post saved without one; categoryIdOf finds no id for it, so it is sent as null. */
 export const NO_CATEGORY = "카테고리 없음";
 /** What the 발행 window starts from: the saved post's values when editing (8-4 수정하기), else a new post's. */
-export type PublishStart = { visibility: string; tags: string; category: string | null; options?: PublishOptions };
+/** 주제 not picked: sent as null (posts.topic). */
+export const NO_TOPIC = "주제 선택 안 함";
+export type PublishStart = { visibility: string; tags: string; category: string | null; options?: PublishOptions; topic?: string };
 /** A new post starts as 비공개 with no tags; category null means the first of my categories (button_action.md 0-2, 8-1). */
 export const NEW_POST_START: PublishStart = { visibility: "private", tags: "", category: null };
 /** Photo kinds the pickers offer and the server takes (POST /api/media/images). */

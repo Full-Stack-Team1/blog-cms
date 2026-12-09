@@ -176,7 +176,7 @@ export async function addComment(postId: string, text: string, parentId: string 
 
 /** 발행: a draft first (POST /api/posts/drafts), then publish it. Returns the new post id, or the server's sentence. */
 /** What 발행 and 수정 발행 send besides the title and body (PostEditBody in /api/posts.ts). */
-export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions };
+export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null };
 export async function publishPost(title: string, doc: Node, fields: PublishFields, saved: { id: string; revision: number } | null = null): Promise<{ id: string } | { error: string }> {
   // A draft saved with [저장] is published itself; otherwise one is made now.
   let draft = saved;
@@ -474,10 +474,10 @@ export const uploadPhoto = (file: File) => upload<{ id: string }>("/api/media/im
 /** 파일 첨부 (POST /api/media/files, 3-5). Returns the file's id, name and size or the server's sentence. */
 export const uploadFile = (file: File) => upload<{ id: string; fileName: string; bytes: number }>("/api/media/files", file, "파일을 올리지 못했어요.");
 
-export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; revision: number; adminLocked: boolean };
+export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; revision: number; adminLocked: boolean };
 /** 수정하기: my post as the editor needs it (GET /api/posts/:id?for=edit, with its revision). */
 export async function loadForEdit(id: string): Promise<EditablePost | null> {
-  const r = await api<{ title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; adminLocked?: boolean }>("GET", `/api/posts/${encodeURIComponent(id)}?for=edit`);
+  const r = await api<{ title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; adminLocked?: boolean }>("GET", `/api/posts/${encodeURIComponent(id)}?for=edit`);
   if (!r.ok) return null;
   return { ...r.data, adminLocked: r.data.adminLocked === true, revision: r.revision ?? 1 };
 }
