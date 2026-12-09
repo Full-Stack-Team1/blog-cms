@@ -28,8 +28,8 @@ const NO_NUL = (value: string) => !value.includes("\u0000");
 const NUL_MESSAGE = "쓸 수 없는 문자가 들어 있어요.";
 
 export const TARGET_TYPES = ["post", "comment", "dm_room", "dm_message"] as const satisfies readonly ReportTargetType[];
-/** Targets the server takes today. comment: feat/backend-comment-report adds it; dm_*: the 1:1 대화 work adds them. */
-export const OPEN_TARGET_TYPES = ["post"] as const satisfies readonly ReportTargetType[];
+/** Targets the server takes today (comment: #168). dm_*: the 1:1 대화 work adds them. */
+export const OPEN_TARGET_TYPES = ["post", "comment"] as const satisfies readonly ReportTargetType[];
 export const REASONS = ["spam", "abuse", "sexual", "privacy", "copyright", "illegal", "other"] as const satisfies readonly ReportReason[];
 export const STATUSES = ["pending", "dismissed", "resolved"] as const satisfies readonly ReportStatus[];
 
@@ -44,14 +44,15 @@ export const REASON_LABELS: Record<ReportReason, string> = {
 };
 
 export const reportNotFound = () => new ApiError(404, "NOT_FOUND", "신고를 찾을 수 없어요.");
-export const reportTargetNotFound = () => new ApiError(404, "NOT_FOUND", "신고할 글을 찾을 수 없어요.");
-export const ownTarget = () => new ApiError(400, "VALIDATION_FAILED", "내가 쓴 글은 신고할 수 없어요.");
+/** "글" or "댓글", for the messages below. */
+const targetWord = (type: ReportTargetType) => (type === "comment" ? "댓글" : "글");
+export const reportTargetNotFound = (type: ReportTargetType) => new ApiError(404, "NOT_FOUND", `신고할 ${targetWord(type)}을 찾을 수 없어요.`);
+export const ownTarget = (type: ReportTargetType) => new ApiError(400, "VALIDATION_FAILED", `내가 쓴 ${targetWord(type)}은 신고할 수 없어요.`);
 export const alreadyResolved = () => new ApiError(409, "CONFLICT", "이미 처리한 신고예요.");
 
 /** 400 for a target type the server does not take yet (the table and the types already do). */
 export function notOpenYet(type: ReportTargetType): ApiError {
-  const what = type === "comment" ? "댓글 신고는 댓글 기능이" : "대화 신고는 1:1 대화 기능이";
-  return new ApiError(400, "VALIDATION_FAILED", `${what} 서버에 합쳐진 뒤 받을 수 있어요.`);
+  return new ApiError(400, "VALIDATION_FAILED", "대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.");
 }
 
 export const isOpenTarget = (type: ReportTargetType): type is (typeof OPEN_TARGET_TYPES)[number] =>

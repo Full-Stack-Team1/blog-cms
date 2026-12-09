@@ -11,7 +11,9 @@ import {
   ResolveBody,
   isOpenTarget,
   notOpenYet,
+  ownTarget,
   parseReportId,
+  reportTargetNotFound,
   toReportPage,
   type ReportRow,
 } from "../src/routes/reports-schema";
@@ -86,19 +88,30 @@ describe("신고하기 입력", () => {
   });
 });
 
-describe("아직 받지 않는 대상", () => {
-  it("지금은 글만 받는다", () => {
+describe("받는 대상", () => {
+  it("글·댓글을 받고, 대화는 아직 받지 않는다", () => {
     expect(isOpenTarget("post")).toBe(true);
-    expect(isOpenTarget("comment")).toBe(false);
+    expect(isOpenTarget("comment")).toBe(true);
     expect(isOpenTarget("dm_room")).toBe(false);
     expect(isOpenTarget("dm_message")).toBe(false);
   });
 
-  it("댓글·대화는 400과 각자의 안내 문구", () => {
-    const comment = notOpenYet("comment");
-    expect(comment.status).toBe(400);
-    expect(comment.message).toBe("댓글 신고는 댓글 기능이 서버에 합쳐진 뒤 받을 수 있어요.");
-    expect(notOpenYet("dm_message").message).toBe("대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.");
+  it("대화는 400과 안내 문구", () => {
+    const dm = notOpenYet("dm_message");
+    expect(dm.status).toBe(400);
+    expect(dm.message).toBe("대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.");
+    expect(notOpenYet("dm_room").message).toBe("대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.");
+  });
+
+  it("찾을 수 없음·내 것 문구는 글·댓글 따로", () => {
+    expect(reportTargetNotFound("post").status).toBe(404);
+    expect(reportTargetNotFound("post").message).toBe("신고할 글을 찾을 수 없어요.");
+    expect(reportTargetNotFound("comment").status).toBe(404);
+    expect(reportTargetNotFound("comment").message).toBe("신고할 댓글을 찾을 수 없어요.");
+    expect(ownTarget("post").status).toBe(400);
+    expect(ownTarget("post").message).toBe("내가 쓴 글은 신고할 수 없어요.");
+    expect(ownTarget("comment").status).toBe(400);
+    expect(ownTarget("comment").message).toBe("내가 쓴 댓글은 신고할 수 없어요.");
   });
 });
 
