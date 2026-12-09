@@ -167,6 +167,7 @@ export async function loadComments(postId: string): Promise<void> {
   if (!r.ok) return;
   for (let i = COMMENTS.length - 1; i >= 0; i -= 1) if (COMMENTS[i].postId === postId) COMMENTS.splice(i, 1);
   COMMENTS.push(...r.data.map(toComment));
+  COMMENTS_READ.add(postId);
   changed();
 }
 
@@ -225,14 +226,21 @@ function putListPost(id: string, userId: string, title: string, excerpt: string,
   putPost(post);
 }
 
-// ---- 글 공감 ♡ (POST/DELETE /api/posts/:id/like, GET /api/post-likes) ----
+// ---- 글 공감 ♡ · 댓글 수 💬 (POST/DELETE /api/posts/:id/like, GET /api/post-counts) ----
 
 /** Real posts I liked, as the server says. A real post's `likes` is the server's whole count, mine included. */
 const LIKED = new Set<string>();
 export const likedOnServer = (postId: string) => LIKED.has(postId);
 /** The ♡ number to show: a real post's count already has my like in it; a stand-in post adds this tab's like. */
 export const shownLikes = (post: BlogPost, liked: boolean) => (isServerId(post.id) && !usesLocalAuth() ? post.likes : post.likes + (liked ? 1 : 0));
-const LIKE_IDS_MAX = 50;
+const COUNT_IDS_MAX = 50;
+/** Comment counts of real posts from GET /api/post-counts, for lists whose comments were never loaded. */
+const COMMENT_TOTAL = new Map<string, number>();
+/** Posts whose comments were read (loadComments): their list is the truth, newer than COMMENT_TOTAL. */
+const COMMENTS_READ = new Set<string>();
+/** The 💬 number to show: a real post not opened yet uses the server's count; otherwise the comments known here. */
+export const shownComments = (postId: string, known: number) =>
+  isServerId(postId) && !usesLocalAuth() && !COMMENTS_READ.has(postId) ? COMMENT_TOTAL.get(postId) ?? known : known;
 
 function putLike(postId: string, liked: boolean, likeCount: number) {
   if (liked) LIKED.add(postId); else LIKED.delete(postId);
@@ -240,14 +248,14 @@ function putLike(postId: string, liked: boolean, likeCount: number) {
   if (post) post.likes = likeCount;
 }
 
-/** The counts of the given real posts, 50 a request. Called by the loaders before they redraw. */
+/** The ♡ and 💬 numbers of the given real posts, 50 a request. Called by the loaders before they redraw. */
 async function loadLikes(ids: string[]): Promise<void> {
   const real = [...new Set(ids.filter(isServerId))];
   const parts: string[][] = [];
-  for (let i = 0; i < real.length; i += LIKE_IDS_MAX) parts.push(real.slice(i, i + LIKE_IDS_MAX));
+  for (let i = 0; i < real.length; i += COUNT_IDS_MAX) parts.push(real.slice(i, i + COUNT_IDS_MAX));
   await Promise.all(parts.map(async (part) => {
-    const r = await api<{ items: { postId: string; likeCount: number; liked: boolean }[] }>("GET", `/api/post-likes?ids=${part.map(encodeURIComponent).join(",")}`);
-    if (r.ok) for (const item of r.data.items) putLike(item.postId, item.liked, item.likeCount);
+    const r = await api<{ items: { postId: string; likeCount: number; liked: boolean; commentCount: number }[] }>("GET", `/api/post-counts?ids=${part.map(encodeURIComponent).join(",")}`);
+    if (r.ok) for (const item of r.data.items) { putLike(item.postId, item.liked, item.likeCount); COMMENT_TOTAL.set(item.postId, item.commentCount); }
   }));
 }
 

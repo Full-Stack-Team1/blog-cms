@@ -9,7 +9,7 @@ import { commentCount, commentsOf, relTime } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { BookmarkButton } from "@/components/blog/bookmark-button";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
-import { shownLikes, useServerData } from "@/utils/server-data";
+import { shownComments, shownLikes, useServerData } from "@/utils/server-data";
 
 export function PortalPostRow({ post, recommended = false }: { post: BlogPost; recommended?: boolean }) {
   const { b } = useBlogCtx();
@@ -17,7 +17,7 @@ export function PortalPostRow({ post, recommended = false }: { post: BlogPost; r
   useServerData();
   const liked = b.isLiked(post.id);
   const following = b.follows.has(post.userId) || MY_NEIGHBORS.some((n) => n.userId === post.userId);
-  const comments = commentCount(commentsOf(post.id, b.added));
+  const comments = shownComments(post.id, commentCount(commentsOf(post.id, b.added)));
   const share = async () => {
     const url = `${window.location.origin}${blogHref.post(post.id)}`;
     try { await navigator.clipboard.writeText(url); b.say("글 주소를 복사했어요."); } catch { b.say(url); }
