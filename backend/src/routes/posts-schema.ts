@@ -87,6 +87,12 @@ function visibilityMessage(_value: string): string {
 export const storedVisibility = (visibility: PostVisibility): Exclude<PostVisibility, "protected"> =>
   visibility === "protected" ? "private" : visibility;
 
+/**
+ * bcrypt reads only the first PASSWORD_MAX_BYTES (72) bytes, so past that a wrong ending would still match (Korean is 3
+ * bytes a letter). Saving refuses a longer password; unlocking treats one as wrong before comparing (#254, 세웅님 리뷰).
+ */
+export const fitsBcrypt = (password: string) => new TextEncoder().encode(password).length <= PASSWORD_MAX_BYTES;
+
 /** 보호 글 비밀번호 length in characters (#254). */
 export const PASSWORD_MIN = 4;
 export const PASSWORD_MAX = 30;
@@ -95,7 +101,7 @@ const PostPassword = z
   .refine((value) => !/[\u0000-\u001f\u007f]/.test(value), "비밀번호에 쓸 수 없는 글자가 있어요.")
   .refine((value) => [...value].length >= PASSWORD_MIN && [...value].length <= PASSWORD_MAX, `보호 글 비밀번호는 ${PASSWORD_MIN}~${PASSWORD_MAX}자로 정해 주세요.`)
   // bcrypt reads only the first 72 bytes: past that, a wrong ending would still match (Korean is 3 bytes a letter). Same as login (auth-schema.ts).
-  .refine((value) => new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES, "보호 글 비밀번호가 너무 길어요(한글 24자까지).");
+  .refine(fitsBcrypt, "보호 글 비밀번호가 너무 길어요(한글 24자까지).");
 
 /** The 400 when a post becomes protected without a password (publishing, or editing a post that was not protected). */
 export const PASSWORD_NEEDED = "보호 글 비밀번호를 입력해 주세요.";

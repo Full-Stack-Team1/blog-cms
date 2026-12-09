@@ -42,6 +42,7 @@ import {
   storedVisibility,
   toProtectedPreview,
   UnlockBody,
+  fitsBcrypt,
   wrongPassword,
   BulkPostsBody,
   EXCERPT_LENGTH,
@@ -343,7 +344,8 @@ postsRouter.post("/:id/unlock", async (req, res) => {
   ]);
   const row = (post?.results as (PostRow & { password_hash: string })[] | undefined)?.[0];
   if (!row) throw postNotFound();
-  if (!checkPassword(password, row.password_hash)) throw wrongPassword();
+  // Over 72 bytes can never be a saved password, and bcrypt would compare only its first 72 bytes: wrong (#254).
+  if (!fitsBcrypt(password) || !checkPassword(password, row.password_hash)) throw wrongPassword();
   const { password_hash: _hash, ...rest } = row;
   const data: Post = toPost(rest, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag));
   ok(res, data);

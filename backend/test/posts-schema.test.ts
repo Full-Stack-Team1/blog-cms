@@ -28,6 +28,7 @@ import {
   postUrl,
   toPost,
   PASSWORD_MAX,
+  fitsBcrypt,
   UnlockBody,
   storedVisibility,
   toProtectedPreview,
@@ -401,6 +402,13 @@ describe("보호 글 비밀번호 입력(#254)", () => {
     expect(messagesOf(PublishBody, { ...prot, password: "가".repeat(25) })).toEqual([TOO_LONG]);
     expect(parseInput(PublishBody, { ...prot, password: "a".repeat(30) }).password).toHaveLength(30);
     expect(messagesOf(PublishBody, { ...prot, password: "a".repeat(31) })).toEqual(["보호 글 비밀번호는 4~30자로 정해 주세요."]);
+  });
+
+  it("잠금 풀기용 72바이트 확인: 한글 24자 true, 24자 + 한 글자 false(세웅님 #255 리뷰)", () => {
+    expect(fitsBcrypt("가".repeat(24))).toBe(true);
+    expect(fitsBcrypt("가".repeat(24) + "a")).toBe(false);
+    expect(fitsBcrypt("a".repeat(72))).toBe(true);
+    expect(fitsBcrypt("a".repeat(73))).toBe(false);
   });
 
   it("고치기: 보호인데 비밀번호를 안 보내면 통과(기존 비밀번호 유지는 서버가 확인)", () => {
