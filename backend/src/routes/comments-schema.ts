@@ -1,6 +1,6 @@
 // 댓글 입력 검사·권한 판단·목록 모양 (#140). Kept free of Workers imports so they can be unit-tested.
 import { z } from "zod";
-import type { Comment, CommentThread } from "@api/comments";
+import type { Comment, CommentThread, MyPostComment } from "@api/comments";
 import { encodeCursor } from "../http/cursor";
 import { ApiError } from "../http/errors";
 
@@ -134,5 +134,36 @@ export function toCommentPage(
     .filter((thread) => !thread.deleted || thread.replies.length > 0);
   const last = page.at(-1);
   const nextCursor = tops.length > COMMENT_PAGE_SIZE && last ? encodeCursor({ at: last.created_at, id: last.id }) : null;
+  return { items, nextCursor };
+}
+
+/** 댓글 모음 (#263, 8-5): rows per page. */
+export const MY_COMMENTS_PAGE_SIZE = 20;
+
+/** A comment on one of my posts, with its writer's nickname and the post's title. */
+export interface MyCommentRow {
+  id: string;
+  post_id: string;
+  user_id: string;
+  text: string;
+  created_at: string;
+  nickname: string | null;
+  post_title: string;
+}
+
+/** Rows newest first, fetched one past the page (that extra row only tells whether there is a next page). */
+export function toMyComments(rows: MyCommentRow[]): { items: MyPostComment[]; nextCursor: string | null } {
+  const page = rows.slice(0, MY_COMMENTS_PAGE_SIZE);
+  const items = page.map((row) => ({
+    id: row.id,
+    postId: row.post_id,
+    postTitle: row.post_title,
+    userId: row.user_id,
+    nickname: row.nickname,
+    text: row.text,
+    at: row.created_at,
+  }));
+  const last = page.at(-1);
+  const nextCursor = rows.length > MY_COMMENTS_PAGE_SIZE && last ? encodeCursor({ at: last.created_at, id: last.id }) : null;
   return { items, nextCursor };
 }
