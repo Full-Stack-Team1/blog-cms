@@ -608,8 +608,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **서버:** `GET /api/posts/:id`(8-1) + 읽음 수 `POST /api/posts/:id/read`. 같은 사람이 하루에 여러 번 열어도 1로 센다.
 - **#75 응답 모양(정민성, 2026-12-07):**
   - `GET /api/posts/:id` → `{ data: { id, authorId, title, doc, categoryId, topic, visibility, options, tags, isNotice, coverPhotoId, publishedAt, updatedAt } }`. 발행한 글(휴지통 제외)만. 비공개 글은 작성자만, 아니면 404. 임시저장 글은 `/api/posts/drafts/:id`로만 받는다(여기서는 404). 로그인 없어도 된다.
-  - `GET /api/posts/:id?for=edit` → 같은 `data` + `revision`. 작성자만(아니면 404), 로그인 필요.
+  - `GET /api/posts/:id?for=edit` → 같은 `data` + `revision`. 작성자만(아니면 404), 로그인 필요. `data`에 `adminLocked`(관리자 잠금, #190)도 담는다 — `true`면 발행 창의 "공개"를 막는다.
   - `PATCH /api/posts/:id`(`If-Match`, `Idempotency-Key`) → 본문은 발행과 같은 값 전체(`title`·`doc`·`categoryId`·`topic`·`visibility`·`options`·`tags`·`isNotice`·`coverPhotoId`). 200 `{ data: { id, url }, revision }`. `published_at`은 그대로 둔다.
+  - **관리자 잠금(#190, 정민성 2026-12-09):** 신고 조치로 관리자가 비공개로 바꾼 글은 `posts.admin_locked = 1`이다. 작성자가 고치기에서 `visibility: "public"`을 보내면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(글 그대로). 비공개인 채로 내용 고치기·카테고리 바꾸기·휴지통 보내기는 된다. 실패 원인은 404(내 글 아님) → 409(옛 revision) → 403(잠금) → 400(카테고리) → 400(사진·파일) 순서로 답한다(옛 revision이면 다시 불러온 화면이 `adminLocked`를 보고 공개를 막는다). 잠금 켜기는 신고 조치, 풀기는 관리자 화면 작업 때.
   - `DELETE /api/posts { ids }`(`Idempotency-Key`, 1~100개) → 200 `{ data: null }`. `deleted_at`에 지운 시각을 넣는다(휴지통). 하나라도 남의 글·없는 글·이미 지운 글이면 아무것도 지우지 않고 404.
 - **⋯ 메뉴 (2026-11-25 추가):**
 
@@ -793,9 +794,10 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `visibility`는 `public`·`private`만(보호는 400 "보호 글은 아직 지원하지 않습니다.", 이웃 공개는 400 — #75와 같음).
   - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
   - 줄의 [공개 ⇕](그 글 상태만 변경)도 같은 API에 `ids: [id]`로 보낸다(`PATCH /api/posts/:id`는 #75에서 글 전체 고치기라 쓰지 않는다).
+  - (#190) `visibility: "public"`인데 ids 중 하나라도 관리자 잠금 글이면 아무것도 바꾸지 않고 403 "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(404 다음, 카테고리 400 앞). 공개 범위를 안 바꾸는(카테고리만) 일괄 변경은 잠긴 글도 된다.
 - **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별. 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=&sort=`. 정렬 `sort`(최신순·오래된순 등)는 과제 명세 필수라 화면에 정렬 선택을 더한다.
 - **[검색]:** 칸이 검색 줄로 바뀜. 제목 · 내용 · 태그 고르고 Enter. [닫기]는 검색을 지운다. → 같은 API에 `field=&q=`.
-  - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt }], total, page, pageSize } }`. 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
+  - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt, adminLocked }], total, page, pageSize } }`(`adminLocked`는 #190, 줄에 자물쇠 표시). 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
   - `state`: `all`(기본)·`public`·`private`. `protected`(보호)는 400 "보호 글은 아직 지원하지 않습니다.".
   - `category`: 카테고리 id(그 카테고리만, 위 단이면 하위 포함 — 블로그 목록과 같음) 또는 `none`(카테고리 없음).
   - `sort`: `latest`(기본)·`oldest`, 발행 시각 기준. `field`: `title`(기본)·`content`·`tag`, `q`: 1~100자. 제목·내용은 포함 검색(`%`·`_`는 글자 그대로), 태그는 같은 태그.
