@@ -88,12 +88,13 @@ export const postCountsRouter = Router();
 postCountsRouter.get("/", async (req, res) => {
   const viewer = optionalUser(res);
   const ids = parseLikeIds(req.query.ids);
-  // The ids travel as one JSON value read by json_each, so 50 ids bind 2 values (D1 allows 100 per query).
+  // The ids travel as one JSON value read by json_each, so 50 ids bind 3 values (D1 allows 100 per query).
   const { results } = await env.DB.prepare(
-    `SELECT p.id, p.author_id, p.visibility, p.allow_like, ${LIKE_COLUMNS}
+    `SELECT p.id, p.author_id, p.visibility, p.allow_like, ${LIKE_COLUMNS},
+            EXISTS (SELECT 1 FROM bookmarks b WHERE b.user_id = ? AND b.post_id = p.id) AS bookmarked
        FROM posts p WHERE p.id IN (SELECT value FROM json_each(?)) AND ${LIVE_POST}`,
   )
-    .bind(viewer, JSON.stringify(ids))
+    .bind(viewer, viewer, JSON.stringify(ids))
     .all<LikePostRow>();
   ok(res, toPostCounts(ids, results.filter((row) => canRead(row, viewer, false))));
 });
