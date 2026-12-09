@@ -2,6 +2,9 @@
 import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from "react-router-dom";
 import BlogApp from "@/screens/blog";
 import PostEditor from "@/screens/post-editor";
+import LoginScreen from "@/screens/login";
+import OnboardingScreen from "@/screens/onboarding";
+import { PrivacyScreen, TermsScreen } from "@/screens/legal";
 import { BlogStateProvider } from "@/contexts/blog-state";
 import { ThemeProvider } from "@/contexts/theme";
 import { ME, USERS } from "@/dummy/blog";
@@ -18,6 +21,10 @@ export function App() {
   return (
     <ThemeProvider>
       <Routes>
+        <Route path={blogHref.login} element={<LoginScreen />} />
+        <Route path={blogHref.onboarding} element={<OnboardingScreen />} />
+        <Route path={blogHref.terms} element={<TermsScreen />} />
+        <Route path={blogHref.privacy} element={<PrivacyScreen />} />
         <Route path={blogHref.write} element={<PostEditor author={USERS[ME].name} />} />
         {/* Likes, bookmarks and the folded sidebar stay while moving between /blog pages. */}
         <Route element={<BlogStateProvider><Outlet /></BlogStateProvider>}>

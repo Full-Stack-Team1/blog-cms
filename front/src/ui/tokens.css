@@ -600,3 +600,117 @@
   --bs-save-w: 120px;
   --bs-pic: 72px;
 }
+
+/* Sign-in screen (/login): one card (sign-in or sign-up) over a blurred copy of the blog. */
+:root {
+  --lg-card-w: 36.25rem;
+  --lg-card-min-h: 38.75rem;
+  --lg-card-shadow: 0 12px 40px color-mix(in srgb, var(--dl-body) 10%, transparent);
+  --lg-veil: 60%;
+  --lg-blur: 6px;
+  --lg-bd-w: 75rem;
+  --lg-bd-pill: 64px;
+  --lg-bd-search: 240px;
+  --lg-bd-post: 220px;
+  --lg-bd-thumb: 140px;
+  --lg-card-pad: 24px;
+  --lg-card-radius: 16px;
+  --lg-logo: 36px;
+  --lg-title-fs: 24px;
+  --lg-title-lh: 1.3;
+  --lg-title-gap: 24px;
+  --lg-input-h: 46px;
+  --lg-input-radius: 10px;
+  --lg-eye: 32px;
+  --lg-eye-icon: 18px;
+  --lg-eye-room: 44px;
+  --lg-button-h: 56px;
+  --lg-google-h: 50px;
+  --lg-pill-radius: 999px;
+  --lg-mark: 24px;
+  /* Google's mark needs a light disc in both themes. */
+  --lg-mark-bg: #ffffff;
+  --lg-hover-opacity: 0.88;
+  --lg-busy-opacity: 0.6;
+}
+
+/* Onboarding (/onboarding): slide layout and the code-drawn phone. */
+:root {
+  --ob-w: 64rem;
+  --ob-gap: 56px;
+  --ob-visual-h: 560px;
+  --ob-halo: 380px;
+  --ob-title-fs: 34px;
+  --ob-text-fs: 17px;
+  --ob-nav-w: 32rem;
+  /* One phone per slide. The screen inside is drawn at the size of a 375×812 phone and shrunk by --ob-scale
+     (--ob-scale-small on narrow windows). */
+  --ob-screen-w: 375px;
+  --ob-screen-h: 812px;
+  --ob-scale: 0.62;
+  --ob-scale-small: 0.5;
+  --ob-phone-border: 6px;
+  --ob-phone-radius: 34px;
+  /* Sizes inside the screen, at the real phone size. */
+  --ob-ic: 22px;
+  --ob-bar-h: 52px;
+  --ob-tabs-h: 64px;
+  --ob-ed-title-fs: 26px;
+  --ob-post-title-fs: 22px;
+  --ob-map-h: 150px;
+  --ob-pin: 36px;
+  --ob-cover-gap: 64px;
+  --ob-me: 44px;
+  --ob-thumb: 64px;
+  --ob-post-scroll: 470px;
+  --ob-tap: 46px;
+  --ob-caret-h: 1.1em;
+  --ob-avatar: 32px;
+  --ob-post-thumb: 56px;
+  --ob-bubble-radius: 18px;
+  --ob-sent-photo: 210px;
+  /* Motion: the finger press, the post scrolling to its buttons, and the comment sheet. */
+  --ob-tap-ms: 0.7s;
+  --ob-scroll-ms: 0.9s;
+  --ob-sheet-ms: 0.35s;
+  --ob-sheet-wait: 0.3s;
+  --ob-dot-delay: 0.2s;
+  --ob-dot-delay-2: 0.4s;
+  --ob-cover-ink: #ffffff;
+  --ob-dim: #00000066;
+}
+/* The onboarding phone switches between the light and the dark theme by itself, whatever the page theme is: these pin
+   the base palette (the same values as :root and [data-theme="dark"] above) inside the phone. */
+.ob-tone-light {
+  --dl-bg: #ffffff;
+  --dl-body: #222222;
+  --dl-muted: #666666;
+  --dl-faint: #999999;
+  --dl-chip: #efefef;
+  --dl-line: #e6e6e6;
+  --dl-primary-bg: #111111;
+  --dl-primary-ink: #ffffff;
+  --dl-accent: #00bd79;
+  --dl-timeline: #d6d6d6;
+  --ob-tap-bg: #0000004d;
+  --ob-tap-ring: #00000080;
+}
+.ob-tone-dark {
+  --dl-bg: #121212;
+  --dl-body: #ffffff;
+  --dl-muted: #bbbbbb;
+  --dl-faint: #666666;
+  --dl-chip: #303030;
+  --dl-line: #2e2e2e;
+  --dl-primary-bg: #ffffff;
+  --dl-primary-ink: #121212;
+  --dl-accent: #00d287;
+  --dl-timeline: #3d3d3d;
+  --ob-tap-bg: #ffffff4d;
+  --ob-tap-ring: #ffffff99;
+}
+
+/* 이용약관 · 개인정보 처리방침 pages. */
+:root {
+  --lgl-w: 48rem;
+}
