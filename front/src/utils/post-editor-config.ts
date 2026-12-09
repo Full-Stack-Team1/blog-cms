@@ -3,11 +3,12 @@
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, Braces,
   FolderPlus, Highlighter, Image, Italic, LayoutTemplate, Link, List, MapPin, Minus, Omega, Pencil,
-  Quote, RefreshCw, Scaling, SpellCheck, Strikethrough, Table, Type, Underline,
-  WrapText, type LucideIcon,
+  Quote, RefreshCw, Scaling, Strikethrough, Table, Type, Underline,
+  WrapText, Hash, type LucideIcon,
 } from "lucide-react";
 
 // Only features both Naver and Tistory have are kept (user decision 2026-11-20; the comparison is in button_action.md section 7).
+import type { JSONContent } from "@tiptap/core";
 export type BlockType = "text" | "quotation" | "divider" | "image" | "code" | "table" | "place" | "file";
 export type Align = "left" | "center" | "right";
 export type Arrange = "small" | "doc" | "side";
@@ -29,12 +30,16 @@ export type Block = {
   rows: string[][];
   /** Paragraph look chosen in the row 2 toolbar (style, font, size, align, line spacing, list, colour). */
   look: Look;
+  /** A file block's size in bytes, once it is on the server (src is then file:<id>). */
+  size?: number;
+  /** A text block's TipTap content (bold, links, lists…), kept as the editor's JSON; text stays its plain text. */
+  doc?: JSONContent;
 };
 export type Look = { format: string; font: string; size: string; align: string; lineHeight: string; list: string; fontColor: string; bgColor: string };
 export const START_LOOK: Look = { format: "본문", font: "나눔고딕", size: "15", align: "left", lineHeight: "180%", list: "목록해제", fontColor: "", bgColor: "" };
 
 // Removed: MYBOX, 내돈내산, 글감, 내 클립, templates (user decision), formula (not in Tistory), video, sticker, schedule, library (not in Tistory's toolbar).
-export type DocKey = "image" | "quotation" | "divider" | "oglink" | "file" | "code" | "table" | "map";
+export type DocKey = "image" | "quotation" | "divider" | "oglink" | "file" | "code" | "table" | "markdown" | "map";
 export type DocItem =
   | { kind: "button"; key: DocKey; label: string; tip: string; icon: LucideIcon }
   | { kind: "split"; key: "quotation" | "divider"; label: string; tip: string; optionTip: string; icon: LucideIcon }
@@ -49,6 +54,8 @@ export const DOC_ITEMS: DocItem[] = [
   { kind: "button", key: "file", label: "파일", tip: "파일 추가", icon: FolderPlus },
   { kind: "button", key: "code", label: "소스코드", tip: "소스코드 추가", icon: Braces },
   { kind: "button", key: "table", label: "표", tip: "표 추가", icon: Table },
+  // 마크다운 미리보기 (공동작업규칙 4절 (1)-선택1): write markdown, see it drawn, then put it in the post.
+  { kind: "button", key: "markdown", label: "마크다운", tip: "마크다운으로 쓰기", icon: Hash },
   { kind: "line" },
   { kind: "button", key: "map", label: "장소", tip: "장소 추가", icon: MapPin },
 ];
@@ -78,7 +85,6 @@ const paragraph: PropItem[] = [
   { kind: "menu", menu: "align", tip: "정렬 열기", icon: AlignLeft },
   { kind: "menu", menu: "list", tip: "목록 열기", icon: List },
 ];
-const spell: PropItem[] = [sep, { kind: "action", key: "speller", tip: "맞춤법", icon: SpellCheck, text: "맞춤법" }];
 const align3: PropItem = { kind: "group", key: "align3" };
 const arrange3: PropItem = { kind: "group", key: "arrange3" };
 
@@ -93,7 +99,6 @@ export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
     ...textStyle, sep, ...paragraph, sep,
     { kind: "menu", menu: "special", tip: "특수문자 열기", icon: Omega },
     { kind: "menu", menu: "link", tip: "링크 입력 열기", icon: Link },
-    ...spell,
   ],
   quotation: [
     { kind: "select", menu: "format", tip: "문단 서식 변경" },
@@ -116,7 +121,7 @@ export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
     { kind: "select", menu: "font", tip: "서체 변경" }, sep,
     ...textStyle, sep, ...paragraph, sep,
     { kind: "menu", menu: "special", tip: "특수문자 열기", icon: Omega }, { kind: "menu", menu: "link", tip: "링크 입력 열기", icon: Link },
-    ...spell, sep,
+    sep,
     { kind: "group", key: "tableAlign" },
     { kind: "action", key: "tableWidth", tip: "표 너비", icon: Scaling },
     { kind: "color", menu: "cellBg", tip: "셀 배경색" },

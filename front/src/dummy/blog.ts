@@ -1,16 +1,25 @@
 // Made-up blog data for the blog screens until the server exists (button_action.md 8절).
 // Pictures are drawn SVGs in public/dummy, not real photos.
 // Visibility is per post: a 비공개 post shows only on its author's own blog (user decision 2026-11-20).
+import type { JSONContent } from "@tiptap/core";
 
 export type Visibility = "public" | "private";
 export type BlogUser = { id: string; name: string; blogTitle: string; avatar: string; intro: string };
 export type BlogComment = { id: string; postId: string; userId: string; text: string; at: string; likes: number; replies: BlogComment[] };
+/** A file attached to a post (서버 글만): downloaded from /api/media/<id>/download. */
+export type PostFile = { id: string; name: string; size: number };
 export type BlogPost = {
   id: string; userId: string; category: string; title: string; body: string[]; photos: string[];
   at: string; visibility: Visibility; likes: number; shares: number; reads: number;
+  /** 첨부파일 (button_action.md 3-5); the dummy posts have none. */
+  files?: PostFile[];
+  /** The whole TipTap 본문 of a post read from the server (drawn with its formatting); the dummy posts have none. */
+  doc?: JSONContent;
 };
 export type BlogNotice = { id: string; kind: "like" | "comment" | "neighbor"; userId: string; postId?: string; at: string; read: boolean };
-export type Neighbor = { userId: string; mutual: boolean; addedAt: string };
+export type Neighbor = { userId: string; mutual: boolean; addedAt: string; /** My group for this neighbor (내가 추가한 only). */ groupId?: string | null };
+/** 이웃 그룹 (button_action.md 8-7): my groups with how many of my neighbors each holds. */
+export type NeighborGroup = { id: string; name: string; count: number };
 
 /** The signed-in user's blog. Its name and title come from the account; the rest is dummy. */
 export const ME = "me";
@@ -80,6 +89,9 @@ export const COMMENTS: BlogComment[] = [
 ];
 
 /** Blogs I added (내가 추가한) and blogs that added me (나를 추가한). Mutual means 서로이웃. */
+/** My 이웃 그룹; empty until I make one. */
+export const NEIGHBOR_GROUPS: NeighborGroup[] = [];
+
 export const MY_NEIGHBORS: Neighbor[] = [
   { userId: "hana", mutual: true, addedAt: "2026-11-01" },
   { userId: "minjun", mutual: false, addedAt: "2026-11-05" },
@@ -117,9 +129,14 @@ export const USER_BARS: Record<string, [string, number][]> = {
   "기기별 분포": [["모바일", 71], ["PC", 29]],
   이웃방문현황: [["서로이웃", 12], ["이웃", 21], ["이웃 아님", 67]],
 };
-export const TODAY = "2026-11-20";
+export let TODAY = "2026-11-20";
 /** TODAY at noon in Korea, so day arithmetic never crosses midnight. */
-export const TODAY_DATE = new Date(`${TODAY}T12:00:00+09:00`);
+export let TODAY_DATE = new Date(`${TODAY}T12:00:00+09:00`);
+/** The server's today (GET /api/stats/summary), so dates on the 통계 screens are real ones. */
+export function setToday(day: string) {
+  TODAY = day;
+  TODAY_DATE = new Date(`${day}T12:00:00+09:00`);
+}
 
 /** 핫토픽 (Naver blog home band): a topic and three posts, paged 1..n. */
 export const HOT_TOPICS: { topic: string; postIds: string[] }[] = [

@@ -1,0 +1,79 @@
+/* Sign-in screen (/login). One centred card: brand, title, ID and password, black 로그인 button, sign-up line, "또는", Google.
+   Colours come from the base palette (--dl-*), so it follows the light/dark setting. Sizes are --lg-* / --pe-* / --bl-* tokens. */
+.lg { position: relative; min-height: 100dvh; overflow: hidden; background: var(--dl-surface); color: var(--dl-body); font-family: var(--pe-font-ui); }
+/* The card layer sits over the blurred backdrop with a light veil, and scrolls on its own when the card is taller than the window. */
+.lg-layer { position: relative; min-height: 100dvh; display: grid; place-items: center; padding: var(--pe-s24) var(--bl-side); background: color-mix(in srgb, var(--dl-bg) var(--lg-veil), transparent); }
+/* One size for sign-in and sign-up: a fixed width and a minimum height, so switching modes does not make the card jump. */
+.lg-card { width: min(100%, var(--lg-card-w)); min-height: var(--lg-card-min-h); display: flex; flex-direction: column; gap: var(--pe-s16); padding: var(--lg-card-pad); border: 1px solid var(--dl-line); border-radius: var(--lg-card-radius); background: var(--dl-bg); box-shadow: var(--lg-card-shadow); }
+.lg-body { display: grid; gap: var(--pe-s16); margin-block: auto; }
+.lg-brand { display: flex; align-items: center; gap: var(--pe-s10); font-size: var(--bl-fs-board); font-weight: 700; }
+.lg-logo { display: grid; place-items: center; width: var(--lg-logo); height: var(--lg-logo); border-radius: var(--pe-radius-lg); background: var(--dl-primary-bg); color: var(--dl-primary-ink); font-size: var(--bl-fs-board); font-weight: 800; }
+.lg-title { margin: 0 0 var(--lg-title-gap); font-size: var(--lg-title-fs); line-height: var(--lg-title-lh); letter-spacing: var(--tracking-title); }
+.lg-form { display: grid; gap: var(--pe-s16); }
+.lg-field { display: grid; gap: var(--pe-s8); }
+.lg-label { font-size: var(--bl-fs-meta); font-weight: 700; }
+.lg-input { width: 100%; height: var(--lg-input-h); padding: 0 var(--pe-s12); border: 1px solid var(--dl-line); border-radius: var(--lg-input-radius); background: var(--dl-bg); color: var(--dl-body); font: inherit; font-size: var(--bl-fs-meta); }
+.lg-input::placeholder { color: var(--dl-muted); }
+.lg-input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+/* Room on the right so a long password never runs under the eye button. */
+.lg-password { position: relative; }
+.lg-input-password { padding-right: var(--lg-eye-room); }
+.lg-eye { position: absolute; top: 50%; right: var(--pe-s8); transform: translateY(-50%); display: grid; place-items: center; width: var(--lg-eye); height: var(--lg-eye); padding: 0; border: 0; border-radius: var(--pe-radius-md); background: none; color: var(--dl-muted); cursor: pointer; }
+.lg-eye svg { width: var(--lg-eye-icon); height: var(--lg-eye-icon); }
+.lg-submit { height: var(--lg-button-h); margin-top: var(--pe-s4); border: 0; border-radius: var(--lg-input-radius); background: var(--dl-primary-bg); color: var(--dl-primary-ink); font: inherit; font-size: var(--bl-fs-name); font-weight: 700; cursor: pointer; }
+.lg-submit:hover:not(:disabled), .lg-google:hover { opacity: var(--lg-hover-opacity); }
+.lg-submit:disabled { cursor: default; opacity: var(--lg-busy-opacity); }
+.lg-join { margin: 0; color: var(--dl-muted); font-size: var(--bl-fs-meta); text-align: center; }
+.lg-join-link { padding: 0; border: 0; background: none; color: var(--dl-body); font: inherit; font-weight: 700; cursor: pointer; }
+.lg-join-link:hover { text-decoration: underline; }
+/* "또는" sits on a hairline that runs to both edges. */
+.lg-or { display: flex; align-items: center; gap: var(--pe-s12); color: var(--dl-faint); font-size: var(--bl-fs-small); }
+.lg-or::before, .lg-or::after { content: ""; flex: 1; height: 1px; background: var(--dl-line); }
+.lg-google { display: flex; align-items: center; justify-content: center; gap: var(--pe-s10); min-height: var(--lg-google-h); border: 1px solid var(--dl-body); border-radius: var(--lg-pill-radius); background: var(--dl-bg); color: var(--dl-body); font-size: var(--bl-fs-meta); font-weight: 700; text-decoration: none; }
+.lg-submit:focus-visible, .lg-google:focus-visible, .lg-eye:focus-visible, .lg-join-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* The mark sits on a light disc so Google's colours stay readable in both themes. */
+.lg-google-mark { flex: none; width: var(--lg-mark); height: var(--lg-mark); padding: var(--pe-s3); border-radius: var(--pe-radius-round); background: var(--lg-mark-bg); }
+.lg-error { margin: 0; padding: var(--pe-s10) var(--pe-s12); border-radius: var(--pe-radius-md); background: var(--warn-bg); color: var(--warn-ink); font-size: var(--bl-fs-meta); }
+/* Blurred copy of the blog behind the card (login-backdrop.tsx): a top bar and a grid of posts, in the blog's own greys. */
+.lg-backdrop { position: absolute; inset: 0; display: grid; align-content: start; gap: var(--pe-s24); padding: var(--pe-s16) var(--bl-side); filter: blur(var(--lg-blur)); pointer-events: none; user-select: none; }
+.lg-bd-bar { display: flex; align-items: center; gap: var(--pe-s16); width: min(100%, var(--lg-bd-w)); margin-inline: auto; padding: var(--pe-s12) 0; }
+.lg-bd-logo { width: var(--lg-logo); height: var(--lg-logo); border-radius: var(--pe-radius-lg); background: var(--dl-primary-bg); }
+.lg-bd-pill { width: var(--lg-bd-pill); height: var(--pe-s16); border-radius: var(--lg-pill-radius); background: var(--dl-timeline); }
+.lg-bd-search { width: var(--lg-bd-search); height: var(--lg-logo); margin-left: auto; border-radius: var(--lg-pill-radius); background: var(--dl-bg); }
+.lg-bd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--lg-bd-post), 1fr)); gap: var(--pe-s20); width: min(100%, var(--lg-bd-w)); margin-inline: auto; }
+.lg-bd-post { display: grid; gap: var(--pe-s10); padding: var(--pe-s16); border-radius: var(--lg-card-radius); background: var(--dl-bg); }
+.lg-bd-thumb { height: var(--lg-bd-thumb); border-radius: var(--pe-radius-lg); background: var(--dl-chip); }
+.lg-bd-line { height: var(--pe-s12); border-radius: var(--lg-pill-radius); background: var(--dl-timeline); }
+.lg-bd-line-short { width: 60%; }
+/* 이용약관 · 개인정보 처리방침 pages (/terms, /privacy) and their footer (also under the sign-in card). */
+.lgl { min-height: 100dvh; display: flex; flex-direction: column; background: var(--dl-bg); color: var(--dl-body); font-family: var(--pe-font-ui); }
+.lgl-head { width: min(100%, var(--lgl-w)); margin-inline: auto; padding: var(--pe-s16) var(--bl-side); }
+.lgl-brand { color: inherit; text-decoration: none; }
+.lgl-main { flex: 1; width: min(100%, var(--lgl-w)); margin-inline: auto; padding: var(--pe-s16) var(--bl-side) var(--pe-s24); }
+.lgl-title { margin: 0; font-size: var(--lg-title-fs); letter-spacing: var(--tracking-title); }
+.lgl-meta { margin: var(--pe-s6) 0 0; color: var(--dl-muted); font-size: var(--bl-fs-meta); }
+.lgl-intro { margin: var(--pe-s16) 0 0; font-size: var(--bl-fs-body); line-height: var(--bl-lh-body); }
+.lgl-section { margin-top: var(--pe-s24); }
+.lgl-section h2 { margin: 0 0 var(--pe-s8); font-size: var(--bl-fs-name); }
+.lgl-section ul { display: grid; gap: var(--pe-s6); margin: 0; padding-left: var(--pe-s20); color: var(--dl-ink); font-size: var(--bl-fs-body); line-height: var(--bl-lh-body); }
+.lgl-footer { display: grid; justify-items: center; gap: var(--pe-s6); padding: var(--pe-s20) var(--bl-side); border-top: 1px solid var(--dl-line); background: var(--dl-bg); color: var(--dl-muted); font-size: var(--bl-fs-small); }
+.lgl-footer nav { display: flex; gap: var(--pe-s8); }
+.lgl-footer a { color: inherit; text-decoration: none; }
+.lgl-footer a:hover { color: var(--dl-body); text-decoration: underline; }
+.lgl-footer p { margin: 0; }
+/* Sign-up agreement: a checkbox and a sentence with the two links (they open in a new tab so the form keeps what was typed). */
+.lg-agree { display: flex; flex-direction: row; align-items: flex-start; gap: var(--pe-s8); color: var(--dl-muted); font-size: var(--bl-fs-meta); line-height: var(--bl-lh-body); }
+.lg-agree input { width: var(--pe-s16); height: var(--pe-s16); margin: var(--pe-s3) 0 0; accent-color: var(--dl-primary-bg); }
+.lg-agree a { color: var(--dl-body); font-weight: 700; text-underline-offset: var(--pe-s3); }
+.lg > .lgl-footer { position: relative; }
+/* globals.css의 button:hover(연한 배경)가 덮지 않게 같은 배경을 다시 지정한다. */
+.lg .lg-submit:hover, .lg .lg-submit:disabled { background: var(--dl-primary-bg); color: var(--dl-primary-ink); }
+.lg .lg-google:hover { background: var(--dl-bg); }
+.lg .lg-eye:hover, .lg .lg-join-link:hover { background: none; }
+/* 회원가입: 닉네임 | 아이디 · 이메일(전체) · 비밀번호 | 비밀번호 확인. 좁으면 한 줄씩. */
+.lg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--pe-s12); }
+.lg-grid .is-wide { grid-column: 1 / -1; }
+.lg-hint { margin: 0; color: var(--dl-muted); font-size: var(--bl-fs-small); line-height: var(--bl-lh-body); }
+@media (max-width: 30rem) {
+  .lg-grid { grid-template-columns: minmax(0, 1fr); }
+}
