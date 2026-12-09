@@ -28,6 +28,7 @@ import { placesRouter } from "./routes/places";
 // [자리] perf
 // [자리] feed
 import { feedRouter, usersRouter } from "./routes/feed";
+import { homeRouter } from "./routes/home";
 // [자리] search
 import { searchRouter } from "./routes/search";
 // [자리] reaction
@@ -87,6 +88,7 @@ app.use("/api/places", placesRouter);
 // [자리] perf
 // [자리] feed
 app.use("/api/feed", feedRouter);
+app.use("/api/home", homeRouter);
 // [자리] search
 app.use("/api/search", searchRouter);
 // [자리] reaction
