@@ -38,10 +38,10 @@ function pageBody(page: ManagePage) {
     case "statistics/blog": return <ManageStatistics />;
     case "statistics/referrer": return <ManageReferrer />;
     case "design/sidebar": return <ManageSidebarModules />;
-    case "design/menu": return <ManageOrderableList title="메뉴" note="블로그에 메뉴를 추가/삭제하고 순서를 변경할 수 있습니다." items={BLOG_MENU} addLabel="메뉴 추가" fields={["메뉴 이름"]} preview />;
+    case "design/menu": return <ManageOrderableList kind="menu" title="메뉴" note="블로그에 메뉴를 추가/삭제하고 순서를 변경할 수 있습니다." items={BLOG_MENU} addLabel="메뉴 추가" fields={["메뉴 이름"]} preview />;
     case "design/mobile": return <ManageMobile />;
     case "plugins": return <ManagePlugins />;
-    case "link/my": return <ManageOrderableList title="나의 링크" note="자주 찾는 사이트를 링크에 추가해 블로그에 표시할 수 있습니다." items={[]} addLabel="링크 추가" fields={["url을 입력해주세요", "이름"]} max={LINK_MAX} />;
+    case "link/my": return <ManageOrderableList kind="links" title="나의 링크" note="자주 찾는 사이트를 링크에 추가해 블로그에 표시할 수 있습니다." items={[]} addLabel="링크 추가" fields={["url을 입력해주세요", "이름"]} max={LINK_MAX} />;
     case "setting/blog": return <ManageBlogSetting />;
     case "teamblog": return <ManageTeamblog />;
   }

@@ -21,6 +21,12 @@ export function SettingsBlogInfo() {
   useEffect(() => setOrigin(window.location.origin), []);
   const file = useRef<HTMLInputElement>(null);
   const { b } = useBlogCtx();
+  // The saved profile arrives after the first render; show it unless the user already started typing.
+  useEffect(() => {
+    if (!dirty) setV({ name: me.blogTitle, nick: me.name, intro: me.intro });
+    // only when the saved profile changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me.blogTitle, me.name, me.intro]);
   // 저장: 블로그명·별명·소개글 (PATCH /api/blog). The profile photo has no server place yet (#108 later).
   const save = () => {
     if (usesLocalAuth()) { setDirty(false); return; }
