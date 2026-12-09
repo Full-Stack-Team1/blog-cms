@@ -342,6 +342,47 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] feed (피드 — 최성원) -->
 <!-- [자리] search (검색 — 최성원) -->
 <!-- [자리] reaction (공감·북마크 — 최성원) -->
+
+### 검색 (`src/routes/search.ts`, `search-schema.ts`, 최성원)
+
+타입은 `/api/search.ts`. 표는 따로 없고 `posts`·`post_likes`(0026)를 읽습니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/search?q=&topic=&sort=&cursor=` | 탐색·위 막대 검색. 로그인 필요. 공개·발행·휴지통 아님·검색허용 켠 글만 → `[{ id, author, title, excerpt, coverUrl, publishedAt, topic, likeCount }]` 20개씩, `nextCursor` |
+
+- `q`: 100자까지, 제목·본문에서 대소문자 무시(`instr(lower())` — D1의 LIKE는 긴 검색어에서 오류라 쓰지 않음). 없으면 전체.
+- `topic`: 30자까지, 발행 때 고른 주제와 같은 글만. `sort`: `latest`(기본, 발행 시각) · `popular`(♡ 수, 같으면 최신).
+- 두 번 보낸 값·이상한 `sort`·`cursor`·너무 긴 값은 400.
+
+### 글 공감 ♡ (`src/routes/post-likes.ts`, `post-likes-schema.ts`, 최성원)
+
+타입은 `/api/likes.ts`, 표는 `migrations/0026_post_likes.sql`(`post_likes`, 한 사람이 한 글에 한 줄).
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `POST /api/posts/:id/like` | 공감. 로그인·`Idempotency-Key` 필요, 본문 없음 → `{ liked: true, likeCount }` |
+| `DELETE /api/posts/:id/like` | 공감 취소 → `{ liked: false, likeCount }` |
+| `GET /api/post-counts?ids=a,b,c` | 글 여러 개(50개까지)의 `{ postId, likeCount, liked, commentCount, bookmarked }`를 보낸 순서대로(목록·피드의 ♡·💬 수). `commentCount`는 지우지 않은 댓글·답글 수. 로그인 없어도 됨(liked는 false) |
+
+- 글 읽기 규칙(`canRead`)을 그대로 따릅니다. 없는 글·임시저장·휴지통·못 읽는 글은 404, 목록에서는 빠집니다.
+- 두 번 누르기·없는 공감 취소는 오류가 아니라 지금 상태를 200으로 돌려줍니다. 동시에 두 번 눌러도 한 줄만 생깁니다.
+- 발행 창의 공감 허용(`options.like`)을 끈 글은 새 공감이 403 "공감을 허용하지 않은 글이에요."입니다. 이미 한 공감의 취소는 됩니다.
+- 공감 알림(`kind: "like"`)은 글쓴이에게 한 사람·한 글마다 한 번만 갑니다(취소 후 다시 눌러도 더 안 감). 내 글에 내가 누르면 알림 없음.
+
+### 북마크(책갈피) (`src/routes/bookmarks.ts`, `bookmarks-schema.ts`, 최성원)
+
+타입은 `/api/bookmarks.ts`, 표는 `migrations/0027_bookmarks.sql`(`bookmarks`, 한 사람이 한 글에 한 줄). 모두 로그인 필요, 내 북마크만 다룹니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `PUT /api/bookmarks/:postId` | 북마크. `Idempotency-Key` 필요, 본문 없음 → `{ bookmarked: true }`. 읽을 수 없는 글(남의 비공개·휴지통·없는 글)은 404 |
+| `DELETE /api/bookmarks/:postId` | 해제 → `{ bookmarked: false }`. 글이 비공개·휴지통이 되었어도 내 줄은 지울 수 있음 |
+| `GET /api/bookmarks?cursor=` | ☰ 북마크: `[{ postId, bookmarkedAt, post }]` 최근에 북마크한 것부터 20개씩, `nextCursor`. 지금 읽을 수 없는 글은 빠짐 |
+
+- 두 번 누르기·없는 북마크 해제는 오류가 아니라 200입니다.
+- 목록·피드의 책갈피 표시는 `GET /api/post-counts`의 `bookmarked`(로그아웃이면 false)로 같이 옵니다.
+
 <!-- [자리] neighbor (이웃 — 최성원) -->
 
 ### 이웃 (`src/routes/neighbors.ts`, `src/routes/neighbor-groups.ts`, 최성원)
@@ -376,7 +417,7 @@ import type { DraftSaved } from "@api/posts";
 - 쓰기는 `Idempotency-Key` 필수(알림은 revision이 없어 `If-Match`는 받지 않음). 읽을 것·지울 것이 없어도 성공(200)입니다.
 - `nextCursor`는 주소에 그대로 붙여도 되는 값입니다(`?cursor=<값>`, base64url).
 - 알림 한 줄: `{ id, kind: "like" | "comment" | "neighbor", actorId, postId, at, read }`. 보낸 사람 이름·사진은 사용자 API가 생기면 붙입니다. 타입은 `/api/notifications.ts`.
-- 알림을 만드는 쪽(댓글·공감·이웃 신청 때)은 `feat/backend-notification-create`에서 만듭니다.
+- 알림은 일이 생기는 곳에서 만듭니다: 공감은 `post-likes.ts`, 이웃은 `neighbors.ts`(댓글은 #268에서 `comments.ts`).
 
 <!-- [자리] stats (통계 — 최성원) -->
 <!-- [자리] blog-setting (블로그 설정 — 최성원) -->

@@ -28,7 +28,10 @@ import { mediaRouter } from "./routes/media";
 // [자리] feed
 import { feedRouter, usersRouter } from "./routes/feed";
 // [자리] search
+import { searchRouter } from "./routes/search";
 // [자리] reaction
+import { postCountsRouter, postLikeRouter } from "./routes/post-likes";
+import { bookmarksRouter } from "./routes/bookmarks";
 // [자리] neighbor
 import { neighborGroupsRouter } from "./routes/neighbor-groups";
 import { neighborsRouter } from "./routes/neighbors";
@@ -80,7 +83,11 @@ app.use("/api/media", mediaRouter);
 // [자리] feed
 app.use("/api/feed", feedRouter);
 // [자리] search
+app.use("/api/search", searchRouter);
 // [자리] reaction
+app.use("/api/posts", postLikeRouter);
+app.use("/api/post-counts", postCountsRouter);
+app.use("/api/bookmarks", bookmarksRouter);
 // [자리] neighbor
 app.use("/api/neighbors", neighborsRouter);
 app.use("/api/neighbor-groups", neighborGroupsRouter);
