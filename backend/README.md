@@ -255,7 +255,7 @@ import type { DraftSaved } from "@api/posts";
 | 지우기(휴지통) | `DELETE /api/posts { ids }` (`Idempotency-Key`) | 200 `{ data: null }` |
 
 - 공개 규칙(8-1)은 서버에서 거릅니다. 남의 비공개 글·임시저장 글·휴지통 글·없는 글은 모두 404(있다는 것도 알리지 않음).
-- `visibility`는 `public`·`neighbor`·`mutual`·`private`를 받습니다(#245). `protected`는 400 "보호 글은 아직 지원하지 않습니다.", `publishAt`에 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."
+- `visibility`는 `public`·`neighbor`·`mutual`·`private`를 받습니다(#245). `protected`(보호, #254)는 아래 "보호 글" 절, `publishAt`에 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."
 - 발행·고치기 묶음(`saveOnce`): `replaceTagWrites`(태그) → 마지막에 `UPDATE posts`. 마지막 줄은 글 주인·상태·revision과 함께 **고른 카테고리가 아직 내 것으로 있는지**(`categoryId`가 있을 때 `EXISTS`)를 확인합니다. 그래서 검사 뒤 카테고리가 지워져도 없는 카테고리를 가리키는 글이 남지 않고 묶음 전체가 되돌려집니다(반대 방향은 #73의 `NOT EXISTS`가 막음). 0줄이면 무엇 때문인지 다시 읽어 404·409·400으로 나눕니다.
 - `published_at`은 처음 발행할 때만 `YYYY-MM-DDTHH:MM:SS.sssZ`로 넣고, 고칠 때는 그대로 둡니다. 블로그 카테고리 목록의 `hasNew`가 이 글자를 비교합니다.
 - `slug`는 아직 비워 두고 `url`은 `/blog/p/<id>`입니다(최성원 `feat/backend-seo-url` 뒤에 바꿈). 수정 이력·예약 발행·`publish-defaults`는 이번 범위가 아닙니다. 본문 사진이 내 `media`인지는 #136에서 확인합니다(`[자리] media`).
@@ -280,10 +280,21 @@ import type { DraftSaved } from "@api/posts";
 
 신고 조치로 관리자가 비공개로 바꾼 글을 작성자가 다시 공개하지 못하게 합니다(#156 팀장님 결정). 표는 `migrations/0007_posts_admin_lock.sql`(`posts.admin_locked` 0·1).
 
-- 고치기 `PATCH /api/posts/:id`, 일괄 변경 `PATCH /api/posts/bulk`에서 `visibility`가 `private`가 아니고(`public`·`neighbor`·`mutual`, #245) 잠긴 글이 섞이면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(아무것도 안 바뀜). 확인은 마지막 `UPDATE` 조건 안에 있어 확인과 쓰기 사이 틈이 없습니다.
+- 고치기 `PATCH /api/posts/:id`, 일괄 변경 `PATCH /api/posts/bulk`에서 `visibility`가 `private`가 아니고(`public`·`neighbor`·`mutual`·`protected`, #245·#254) 잠긴 글이 섞이면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(아무것도 안 바뀜). 확인은 마지막 `UPDATE` 조건 안에 있어 확인과 쓰기 사이 틈이 없습니다.
 - 비공개인 채로 고치기·카테고리 바꾸기·휴지통은 됩니다. 고치기 실패 순서: 404 → 409(revision) → 403(잠금) → 400(카테고리) → 400(사진·파일).
 - `GET /api/posts/:id?for=edit`와 글 관리 목록 줄에 `adminLocked`. 남이 보는 글 읽기·블로그 목록에는 없습니다.
 - 잠금 켜기는 신고 조치(`reports.ts`, 팀장님), 풀기는 관리자 화면 작업 때입니다.
+
+### 보호 글 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #254)
+
+글마다 비밀번호를 거는 티스토리식 보호 글입니다. 표는 `migrations/0008_posts_password_kind_media_unused.sql`(`ADD COLUMN`만 — `posts`를 다시 만들면 `post_tags`가 `ON DELETE CASCADE`로 지워짐). 0008에는 3번 작업의 `posts.kind`와 #201의 `media.unused_since`도 같이 있습니다(정민성 번호대를 한 파일에 묶음, 팀장님 결정).
+
+- **저장:** DB `visibility`는 `'private'` 그대로, `password_hash`(bcrypt, `auth-password.ts`의 `hashPassword`·`checkPassword` 재사용)가 있으면 보호. API에서만 `"protected"`(`storedVisibility`). 비밀번호 확인을 빠뜨린 쿼리가 있어도 비공개라 본문이 새지 않습니다. 비밀번호·해시는 어떤 응답에도 없습니다.
+- **입력:** 발행·고치기 `visibility: "protected"` + `password`(4~30자). 고치기에서 `password`를 빼면 기존 해시 유지(`CASE WHEN … THEN password_hash`), 원래 보호가 아니던 글이면 마지막 `UPDATE`가 0줄 → 400 "보호 글 비밀번호를 입력해 주세요."(실패 순서 404 → 409 → 403 잠금 → 400 비밀번호 → 400 카테고리 → 400 사진·파일). 다른 공개 범위로 바꾸면 해시를 지웁니다. 일괄 변경으로 보호는 400.
+- **남이 볼 때:** 글 읽기는 본문 없이 `toProtectedPreview`, 블로그 목록은 제목만(`listedSql` = `readableSql` + `protectedShownSql`, 요약·대표 사진은 `toBlogPostPage`가 비움), 카테고리 글 수 포함, 태그 목록·`?tag=` 목록 제외. 사진·파일은 `reader`(`private, no-store`). 댓글·신고는 `canRead` 그대로라 작성자만.
+- **잠금 풀기:** `POST /api/posts/:id/unlock { password }`(로그인 필요) → 맞으면 글 전체, 틀리면 403 "비밀번호가 틀렸어요.". 횟수 제한은 `/wrangler.jsonc` `ratelimits`의 `UNLOCK_RATE_LIMITER`(키 `unlock:<사용자 id>`, 1분 10번, 넘으면 429) — 전체 요청 제한(1분 120번)과 따로 셉니다.
+- 글 관리 `state=protected`는 `password_hash IS NOT NULL`, `state=private`은 `IS NULL`인 비공개 글.
+- 관리자 잠금 글은 보호로 바꿀 수 없고(403), 해시가 남아 있어도 남에게는 비공개(목록·미리보기·잠금 풀기 없음).
 
 ### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
 

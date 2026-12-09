@@ -236,7 +236,7 @@ CREATE TABLE idempotency_keys (
   1. 본인 글인지 확인(아니면 404).
   2. revision 확인.
   3. 0-1 검증(노드·마크 종류, 링크 `http(s)`만).
-  4. `visibility`는 `public`·`neighbor`·`mutual`·`private`를 받는다(#245). 그 밖의 값은 400 "공개 범위는 public·neighbor·mutual·private 중 하나로 보내 주세요.", `protected`는 보호 글 작업 전까지 400 "보호 글은 아직 지원하지 않습니다."
+  4. `visibility`는 `public`·`neighbor`·`mutual`·`private`·`protected`를 받는다(#245·#254). 그 밖의 값은 400 "공개 범위는 public·neighbor·mutual·private·protected 중 하나로 보내 주세요." `protected`(보호)는 `password`(4~30자, 공백도 글자로 셈)와 함께 보낸다 — 발행에서 빠지면 400 "보호 글 비밀번호를 입력해 주세요.", 고치기에서 빠지면 기존 비밀번호를 그대로 쓴다(원래 보호가 아니던 글이면 같은 400). 보호가 아닌데 `password`를 보내면 400 "보호 글이 아니면 비밀번호를 보내지 않아요.", 보호가 아닌 값으로 바꾸면 비밀번호는 지워진다.
   5. 본문 블록의 `photo:` id가 모두 이 사용자가 올린 사진(`media`)인지 확인하고 `post_media`에 이 글의 사진으로 묶는다(#136). 남의 사진·없는 id가 하나라도 있으면 400 "사진을 찾을 수 없어요. 다시 올려 주세요."(남의 카테고리와 같은 400이라 남의 사진이 있는지 드러나지 않음). 확인은 카테고리처럼 같은 묶음의 마지막 줄에서 한다. `file:` id도 같은 방식으로 이 사용자가 올린 파일인지 확인하고 묶는다(#149, 아니면 400 "파일을 찾을 수 없어요. 다시 올려 주세요."). `video:`는 동영상을 빼서(3-4) 없다.
   6. 처음 발행이면 `slug`를 만든다(제목에서 만들고 겹치면 뒤에 짧은 id를 붙임, 규칙은 최성원 `feat/backend-seo-url`). `status='PUBLISHED'`, `published_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`(예약이면 `publish_at`만 넣고 스케줄러가 시간이 되면 발행).
   7. `post_tags` 갈아끼우기.
@@ -550,6 +550,7 @@ CREATE TABLE idempotency_keys (
 | 작성자를 이웃으로 추가한 사람 | 공개 글 + 이웃공개 글(#245, `neighbors`에 `user_id`=보는 사람, `target_id`=작성자) |
 | 작성자와 서로 이웃 | 공개 글 + 이웃공개 글 + 서로이웃공개 글(양쪽 줄이 다 있을 때) |
 | 다른 사람·비로그인 | 공개 글만. 전부 비공개면 목록이 비어 있다 |
+| 누구나(보호 글, #254) | 블로그 목록에 **제목만**(요약·대표 사진 없음), 글을 열면 본문 없이 `protected: true`. 비밀번호를 맞히면(`POST /api/posts/:id/unlock`) 본문 |
 
 **서버에서 반드시 같은 규칙으로 거른다.** 화면에서 숨기는 것만으로는 막히지 않는다.
 
@@ -611,10 +612,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **휴대폰:** 같은 내용을 한 줄로 쌓고, 댓글은 💬 창으로 연다.
 - **서버:** `GET /api/posts/:id`(8-1) + 읽음 수 `POST /api/posts/:id/read`. 같은 사람이 하루에 여러 번 열어도 1로 센다.
 - **#75 응답 모양(정민성, 2026-12-07):**
-  - `GET /api/posts/:id` → `{ data: { id, authorId, title, doc, categoryId, topic, visibility, options, tags, isNotice, coverPhotoId, publishedAt, updatedAt } }`. 발행한 글(휴지통 제외)만. 보는 규칙은 8-1(이웃공개·서로이웃공개 포함), 못 보면 404. 임시저장 글은 `/api/posts/drafts/:id`로만 받는다(여기서는 404). 로그인 없어도 된다.
+  - `GET /api/posts/:id` → `{ data: { id, authorId, title, doc, categoryId, topic, visibility, options, tags, isNotice, coverPhotoId, publishedAt, updatedAt } }`. 발행한 글(휴지통 제외)만.
+  - **보호 글(#254, 정민성 2026-12-09):** DB에는 `visibility='private'` + `password_hash`(bcrypt)로 저장하고 API에서만 `"protected"`로 주고받는다(팀장님 결정: 비밀번호 확인을 빠뜨린 쿼리가 있어도 본문이 새지 않게). 비밀번호와 해시는 어떤 응답에도 없다. 남이 `GET /api/posts/:id`로 열면 `{ data: { id, authorId, title, visibility: "protected", protected: true, publishedAt } }`(본문 없음). `POST /api/posts/:id/unlock { password }`(로그인 필요, 비로그인 401) → 맞으면 위와 같은 글 전체, 틀리면 403 `FORBIDDEN` "비밀번호가 틀렸어요.", 보호 글이 아니면 404. 사용자당 1분 10번(넘으면 429 "비밀번호를 너무 많이 시도했어요. 1분 후 다시 시도해 주세요."). 풀린 상태는 서버가 기억하지 않는다. 작성자 본인은 비밀번호 없이 본다. 블로그 목록에는 제목만, 카테고리 글 수에는 들어가고, 태그 목록·`?tag=` 목록에서는 빠진다(태그가 내용을 드러낼 수 있어서). 보호 글 속 사진·파일은 id를 아는 사람(= 잠금을 푼 사람)에게 `private, no-store`로. 댓글·신고는 이번에는 비공개 글처럼 작성자만. 관리자 잠금 글은 비밀번호가 남아 있어도 비공개(목록·미리보기 없음). 보는 규칙은 8-1(이웃공개·서로이웃공개 포함), 못 보면 404. 임시저장 글은 `/api/posts/drafts/:id`로만 받는다(여기서는 404). 로그인 없어도 된다.
   - `GET /api/posts/:id?for=edit` → 같은 `data` + `revision`. 작성자만(아니면 404), 로그인 필요. `data`에 `adminLocked`(관리자 잠금, #190)도 담는다 — `true`면 발행 창의 "공개"를 막는다.
   - `PATCH /api/posts/:id`(`If-Match`, `Idempotency-Key`) → 본문은 발행과 같은 값 전체(`title`·`doc`·`categoryId`·`topic`·`visibility`·`options`·`tags`·`isNotice`·`coverPhotoId`). 200 `{ data: { id, url }, revision }`. `published_at`은 그대로 둔다.
-  - **관리자 잠금(#190, 정민성 2026-12-09):** 신고 조치로 관리자가 비공개로 바꾼 글은 `posts.admin_locked = 1`이다. 작성자가 고치기에서 `visibility`를 `private` 말고 다른 값(`public`·`neighbor`·`mutual`, #245)으로 보내면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(글 그대로). 비공개인 채로 내용 고치기·카테고리 바꾸기·휴지통 보내기는 된다. 실패 원인은 404(내 글 아님) → 409(옛 revision) → 403(잠금) → 400(카테고리) → 400(사진·파일) 순서로 답한다(옛 revision이면 다시 불러온 화면이 `adminLocked`를 보고 공개를 막는다). 잠금 켜기는 신고 조치, 풀기는 관리자 화면 작업 때.
+  - **관리자 잠금(#190, 정민성 2026-12-09):** 신고 조치로 관리자가 비공개로 바꾼 글은 `posts.admin_locked = 1`이다. 작성자가 고치기에서 `visibility`를 `private` 말고 다른 값(`public`·`neighbor`·`mutual`·`protected`, #245·#254)으로 보내면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(글 그대로). 비공개인 채로 내용 고치기·카테고리 바꾸기·휴지통 보내기는 된다. 실패 원인은 404(내 글 아님) → 409(옛 revision) → 403(잠금) → 400(카테고리) → 400(사진·파일) 순서로 답한다(옛 revision이면 다시 불러온 화면이 `adminLocked`를 보고 공개를 막는다). 잠금 켜기는 신고 조치, 풀기는 관리자 화면 작업 때.
   - `DELETE /api/posts { ids }`(`Idempotency-Key`, 1~100개) → 200 `{ data: null }`. `deleted_at`에 지운 시각을 넣는다(휴지통). 하나라도 남의 글·없는 글·이미 지운 글이면 아무것도 지우지 않고 404.
 - **⋯ 메뉴 (2026-11-25 추가):**
 
@@ -795,14 +797,14 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **☐(머리):** 보이는 글 전체 선택. 체크가 없으면 **[변경 ⌄]**은 꺼져 있다.
 - **[변경 ⌄]:** 상태 변경(공개 · 비공개 · 보호 · 삭제), 카테고리 변경(카테고리 없음 · 각 카테고리). → `PATCH /api/posts/bulk { ids, visibility? , category? }`, 삭제는 `DELETE /api/posts { ids }`.
   - (#76, 정민성 2026-12-07) 본문은 `{ ids, visibility?, categoryId? }`(카테고리 이름은 #75 발행 본문과 같은 `categoryId`, `null`이면 카테고리 없음). `ids` 1~100개, `visibility`·`categoryId` 중 하나 이상. `Idempotency-Key` 필요, 성공 200 `{ data: { count } }`.
-  - `visibility`는 `public`·`private`만(보호는 400 "보호 글은 아직 지원하지 않습니다.", 이웃 공개는 400 — #75와 같음).
+  - `visibility`는 `public`·`neighbor`·`mutual`·`private`(#245). 보호는 글마다 비밀번호가 필요해서 400 "보호 글은 일괄 변경으로 바꿀 수 없어요. 글마다 비밀번호를 정해 주세요."(#254). 보호 글의 공개 범위를 일괄로 바꾸면 비밀번호도 지워진다.
   - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
   - 줄의 [공개 ⇕](그 글 상태만 변경)도 같은 API에 `ids: [id]`로 보낸다(`PATCH /api/posts/:id`는 #75에서 글 전체 고치기라 쓰지 않는다).
   - (#190·#245) `visibility`가 `private`가 아닌데(`public`·`neighbor`·`mutual`) ids 중 하나라도 관리자 잠금 글이면 아무것도 바꾸지 않고 403 "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(404 다음, 카테고리 400 앞). 공개 범위를 안 바꾸는(카테고리만) 일괄 변경은 잠긴 글도 된다.
 - **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별. 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=&sort=`. 정렬 `sort`(최신순·오래된순 등)는 과제 명세 필수라 화면에 정렬 선택을 더한다.
 - **[검색]:** 칸이 검색 줄로 바뀜. 제목 · 내용 · 태그 고르고 Enter. [닫기]는 검색을 지운다. → 같은 API에 `field=&q=`.
   - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt, adminLocked }], total, page, pageSize } }`(`adminLocked`는 #190, 줄에 자물쇠 표시). 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). `state`는 `all`·`public`·`neighbor`·`mutual`·`private`(#245, `protected`는 보호 글 작업 전까지 400). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
-  - `state`: `all`(기본)·`public`·`private`. `protected`(보호)는 400 "보호 글은 아직 지원하지 않습니다.".
+  - `state`: `all`(기본)·`public`·`neighbor`·`mutual`·`private`·`protected`(#245·#254). `protected` = 비밀번호가 있는 비공개 글, `private` = 비밀번호가 없는 비공개 글. 줄의 `visibility`도 보호면 `"protected"`.
   - `category`: 카테고리 id(그 카테고리만, 위 단이면 하위 포함 — 블로그 목록과 같음) 또는 `none`(카테고리 없음).
   - `sort`: `latest`(기본)·`oldest`, 발행 시각 기준. `field`: `title`(기본)·`content`·`tag`, `q`: 1~100자. 제목·내용은 포함 검색(`%`·`_`는 글자 그대로), 태그는 같은 태그.
   - 잘못된 값(모르는 `state`·`sort`·`field`, `page` 0·문자)은 400.
