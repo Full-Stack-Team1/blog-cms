@@ -22,7 +22,7 @@ export type RoleReader = Pick<D1Database, "prepare">;
 
 /**
  * The signed-in user's id when that user is an admin (#131, 명세 (2)-필수2). The role is read from the users table,
- * not from res.locals.role: the JWT keeps the role it was signed with for up to 7 days, so a user taken off admin
+ * never from the role inside the JWT: the JWT keeps the role it was signed with for up to 7 days, so a user taken off admin
  * would still pass (same reason as GET /api/me, #105). Not signed in, or a valid JWT whose row is gone (deleted
  * account) → 401, and the deleted account's cookie is cleared like GET /api/me does; signed in but not an admin → 403.
  */
