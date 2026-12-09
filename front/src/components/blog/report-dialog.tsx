@@ -10,7 +10,8 @@ import {
   REPORT_DETAIL_MAX, REPORT_DETAIL_MIN, REPORT_REASONS, REPORT_TARGET_LABELS, reportReady, type ReportReason, type ReportTarget,
 } from "@/utils/report-reasons";
 
-export function ReportDialog({ target, targetId, onClose }: { target: ReportTarget; targetId?: string; onClose: () => void }) {
+/** `onSent` runs once the report went through (a reported post then leaves the reporter's feeds). */
+export function ReportDialog({ target, targetId, onClose, onSent }: { target: ReportTarget; targetId?: string; onClose: () => void; onSent?: () => void }) {
   const { b } = useBlogCtx();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [detail, setDetail] = useState("");
@@ -25,9 +26,10 @@ export function ReportDialog({ target, targetId, onClose }: { target: ReportTarg
     e.preventDefault();
     if (!ready || !reason) return;
     // POST /api/reports; the stand-in screens (vite dev) only say it.
-    if (usesLocalAuth() || !targetId) { b.say("신고를 받았어요. 운영자가 확인할게요."); onClose(); return; }
+    if (usesLocalAuth() || !targetId) { b.say("신고를 받았어요. 운영자가 확인할게요."); onSent?.(); onClose(); return; }
     void sendReport(target, targetId, reason, reason === "other" ? detail.trim() : undefined).then((err) => {
       b.say(err ?? "신고를 받았어요. 운영자가 확인할게요.");
+      if (!err) onSent?.();
       onClose();
     });
   };

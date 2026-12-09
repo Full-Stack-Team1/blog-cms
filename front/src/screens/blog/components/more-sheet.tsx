@@ -16,7 +16,7 @@ export function MoreSheet({ postId }: { postId: string }) {
   const [report, setReport] = useState(false);
   const navigate = useNavigate();
   if (!post) return null;
-  if (report) return <ReportDialog target="post" targetId={postId} onClose={close} />;
+  if (report) return <ReportDialog target="post" targetId={postId} onClose={close} onSent={() => b.hide(postId)} />;
   const mine = post.userId === ME;
   const pick = (fn: () => void, keep = false) => () => { fn(); if (!keep) close(); };
   const items = mine
