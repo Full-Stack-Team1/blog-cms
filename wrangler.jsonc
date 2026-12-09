@@ -51,5 +51,11 @@
     "ALLOWED_ORIGINS": ""
   },
 
+  // 1:1 대화 실시간: 회원 한 명당 Durable Object 하나(UserHub, WebSocket Hibernation). backend/src/realtime/user-hub.ts
+  "durable_objects": {
+    "bindings": [{ "name": "USER_HUB", "class_name": "UserHub" }]
+  },
+  "migrations": [{ "tag": "v1-user-hub", "new_sqlite_classes": ["UserHub"] }],
+
   "observability": { "enabled": true }
 }

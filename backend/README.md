@@ -211,7 +211,28 @@ import type { DraftSaved } from "@api/posts";
 - **목록:** 지운 첫 댓글은 남은 답글이 있으면 `deleted: true`, `author: null`, `text: ""`인 "삭제된 댓글이에요." 자리로 오고, 없으면 빠집니다. 지운 답글은 빠집니다. `canEdit`·`canDelete`는 보는 사람 기준이고, 관리자 여부는 로그인했을 때만 `users.role`을 한 번 읽습니다. 다음 장 위치는 `(created_at, id)`입니다(공통 `http/cursor.ts`).
 - **글자:** 앞뒤 공백을 지우고 1~3000자. SQLite `length()`처럼 글자 단위로 세서 이모지도 1자입니다. 글자 그대로 저장하므로 화면은 HTML이 아니라 글자로 그립니다. 고치기는 `If-Match` 없이 마지막 저장이 남습니다.
 - 표는 `migrations/0013_comments.sql`(`comments`, 인덱스 `(post_id, parent_id, created_at, id)`), 타입은 `/api/comments.ts`입니다.
+- **댓글 신고(#168):** 공용 신고 API(아래 `[자리] report` "신고")를 그대로 씁니다. `POST /api/reports { targetType: "comment", targetId: <댓글 id>, reason, detail? }` → 201(내 처리 전 신고가 이미 있으면 200 같은 신고). 새 표·마이그레이션은 없습니다.
+  - 신고할 수 있는 댓글은 위 고치기·지우기와 같은 조건(지우지 않은 댓글, 발행·휴지통 아닌 글, 신고한 사람이 읽을 수 있는 글)입니다. 아니면 404 "신고할 댓글을 찾을 수 없어요."(없는 댓글·지운 댓글·남의 비공개 글 댓글이 같은 답), 내 댓글이면 400 "내가 쓴 댓글은 신고할 수 없어요." 답글, 글 주인이 자기 글에 달린 남의 댓글, 댓글을 막은 글의 이미 있는 댓글도 신고할 수 있습니다.
+  - 관리자: 목록 `?user=`는 그 사람의 글과 댓글에 대한 신고, 상세 `target`은 `{ kind: "comment", commentId, postId, postTitle, authorId, text, deleted }`(지운 뒤에도 글자를 보여 줌). 조치(`act`)는 댓글을 지웁니다(`deleted_at`·`deleted_by` = 관리자, `DELETE /api/comments/:id`와 같은 열). 글 상태를 다시 보지 않고 댓글 id로 지우므로 신고 뒤 글이 비공개·휴지통이 돼도 조치됩니다(그때 `DELETE /api/comments/:id`는 관리자도 404). 이미 지운 댓글이면 댓글은 그대로 두고 신고만 `resolved`입니다.
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
+
+### 블로그 프로필 (`src/routes/blog-profile.ts`, `blog-profile-schema.ts`, 박세웅)
+
+명세 (2)-필수1 "프로필 수정", `button_action.md` 8-5·8-6·8-15, #108. 블로그 이름·별명·소개를 보고 고칩니다.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/blogs/:userId` | — | 200 `BlogProfile` `{ userId, title, nickname, intro }`. 로그인 안 해도 됩니다. 없는 사용자 404 "블로그를 찾을 수 없습니다." |
+| `GET /api/blog` | — | 200 `MyBlogProfile`(위 + `titleSaved`) + `revision`. 로그인 필요 |
+| `PATCH /api/blog` | `{ title?, nickname?, intro? }` | 200 `MyBlogProfile` + 새 `revision`. `Idempotency-Key`·`If-Match` 필수 |
+
+- **별명은 `users.nickname` 한 곳입니다.** `PATCH /api/blog { nickname }`은 가입 때 정한 닉네임을 바꾸므로 `GET /api/me`·댓글 작성자 이름도 함께 바뀝니다. 검사는 회원가입과 같은 `auth-schema.ts`의 `Nickname`(앞뒤 공백 지운 뒤 2~10자)입니다.
+- **블로그 이름을 정한 적 없으면** `title`은 화면 커버 문구와 같은 `"<닉네임>님의 블로그"`(닉네임도 없으면 `null`), `titleSaved: false`입니다. 편집 화면은 `titleSaved`가 `false`면 칸을 비워 두면 됩니다(기본 문구를 그대로 저장하면 닉네임을 바꿔도 이름이 안 따라감).
+- **보낸 칸만 바꿉니다.** 앞뒤 공백을 지우고 `title` 1~25자, `intro` 0~200자(빈 글 허용), 글자 단위로 세서 이모지도 1자입니다. 빈 본문·모르는 칸·글자 아닌 값은 400입니다. 블로그 이름을 다시 "정하지 않음"으로 되돌리는 값은 아직 없습니다.
+- **동시 수정:** `revision`은 세 칸을 함께 지킵니다. 처음 저장 전에는 1이고, 옛 `If-Match`는 409(`latestRevision`)입니다. 닉네임(`users`)과 이름·소개(`blog_profiles`)는 한 묶음으로 저장되어, 409·실패면 둘 다 안 바뀝니다. 같은 `Idempotency-Key`를 다시 보내면 첫 응답을 그대로 돌려줍니다.
+- 본인 것만 고칩니다(주소·본문의 사용자 id를 받지 않고 로그인한 사람만). 주소의 사용자 id가 형식에 안 맞으면 400 "사용자 id가 올바르지 않습니다."
+- 라우터는 각 주소 자체(`/`)만 받아 `/api/blogs/:userId/posts`·`/tags`·`/categories`와 `/api/blog/settings` 등 다른 영역과 겹치지 않습니다. 8-5의 나머지 칸(`avatar`·`cover`·`neighborCount`·`todayViews`·`totalViews`·`defaultView`)은 각 담당 작업에서 `BlogProfile`에 더합니다. 프로필 사진은 이 뒤 새 이슈입니다.
+- 표는 `migrations/0014_blog_profiles.sql`(`blog_profiles`, 사용자마다 한 줄), 타입은 `/api/blog-profile.ts`입니다.
 <!-- [자리] post (글·임시저장) -->
 
 ### 글·임시저장 (`src/routes/posts.ts`, `post-document.ts`, `posts-schema.ts`, 최성원 — #31 인계)
@@ -255,6 +276,15 @@ import type { DraftSaved } from "@api/posts";
 - 공개 규칙(8-1): 블로그 목록은 남이 보면 공개 글만. 글 관리는 본인 글만.
 - 일괄 변경은 1~100개를 한 `UPDATE`로, 개수 확인과 카테고리 확인을 같은 문장 안에 두어 하나라도 안 맞으면 아무것도 바꾸지 않습니다(404, 남의 카테고리 400). `visibility`는 `public`·`private`만.
 
+### 관리자 잠금 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #190)
+
+신고 조치로 관리자가 비공개로 바꾼 글을 작성자가 다시 공개하지 못하게 합니다(#156 팀장님 결정). 표는 `migrations/0007_posts_admin_lock.sql`(`posts.admin_locked` 0·1).
+
+- 고치기 `PATCH /api/posts/:id`에 `visibility: "public"`, 일괄 변경 `PATCH /api/posts/bulk`에 `visibility: "public"`이고 잠긴 글이 섞이면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(아무것도 안 바뀜). 확인은 마지막 `UPDATE` 조건 안에 있어 확인과 쓰기 사이 틈이 없습니다.
+- 비공개인 채로 고치기·카테고리 바꾸기·휴지통은 됩니다. 고치기 실패 순서: 404 → 409(revision) → 403(잠금) → 400(카테고리) → 400(사진·파일).
+- `GET /api/posts/:id?for=edit`와 글 관리 목록 줄에 `adminLocked`. 남이 보는 글 읽기·블로그 목록에는 없습니다.
+- 잠금 켜기는 신고 조치(`reports.ts`, 팀장님), 풀기는 관리자 화면 작업 때입니다.
+
 ### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
 
 `button_action.md` 1-3 "태그". 글 하나의 태그는 `post_tags` 표(`migrations/0003_post_tags.sql`)에 한 줄씩 있습니다.
@@ -286,7 +316,7 @@ import type { DraftSaved } from "@api/posts";
 - 새 글 기간(#100): 그 블로그 주인의 카테고리 설정 `category.newDays`(1~7일, 저장한 적 없으면 3일)이고, `category.showNew`가 `false`면 모두 `false`입니다. 설정은 블로그 설정 API(`PATCH /api/blog/settings { category }`, `blog-settings-schema.ts`의 `[자리] category`)로 저장합니다. 기간 계산은 `categories-schema.ts`의 `newSince`.
 <!-- [자리] media (사진·파일) -->
 
-### 사진 올리기·보기 (`src/routes/media-upload.ts`, `media.ts`, `media-image.ts`, 정민성 — #125)
+### 사진·파일 올리기·보기 (`src/routes/media-upload.ts`, `media.ts`, `media-image.ts`, `media-file.ts`, 정민성 — #125·#149)
 
 `button_action.md` 3-1, 3-2. 과제 명세 (1)-선택1 "에디터 내 이미지 업로드".
 
@@ -301,9 +331,11 @@ import type { DraftSaved } from "@api/posts";
 - **사진 올리기는 Express를 거치지 않습니다**(팀장님 2026-12-07). Express가 10MB 본문을 읽는 데 CPU 150~440ms를 써서, `src/index.ts`가 `POST /api/media/images`만 `media-upload.ts`로 보내고 Workers `Request.formData()`로 바로 읽습니다. 그래서 요청 입구(같은 출처 403 → 로그인 → 요청 수 제한 429 → 401)와 `Idempotency-Key` 저장을 같은 규칙으로 그 파일에서 다시 합니다(`http/idempotency.ts`와 SQL을 같게 유지). 중복 저장 키의 지문은 본문 전체가 아니라 파일 이름·크기·앞뒤 64KB입니다(multipart 경계는 보낼 때마다 바뀌고, 10MB 전체 해시는 CPU를 많이 씀). 보기(`GET`)는 `media.ts`(Express)입니다.
 - **요금제:** 10MB 가까운 사진 올리기는 Express 밖에서도 CPU 27~146ms(보통 ~70ms)라 무료 플랜 한도(요청당 10ms)를 넘습니다. **운영은 Workers 유료 플랜(월 5달러, 요청당 CPU 기본 30초)으로 가정**하고, 배포 전에 팀장님이 요금제만 바꿉니다(2026-12-07). 측정값은 PR #129.
 - 저장 위치는 서버가 정합니다: `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 표는 `migrations/0005_media.sql`(`media`), 타입은 `/api/media.ts`입니다.
-- **글에 사진 묶기(#136):** 임시저장·발행·고치기 때 본문 `photo:<id>`로 `post_media`(`migrations/0006_post_media.sql`)를 갈아끼웁니다(`media.ts`의 `replacePhotoWrites`, 태그와 같은 방식). 마지막 글 쓰기가 `PHOTOS_OK`(본문 사진이 모두 내 사진인지)를 카테고리 확인과 함께 보고, 아니면 묶음 전체가 되돌려져 400 "사진을 찾을 수 없어요." 같은 사진을 여러 글에 쓸 수 있어 `media.post_id`는 쓰지 않습니다.
+- **글에 사진 묶기(#136):** 임시저장·발행·고치기 때 본문 `photo:<id>`로 `post_media`(`migrations/0006_post_media.sql`)를 갈아끼웁니다(`media.ts`의 `replaceMediaWrites`, 태그와 같은 방식, 사진·파일 id는 한 번씩). 마지막 글 쓰기가 `MEDIA_OK`(본문 사진·파일이 모두 내 것인지)를 카테고리 확인과 함께 보고, 아니면 묶음 전체가 되돌려져 400 "사진을 찾을 수 없어요." 같은 사진을 여러 글에 쓸 수 있어 `media.post_id`는 쓰지 않습니다.
 - **보기 권한(#136):** ① 글 밖에서 쓰는 사진(`USED_OUTSIDE_POSTS`, 지금은 0 — 박세웅 프로필 사진 이슈에서 표를 더함) → 누구나, ② 글에 쓰인 사진 → 그 글 중 하나라도 읽을 수 있는 사람, ③ 안 쓰인 사진 → 누구나. 판단은 `media-image.ts`의 `photoAccess`(테스트). 주인만 보는 사진은 `private, no-store`.
-- 파일 올리기(3-5), 편집 사본(`feat/backend-media-edit`), 정리 작업(`feat/backend-media-cleanup`, `USED_OUTSIDE_POSTS`를 같이 쓰고 프로필 사진 칸이 생긴 뒤 켬)은 이번 범위가 아닙니다.
+- **파일 올리기·내려받기(#149, 3-5):** `POST /api/media/files`(multipart `file`, `Idempotency-Key`) → 201 `{ id, fileName, bytes }`, `GET /api/media/:id/download`. 사진과 같은 입구·같은 Express 밖 경로(`media-upload.ts`). 10MB, 실행 파일은 확장자와 앞부분 바이트(`MZ`·`ELF`·Mach-O)로 거부(`media-file.ts`의 순수 함수, 테스트). `mime`은 `application/octet-stream` 고정, 내용은 그대로 저장.
+- 본문 `file:<id>`도 `post_media`에 묶고 마지막 쓰기에서 "모두 내 파일"을 확인합니다(`MEDIA_OK`, 사진·파일을 함께 보고 아니면 400). 내려받기는 글에 쓰인 파일이면 그 글을 읽을 수 있는 사람, **안 쓰인 파일은 주인만**, 그 밖은 404. `Content-Disposition: attachment; filename*=UTF-8''…`.
+- 편집 사본(`feat/backend-media-edit`), 정리 작업(`feat/backend-media-cleanup`, `USED_OUTSIDE_POSTS`를 같이 쓰고 프로필 사진 칸이 생긴 뒤 켬)은 이번 범위가 아닙니다.
 <!-- [자리] editor (링크 카드·장소·맞춤법) -->
 <!-- [자리] seo (SEO — 최성원) -->
 <!-- [자리] perf (성능 — 최성원) -->
@@ -366,6 +398,25 @@ import type { DraftSaved } from "@api/posts";
 - 값은 화면의 선택지 글자 그대로입니다(예: `"사용 안 함"`, `"임의순"`). 타입은 `/api/blog-settings.ts`, 선택지·한도는 `src/routes/blog-settings-schema.ts`에 있습니다.
 - 다른 담당의 설정 칸(댓글·차단 — 박세웅, 카테고리 표시 — 정민성 등)은 같은 문서에 칸을 더합니다. `blog-settings-schema.ts`의 `SettingsPatch`·`DEFAULT_SETTINGS`·`withDefaults`·`applyPatch`와 `/api/blog-settings.ts`의 `BlogSettings`·`BlogSettingsPatch`에 있는 **자기 `// [자리] <영역>` 줄 바로 밑에만** 그 칸을 씁니다(`app.ts`와 같은 방식, 어떤 순서로 병합해도 충돌 없음). 자리가 없는 영역은 이 파일 담당(최성원)에게 자리 추가를 요청합니다. 아직 추가하지 않은 칸도 이 API로 저장할 때 지워지지 않고 그대로 남습니다(`withDefaults`가 모르는 칸을 보존).
 
+<!-- [자리] report (신고 — 최성원) -->
+
+### 신고 (`src/routes/reports.ts`, 최성원)
+
+`button_action.md` 8-2절 [신고하기], 명세 (2)-필수2 "댓글 신고". 글·댓글(나중에 1:1 대화까지) 신고를 한 표 `reports`(`migrations/0023_reports.sql`)에 모으고, 관리자(`role='admin'`)가 기각하거나 조치합니다. 타입은 `/api/reports.ts`.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `POST /api/reports` | `{ targetType: 'post', targetId, reason, detail? }` | 201 `{ id, status: 'pending' }`. 처리 전 같은 대상을 다시 신고하면 200으로 첫 신고를 다시 줌 |
+| `GET /api/admin/reports?targetType=&status=&user=&cursor=` | — | 관리자: 신고 최신순 20개 `{ items }`, `nextCursor`. `user`는 그 사람의 글에 대한 신고 |
+| `GET /api/admin/reports/:id` | — | 관리자: `{ report, target }`. `target`은 글(제목·작성자·공개 범위·휴지통 여부) 또는 `{ kind: 'missing' }` |
+| `POST /api/admin/reports/:id/resolve` | `{ action: 'dismiss'\|'act', reason }` | 관리자: `null`. 기각 또는 조치(글 → 비공개, revision + 1). 이미 처리한 신고는 409 |
+
+- 사유 `reason`: `spam` 스팸·광고, `abuse` 욕설·괴롭힘, `sexual` 음란·선정적 내용, `privacy` 개인정보 노출, `copyright` 저작권 침해, `illegal` 불법 정보, `other` 기타(설명 `detail` 2자 이상 필수). `detail`은 500자까지, 처리 사유는 2~500자.
+- 쓰기는 `Idempotency-Key` 필수. 로그인 안 함 401, 관리자 API에 일반 사용자 403(`requireAdmin`).
+- 신고할 글은 신고한 사람이 읽을 수 있는 발행 글이어야 합니다. 남의 비공개 글·휴지통 글·없는 글은 404 "신고할 글을 찾을 수 없어요."(8-1, 글이 있다는 것도 알리지 않음), 내 글은 400. 신고당한 사람에게는 알리지 않습니다.
+- 처리 기록은 신고 행에 남습니다(`resolved_by` 관리자 id, `resolved_at`, `resolve_reason`). 대상이 지워져도 신고는 남습니다.
+- **댓글 신고(`targetType: 'comment'`)도 받습니다**(#168, 박세웅). 대상 확인·`user` 거르기·상세·조치(댓글 지우기)는 위 `[자리] comment` "댓글 신고"를 봅니다. 1:1 대화 신고(`dm_room`·`dm_message`)는 대화 기능이 들어올 때까지 400("대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.")입니다. 표와 타입은 이미 이 종류를 받습니다.
+
 
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
 
@@ -397,3 +448,30 @@ import type { DraftSaved } from "@api/posts";
 | `env.ALLOWED_ORIGINS` | 같은 출처 확인에서 추가로 허용할 주소 |
 
 비밀 값은 저장소 맨 위 `/.dev.vars`(커밋 금지)에 둡니다. `/wrangler.jsonc`와 같은 위치여야 wrangler가 읽습니다. 키 이름만 `/.dev.vars.example`에 값 없이 적습니다.
+
+<!-- [자리] dm (1:1 대화 — 최성원) -->
+
+### 1:1 대화 (`src/routes/dm.ts`, `src/realtime/`, 최성원)
+
+설계: `docs/dm-chat-design.md`. 표는 `migrations/0025_dm.sql`(`dm_rooms`·`dm_messages`·`user_blocks`·`dm_admin_log`), 타입은 `/api/dm.ts`입니다.
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/dm/rooms?cursor=` | — | `{ items }` 내 대화 목록(숨긴 방·메시지 없는 방 제외) 20개, `nextCursor` |
+| `GET /api/dm/unread` | — | `{ total }` 배지 숫자 |
+| `POST /api/dm/rooms` | `{ targetUserId }` | `{ id }` 두 사람 방은 하나(id = `작은 id:큰 id`). 나 자신 400, 없는 회원 404 |
+| `GET /api/dm/rooms/:id/messages?before=&limit=` | — | `{ room, items, otherLastReadAt }` 오래된 순, `nextCursor`는 더 오래된 쪽. 남의 방 403 |
+| `POST /api/dm/rooms/:id/messages` | `{ items: [{kind:'post',postId}?, {kind:'text',body}] }` | 201 `{ items }` 카드 → 메시지 순서. 차단 403, 카드는 받는 사람의 공개 발행 글만(아니면 404), 1분 10개 넘으면 429 |
+| `POST /api/dm/rooms/:id/read` | `{ upTo }` | `null` 읽음 기준선은 앞으로만 |
+| `POST /api/dm/rooms/:id/hide` | — | `null` 내 목록에서만 숨김, 새 메시지가 오면 다시 보임 |
+| `GET /api/dm/users?q=` | — | `{ items }` 닉네임·아이디 앞부분, 10명(나·나를 차단한 사람 제외) |
+| `PUT`·`DELETE /api/users/:id/block` | — | `null` 회원 차단·해제 |
+| `GET /api/admin/dm/rooms?tab=all\|flagged&q=&cursor=` | — | 운영자: 모든 방, 신고됨·차단됨·삭제됨 |
+| `GET /api/admin/dm/rooms/:id/messages?before=` | — | 운영자 열람(읽음 안 바뀜, `dm_admin_log`에 view) |
+| `POST /api/admin/dm/rooms/:id/block` | `{ blocked, reason }` | 운영자 차단·해제(사유 2자 이상) |
+| `DELETE /api/admin/dm/rooms/:id` | `{ reason }` | 운영자 완전 삭제(신고 기록은 남음) |
+
+- 쓰기는 `Idempotency-Key` 필수. 운영자 API는 `requireAdmin`(사용자 표의 role).
+- **실시간:** `GET /api/dm/socket`(WebSocket)은 사진 올리기처럼 Express보다 먼저 `src/index.ts`에서 받습니다(`src/realtime/socket.ts`: 같은 출처 → 로그인 쿠키 확인). 회원 한 명당 Durable Object `UserHub` 하나(`src/realtime/user-hub.ts`, WebSocket Hibernation, `{"type":"ping"}`은 깨우지 않고 `pong`). 저장이 끝난 뒤 `src/realtime/notify.ts`가 `waitUntil`로 두 사람의 UserHub에 이벤트를 넘깁니다. 이벤트 모양은 `/api/dm.ts`의 `DmSocketEvent`.
+- `/wrangler.jsonc`에 `durable_objects`(`USER_HUB`)와 `migrations`(`v1-user-hub`)를 추가했습니다. UserHub는 SQLite 저장 Durable Object라 무료 플랜에서도 됩니다.
+- 프로필 사진(`avatarUrl`)은 #108(블로그 프로필 수정)이 사진 위치를 정할 때까지 `null`입니다.

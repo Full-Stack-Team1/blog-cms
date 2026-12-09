@@ -3,6 +3,7 @@
 // 요청 입구 순서(front/button_action.md 0절): 같은 출처 확인(403) → 로그인(401) → 요청 수 제한(429) → 처리
 import express from "express";
 import { apiNotFound, errorHandler } from "./http/error-handler";
+import { rejectNul } from "./http/no-nul";
 import { rateLimit } from "./http/rate-limit";
 import { sameOrigin } from "./http/same-origin";
 import { healthRouter } from "./routes/health";
@@ -13,6 +14,7 @@ import { readLogin } from "./routes/auth-session";
 // [자리] comment
 import { commentsRouter, postCommentsRouter } from "./routes/comments";
 // [자리] profile
+import { blogProfileRouter, myBlogProfileRouter } from "./routes/blog-profile";
 // [자리] post
 import { blogPostsRouter, managePostsRouter, postsRouter } from "./routes/posts";
 import { blogTagsRouter, tagsRouter } from "./routes/tags";
@@ -24,6 +26,7 @@ import { mediaRouter } from "./routes/media";
 // [자리] seo
 // [자리] perf
 // [자리] feed
+import { feedRouter, usersRouter } from "./routes/feed";
 // [자리] search
 // [자리] reaction
 // [자리] neighbor
@@ -34,6 +37,10 @@ import { notificationsRouter } from "./routes/notifications";
 // [자리] stats
 // [자리] blog-setting
 import { blogSettingsRouter } from "./routes/blog-settings";
+// [자리] dm
+import { adminDmRouter, blockRouter, dmRouter } from "./routes/dm";
+// [자리] report
+import { adminReportsRouter, reportsRouter } from "./routes/reports";
 
 export const app = express();
 
@@ -42,6 +49,7 @@ app.use("/api", sameOrigin);
 app.use("/api", readLogin);
 app.use("/api", rateLimit);
 app.use(express.json({ limit: "1mb" }));
+app.use("/api", rejectNul); // NUL 문자가 든 본문·쿼리·주소는 어느 영역이든 400
 
 // 영역별 라우터
 app.use("/api/health", healthRouter);
@@ -53,6 +61,8 @@ app.use("/api/session", sessionRouter);
 app.use("/api/posts/:postId/comments", postCommentsRouter);
 app.use("/api/comments", commentsRouter);
 // [자리] profile
+app.use("/api/blogs/:userId", blogProfileRouter);
+app.use("/api/blog", myBlogProfileRouter);
 // [자리] post
 app.use("/api/posts", postsRouter);
 app.use("/api/tags", tagsRouter);
@@ -68,6 +78,7 @@ app.use("/api/media", mediaRouter);
 // [자리] seo
 // [자리] perf
 // [자리] feed
+app.use("/api/feed", feedRouter);
 // [자리] search
 // [자리] reaction
 // [자리] neighbor
@@ -78,6 +89,14 @@ app.use("/api/notifications", notificationsRouter);
 // [자리] stats
 // [자리] blog-setting
 app.use("/api/blog", blogSettingsRouter);
+// [자리] dm
+app.use("/api/dm", dmRouter);
+app.use("/api/users", blockRouter);
+app.use("/api/users", usersRouter);
+app.use("/api/admin/dm", adminDmRouter);
+// [자리] report
+app.use("/api/reports", reportsRouter);
+app.use("/api/admin/reports", adminReportsRouter);
 
 app.use("/api", apiNotFound);
 app.use(errorHandler);

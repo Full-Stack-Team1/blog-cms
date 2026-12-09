@@ -237,7 +237,7 @@ CREATE TABLE idempotency_keys (
   2. revision 확인.
   3. 0-1 검증(노드·마크 종류, 링크 `http(s)`만).
   4. `visibility`는 `public`·`private`만 받는다. `neighbor`·`mutual`은 이웃 기능이 생기기 전까지 400 "이웃 공개는 아직 지원하지 않습니다."
-  5. 본문 블록의 `photo:` id가 모두 이 사용자가 올린 사진(`media`)인지 확인하고 `post_media`에 이 글의 사진으로 묶는다(#136). 남의 사진·없는 id가 하나라도 있으면 400 "사진을 찾을 수 없어요. 다시 올려 주세요."(남의 카테고리와 같은 400이라 남의 사진이 있는지 드러나지 않음). 확인은 카테고리처럼 같은 묶음의 마지막 줄에서 한다. `video:`·`file:`은 그 기능이 생길 때 더한다.
+  5. 본문 블록의 `photo:` id가 모두 이 사용자가 올린 사진(`media`)인지 확인하고 `post_media`에 이 글의 사진으로 묶는다(#136). 남의 사진·없는 id가 하나라도 있으면 400 "사진을 찾을 수 없어요. 다시 올려 주세요."(남의 카테고리와 같은 400이라 남의 사진이 있는지 드러나지 않음). 확인은 카테고리처럼 같은 묶음의 마지막 줄에서 한다. `file:` id도 같은 방식으로 이 사용자가 올린 파일인지 확인하고 묶는다(#149, 아니면 400 "파일을 찾을 수 없어요. 다시 올려 주세요."). `video:`는 동영상을 빼서(3-4) 없다.
   6. 처음 발행이면 `slug`를 만든다(제목에서 만들고 겹치면 뒤에 짧은 id를 붙임, 규칙은 최성원 `feat/backend-seo-url`). `status='PUBLISHED'`, `published_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`(예약이면 `publish_at`만 넣고 스케줄러가 시간이 되면 발행).
   7. `post_tags` 갈아끼우기.
   8. 성공 응답에 글 주소 `/blog/p/:slug`를 넣고, 화면은 그 주소로 이동한다(실측: 발행 후 글 보기 화면).
@@ -429,12 +429,15 @@ CREATE TABLE idempotency_keys (
 ### 3-5. 파일
 
 - **지금:** 10MB 넘는 파일은 화면에서 막는다. 넣으면 파일 이름 블록이 들어간다.
-- **API:** `POST /api/media/files`(multipart) → `{ id, fileName, bytes }`
-- **서버:**
-  - 10MB 제한(화면과 같은 상수)
-  - 실행 파일 확장자(`.exe` 등) 거부
-  - 저장 이름은 서버가 정함
-  - 내려받기는 `GET /api/media/:id/download`(본인 글의 파일만, `Content-Disposition: attachment`)
+- **API:** `POST /api/media/files`(multipart, 필드 `file`, `Idempotency-Key`, 로그인 필요) → 201 `{ id, fileName, bytes }`. 내려받기는 `GET /api/media/:id/download`.
+- **서버(#149):**
+  - 사진처럼 Express 밖에서 `Request.formData()`로 받는다(10MB 본문을 Express로 읽으면 CPU가 큼, #129). 요청 입구·중복 저장 키도 사진과 같다.
+  - 10MB 제한(화면과 같은 상수), 넘으면 413 "파일은 10MB 이하만 올릴 수 있습니다."
+  - **실행 파일 거부:** 확장자(`.exe` `.msi` `.bat` `.cmd` `.com` `.scr` `.pif` `.ps1` `.vbs` `.js` `.jar` `.apk` `.dll` `.sh` `.app` 등)와, **확장자를 바꿔도** 앞부분 바이트(Windows `MZ`, Linux `ELF`, macOS Mach-O)로 판별해 400 "실행 파일은 올릴 수 없습니다."
+  - 저장 위치는 서버가 정함(`editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`, 사진과 같은 정리 규칙). 원래 이름(1~180자)은 `media.file_name`, `kind = 'FILE'`, `mime`은 `application/octet-stream` 고정. 파일 내용은 건드리지 않는다.
+  - 본문 `file:<id>`은 사진처럼 `post_media`에 묶는다(1-3 5번).
+  - **내려받기 권한:** 글에 쓰인 파일은 그 글 중 하나라도 보는 사람이 읽을 수 있으면(공개 발행 글은 누구나, 비공개·임시저장·휴지통 글은 주인만), **아직 어느 글에도 안 쓰인 파일은 주인만**(사진과 다름, "본인 글의 파일만"). 그 밖은 404.
+  - 내려받기 헤더: `Content-Type: application/octet-stream`, `Content-Disposition: attachment; filename*=UTF-8''<원래 이름>`(한글 이름 안 깨짐), `X-Content-Type-Options: nosniff`. 누구나 받는 파일은 1년 캐시, 주인만 받는 파일은 `private, no-store`.
 
 ---
 
@@ -567,7 +570,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 | ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 새 공감 수 |
 | 💬 | 댓글 창 | 8-3 |
 | 보내기 | 휴대폰은 공유 창(`navigator.share`), PC는 주소 복사 | 공유 수를 세려면 `POST /api/posts/:id/share` |
-| ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { postId, reason }` |
+| ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { targetType: "post", targetId, reason }` |
 | ⋯ (내 글) | 수정하기 · 삭제하기 | 수정은 글쓰기 화면에 글 불러오기(1-1), 삭제는 1-4와 같은 확인 후 삭제 |
 | [이웃추가] | 이웃 켜기/끄기 | 8-7 |
 
@@ -588,6 +591,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at, updated_at, deleted_at NULL, deleted_by NULL)`(`backend/migrations/0013_comments.sql`)
 - **지금 차이:** [답글]은 입력칸에 `@이름`을 넣는 데까지만 된다. 답글(대댓글)은 과제 명세 필수이므로 연결할 때 반드시 `parentId`로 저장한다. 답글 깊이는 1단계다(#140): [답글]을 누른 댓글의 id를 `parentId`로 보내면, 답글에 단 답글은 서버가 그 첫 댓글 밑에 저장한다. `@이름` 넣기는 그대로 둔다.
 - **서버 규칙(#140, `backend/README.md` "댓글·답글"):** 목록은 첫 댓글 오래된 순 50개와 각자의 답글(`replies`), 다음 장은 `nextCursor`. 댓글을 막은 글(발행 창 "댓글 허용" 끔)은 목록만 보이고 쓰면 403 "댓글을 허용하지 않은 글이에요."(입력칸 대신 안내). 고치기는 작성자만, 지우기는 작성자·글 주인·관리자(그 밖 403 "관리자만 할 수 있어요."). 답글이 남은 지운 댓글은 "삭제된 댓글이에요." 줄로 남는다(`deleted: true`). [수정]·[삭제]는 응답의 `canEdit`·`canDelete`가 참일 때만 보인다. 글자는 앞뒤 공백을 지우고 1~3000자.
+- **[신고] 서버 규칙(#168, `backend/README.md` "댓글 신고"):** 남의 댓글·답글에만 보인다(내 댓글은 400 "내가 쓴 댓글은 신고할 수 없어요."). 신고 창은 8-2 [신고하기]와 같다(사유 7개, 기타는 설명 2자 이상). 201·200 모두 "신고했어요"로 같게 보여 준다(같은 신고를 다시 보내면 200 같은 신고). 그 사이 지워지거나 읽을 수 없게 된 댓글은 404 "신고할 댓글을 찾을 수 없어요." 관리자가 조치하면 댓글이 지워진다(`deleted_by` = 관리자).
 - **관리자 페이지(명세 선택):** 신고된 댓글 목록·숨기기·삭제, 사용자 역할 변경. 관리자(`admin`)만, 아니면 403. API 이름은 박세웅이 정한다.
 - **비공개 글:** 댓글 API도 8-1 규칙으로 막는다.
 
@@ -605,8 +609,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **서버:** `GET /api/posts/:id`(8-1) + 읽음 수 `POST /api/posts/:id/read`. 같은 사람이 하루에 여러 번 열어도 1로 센다.
 - **#75 응답 모양(정민성, 2026-12-07):**
   - `GET /api/posts/:id` → `{ data: { id, authorId, title, doc, categoryId, topic, visibility, options, tags, isNotice, coverPhotoId, publishedAt, updatedAt } }`. 발행한 글(휴지통 제외)만. 비공개 글은 작성자만, 아니면 404. 임시저장 글은 `/api/posts/drafts/:id`로만 받는다(여기서는 404). 로그인 없어도 된다.
-  - `GET /api/posts/:id?for=edit` → 같은 `data` + `revision`. 작성자만(아니면 404), 로그인 필요.
+  - `GET /api/posts/:id?for=edit` → 같은 `data` + `revision`. 작성자만(아니면 404), 로그인 필요. `data`에 `adminLocked`(관리자 잠금, #190)도 담는다 — `true`면 발행 창의 "공개"를 막는다.
   - `PATCH /api/posts/:id`(`If-Match`, `Idempotency-Key`) → 본문은 발행과 같은 값 전체(`title`·`doc`·`categoryId`·`topic`·`visibility`·`options`·`tags`·`isNotice`·`coverPhotoId`). 200 `{ data: { id, url }, revision }`. `published_at`은 그대로 둔다.
+  - **관리자 잠금(#190, 정민성 2026-12-09):** 신고 조치로 관리자가 비공개로 바꾼 글은 `posts.admin_locked = 1`이다. 작성자가 고치기에서 `visibility: "public"`을 보내면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(글 그대로). 비공개인 채로 내용 고치기·카테고리 바꾸기·휴지통 보내기는 된다. 실패 원인은 404(내 글 아님) → 409(옛 revision) → 403(잠금) → 400(카테고리) → 400(사진·파일) 순서로 답한다(옛 revision이면 다시 불러온 화면이 `adminLocked`를 보고 공개를 막는다). 잠금 켜기는 신고 조치, 풀기는 관리자 화면 작업 때.
   - `DELETE /api/posts { ids }`(`Idempotency-Key`, 1~100개) → 200 `{ data: null }`. `deleted_at`에 지운 시각을 넣는다(휴지통). 하나라도 남의 글·없는 글·이미 지운 글이면 아무것도 지우지 않고 404.
 - **⋯ 메뉴 (2026-11-25 추가):**
 
@@ -790,9 +795,10 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `visibility`는 `public`·`private`만(보호는 400 "보호 글은 아직 지원하지 않습니다.", 이웃 공개는 400 — #75와 같음).
   - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
   - 줄의 [공개 ⇕](그 글 상태만 변경)도 같은 API에 `ids: [id]`로 보낸다(`PATCH /api/posts/:id`는 #75에서 글 전체 고치기라 쓰지 않는다).
+  - (#190) `visibility: "public"`인데 ids 중 하나라도 관리자 잠금 글이면 아무것도 바꾸지 않고 403 "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(404 다음, 카테고리 400 앞). 공개 범위를 안 바꾸는(카테고리만) 일괄 변경은 잠긴 글도 된다.
 - **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별. 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=&sort=`. 정렬 `sort`(최신순·오래된순 등)는 과제 명세 필수라 화면에 정렬 선택을 더한다.
 - **[검색]:** 칸이 검색 줄로 바뀜. 제목 · 내용 · 태그 고르고 Enter. [닫기]는 검색을 지운다. → 같은 API에 `field=&q=`.
-  - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt }], total, page, pageSize } }`. 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
+  - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt, adminLocked }], total, page, pageSize } }`(`adminLocked`는 #190, 줄에 자물쇠 표시). 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
   - `state`: `all`(기본)·`public`·`private`. `protected`(보호)는 400 "보호 글은 아직 지원하지 않습니다.".
   - `category`: 카테고리 id(그 카테고리만, 위 단이면 하위 포함 — 블로그 목록과 같음) 또는 `none`(카테고리 없음).
   - `sort`: `latest`(기본)·`oldest`, 발행 시각 기준. `field`: `title`(기본)·`content`·`tag`, `q`: 1~100자. 제목·내용은 포함 검색(`%`·`_`는 글자 그대로), 태그는 같은 태그.

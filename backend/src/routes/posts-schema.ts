@@ -59,7 +59,11 @@ export function toDraftPage(rows: DraftRow[]): { items: DraftListItem[]; nextCur
 export const postNotFound = () => new ApiError(404, "NOT_FOUND", "글을 찾을 수 없습니다.");
 /** A body photo:<id> is not an image I uploaded (someone else's, missing). 400 like categoryGone, so it does not tell whose it is (#136). */
 export const photoGone = () => new ApiError(400, "VALIDATION_FAILED", "사진을 찾을 수 없어요. 다시 올려 주세요.");
+/** A body file:<id> is not a file I uploaded (#149); same kind of 400 as photoGone. */
+export const fileGone = () => new ApiError(400, "VALIDATION_FAILED", "파일을 찾을 수 없어요. 다시 올려 주세요.");
 /** The chosen category is not one of mine (never was, or was deleted after the check). */
+/** An admin made this post private (#190); the author cannot make it public again. */
+export const postLocked = () => new ApiError(403, "FORBIDDEN", "관리자가 비공개로 바꾼 글이라 공개할 수 없어요.");
 export const categoryGone = () => new ApiError(400, "VALIDATION_FAILED", "카테고리를 찾을 수 없어요. 카테고리를 다시 골라 주세요.");
 
 /** Posts one DELETE /api/posts may move to the trash. */
@@ -95,6 +99,28 @@ const Options = z.strictObject({
 export function uniquePhotoIds(doc: TipTapDoc): string[] {
   return [...new Set(photoIds(doc))];
 }
+
+/** Each file:<id> of a body once (file blocks, #149), in first-appearance order. */
+export function uniqueFileIds(doc: TipTapDoc): string[] {
+  const ids = new Set<string>();
+  const visit = (node: TipTapNode) => {
+    const src = node.attrs?.src;
+    if (node.type === "file" && typeof src === "string" && src.startsWith("file:")) ids.add(src.slice("file:".length));
+    node.content?.forEach(visit);
+  };
+  doc.content.forEach(visit);
+  return [...ids];
+}
+
+/** The photos and files a body uses: post_media rows and the "all mine" check of saving (#136, #149). */
+export const bodyMedia = (doc: TipTapDoc) => ({ photos: uniquePhotoIds(doc), files: uniqueFileIds(doc) });
+
+/**
+ * The post_media rows of a body: photo and file ids together, each once. The same id as both photo:X and file:X would
+ * otherwise insert one (post_id, media_id) twice and fail the primary key (500); deduplicated, the save reaches the
+ * "all mine" check, which answers 400 because one id cannot be both an image and a file (#152 세웅님 리뷰).
+ */
+export const postMediaIds = ({ photos, files }: { photos: string[]; files: string[] }) => [...new Set([...photos, ...files])];
 
 /** The photo ids of a body (image nodes with src photo:<id>), in the order they appear. */
 export function photoIds(doc: TipTapDoc): string[] {
@@ -180,6 +206,8 @@ export interface PostRow {
   cover_photo_id: string | null;
   published_at: string;
   updated_at: string;
+  /** 1 when an admin made the post private (#190). */
+  admin_locked: number;
 }
 
 /**
@@ -191,7 +219,8 @@ export function canRead(post: { author_id: string; visibility: PostVisibility },
   return !forEdit && post.visibility === "public";
 }
 
-export function toPost(row: PostRow, tags: string[]): Post {
+/** `forEdit` adds adminLocked (#190): only the author filling the editor needs it. */
+export function toPost(row: PostRow, tags: string[], forEdit = false): Post {
   return {
     id: row.id,
     authorId: row.author_id,
@@ -212,6 +241,7 @@ export function toPost(row: PostRow, tags: string[]): Post {
     coverPhotoId: row.cover_photo_id,
     publishedAt: row.published_at,
     updatedAt: row.updated_at,
+    ...(forEdit ? { adminLocked: row.admin_locked === 1 } : {}),
   };
 }
 
@@ -334,6 +364,7 @@ export interface PostListRow {
   is_notice: number;
   visibility: PostVisibility;
   published_at: string;
+  admin_locked: number;
 }
 
 /** Rows are fetched one past the page; that extra row only tells whether there is a next page. */
@@ -355,6 +386,11 @@ export function toBlogPostPage(rows: PostListRow[]): { items: BlogPostListItem[]
   };
 }
 
-export function toManageItem(row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at">): ManagePostItem {
-  return { id: row.id, title: row.title, categoryId: row.category_id, visibility: row.visibility, publishedAt: row.published_at };
+export function toManageItem(
+  row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at" | "admin_locked">,
+): ManagePostItem {
+  return {
+    id: row.id, title: row.title, categoryId: row.category_id, visibility: row.visibility, publishedAt: row.published_at,
+    adminLocked: row.admin_locked === 1,
+  };
 }
