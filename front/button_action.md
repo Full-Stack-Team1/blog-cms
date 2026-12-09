@@ -678,12 +678,14 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **화면:**
   - 탭: 내가 추가한 / 나를 추가한
   - 검색(블로그명·별명), n명, 정렬(이웃추가순 ↔ 이름순)
-  - 줄마다 [서로이웃|이웃] · ⋮(이웃 끊기·그룹 이동, 미연결) · [새그룹](미연결)
+  - 줄마다 [서로이웃|이웃] · ⋮(내가 추가한 탭만: 그룹 이동·이웃 끊기) · [새그룹](이웃 그룹 창: 만들기·이름변경·삭제)
+  - 내가 추가한 탭에 그룹이 있으면 그룹 칩(전체 · 그룹마다)으로 목록을 거른다
 - **API:**
   - `GET /api/neighbors?direction=out|in&q=&sort=`
   - `POST/DELETE /api/neighbors/:userId`
   - `POST /api/neighbor-groups`
   - 그룹 목록·그룹 이동(⋮ 메뉴, 2026-11-25 추가): `GET /api/neighbor-groups` → `[{ id, name, count }]`, `PATCH /api/neighbors/:userId { groupId }`(`null`이면 그룹 없음, 내 그룹만). 담당: 최성원
+  - 그룹 이름변경·삭제(2026-12-09 추가): `PATCH /api/neighbor-groups/:id { name }`, `DELETE /api/neighbor-groups/:id`(그룹의 이웃은 그룹 없음으로). 화면 연결: `utils/neighbor-groups.ts`, `screens/blog-neighbors/components/group-sheets.tsx`
 - **표:** `neighbors(user_id, target_id, created_at)`
   - 서로이웃은 양쪽 행이 다 있으면 참이다. 따로 저장하지 않는다.
 

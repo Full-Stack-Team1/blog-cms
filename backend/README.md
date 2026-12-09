@@ -354,11 +354,15 @@ import type { DraftSaved } from "@api/posts";
 | `GET /api/neighbors/requests` | — | 서로이웃 신청 `[{ userId, requestedAt }]` = 나를 추가했지만 내가 아직 추가하지 않은 사람 |
 | `POST /api/neighbors/:userId` | — | 201 `{ userId, mutual }` (자기 자신 400, 이미 이웃 409) |
 | `DELETE /api/neighbors/:userId` | — | `null` (이웃이 아니면 404) |
+| `PATCH /api/neighbors/:userId` | `{ groupId }` (내 그룹 id, `null`이면 그룹 없음) | `{ groupId }` (내가 추가한 이웃이 아니면 404 "이웃이 아닙니다.", 내 그룹이 아니면 404 "그룹을 찾을 수 없습니다.") |
+| `GET /api/neighbor-groups` | — | `[{ id, name, count }]` 만든 순서, `count` = 그 그룹의 내 이웃 수 (50개까지라 쪽 나눔 없음) |
 | `POST /api/neighbor-groups` | `{ name }` (1~20자) | 201 `{ id, name }` (같은 이름 409, 50개까지 — 한도는 INSERT 안에서 확인해 동시에 만들어도 넘지 않음) |
+| `PATCH /api/neighbor-groups/:id` | `{ name }` (1~20자) | `{ id, name }` (같은 이름 409, 내 그룹이 아니면 404) |
+| `DELETE /api/neighbor-groups/:id` | — | `null`, 그 그룹의 이웃은 그대로 두고 그룹 없음으로 바꿈 (내 그룹이 아니면 404) |
 
 - 쓰기는 `Idempotency-Key` 필수. 타입은 `/api/neighbors.ts`.
 - 이름 검색(`q`)·이름순 정렬은 사용자 표(박세웅)가 생긴 뒤 지원합니다. 그전에는 보내면 400입니다(무시하지 않음).
-- 상대 사용자가 실제로 있는지 확인, 그룹 목록·그룹 이동, 이웃 추가 알림은 이후 작업입니다.
+- 상대 사용자가 실제로 있는지 확인은 이후 작업입니다.
 
 <!-- [자리] notification (알림 — 최성원) -->
 

@@ -3,7 +3,7 @@
 // my dummy posts are replaced by my real posts, and comments of real posts come from the server. Screens that are not
 // connected yet (피드·이웃·통계 …) keep their dummy data. `useServerData()` re-renders a screen when this data changes.
 import { useSyncExternalStore } from "react";
-import { CATEGORIES, COMMENTS, ME, MY_NEIGHBORS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type PostFile } from "@/dummy/blog";
+import { CATEGORIES, COMMENTS, ME, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
 import { api } from "@/utils/api";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
@@ -200,7 +200,7 @@ export async function signOut(): Promise<void> {
 
 type PublicUser = { id: string; nickname: string | null; loginId: string | null };
 type FeedItem = { id: string; author: PublicUser; title: string; excerpt: string; coverUrl: string | null; publishedAt: string };
-type NeighborItem = { userId: string; mutual: boolean; addedAt: string };
+type NeighborItem = { userId: string; mutual: boolean; addedAt: string; groupId?: string | null };
 type NoticeItem = { id: string; kind: BlogNotice["kind"]; actorId: string; postId: string | null; at: string; read: boolean };
 
 /** A member's name when a list gave only the id (GET /api/users/:id). */
@@ -237,12 +237,58 @@ export async function loadNeighbors(): Promise<void> {
     api<{ items: NeighborItem[] }>("GET", "/api/neighbors?direction=out"),
     api<{ items: NeighborItem[] }>("GET", "/api/neighbors?direction=in"),
   ]);
-  const fill = (list: Neighbor[], items: NeighborItem[]) => list.splice(0, list.length, ...items.map((n) => ({ userId: n.userId, mutual: n.mutual, addedAt: n.addedAt })));
+  const fill = (list: Neighbor[], items: NeighborItem[]) => list.splice(0, list.length, ...items.map((n) => ({ userId: n.userId, mutual: n.mutual, addedAt: n.addedAt, groupId: n.groupId ?? null })));
   const all = [...(out.ok ? out.data.items : []), ...(inc.ok ? inc.data.items : [])];
   await Promise.all([...new Set(all.map((n) => n.userId))].map(ensureUser));
   if (out.ok) fill(MY_NEIGHBORS, out.data.items);
   if (inc.ok) fill(NEIGHBORS_OF_ME, inc.data.items);
   changed();
+  await loadNeighborGroups();
+}
+
+// ---- 이웃 그룹 (button_action.md 8-7: [새그룹], ⋮ 그룹 이동; /api/neighbor-groups, PATCH /api/neighbors/:userId) ----
+
+/** My groups with their counts (GET /api/neighbor-groups). */
+export async function loadNeighborGroups(): Promise<void> {
+  const r = await api<NeighborGroup[]>("GET", "/api/neighbor-groups");
+  if (!r.ok) return;
+  NEIGHBOR_GROUPS.splice(0, NEIGHBOR_GROUPS.length, ...r.data);
+  changed();
+}
+
+/** 새그룹 (POST /api/neighbor-groups). Returns the server's sentence when it fails. */
+export async function createNeighborGroup(name: string): Promise<string | null> {
+  const r = await api("POST", "/api/neighbor-groups", { name });
+  if (!r.ok) return r.error ?? "그룹을 만들지 못했어요.";
+  await loadNeighborGroups();
+  return null;
+}
+
+/** 그룹 이름 바꾸기 (PATCH /api/neighbor-groups/:id). */
+export async function renameNeighborGroup(id: string, name: string): Promise<string | null> {
+  const r = await api("PATCH", `/api/neighbor-groups/${encodeURIComponent(id)}`, { name });
+  if (!r.ok) return r.error ?? "그룹 이름을 바꾸지 못했어요.";
+  await loadNeighborGroups();
+  return null;
+}
+
+/** 그룹 지우기 (DELETE /api/neighbor-groups/:id). Its neighbors stay, with no group. */
+export async function deleteNeighborGroup(id: string): Promise<string | null> {
+  const r = await api("DELETE", `/api/neighbor-groups/${encodeURIComponent(id)}`);
+  if (!r.ok) return r.error ?? "그룹을 지우지 못했어요.";
+  MY_NEIGHBORS.forEach((n) => { if (n.groupId === id) n.groupId = null; });
+  await loadNeighborGroups();
+  return null;
+}
+
+/** ⋮ 그룹 이동 (PATCH /api/neighbors/:userId { groupId }); null = 그룹 없음. */
+export async function moveNeighbor(userId: string, groupId: string | null): Promise<string | null> {
+  const r = await api("PATCH", `/api/neighbors/${encodeURIComponent(serverUser(userId))}`, { groupId });
+  if (!r.ok) return r.error ?? "그룹을 옮기지 못했어요.";
+  const n = MY_NEIGHBORS.find((x) => x.userId === userId);
+  if (n) n.groupId = groupId;
+  await loadNeighborGroups();
+  return null;
 }
 
 /** [이웃추가] / [이웃] (POST·DELETE /api/neighbors/:userId). Returns the server's sentence when it fails. */

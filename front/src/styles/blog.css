@@ -684,3 +684,19 @@
 .bl-comment-menu .is-danger { color: var(--pe-error); }
 .bl-comment-edit { display: flex; flex-wrap: wrap; gap: var(--pe-s8); align-items: flex-end; }
 .bl-comment-edit textarea { flex: 1 1 100%; padding: var(--pe-s8); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); background: var(--pe-surface); color: var(--pe-text); font: inherit; resize: vertical; }
+
+/* 이웃 그룹 (button_action.md 8-7): group chips on 이웃목록, the 이웃 그룹 sheet and the ⋮ sheet. */
+.bl-group-chips { display: flex; flex-wrap: wrap; gap: var(--pe-s6); padding: var(--pe-s8) var(--pe-s16) 0; }
+.bl .bl-group-chips button { padding: var(--pe-s4) var(--pe-s12); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-round); color: var(--pe-muted); font-size: var(--bl-fs-meta); }
+.bl .bl-group-chips button[aria-pressed="true"] { border-color: var(--pe-green); color: var(--pe-green); font-weight: var(--pe-fw-bold); }
+.bl-groups-new, .bl-groups-edit { display: flex; align-items: center; gap: var(--pe-s8); padding: var(--pe-s12) var(--pe-s16); }
+.bl-groups-edit { flex: 1; padding: 0; }
+.bl .bl-groups-new input, .bl .bl-groups-edit input { flex: 1; min-width: 0; height: var(--bl-input-h); padding: 0 var(--pe-s12); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-lg); background: none; color: var(--pe-ink); font: inherit; font-size: var(--bl-fs-body); }
+.bl-groups-list { overflow-y: auto; padding: 0 var(--pe-s16) var(--pe-s16); }
+.bl-groups-list li { display: flex; align-items: center; gap: var(--pe-s10); min-height: var(--bl-icon-hit); border-bottom: 1px solid var(--pe-line); }
+.bl-groups-list li > span { flex: 1; min-width: 0; font-size: var(--bl-fs-body); }
+.bl-groups-list small { color: var(--pe-muted); }
+.bl .bl-text-button { color: var(--pe-muted); font-size: var(--bl-fs-meta); }
+.bl .bl-text-button.is-danger { color: var(--pe-error); }
+.bl-groups-empty { padding: var(--pe-s8) var(--pe-s16) var(--pe-s16); color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bl .bl-groups-unfollow { margin: var(--pe-s8) var(--pe-s16) calc(var(--pe-s16) + env(safe-area-inset-bottom)); height: var(--bl-input-h); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-lg); color: var(--pe-error); font-size: var(--bl-fs-body); }
