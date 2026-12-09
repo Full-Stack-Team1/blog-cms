@@ -217,6 +217,7 @@ CREATE TABLE idempotency_keys (
   - 본문: 편집기 블록을 읽기 전용으로(`post-view-block.tsx`, 글자는 텍스트로만 그려 HTML을 넣지 않음). TipTap으로 바꾸면 TipTap 읽기 전용 편집기로 그린다(0-1). 사진은 `loading="lazy"`
   - 아래: 태그, 고정 줄 "첫 댓글을 남겨보세요" · 공유
   - 연결할 때: 발행 응답의 글 주소 `/blog/p/:slug`로 이동하고, 그 페이지가 슬러그로 글을 받는 API(예: `GET /api/posts/slug/:slug`, 이름은 정민성·최성원이 정함, 공개 글이거나 본인 글, 아니면 404)로 받은 문서를 `PostView`에 넣는다. 미리보기 안내 줄은 뺀다.
+- **글 수정 때 창의 시작 값(2026-12-09 수정):** `?edit=<id>`로 연 글은 발행 창(PC `publish-layer.tsx`·휴대폰 `mobile-publish-sheet.tsx`)이 그 글의 공개 설정·태그(`제주, 여행, 가을`)·카테고리로 시작한다. 카테고리가 없던 글은 "카테고리 없음"으로 시작해 `categoryId: null`로 보낸다(첫 카테고리로 옮기지 않음). 새 글은 전처럼 비공개·빈 태그·첫 카테고리. 전에는 수정 발행이 늘 비공개·태그 없음·첫 카테고리로 저장됐다.
 - **보낼 값:**
 
   | 필드 | 출처 |
@@ -226,7 +227,7 @@ CREATE TABLE idempotency_keys (
   | `visibility` | 공개 설정 라디오 |
   | `options` | 댓글·공감·검색·블로그/카페 공유·외부 공유 체크 |
   | `keepDefault` | "이 설정을 기본값으로 유지" |
-  | `tags` | 태그 입력. 최대 30개, 쉼표·`#` 구분 |
+  | `tags` | 태그 입력. 최대 30개, 띄어쓰기·쉼표·`#` 구분(`parseTags`). 칸에서 Enter는 발행하지 않고 `, `를 붙여 다음 태그로 넘어간다(한글 조합 중 Enter는 무시) |
   | `publishAt` | "현재"면 `null`, "예약"이면 날짜·시각 |
   | `isNotice` | "공지사항으로 등록" |
   | `coverPhotoId` | 본문 사진 블록의 [대표](3절) 지정. 본문의 `photo:<id>` 중 하나, 안 고르면 첫 사진, 사진이 없으면 `null`. 서버는 이 글의 사진인지 확인해 `posts.cover_photo_id`에 넣는다(2026-11-25 추가, 정민성) |
@@ -621,12 +622,12 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `PATCH /api/posts/:id`(`If-Match`, `Idempotency-Key`) → 본문은 발행과 같은 값 전체(`title`·`doc`·`categoryId`·`topic`·`visibility`·`options`·`tags`·`isNotice`·`coverPhotoId`). 200 `{ data: { id, url }, revision }`. `published_at`은 그대로 둔다.
   - **관리자 잠금(#190, 정민성 2026-12-09):** 신고 조치로 관리자가 비공개로 바꾼 글은 `posts.admin_locked = 1`이다. 작성자가 고치기에서 `visibility: "public"`을 보내면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(글 그대로). 비공개인 채로 내용 고치기·카테고리 바꾸기·휴지통 보내기는 된다. 실패 원인은 404(내 글 아님) → 409(옛 revision) → 403(잠금) → 400(카테고리) → 400(사진·파일) 순서로 답한다(옛 revision이면 다시 불러온 화면이 `adminLocked`를 보고 공개를 막는다). 잠금 켜기는 신고 조치, 풀기는 관리자 화면 작업 때.
   - `DELETE /api/posts { ids }`(`Idempotency-Key`, 1~100개) → 200 `{ data: null }`. `deleted_at`에 지운 시각을 넣는다(휴지통). 하나라도 남의 글·없는 글·이미 지운 글이면 아무것도 지우지 않고 404.
-- **⋯ 메뉴 (2026-11-25 추가):**
+- **⋯ 메뉴 (2026-11-25 추가, 2026-12-09: 내 글에도 ⋯가 보임 — 글 보기와 내 블로그 카드):**
 
   | 버튼 | 지금 | 서버와 연결하면 | 담당 |
   | --- | --- | --- | --- |
-  | [수정하기] (내 글) | 안내만 | `/blog/write?id=<글 id>`로 이동 → 편집기가 `GET /api/posts/:id?for=edit`(본인 글만, 0-1 본문 형식 + revision)로 불러와 채운다. 저장·발행은 1절과 같다 | 정민성 |
-  | [삭제하기] (내 글) | 안내만 | 확인 창 → `DELETE /api/posts { ids: [id] }`(8-13 글 관리와 같은 API, `Idempotency-Key`) → 성공하면 내 블로그로. 남의 글·없는 글은 404 | 정민성 |
+  | [수정하기] (내 글) | 연결됨(`/blog/write?edit=<id>`) | `/blog/write?id=<글 id>`로 이동 → 편집기가 `GET /api/posts/:id?for=edit`(본인 글만, 0-1 본문 형식 + revision)로 불러와 채운다. 저장·발행은 1절과 같다 | 정민성 |
+  | [삭제하기] (내 글) | 연결됨(확인 후 휴지통) | 확인 창 → `DELETE /api/posts { ids: [id] }`(8-13 글 관리와 같은 API, `Idempotency-Key`) → 성공하면 내 블로그로. 남의 글·없는 글은 404 | 정민성 |
   | [신고하기] (남의 글) | 안내만 | `POST /api/reports { targetType: "post", targetId, reason }`(8-2와 같은 API) | 박세웅 |
 
 ### 8-5. 내 블로그 · 남의 블로그 · 카테고리
@@ -717,6 +718,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 사진에 없는 화면이다. 내 글 공감·댓글, 나를 이웃으로 추가한 사람을 이웃목록과 같은 줄 모양으로 보인다.
   - 안 읽은 알림이 있으면 🔔에 빨간 점을 붙인다.
   - API: `GET /api/notifications`, `POST /api/notifications/read`
+- **메시지 (/blog/messages):** 머리의 ✎(새 메시지)는 넓은 화면에서 오른쪽 아래 대화 상자를 열고 새 메시지 화면을 보여 준다(2026-12-09 수정, 전에는 아무것도 보이지 않았다). 휴대폰은 같은 페이지 안에서 새 메시지 화면으로 바뀐다.
 - **아래 탭:**
   - 홈 · 탐색 · 글쓰기(+, `/blog/write`) · 알림 · 내 블로그(프로필 사진)
   - 홈편집 · 이웃목록 · 통계 · 댓글 화면에는 아래 탭이 없다.
