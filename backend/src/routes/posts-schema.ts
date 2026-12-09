@@ -1,5 +1,6 @@
 // Inputs and paging of the 임시저장 API (button_action.md 1-4) and the inputs and answers of publishing, reading,
 // editing and deleting a post (1-3, 8-1, 8-4, #75). No Workers imports, so it is unit-tested.
+import { PASSWORD_MAX_BYTES } from "./auth-schema";
 import { z } from "zod";
 import type {
   BlogPostListItem,
@@ -92,7 +93,9 @@ export const PASSWORD_MAX = 30;
 const PostPassword = z
   .string({ error: "보호 글 비밀번호를 글자로 보내 주세요." })
   .refine((value) => !/[\u0000-\u001f\u007f]/.test(value), "비밀번호에 쓸 수 없는 글자가 있어요.")
-  .refine((value) => [...value].length >= PASSWORD_MIN && [...value].length <= PASSWORD_MAX, `보호 글 비밀번호는 ${PASSWORD_MIN}~${PASSWORD_MAX}자로 정해 주세요.`);
+  .refine((value) => [...value].length >= PASSWORD_MIN && [...value].length <= PASSWORD_MAX, `보호 글 비밀번호는 ${PASSWORD_MIN}~${PASSWORD_MAX}자로 정해 주세요.`)
+  // bcrypt reads only the first 72 bytes: past that, a wrong ending would still match (Korean is 3 bytes a letter). Same as login (auth-schema.ts).
+  .refine((value) => new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES, "보호 글 비밀번호가 너무 길어요(한글 24자까지).");
 
 /** The 400 when a post becomes protected without a password (publishing, or editing a post that was not protected). */
 export const PASSWORD_NEEDED = "보호 글 비밀번호를 입력해 주세요.";

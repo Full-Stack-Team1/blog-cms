@@ -386,7 +386,6 @@ describe("보호 글 비밀번호 입력(#254)", () => {
   it("발행: 보호 + 4~30자 비밀번호는 통과, 공백도 글자로 셈", () => {
     expect(parseInput(PublishBody, { ...prot, password: "abcd" }).password).toBe("abcd");
     expect(parseInput(PublishBody, { ...prot, password: " 비 번 " }).password).toBe(" 비 번 ");
-    expect(parseInput(PublishBody, { ...prot, password: "가".repeat(PASSWORD_MAX) }).visibility).toBe("protected");
     expect(parseInput(PublishBody, { ...prot, password: "😀😀😀😀" }).password).toBe("😀😀😀😀");
   });
   it("발행: 보호인데 비밀번호 없음·3자·31자·제어 문자·글자 아님은 400", () => {
@@ -396,6 +395,14 @@ describe("보호 글 비밀번호 입력(#254)", () => {
     expect(messagesOf(PublishBody, { ...prot, password: "ab\tcd" })).toEqual(["비밀번호에 쓸 수 없는 글자가 있어요."]);
     expect(messagesOf(PublishBody, { ...prot, password: 1234 })).toEqual(["보호 글 비밀번호를 글자로 보내 주세요."]);
   });
+  it("bcrypt 72바이트: 한글 24자 통과·25자 400, 영문 30자 통과·31자 400(세웅님 #254)", () => {
+    const TOO_LONG = "보호 글 비밀번호가 너무 길어요(한글 24자까지).";
+    expect(parseInput(PublishBody, { ...prot, password: "가".repeat(24) }).password).toHaveLength(24);
+    expect(messagesOf(PublishBody, { ...prot, password: "가".repeat(25) })).toEqual([TOO_LONG]);
+    expect(parseInput(PublishBody, { ...prot, password: "a".repeat(30) }).password).toHaveLength(30);
+    expect(messagesOf(PublishBody, { ...prot, password: "a".repeat(31) })).toEqual(["보호 글 비밀번호는 4~30자로 정해 주세요."]);
+  });
+
   it("고치기: 보호인데 비밀번호를 안 보내면 통과(기존 비밀번호 유지는 서버가 확인)", () => {
     expect(parseInput(PostEditBody, prot).password).toBeUndefined();
   });
