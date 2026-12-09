@@ -13,6 +13,7 @@ import { ManageSave } from "./manage-save";
 import { ManageAddRow } from "./manage-add-row";
 import { ManageSelect } from "./manage-select";
 import { usesLocalAuth } from "@/utils/local-auth";
+import { saveSettingsThen, useBlogSettings } from "@/utils/blog-settings";
 import { categoryIdOf, myCategoryTree, saveCategories } from "@/utils/server-data";
 
 type Cat = { id: string; name: string; children: string[] };
@@ -41,6 +42,8 @@ export function ManageCategory() {
   const [dirty, setDirty] = useState(false);
   const [setting, setSetting] = useState({ ...CATEGORY_SETTING });
   const [settingDirty, setSettingDirty] = useState(false);
+  useBlogSettings((s) => setSetting(s.category));
+  const saveSetting = () => saveSettingsThen({ category: setting }, () => setSettingDirty(false), b.say);
   const count = (name: string) => mine.filter((p) => p.category === name).length;
   const total = cats.length + cats.reduce((n, c) => n + c.children.length, 0);
   const change = (fn: (cs: Cat[]) => Cat[]) => { setCats(fn); setDirty(true); };
@@ -108,7 +111,7 @@ export function ManageCategory() {
           <div className="bm-sentence">카테고리에 새 글 발행 여부를 <ManageSelect label="새 글 발행 여부" value={setting.showNew ? SHOW[0] : SHOW[1]} options={SHOW} onChange={(v) => setOne("showNew", v === SHOW[0])} /></div>
           {setting.showNew && <div className="bm-sentence is-sub"><ManageSelect label="새 글 표시 기간" value={`${setting.newDays}일`} options={NEW_DAYS.map((d) => `${d}일`)} onChange={(v) => setOne("newDays", Number.parseInt(v, 10))} /> 이내에 발행된 글이 있으면 새 글 여부를 표시합니다.</div>}
         </div>
-        <ManageSave dirty={settingDirty} onSave={() => setSettingDirty(false)} />
+        <ManageSave dirty={settingDirty} onSave={saveSetting} />
       </div>
     </section>
   );

@@ -143,13 +143,18 @@ export async function addComment(postId: string, text: string, parentId: string 
 }
 
 /** 발행: a draft first (POST /api/posts/drafts), then publish it. Returns the new post id, or the server's sentence. */
-export async function publishPost(title: string, doc: Node, visibility: "public" | "private", tags: string[], categoryId: string | null = null): Promise<{ id: string } | { error: string }> {
-  const draft = await api<{ id: string }>("POST", "/api/posts/drafts", { title, doc });
-  if (!draft.ok) return { error: draft.error ?? "저장하지 못했어요." };
-  const done = await api("POST", `/api/posts/${draft.data.id}/publish`, { title, doc, visibility, tags, categoryId }, { "If-Match": String(draft.revision ?? 1) });
+export async function publishPost(title: string, doc: Node, visibility: "public" | "private", tags: string[], categoryId: string | null = null, saved: { id: string; revision: number } | null = null): Promise<{ id: string } | { error: string }> {
+  // A draft saved with [저장] is published itself; otherwise one is made now.
+  let draft = saved;
+  if (!draft) {
+    const made = await api<{ id: string }>("POST", "/api/posts/drafts", { title, doc });
+    if (!made.ok) return { error: made.error ?? "저장하지 못했어요." };
+    draft = { id: made.data.id, revision: made.revision ?? 1 };
+  }
+  const done = await api("POST", `/api/posts/${draft.id}/publish`, { title, doc, visibility, tags, categoryId }, { "If-Match": String(draft.revision) });
   if (!done.ok) return { error: done.error ?? "발행하지 못했어요." };
-  await loadPost(draft.data.id);
-  return { id: draft.data.id };
+  await loadPost(draft.id);
+  return { id: draft.id };
 }
 
 /** DELETE /api/session (always 200). */
@@ -372,5 +377,14 @@ export async function updatePost(id: string, revision: number, title: string, do
   const r = await api("PATCH", `/api/posts/${encodeURIComponent(id)}`, { title, doc, visibility, tags, categoryId }, { "If-Match": String(revision) });
   if (!r.ok) return r.error ?? "고치지 못했어요.";
   await loadPost(id);
+  return null;
+}
+
+/** 글 관리 → 상태·카테고리 변경 (PATCH /api/posts/bulk). The list is read again afterwards. */
+export async function changePosts(ids: string[], change: { visibility?: "public" | "private"; categoryId?: string | null }): Promise<string | null> {
+  const r = await api("PATCH", "/api/posts/bulk", { ids, ...change });
+  if (!r.ok) return r.error ?? "바꾸지 못했어요.";
+  await loadMyPosts();
+  changed();
   return null;
 }

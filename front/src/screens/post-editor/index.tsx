@@ -7,6 +7,7 @@ import { usePostEditor, type Published } from "@/hooks/use-post-editor";
 import { newBlock, type Block } from "@/utils/post-editor-config";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
+import { currentDraft, draftPublished, forgetDraft, loadDrafts, openDraft, saveDraft } from "@/utils/drafts";
 import { categoryIdOf, loadForEdit, publishPost, updatePost, uploadPhoto, type EditablePost } from "@/utils/server-data";
 import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
@@ -86,6 +87,12 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
     });
     return () => { live = false; };
   }, [editId]);
+  // 임시저장: a new editor starts without a draft and shows how many are saved (GET /api/posts/drafts/count).
+  useEffect(() => {
+    if (usesLocalAuth()) return;
+    forgetDraft();
+    void loadDrafts();
+  }, []);
   // 발행 goes to the server unless this is the dummy-only dev mode.
   const s = useMemo(() => usesLocalAuth() ? editor : {
     ...editor,
@@ -97,6 +104,18 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
           editor.insert("image", "default", { src: `/api/media/${r.id}`, sub: f.name });
         });
       }
+    },
+    saveDraft: () => {
+      if (editId) { editor.say("발행한 글은 [발행]으로 고쳐 저장해 주세요."); return; }
+      void saveDraft(editor.title.trim(), toDoc(editor.blocks)).then((err) => editor.say(err ?? "임시저장했어요."));
+    },
+    openDraft: (id: string) => {
+      void openDraft(id).then((d) => {
+        if (!d) { editor.say("임시저장 글을 불러오지 못했어요."); return; }
+        editor.load(d.title, toBlocks(d.doc));
+        editor.setPopup(null);
+        editor.say("임시저장 글을 불러왔어요.");
+      });
     },
     publish: (p: Omit<Published, "at">) => {
       const title = editor.title.trim();
@@ -114,8 +133,9 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
         return;
       }
       editor.say("발행하는 중이에요…");
-      void publishPost(title, doc, visibility, p.tags, categoryId).then((r) => {
+      void publishPost(title, doc, visibility, p.tags, categoryId, currentDraft()).then((r) => {
         if ("error" in r) { editor.say(r.error); return; }
+        void draftPublished();
         navigate(blogHref.post(r.id), { replace: true });
       });
     },
