@@ -4,7 +4,7 @@
 // connected yet (피드·이웃·통계 …) keep their dummy data. `useServerData()` re-renders a screen when this data changes.
 import { useSyncExternalStore } from "react";
 import { CATEGORIES, COMMENTS, ME, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
-import { api } from "@/utils/api";
+import { api, type ApiResult } from "@/utils/api";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { NO_CATEGORY } from "@/hooks/use-post-editor";
 
@@ -97,7 +97,7 @@ export function loadSession(): Promise<boolean> {
     USERS[ME] = { ...USERS[ME], name: myName(), blogTitle: `${myName()}님의 블로그` };
     // Everything the server already has; the rest of the screens keep their stand-in data (button_action.md 8절).
     await Promise.all([loadCategories(me.id), loadProfile(me.id)]);
-    await Promise.all([loadMyPosts(), loadFeed(), loadNeighbors(), loadNotices()]);
+    await Promise.all([loadMyPosts(), loadFeed(), loadNeighbors(), loadNotices(), loadBookmarks()]);
     changed();
     return true;
   })();
@@ -254,9 +254,49 @@ async function loadLikes(ids: string[]): Promise<void> {
   const parts: string[][] = [];
   for (let i = 0; i < real.length; i += COUNT_IDS_MAX) parts.push(real.slice(i, i + COUNT_IDS_MAX));
   await Promise.all(parts.map(async (part) => {
-    const r = await api<{ items: { postId: string; likeCount: number; liked: boolean; commentCount: number }[] }>("GET", `/api/post-counts?ids=${part.map(encodeURIComponent).join(",")}`);
-    if (r.ok) for (const item of r.data.items) { putLike(item.postId, item.liked, item.likeCount); COMMENT_TOTAL.set(item.postId, item.commentCount); }
+    const r = await api<{ items: { postId: string; likeCount: number; liked: boolean; commentCount: number; bookmarked: boolean }[] }>("GET", `/api/post-counts?ids=${part.map(encodeURIComponent).join(",")}`);
+    if (r.ok) for (const item of r.data.items) { putLike(item.postId, item.liked, item.likeCount); COMMENT_TOTAL.set(item.postId, item.commentCount); putBookmark(item.postId, item.bookmarked); }
   }));
+}
+
+/** 책갈피 (8-14): real posts I bookmarked, newest bookmark first (GET /api/bookmarks; GET /api/post-counts says it per post). */
+let BOOKMARKED: string[] = [];
+export const bookmarkedOnServer = (postId: string) => BOOKMARKED.includes(postId);
+export const serverBookmarks = (): readonly string[] => BOOKMARKED;
+function putBookmark(postId: string, on: boolean) {
+  const had = BOOKMARKED.includes(postId);
+  if (on && !had) BOOKMARKED = [postId, ...BOOKMARKED];
+  if (!on && had) BOOKMARKED = BOOKMARKED.filter((id) => id !== postId);
+}
+/** How many pages of ☰ 북마크 to read (20 a page). */
+const BOOKMARK_PAGES_MAX = 10;
+type BookmarkItem = { postId: string; post: { author: { id: string; nickname: string | null; loginId: string | null }; title: string; excerpt: string; coverUrl: string | null; visibility: string; publishedAt: string } };
+/** ☰ 북마크: my bookmarks with their posts, so the cards can show posts no list has loaded. */
+export async function loadBookmarks(): Promise<void> {
+  const ids: string[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < BOOKMARK_PAGES_MAX; page += 1) {
+    const r: ApiResult<BookmarkItem[]> = await api<BookmarkItem[]>("GET", `/api/bookmarks${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
+    if (!r.ok) return;
+    for (const item of r.data) {
+      knowUser(item.post.author.id, item.post.author.nickname ?? item.post.author.loginId);
+      putListPost(item.postId, screenUser(item.post.author.id), item.post.title, item.post.excerpt, item.post.visibility, item.post.publishedAt, item.post.coverUrl);
+      ids.push(item.postId);
+    }
+    cursor = r.nextCursor;
+    if (!cursor) break;
+  }
+  BOOKMARKED = ids;
+  await loadLikes(ids);
+  changed();
+}
+/** 책갈피 on a real post: PUT / DELETE /api/bookmarks/:postId. Returns the server's sentence on failure, else null. */
+export async function bookmarkPost(postId: string, on: boolean): Promise<string | null> {
+  const r = await api<{ bookmarked: boolean }>(on ? "PUT" : "DELETE", `/api/bookmarks/${encodeURIComponent(postId)}`);
+  if (!r.ok) return r.error ?? "북마크하지 못했어요.";
+  putBookmark(postId, r.data.bookmarked);
+  changed();
+  return null;
 }
 
 /** ♡ on a real post. Returns the server's sentence on failure (403 공감을 허용하지 않은 글이에요.), else null. */

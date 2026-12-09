@@ -2,9 +2,11 @@
 import { useCallback, useMemo, useState } from "react";
 import { MY_NEIGHBORS, type BlogComment } from "@/dummy/blog";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { isServerId, likedOnServer, likePost, setNeighbor } from "@/utils/server-data";
+import { bookmarkedOnServer, bookmarkPost, isServerId, likedOnServer, likePost, setNeighbor } from "@/utils/server-data";
 
 export type ListView = "grid" | "list" | "card";
+const BOOKMARK_ON = "북마크했어요. ☰ 북마크에서 모아 볼 수 있어요.";
+const BOOKMARK_OFF = "북마크를 해제했어요.";
 export type Sheet = { kind: "comments"; postId: string } | { kind: "more"; postId: string } | { kind: "category" } | null;
 
 export function useBlog() {
@@ -37,13 +39,24 @@ export function useBlog() {
     const on = !MY_NEIGHBORS.some((n) => n.userId === userId);
     void setNeighbor(userId, on).then((err) => setNotice(err ?? (on ? "이웃으로 추가했어요." : "이웃을 끊었어요.")));
   }, []);
-  const toggleBookmark = useCallback((postId: string) => setBookmarks((s) => toggle(s, postId)), []);
+  // A real post: PUT / DELETE /api/bookmarks/:postId, and the server says if I bookmarked it. Stand-in posts stay in this tab.
+  const isBookmarked = useCallback((postId: string) => (!usesLocalAuth() && isServerId(postId) ? bookmarkedOnServer(postId) : bookmarks.has(postId)), [bookmarks]);
+  const toggleBookmark = useCallback((postId: string) => {
+    if (usesLocalAuth() || !isServerId(postId)) {
+      const on = !bookmarks.has(postId);
+      setBookmarks((s) => toggle(s, postId));
+      setNotice(on ? BOOKMARK_ON : BOOKMARK_OFF);
+      return;
+    }
+    const on = !bookmarkedOnServer(postId);
+    void bookmarkPost(postId, on).then((err) => setNotice(err ?? (on ? BOOKMARK_ON : BOOKMARK_OFF)));
+  }, [bookmarks]);
   const hide = useCallback((key: string) => setHidden((s) => new Set(s).add(key)), []);
   const addComment = useCallback((postId: string, text: string, userId: string) => {
     setAdded((list) => [...list, { id: `new-${list.length + 1}`, postId, userId, text, at: new Date().toISOString(), likes: 0, replies: [] }]);
   }, []);
 
-  return useMemo(() => ({ liked, isLiked, toggleLike, added, addComment, hidden, hide, follows, follow, view, setView, sheet, setSheet, notice, say: setNotice, sideOpen, setSideOpen, bookmarks, toggleBookmark }),
-    [liked, isLiked, toggleLike, added, addComment, hidden, hide, follows, follow, view, sheet, notice, sideOpen, bookmarks, toggleBookmark]);
+  return useMemo(() => ({ liked, isLiked, toggleLike, added, addComment, hidden, hide, follows, follow, view, setView, sheet, setSheet, notice, say: setNotice, sideOpen, setSideOpen, bookmarks, isBookmarked, toggleBookmark }),
+    [liked, isLiked, toggleLike, added, addComment, hidden, hide, follows, follow, view, sheet, notice, sideOpen, bookmarks, isBookmarked, toggleBookmark]);
 }
 export type BlogState = ReturnType<typeof useBlog>;
