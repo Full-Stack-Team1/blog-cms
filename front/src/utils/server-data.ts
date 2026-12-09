@@ -4,14 +4,15 @@
 // connected yet (피드·이웃·통계 …) keep their dummy data. `useServerData()` re-renders a screen when this data changes.
 import { useSyncExternalStore } from "react";
 import { CATEGORIES, COMMENTS, ME, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
-import { api } from "@/utils/api";
+import { api, type ApiResult } from "@/utils/api";
+import { usesLocalAuth } from "@/utils/local-auth";
 import { NO_CATEGORY } from "@/hooks/use-post-editor";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
 type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null };
 type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null };
-type ServerComment = { id: string; postId: string; parentId: string | null; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; replies?: ServerComment[] };
+type ServerComment = { id: string; postId: string; parentId: string | null; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; likeCount?: number; liked?: boolean; replies?: ServerComment[] };
 
 /** Real ids are UUIDs; the dummy posts have short ids like "p1". */
 export const isServerId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(id);
@@ -96,7 +97,7 @@ export function loadSession(): Promise<boolean> {
     USERS[ME] = { ...USERS[ME], name: myName(), blogTitle: `${myName()}님의 블로그` };
     // Everything the server already has; the rest of the screens keep their stand-in data (button_action.md 8절).
     await Promise.all([loadCategories(me.id), loadProfile(me.id)]);
-    await Promise.all([loadMyPosts(), loadFeed(), loadNeighbors(), loadNotices()]);
+    await Promise.all([loadMyPosts(), loadFeed(), loadNeighbors(), loadNotices(), loadBookmarks()]);
     changed();
     return true;
   })();
@@ -131,6 +132,7 @@ export async function loadMyPosts(): Promise<void> {
     const known = POSTS.find((p) => p.id === item.id);
     putPost({ ...toPost(item.id, ME, item.title, known?.body.length ? known.body : [item.excerpt], item.visibility, item.publishedAt), category: categoryName(item.categoryId), photos: known?.photos ?? [], files: known?.files });
   }
+  await loadLikes(r.data.map((item) => item.id));
   changed();
 }
 
@@ -145,15 +147,17 @@ export async function loadPost(id: string): Promise<boolean> {
   post.files = fileList(p.doc);
   post.category = categoryName(p.categoryId);
   putPost(post);
+  await loadLikes([p.id]);
   changed();
   return true;
 }
 
 function toComment(c: ServerComment): BlogComment {
   if (c.author) knowUser(c.author.id, c.author.nickname);
+  if (c.liked) COMMENT_LIKED.add(c.id); else COMMENT_LIKED.delete(c.id);
   return {
     id: c.id, postId: c.postId, userId: c.author ? screenUser(c.author.id) : ME, text: c.deleted ? "삭제된 댓글이에요." : c.text,
-    at: c.createdAt, likes: 0, replies: (c.replies ?? []).map(toComment),
+    at: c.createdAt, likes: c.likeCount ?? 0, replies: (c.replies ?? []).map(toComment),
   };
 }
 
@@ -163,6 +167,7 @@ export async function loadComments(postId: string): Promise<void> {
   if (!r.ok) return;
   for (let i = COMMENTS.length - 1; i >= 0; i -= 1) if (COMMENTS[i].postId === postId) COMMENTS.splice(i, 1);
   COMMENTS.push(...r.data.map(toComment));
+  COMMENTS_READ.add(postId);
   changed();
 }
 
@@ -221,6 +226,88 @@ function putListPost(id: string, userId: string, title: string, excerpt: string,
   putPost(post);
 }
 
+// ---- 글 공감 ♡ · 댓글 수 💬 (POST/DELETE /api/posts/:id/like, GET /api/post-counts) ----
+
+/** Real posts I liked, as the server says. A real post's `likes` is the server's whole count, mine included. */
+const LIKED = new Set<string>();
+export const likedOnServer = (postId: string) => LIKED.has(postId);
+/** The ♡ number to show: a real post's count already has my like in it; a stand-in post adds this tab's like. */
+export const shownLikes = (post: BlogPost, liked: boolean) => (isServerId(post.id) && !usesLocalAuth() ? post.likes : post.likes + (liked ? 1 : 0));
+const COUNT_IDS_MAX = 50;
+/** Comment counts of real posts from GET /api/post-counts, for lists whose comments were never loaded. */
+const COMMENT_TOTAL = new Map<string, number>();
+/** Posts whose comments were read (loadComments): their list is the truth, newer than COMMENT_TOTAL. */
+const COMMENTS_READ = new Set<string>();
+/** The 💬 number to show: a real post not opened yet uses the server's count; otherwise the comments known here. */
+export const shownComments = (postId: string, known: number) =>
+  isServerId(postId) && !usesLocalAuth() && !COMMENTS_READ.has(postId) ? COMMENT_TOTAL.get(postId) ?? known : known;
+
+function putLike(postId: string, liked: boolean, likeCount: number) {
+  if (liked) LIKED.add(postId); else LIKED.delete(postId);
+  const post = POSTS.find((p) => p.id === postId);
+  if (post) post.likes = likeCount;
+}
+
+/** The ♡ and 💬 numbers of the given real posts, 50 a request. Called by the loaders before they redraw. */
+async function loadLikes(ids: string[]): Promise<void> {
+  const real = [...new Set(ids.filter(isServerId))];
+  const parts: string[][] = [];
+  for (let i = 0; i < real.length; i += COUNT_IDS_MAX) parts.push(real.slice(i, i + COUNT_IDS_MAX));
+  await Promise.all(parts.map(async (part) => {
+    const r = await api<{ items: { postId: string; likeCount: number; liked: boolean; commentCount: number; bookmarked: boolean }[] }>("GET", `/api/post-counts?ids=${part.map(encodeURIComponent).join(",")}`);
+    if (r.ok) for (const item of r.data.items) { putLike(item.postId, item.liked, item.likeCount); COMMENT_TOTAL.set(item.postId, item.commentCount); putBookmark(item.postId, item.bookmarked); }
+  }));
+}
+
+/** 책갈피 (8-14): real posts I bookmarked, newest bookmark first (GET /api/bookmarks; GET /api/post-counts says it per post). */
+let BOOKMARKED: string[] = [];
+export const bookmarkedOnServer = (postId: string) => BOOKMARKED.includes(postId);
+export const serverBookmarks = (): readonly string[] => BOOKMARKED;
+function putBookmark(postId: string, on: boolean) {
+  const had = BOOKMARKED.includes(postId);
+  if (on && !had) BOOKMARKED = [postId, ...BOOKMARKED];
+  if (!on && had) BOOKMARKED = BOOKMARKED.filter((id) => id !== postId);
+}
+/** How many pages of ☰ 북마크 to read (20 a page). */
+const BOOKMARK_PAGES_MAX = 10;
+type BookmarkItem = { postId: string; post: { author: { id: string; nickname: string | null; loginId: string | null }; title: string; excerpt: string; coverUrl: string | null; visibility: string; publishedAt: string } };
+/** ☰ 북마크: my bookmarks with their posts, so the cards can show posts no list has loaded. */
+export async function loadBookmarks(): Promise<void> {
+  const ids: string[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < BOOKMARK_PAGES_MAX; page += 1) {
+    const r: ApiResult<BookmarkItem[]> = await api<BookmarkItem[]>("GET", `/api/bookmarks${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
+    if (!r.ok) return;
+    for (const item of r.data) {
+      knowUser(item.post.author.id, item.post.author.nickname ?? item.post.author.loginId);
+      putListPost(item.postId, screenUser(item.post.author.id), item.post.title, item.post.excerpt, item.post.visibility, item.post.publishedAt, item.post.coverUrl);
+      ids.push(item.postId);
+    }
+    cursor = r.nextCursor;
+    if (!cursor) break;
+  }
+  BOOKMARKED = ids;
+  await loadLikes(ids);
+  changed();
+}
+/** 책갈피 on a real post: PUT / DELETE /api/bookmarks/:postId. Returns the server's sentence on failure, else null. */
+export async function bookmarkPost(postId: string, on: boolean): Promise<string | null> {
+  const r = await api<{ bookmarked: boolean }>(on ? "PUT" : "DELETE", `/api/bookmarks/${encodeURIComponent(postId)}`);
+  if (!r.ok) return r.error ?? "북마크하지 못했어요.";
+  putBookmark(postId, r.data.bookmarked);
+  changed();
+  return null;
+}
+
+/** ♡ on a real post. Returns the server's sentence on failure (403 공감을 허용하지 않은 글이에요.), else null. */
+export async function likePost(postId: string, on: boolean): Promise<string | null> {
+  const r = await api<{ liked: boolean; likeCount: number }>(on ? "POST" : "DELETE", `/api/posts/${encodeURIComponent(postId)}/like`);
+  if (!r.ok) return r.error ?? "공감하지 못했어요.";
+  putLike(postId, r.data.liked, r.data.likeCount);
+  changed();
+  return null;
+}
+
 /**
  * 블로그 홈: the newest public posts of every blog. Not my neighbors' posts show as 추천글 with [이웃추가].
  * The stand-in posts of made-up people go first, so 이웃새글·인기글·탐색 show only real posts once the server answers.
@@ -233,6 +320,7 @@ export async function loadFeed(): Promise<void> {
     knowUser(item.author.id, item.author.nickname ?? item.author.loginId);
     putListPost(item.id, screenUser(item.author.id), item.title, item.excerpt, "public", item.publishedAt, item.coverUrl);
   }
+  await loadLikes(r.data.items.map((item) => item.id));
   changed();
 }
 
@@ -353,6 +441,7 @@ export async function loadBlog(userId: string): Promise<void> {
     const p = POSTS.find((x) => x.id === item.id);
     if (p) p.category = categoryName(item.categoryId);
   }
+  await loadLikes(r.data.map((item) => item.id));
   changed();
 }
 
@@ -430,6 +519,23 @@ export async function editComment(postId: string, id: string, text: string): Pro
   const r = await api("PATCH", `/api/comments/${encodeURIComponent(id)}`, { text });
   if (!r.ok) return r.error ?? "댓글을 고치지 못했어요.";
   await loadComments(postId);
+  return null;
+}
+/** Real comments I liked, as the server says (GET /api/posts/:id/comments gives likeCount and liked). */
+const COMMENT_LIKED = new Set<string>();
+export const commentLikedOnServer = (id: string) => COMMENT_LIKED.has(id);
+const findComment = (list: BlogComment[], id: string): BlogComment | undefined => {
+  for (const c of list) { if (c.id === id) return c; const r = findComment(c.replies, id); if (r) return r; }
+  return undefined;
+};
+/** ♡ on a real comment (POST/DELETE /api/comments/:id/like). The server's sentence on failure, else null. */
+export async function likeComment(id: string, on: boolean): Promise<string | null> {
+  const r = await api<{ liked: boolean; likeCount: number }>(on ? "POST" : "DELETE", `/api/comments/${encodeURIComponent(id)}/like`);
+  if (!r.ok) return r.error ?? "공감하지 못했어요.";
+  if (r.data.liked) COMMENT_LIKED.add(id); else COMMENT_LIKED.delete(id);
+  const c = findComment(COMMENTS, id);
+  if (c) c.likes = r.data.likeCount;
+  changed();
   return null;
 }
 export async function deleteComment(postId: string, id: string): Promise<string | null> {

@@ -10,7 +10,7 @@ import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { useChatCtx } from "@/contexts/chat-context";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { isServerId } from "@/utils/server-data";
+import { isServerId, shownComments, shownLikes, useServerData } from "@/utils/server-data";
 import { BookmarkButton } from "./bookmark-button";
 
 export function PostActions({ post, more = true }: { post: BlogPost; more?: boolean }) {
@@ -24,9 +24,10 @@ export function PostActions({ post, more = true }: { post: BlogPost; more?: bool
     if (area) area.scrollIntoView({ behavior: "smooth", block: "start" });
     else navigate(blogHref.postComments(post.id));
   };
-  const liked = b.liked.has(post.id);
-  const likes = post.likes + (liked ? 1 : 0);
-  const comments = commentCount(commentsOf(post.id, b.added));
+  useServerData();
+  const liked = b.isLiked(post.id);
+  const likes = shownLikes(post, liked);
+  const comments = shownComments(post.id, commentCount(commentsOf(post.id, b.added)));
   const share = async () => {
     const url = `${window.location.origin}${blogHref.post(post.id)}`;
     if (navigator.share) {
