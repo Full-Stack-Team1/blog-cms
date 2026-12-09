@@ -258,6 +258,15 @@ import type { DraftSaved } from "@api/posts";
 - 공개 규칙(8-1): 블로그 목록은 남이 보면 공개 글만. 글 관리는 본인 글만.
 - 일괄 변경은 1~100개를 한 `UPDATE`로, 개수 확인과 카테고리 확인을 같은 문장 안에 두어 하나라도 안 맞으면 아무것도 바꾸지 않습니다(404, 남의 카테고리 400). `visibility`는 `public`·`private`만.
 
+### 관리자 잠금 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #190)
+
+신고 조치로 관리자가 비공개로 바꾼 글을 작성자가 다시 공개하지 못하게 합니다(#156 팀장님 결정). 표는 `migrations/0007_posts_admin_lock.sql`(`posts.admin_locked` 0·1).
+
+- 고치기 `PATCH /api/posts/:id`에 `visibility: "public"`, 일괄 변경 `PATCH /api/posts/bulk`에 `visibility: "public"`이고 잠긴 글이 섞이면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(아무것도 안 바뀜). 확인은 마지막 `UPDATE` 조건 안에 있어 확인과 쓰기 사이 틈이 없습니다.
+- 비공개인 채로 고치기·카테고리 바꾸기·휴지통은 됩니다. 고치기 실패 순서: 404 → 409(revision) → 403(잠금) → 400(카테고리) → 400(사진·파일).
+- `GET /api/posts/:id?for=edit`와 글 관리 목록 줄에 `adminLocked`. 남이 보는 글 읽기·블로그 목록에는 없습니다.
+- 잠금 켜기는 신고 조치(`reports.ts`, 팀장님), 풀기는 관리자 화면 작업 때입니다.
+
 ### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
 
 `button_action.md` 1-3 "태그". 글 하나의 태그는 `post_tags` 표(`migrations/0003_post_tags.sql`)에 한 줄씩 있습니다.
