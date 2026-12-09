@@ -260,7 +260,7 @@ import type { DraftSaved } from "@api/posts";
 | 지우기(휴지통) | `DELETE /api/posts { ids }` (`Idempotency-Key`) | 200 `{ data: null }` |
 
 - 공개 규칙(8-1)은 서버에서 거릅니다. 남의 비공개 글·임시저장 글·휴지통 글·없는 글은 모두 404(있다는 것도 알리지 않음).
-- `visibility`는 `public`·`private`만 받습니다. `neighbor`·`mutual`은 400 "이웃 공개는 아직 지원하지 않습니다.", `publishAt`에 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."
+- `visibility`는 `public`·`neighbor`·`mutual`·`private`를 받습니다(#245). `protected`(보호, #254)는 아래 "보호 글" 절, `publishAt`에 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."
 - 발행·고치기 묶음(`saveOnce`): `replaceTagWrites`(태그) → 마지막에 `UPDATE posts`. 마지막 줄은 글 주인·상태·revision과 함께 **고른 카테고리가 아직 내 것으로 있는지**(`categoryId`가 있을 때 `EXISTS`)를 확인합니다. 그래서 검사 뒤 카테고리가 지워져도 없는 카테고리를 가리키는 글이 남지 않고 묶음 전체가 되돌려집니다(반대 방향은 #73의 `NOT EXISTS`가 막음). 0줄이면 무엇 때문인지 다시 읽어 404·409·400으로 나눕니다.
 - `published_at`은 처음 발행할 때만 `YYYY-MM-DDTHH:MM:SS.sssZ`로 넣고, 고칠 때는 그대로 둡니다. 블로그 카테고리 목록의 `hasNew`가 이 글자를 비교합니다.
 - `slug`는 아직 비워 두고 `url`은 `/blog/p/<id>`입니다(최성원 `feat/backend-seo-url` 뒤에 바꿈). 수정 이력·예약 발행·`publish-defaults`는 이번 범위가 아닙니다. 본문 사진이 내 `media`인지는 #136에서 확인합니다(`[자리] media`).
@@ -278,17 +278,28 @@ import type { DraftSaved } from "@api/posts";
 
 - 정렬 `sort`는 `latest`(기본)·`oldest`, 발행 시각(`published_at`) 기준이고 같은 시각은 id로 순서를 정합니다. 다른 값은 400.
 - 블로그 목록은 cursor(공통 `http/cursor.ts`, 20개씩), 글 관리는 화면이 페이지 번호라 `page`(20개씩)입니다. 임시저장·휴지통 글은 두 목록 모두에서 빠집니다.
-- 공개 규칙(8-1): 블로그 목록은 남이 보면 공개 글만. 글 관리는 본인 글만.
+- 공개 규칙(8-1, #245): 작성자는 모두, 남은 공개 글 + 작성자를 이웃으로 추가했으면 이웃공개 글 + 서로 이웃이면 서로이웃공개 글. 못 보면 404. 규칙은 `posts-schema.ts` 한 곳: 글 하나는 `canRead`(쿼리에서 `neighborColumns`로 이웃 관계 두 칸을 같이 읽음 — 안 읽으면 이웃 글은 못 보는 쪽), 목록·글 수는 같은 규칙의 SQL `readableSql`. 이웃 관계는 저장하지 않고 읽을 때마다 `neighbors`(0022, 외래 키 없음)를 봐서 이웃을 끊으면 바로 못 봅니다. 댓글(`comments.ts`)·신고(`reports.ts`)도 같은 `canRead`를 씁니다. 글 관리는 본인 글만.
 - 일괄 변경은 1~100개를 한 `UPDATE`로, 개수 확인과 카테고리 확인을 같은 문장 안에 두어 하나라도 안 맞으면 아무것도 바꾸지 않습니다(404, 남의 카테고리 400). `visibility`는 `public`·`private`만.
 
 ### 관리자 잠금 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #190)
 
 신고 조치로 관리자가 비공개로 바꾼 글을 작성자가 다시 공개하지 못하게 합니다(#156 팀장님 결정). 표는 `migrations/0007_posts_admin_lock.sql`(`posts.admin_locked` 0·1).
 
-- 고치기 `PATCH /api/posts/:id`에 `visibility: "public"`, 일괄 변경 `PATCH /api/posts/bulk`에 `visibility: "public"`이고 잠긴 글이 섞이면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(아무것도 안 바뀜). 확인은 마지막 `UPDATE` 조건 안에 있어 확인과 쓰기 사이 틈이 없습니다.
+- 고치기 `PATCH /api/posts/:id`, 일괄 변경 `PATCH /api/posts/bulk`에서 `visibility`가 `private`가 아니고(`public`·`neighbor`·`mutual`·`protected`, #245·#254) 잠긴 글이 섞이면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(아무것도 안 바뀜). 확인은 마지막 `UPDATE` 조건 안에 있어 확인과 쓰기 사이 틈이 없습니다.
 - 비공개인 채로 고치기·카테고리 바꾸기·휴지통은 됩니다. 고치기 실패 순서: 404 → 409(revision) → 403(잠금) → 400(카테고리) → 400(사진·파일).
 - `GET /api/posts/:id?for=edit`와 글 관리 목록 줄에 `adminLocked`. 남이 보는 글 읽기·블로그 목록에는 없습니다.
 - 잠금 켜기는 신고 조치(`reports.ts`, 팀장님), 풀기는 관리자 화면 작업 때입니다.
+
+### 보호 글 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #254)
+
+글마다 비밀번호를 거는 티스토리식 보호 글입니다. 표는 `migrations/0008_posts_password_kind_media_unused.sql`(`ADD COLUMN`만 — `posts`를 다시 만들면 `post_tags`가 `ON DELETE CASCADE`로 지워짐). 0008에는 3번 작업의 `posts.kind`와 #201의 `media.unused_since`도 같이 있습니다(정민성 번호대를 한 파일에 묶음, 팀장님 결정).
+
+- **저장:** DB `visibility`는 `'private'` 그대로, `password_hash`(bcrypt, `auth-password.ts`의 `hashPassword`·`checkPassword` 재사용)가 있으면 보호. API에서만 `"protected"`(`storedVisibility`). 비밀번호 확인을 빠뜨린 쿼리가 있어도 비공개라 본문이 새지 않습니다. 비밀번호·해시는 어떤 응답에도 없습니다.
+- **입력:** 발행·고치기 `visibility: "protected"` + `password`(4~30자, 그리고 bcrypt가 앞 72바이트만 읽으므로 로그인과 같은 `PASSWORD_MAX_BYTES` 72바이트 — 한글 24자 — 까지, #254 세웅님). 고치기에서 `password`를 빼면 기존 해시 유지(`CASE WHEN … THEN password_hash`), 원래 보호가 아니던 글이면 마지막 `UPDATE`가 0줄 → 400 "보호 글 비밀번호를 입력해 주세요."(실패 순서 404 → 409 → 403 잠금 → 400 비밀번호 → 400 카테고리 → 400 사진·파일). 다른 공개 범위로 바꾸면 해시를 지웁니다. 일괄 변경으로 보호는 400.
+- **남이 볼 때:** 글 읽기는 본문 없이 `toProtectedPreview`, 블로그 목록은 제목만(`listedSql` = `readableSql` + `protectedShownSql`, 요약·대표 사진은 `toBlogPostPage`가 비움), 카테고리 글 수 포함, 태그 목록·`?tag=` 목록 제외. 사진·파일은 `reader`(`private, no-store`). 댓글·신고는 `canRead` 그대로라 작성자만.
+- **잠금 풀기:** `POST /api/posts/:id/unlock { password }`(로그인 필요) → 맞으면 글 전체, 틀리면 403 "비밀번호가 틀렸어요.". 횟수 제한은 `/wrangler.jsonc` `ratelimits`의 `UNLOCK_RATE_LIMITER`(키 `unlock:<사용자 id>`, 1분 10번, 넘으면 429) — 전체 요청 제한(1분 120번)과 따로 셉니다.
+- 글 관리 `state=protected`는 `password_hash IS NOT NULL`, `state=private`은 `IS NULL`인 비공개 글.
+- 관리자 잠금 글은 보호로 바꿀 수 없고(403), 해시가 남아 있어도 남에게는 비공개(목록·미리보기·잠금 풀기 없음).
 
 ### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
 
@@ -297,7 +308,7 @@ import type { DraftSaved } from "@api/posts";
 | API | 본문·주소 | 비고 |
 | --- | --- | --- |
 | `GET /api/tags` | `?sort=popular\|name` | 내 블로그 태그와 글 수 `[{ tag, count }]`. 로그인 필요 |
-| `GET /api/blogs/:userId/tags` | `?sort=popular\|name` | 그 블로그의 태그. 남이 보면 공개 글만 셉니다. 로그인 없어도 됨 |
+| `GET /api/blogs/:userId/tags` | `?sort=popular\|name` | 그 블로그의 태그. 남이 보면 그 사람이 읽을 수 있는 글만 셉니다(8-1). 로그인 없어도 됨 |
 
 - 발행한 글(`status='PUBLISHED'`, `deleted_at IS NULL`)만 셉니다. `popular`(기본)는 글 수가 많은 순, `name`은 이름순이고 100개까지입니다.
 - 태그 입력 검사는 `Tags`(zod): 앞의 `#`·앞뒤 공백을 지우고 같은 태그는 하나로 합칩니다. 30개까지, 한 개 1~30자, 안에 띄어쓰기·쉼표·`#`가 있으면 400.
@@ -317,7 +328,7 @@ import type { DraftSaved } from "@api/posts";
 - 입력 규칙(400): 2단까지(하위 카테고리 아래에 또 있으면 "카테고리는 2단까지 만들 수 있어요."), 위·하위 합쳐 500개, 이름 1~40자(앞뒤 공백 제거), 같은 id 두 번, 남의·없는 id, 모르는 칸.
 - 표: `0004_categories.sql`의 `categories`(사용자·위 단·이름·순서)와 `category_trees`(사용자별 revision). 줄은 `json_each`로 한 번에 묶어 500개도 값 몇 개로 저장합니다(D1 쿼리당 값 100개 한도).
 - 삭제(409): 지우는 카테고리에 휴지통 밖 글(공개·비공개·임시저장)이 있으면 409. 휴지통 글만 있으면 지우고, 그 글의 `category_id`를 같은 `saveOnce` 묶음에서 NULL로 바꿉니다(되살려도 없는 카테고리를 가리키지 않게). 검사 뒤 그 카테고리에 글이 들어오면 마지막 revision 줄이 0줄이 되어 묶음 전체가 되돌려지고 같은 409입니다.
-- 블로그 목록: 로그인 없어도 됩니다. 화면 순서(위 단 → 그 하위)로 펼치고, `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수입니다. 주인은 모든 발행 글, 남은 공개 글만 셉니다(8-1, 태그 목록과 같음). `hasNew`는 그중 새 글 기간 안에 발행한 글이 있으면 `true`(8-5 빨간 N).
+- 블로그 목록: 로그인 없어도 됩니다. 화면 순서(위 단 → 그 하위)로 펼치고, `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수입니다. 주인은 모든 발행 글, 남은 그 사람이 읽을 수 있는 글만 셉니다(8-1 이웃 규칙 포함, 태그 목록과 같음). `hasNew`는 그중 새 글 기간 안에 발행한 글이 있으면 `true`(8-5 빨간 N).
 - 새 글 기간(#100): 그 블로그 주인의 카테고리 설정 `category.newDays`(1~7일, 저장한 적 없으면 3일)이고, `category.showNew`가 `false`면 모두 `false`입니다. 설정은 블로그 설정 API(`PATCH /api/blog/settings { category }`, `blog-settings-schema.ts`의 `[자리] category`)로 저장합니다. 기간 계산은 `categories-schema.ts`의 `newSince`.
 <!-- [자리] media (사진·파일) -->
 
@@ -337,7 +348,7 @@ import type { DraftSaved } from "@api/posts";
 - **요금제:** 10MB 가까운 사진 올리기는 Express 밖에서도 CPU 27~146ms(보통 ~70ms)라 무료 플랜 한도(요청당 10ms)를 넘습니다. **운영은 Workers 유료 플랜(월 5달러, 요청당 CPU 기본 30초)으로 가정**하고, 배포 전에 팀장님이 요금제만 바꿉니다(2026-12-07). 측정값은 PR #129.
 - 저장 위치는 서버가 정합니다: `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 표는 `migrations/0005_media.sql`(`media`), 타입은 `/api/media.ts`입니다.
 - **글에 사진 묶기(#136):** 임시저장·발행·고치기 때 본문 `photo:<id>`로 `post_media`(`migrations/0006_post_media.sql`)를 갈아끼웁니다(`media.ts`의 `replaceMediaWrites`, 태그와 같은 방식, 사진·파일 id는 한 번씩). 마지막 글 쓰기가 `MEDIA_OK`(본문 사진·파일이 모두 내 것인지)를 카테고리 확인과 함께 보고, 아니면 묶음 전체가 되돌려져 400 "사진을 찾을 수 없어요." 같은 사진을 여러 글에 쓸 수 있어 `media.post_id`는 쓰지 않습니다.
-- **보기 권한(#136):** ① 글 밖에서 쓰는 사진(`USED_OUTSIDE_POSTS`, 지금은 0 — 박세웅 프로필 사진 이슈에서 표를 더함) → 누구나, ② 글에 쓰인 사진 → 그 글 중 하나라도 읽을 수 있는 사람, ③ 안 쓰인 사진 → 누구나. 판단은 `media-image.ts`의 `photoAccess`(테스트). 주인만 보는 사진은 `private, no-store`.
+- **보기 권한(#136):** ① 글 밖에서 쓰는 사진(`USED_OUTSIDE_POSTS`, 지금은 0 — 박세웅 프로필 사진 이슈에서 표를 더함) → 누구나, ② 글에 쓰인 사진 → 그 글 중 하나라도 읽을 수 있는 사람(이웃공개·서로이웃공개 글은 `neighborReadableSql`로 이웃 규칙, #245 — 파일 내려받기도 같음), ③ 안 쓰인 사진 → 누구나. 판단은 `media-image.ts`의 `photoAccess`(테스트). 주인·이웃만 보는 사진은 `private, no-store`.
 - **파일 올리기·내려받기(#149, 3-5):** `POST /api/media/files`(multipart `file`, `Idempotency-Key`) → 201 `{ id, fileName, bytes }`, `GET /api/media/:id/download`. 사진과 같은 입구·같은 Express 밖 경로(`media-upload.ts`). 10MB, 실행 파일은 확장자와 앞부분 바이트(`MZ`·`ELF`·Mach-O)로 거부(`media-file.ts`의 순수 함수, 테스트). `mime`은 `application/octet-stream` 고정, 내용은 그대로 저장.
 - 본문 `file:<id>`도 `post_media`에 묶고 마지막 쓰기에서 "모두 내 파일"을 확인합니다(`MEDIA_OK`, 사진·파일을 함께 보고 아니면 400). 내려받기는 글에 쓰인 파일이면 그 글을 읽을 수 있는 사람, **안 쓰인 파일은 주인만**, 그 밖은 404. `Content-Disposition: attachment; filename*=UTF-8''…`.
 - 편집 사본(`feat/backend-media-edit`), 정리 작업(`feat/backend-media-cleanup`, `USED_OUTSIDE_POSTS`를 같이 쓰고 프로필 사진 칸이 생긴 뒤 켬)은 이번 범위가 아닙니다.

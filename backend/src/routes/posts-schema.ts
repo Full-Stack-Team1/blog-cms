@@ -1,5 +1,6 @@
 // Inputs and paging of the 임시저장 API (button_action.md 1-4) and the inputs and answers of publishing, reading,
 // editing and deleting a post (1-3, 8-1, 8-4, #75). No Workers imports, so it is unit-tested.
+import { PASSWORD_MAX_BYTES } from "./auth-schema";
 import { z } from "zod";
 import type {
   BlogPostListItem,
@@ -12,6 +13,7 @@ import type {
   PostOptions,
   PostSort,
   PostVisibility,
+  ProtectedPostPreview,
   TipTapDoc,
   TipTapNode,
 } from "@api/posts";
@@ -73,15 +75,47 @@ export const TOPIC_MAX = 30;
 
 const Id = (what: string) => z.string({ error: `${what} id를 글자로 보내 주세요.` }).regex(/^[A-Za-z0-9_-]{1,64}$/, `${what} id가 올바르지 않습니다.`);
 
-/** Why a visibility is refused: the neighbour ones and 보호 wait for features that do not exist yet (8-1, 8-13). */
-function visibilityMessage(value: string): string {
-  if (value === "neighbor" || value === "mutual") return "이웃 공개는 아직 지원하지 않습니다.";
-  if (value === "protected") return "보호 글은 아직 지원하지 않습니다.";
-  return "공개 범위는 public 또는 private로 보내 주세요.";
+/** The visibilities the API takes (8-1, #245·#254). protected is stored as private + password_hash (storedVisibility). */
+const VISIBILITIES: readonly PostVisibility[] = ["public", "neighbor", "mutual", "private", "protected"];
+const isVisibility = (value: string): value is PostVisibility => (VISIBILITIES as readonly string[]).includes(value);
+
+function visibilityMessage(_value: string): string {
+  return "공개 범위는 public·neighbor·mutual·private·protected 중 하나로 보내 주세요.";
 }
 
-const Visibility = z.string({ error: "공개 범위를 보내 주세요." }).transform((value, ctx): "public" | "private" => {
-  if (value === "public" || value === "private") return value;
+/** posts.visibility for an API visibility: 보호 is a private row with a password hash (#254, 팀장님 결정). */
+export const storedVisibility = (visibility: PostVisibility): Exclude<PostVisibility, "protected"> =>
+  visibility === "protected" ? "private" : visibility;
+
+/**
+ * bcrypt reads only the first PASSWORD_MAX_BYTES (72) bytes, so past that a wrong ending would still match (Korean is 3
+ * bytes a letter). Saving refuses a longer password; unlocking treats one as wrong before comparing (#254, 세웅님 리뷰).
+ */
+export const fitsBcrypt = (password: string) => new TextEncoder().encode(password).length <= PASSWORD_MAX_BYTES;
+
+/** 보호 글 비밀번호 length in characters (#254). */
+export const PASSWORD_MIN = 4;
+export const PASSWORD_MAX = 30;
+const PostPassword = z
+  .string({ error: "보호 글 비밀번호를 글자로 보내 주세요." })
+  .refine((value) => !/[\u0000-\u001f\u007f]/.test(value), "비밀번호에 쓸 수 없는 글자가 있어요.")
+  .refine((value) => [...value].length >= PASSWORD_MIN && [...value].length <= PASSWORD_MAX, `보호 글 비밀번호는 ${PASSWORD_MIN}~${PASSWORD_MAX}자로 정해 주세요.`)
+  // bcrypt reads only the first 72 bytes: past that, a wrong ending would still match (Korean is 3 bytes a letter). Same as login (auth-schema.ts).
+  .refine(fitsBcrypt, "보호 글 비밀번호가 너무 길어요(한글 24자까지).");
+
+/** The 400 when a post becomes protected without a password (publishing, or editing a post that was not protected). */
+export const PASSWORD_NEEDED = "보호 글 비밀번호를 입력해 주세요.";
+export const passwordNeeded = () => new ApiError(400, "VALIDATION_FAILED", PASSWORD_NEEDED);
+/** POST /api/posts/:id/unlock with a wrong password (#254). */
+export const wrongPassword = () => new ApiError(403, "FORBIDDEN", "비밀번호가 틀렸어요.");
+
+/** POST /api/posts/:id/unlock body. Not the 4–30 rule: it is only compared, and a long one is cut before bcrypt runs. */
+export const UnlockBody = z.strictObject({
+  password: z.string({ error: "비밀번호를 글자로 보내 주세요." }).min(1, "비밀번호를 입력해 주세요.").max(100, "비밀번호가 틀렸어요."),
+});
+
+const Visibility = z.string({ error: "공개 범위를 보내 주세요." }).transform((value, ctx): PostVisibility => {
+  if (isVisibility(value)) return value;
   ctx.addIssue({ code: "custom", message: visibilityMessage(value) });
   return z.NEVER;
 });
@@ -150,7 +184,21 @@ const editShape = {
   isNotice: z.boolean().default(false),
   coverPhotoId: Id("대표 사진").nullable().default(null),
   keepDefault: z.boolean().optional(),
+  password: PostPassword.optional(),
 };
+
+/** A password only goes with 보호; publishing 보호 needs one (editing may keep the old one, checked by the route). */
+function passwordFits<T extends { visibility: PostVisibility; password?: string }>(body: T, ctx: z.RefinementCtx, publishing: boolean): T {
+  if (body.password !== undefined && body.visibility !== "protected") {
+    ctx.addIssue({ code: "custom", message: "보호 글이 아니면 비밀번호를 보내지 않아요.", path: ["password"] });
+    return z.NEVER;
+  }
+  if (publishing && body.visibility === "protected" && body.password === undefined) {
+    ctx.addIssue({ code: "custom", message: PASSWORD_NEEDED, path: ["password"] });
+    return z.NEVER;
+  }
+  return body;
+}
 
 /** Fills coverPhotoId (null: the first photo) and refuses one that is not in the body. */
 function withCover<T extends { doc: TipTapDoc; coverPhotoId: string | null }>(body: T, ctx: z.RefinementCtx): T {
@@ -164,7 +212,7 @@ function withCover<T extends { doc: TipTapDoc; coverPhotoId: string | null }>(bo
 }
 
 /** PATCH /api/posts/:id body. */
-export const PostEditBody = z.strictObject(editShape).transform(withCover);
+export const PostEditBody = z.strictObject(editShape).transform((body, ctx) => passwordFits(withCover(body, ctx), ctx, false));
 
 /** POST /api/posts/:id/publish body. A date in publishAt is refused (scheduled publishing waits, 팀장님 2026-12-07). */
 export const PublishBody = z
@@ -172,7 +220,7 @@ export const PublishBody = z
     ...editShape,
     publishAt: z.null({ error: "예약 발행은 아직 지원하지 않습니다." }).optional(),
   })
-  .transform(({ publishAt: _publishAt, ...body }, ctx) => withCover(body, ctx));
+  .transform(({ publishAt: _publishAt, ...body }, ctx) => passwordFits(withCover(body, ctx), ctx, true));
 
 export type PostFields = z.infer<typeof PostEditBody>;
 
@@ -208,15 +256,71 @@ export interface PostRow {
   updated_at: string;
   /** 1 when an admin made the post private (#190). */
   admin_locked: number;
+  /** 1 when the post has a password (보호, #254). The hash itself is never read for answers. */
+  is_protected: number;
 }
 
 /**
- * 공개 규칙 (8-1): anyone reads a public post, a private one only its author (others get 404, as if it did not exist).
- * ?for=edit (filling the editor) is the author's only, public or not. `viewer` is null when nobody is signed in.
+ * The neighbour rows between the viewer and a post's author (8-1, #245), as two 0/1 columns for a query on posts aliased
+ * `p`: viewer_follows = the viewer added the author, author_follows = the author added the viewer. Binds: viewer, viewer.
+ * neighbors is 0022 (최성원's range), read without a foreign key. A null viewer matches no row, so both are 0.
  */
-export function canRead(post: { author_id: string; visibility: PostVisibility }, viewer: string | null, forEdit: boolean): boolean {
+export const neighborColumns = (p: string) =>
+  `EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = ? AND nb.target_id = ${p}.author_id) AS viewer_follows,
+   EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = ${p}.author_id AND nb.target_id = ?) AS author_follows`;
+
+/** The neighbour columns of a post row; missing ones (a query that did not read them) count as no neighbour. */
+export interface NeighborFlags {
+  viewer_follows?: number;
+  author_follows?: number;
+}
+
+/**
+ * 공개 규칙 (8-1, #245): the author reads every post of theirs. Anyone else: public → yes; neighbor → when they added the
+ * author; mutual → when both added each other; private → no. Not allowed is 404 as if the post did not exist.
+ * ?for=edit (filling the editor) is the author's only. `viewer` is null when nobody is signed in. A caller that did not
+ * read the neighbour columns gets "no" for neighbour posts, so forgetting them never shows a post.
+ */
+export function canRead(
+  post: { author_id: string; visibility: PostVisibility } & NeighborFlags,
+  viewer: string | null,
+  forEdit: boolean,
+): boolean {
   if (viewer !== null && viewer === post.author_id) return true;
-  return !forEdit && post.visibility === "public";
+  if (forEdit || viewer === null) return !forEdit && post.visibility === "public";
+  if (post.visibility === "public") return true;
+  if (post.visibility === "neighbor") return post.viewer_follows === 1;
+  if (post.visibility === "mutual") return post.viewer_follows === 1 && post.author_follows === 1;
+  return false;
+}
+
+/**
+ * The same rule as canRead in SQL, for lists and counts over posts aliased `p`: the viewer may read the post.
+ * Binds: readableValues(viewer). With a null viewer only public posts pass (= NULL is never true).
+ */
+export const readableSql = (p: string) =>
+  `(${p}.visibility = 'public' OR ${p}.author_id = ? OR ${neighborReadableSql(p)})`;
+export const readableValues = (viewer: string | null) => [viewer, ...neighborReadableValues(viewer)];
+
+/** Only the neighbour half of readableSql: a neighbor or mutual post the viewer may read. Binds: neighborReadableValues. */
+export const neighborReadableSql = (p: string) =>
+  `((${p}.visibility = 'neighbor' AND EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = ? AND nb.target_id = ${p}.author_id))
+    OR (${p}.visibility = 'mutual' AND EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = ? AND nb.target_id = ${p}.author_id)
+        AND EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = ${p}.author_id AND nb.target_id = ?)))`;
+export const neighborReadableValues = (viewer: string | null) => [viewer, viewer, viewer];
+
+/**
+ * A 보호 post others may see the title of (#254): private with a password and not admin-locked (a locked post is plain
+ * private). No binds. Only the blog post list, category counts and a protected post's photos use it — never the body.
+ */
+export const protectedShownSql = (p: string) => `(${p}.visibility = 'private' AND ${p}.password_hash IS NOT NULL AND ${p}.admin_locked = 0)`;
+
+/** readableSql plus protected titles: what a blog post list shows (#254). Binds: readableValues(viewer). */
+export const listedSql = (p: string) => `(${readableSql(p)} OR ${protectedShownSql(p)})`;
+
+/** GET /api/posts/:id for someone else on a protected post: the title, no body (#254). */
+export function toProtectedPreview(row: Pick<PostRow, "id" | "author_id" | "title" | "published_at">): ProtectedPostPreview {
+  return { id: row.id, authorId: row.author_id, title: row.title, visibility: "protected", protected: true, publishedAt: row.published_at };
 }
 
 /** `forEdit` adds adminLocked (#190): only the author filling the editor needs it. */
@@ -228,7 +332,7 @@ export function toPost(row: PostRow, tags: string[], forEdit = false): Post {
     doc: JSON.parse(row.content) as TipTapDoc,
     categoryId: row.category_id,
     topic: row.topic,
-    visibility: row.visibility,
+    visibility: row.is_protected === 1 ? "protected" : row.visibility,
     options: {
       comment: row.allow_comment === 1,
       like: row.allow_like === 1,
@@ -315,8 +419,7 @@ export interface ManagePostsQuery {
 /** GET /api/manage/posts?state=&category=&page=&sort=&field=&q= */
 export function parseManagePostsQuery(query: Record<string, unknown>): ManagePostsQuery {
   const state = oneValue(query.state, "상태(state)") ?? "all";
-  if (state === "protected") throw invalid("보호 글은 아직 지원하지 않습니다.");
-  if (state !== "all" && state !== "public" && state !== "private") throw invalid("상태(state)는 all·public·private로 보내 주세요.");
+  if (state !== "all" && !isVisibility(state)) throw invalid("상태(state)는 all·public·neighbor·mutual·private·protected로 보내 주세요.");
   const pageText = oneValue(query.page, "페이지(page)") ?? "1";
   if (!/^[1-9]\d{0,5}$/.test(pageText)) throw invalid("페이지(page)는 1 이상의 숫자로 보내 주세요.");
   const field = oneValue(query.field, "검색 칸(field)") ?? "title";
@@ -351,7 +454,9 @@ export const BulkPostsBody = z
     visibility: Visibility.optional(),
     categoryId: Id("카테고리").nullable().optional(),
   })
-  .refine((body) => body.visibility !== undefined || body.categoryId !== undefined, "바꿀 공개 범위나 카테고리를 보내 주세요.");
+  .refine((body) => body.visibility !== undefined || body.categoryId !== undefined, "바꿀 공개 범위나 카테고리를 보내 주세요.")
+  // 보호 needs a password per post, so not in bulk (#254, 팀장님 제안).
+  .refine((body) => body.visibility !== "protected", "보호 글은 일괄 변경으로 바꿀 수 없어요. 글마다 비밀번호를 정해 주세요.");
 
 /** A posts row as the lists read it. */
 export interface PostListRow {
@@ -365,32 +470,42 @@ export interface PostListRow {
   visibility: PostVisibility;
   published_at: string;
   admin_locked: number;
+  author_id: string;
+  is_protected: number;
 }
 
 /** Rows are fetched one past the page; that extra row only tells whether there is a next page. */
-export function toBlogPostPage(rows: PostListRow[]): { items: BlogPostListItem[]; nextCursor: string | null } {
+/**
+ * Rows are fetched one past the page; that extra row only tells whether there is a next page. Someone else sees a
+ * protected post's title only: no excerpt and no cover photo (#254).
+ */
+export function toBlogPostPage(rows: PostListRow[], viewer: string | null): { items: BlogPostListItem[]; nextCursor: string | null } {
   const page = rows.slice(0, POST_PAGE_SIZE);
   const last = page[page.length - 1];
   return {
-    items: page.map((row) => ({
+    items: page.map((row) => {
+      const locked = row.is_protected === 1 && row.author_id !== viewer;
+      return {
       id: row.id,
       title: row.title,
-      excerpt: row.excerpt,
+      excerpt: locked ? "" : row.excerpt,
       categoryId: row.category_id,
-      coverPhotoId: row.cover_photo_id,
+      coverPhotoId: locked ? null : row.cover_photo_id,
       isNotice: row.is_notice === 1,
-      visibility: row.visibility,
+      visibility: row.is_protected === 1 ? "protected" : row.visibility,
       publishedAt: row.published_at,
-    })),
+      };
+    }),
     nextCursor: rows.length > POST_PAGE_SIZE && last ? encodeCursor({ at: last.published_at, id: last.id }) : null,
   };
 }
 
 export function toManageItem(
-  row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at" | "admin_locked">,
+  row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at" | "admin_locked" | "is_protected">,
 ): ManagePostItem {
   return {
-    id: row.id, title: row.title, categoryId: row.category_id, visibility: row.visibility, publishedAt: row.published_at,
+    id: row.id, title: row.title, categoryId: row.category_id, publishedAt: row.published_at,
+    visibility: row.is_protected === 1 ? "protected" : row.visibility,
     adminLocked: row.admin_locked === 1,
   };
 }
