@@ -1,6 +1,7 @@
 // Made-up blog data for the blog screens until the server exists (button_action.md 8절).
 // Pictures are drawn SVGs in public/dummy, not real photos.
 // Visibility is per post: a 비공개 post shows only on its author's own blog (user decision 2026-11-20).
+import type { JSONContent } from "@tiptap/core";
 
 export type Visibility = "public" | "private";
 export type BlogUser = { id: string; name: string; blogTitle: string; avatar: string; intro: string };
@@ -12,6 +13,8 @@ export type BlogPost = {
   at: string; visibility: Visibility; likes: number; shares: number; reads: number;
   /** 첨부파일 (button_action.md 3-5); the dummy posts have none. */
   files?: PostFile[];
+  /** The whole TipTap 본문 of a post read from the server (drawn with its formatting); the dummy posts have none. */
+  doc?: JSONContent;
 };
 export type BlogNotice = { id: string; kind: "like" | "comment" | "neighbor"; userId: string; postId?: string; at: string; read: boolean };
 export type Neighbor = { userId: string; mutual: boolean; addedAt: string; /** My group for this neighbor (내가 추가한 only). */ groupId?: string | null };

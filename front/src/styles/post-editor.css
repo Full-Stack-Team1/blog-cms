@@ -335,3 +335,20 @@
   .pe-doc-toolbar, .pe-prop-toolbar { flex-wrap: wrap; height: auto; }
   .pe .pe-add-block { display: none; }
 }
+
+/* TipTap 본문 칸 (rich-text-editable.tsx): the paragraphs inside keep the box's look; the placeholder shows on an empty box. */
+.pe-rich .ProseMirror { outline: 0; }
+.pe-rich .ProseMirror p, .pe-rich .ProseMirror h1, .pe-rich .ProseMirror h2, .pe-rich .ProseMirror h3, .pe-rich .ProseMirror h4 { margin: 0; }
+.pe-rich .ProseMirror ul, .pe-rich .ProseMirror ol { margin: 0; padding-left: var(--pe-s20); }
+.pe-rich .ProseMirror ul { list-style: disc; }
+.pe-rich .ProseMirror ol { list-style: decimal; }
+.pe-rich .ProseMirror blockquote { margin: 0; padding-left: var(--pe-s12); border-left: 2px solid var(--pe-line); color: var(--pe-cite); }
+.pe-rich .ProseMirror pre { padding: var(--pe-s12); background: var(--pe-hover-bg); font-family: var(--pe-font-mono); white-space: pre-wrap; }
+.pe-rich .ProseMirror a { color: var(--pe-green-strong); text-decoration: underline; }
+.pe-rich .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--pe-faint); pointer-events: none; }
+
+/* 마크다운 미리보기 (markdown-layer.tsx) */
+.pe-md { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--pe-s16); }
+.pe-md-input, .pe-md-preview { height: var(--pe-md-h); overflow: auto; padding: var(--pe-s12); border: 1px solid var(--pe-border); background: var(--pe-surface); color: var(--pe-ink); }
+.pe-md-input { resize: none; font-family: var(--pe-font-mono); line-height: var(--pe-lh-body); }
+.pe-md-empty { color: var(--pe-faint); }

@@ -1,7 +1,8 @@
-// One block in the post view (same width and look as the editor, no edit marks). Text is drawn as text only (no HTML).
+// One block in the post view (same width and look as the editor, no edit marks). Text is drawn as text only (no HTML); a 본문 box with TipTap content is drawn by RichDocView.
 import { FolderOpen, MapPin } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { Block } from "@/utils/post-editor-config";
+import { RichDocView } from "@/components/blog/rich-doc-view";
 import { lookStyle } from "./block-body";
 
 const LIST_STYLE: Record<string, string> = { 기호목록: "is-bullet", 숫자목록: "is-number" };
@@ -9,6 +10,7 @@ const LIST_STYLE: Record<string, string> = { 기호목록: "is-bullet", 숫자�
 export function PostViewBlock({ block, cover }: { block: Block; cover: boolean }) {
   switch (block.type) {
     case "text":
+      if (block.doc && block.text.trim()) return <div className="pe-text" style={lookStyle(block.look)}><RichDocView doc={block.doc} className="bl-rich" /></div>;
       return block.text ? <p className={`pe-text ${LIST_STYLE[block.look.list] ?? ""} ${block.look.format === "소제목" ? "is-heading" : ""}`} style={lookStyle(block.look)}>{block.text}</p> : null;
     case "quotation":
       return (

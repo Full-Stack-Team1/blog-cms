@@ -15,6 +15,7 @@ import { usesLocalAuth } from "@/utils/local-auth";
 import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
+import { RichDocView } from "@/components/blog/rich-doc-view";
 
 export function BlogPostPage({ id }: { id: string }) {
   const { phone } = useBlogCtx();
@@ -78,11 +79,11 @@ export function BlogPostPage({ id }: { id: string }) {
           {post.visibility === "private" && <><span aria-hidden>·</span><span className="bl-private"><Lock size={icon.xs} aria-hidden /> 비공개</span></>}
         </p>
       </header>
-      <div className="bl-post-body">
+      {post.doc ? <RichDocView doc={post.doc} title={post.title} className="bl-post-body bl-rich" /> : <div className="bl-post-body">
         {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part) => part.kind === "text"
           ? <p key={part.key}>{part.text}</p>
           : <img key={part.key} src={part.src} alt={`${post.title} 사진`} />)}
-      </div>
+      </div>}
       {post.files && post.files.length > 0 && (
         <section className="bl-post-files" aria-label="첨부파일">
           <h2>첨부파일 {post.files.length}</h2>

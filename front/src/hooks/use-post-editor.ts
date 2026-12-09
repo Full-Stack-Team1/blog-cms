@@ -3,7 +3,7 @@
 import { useCallback, useState, type KeyboardEvent } from "react";
 import { newBlock, START_LOOK, type Block, type BlockType, type DocKey, type Look, type MenuKey } from "@/utils/post-editor-config";
 
-export type Popup = "publish" | "temp" | "file" | "place" | "photoEditor" | "oglink" | null;
+export type Popup = "publish" | "temp" | "file" | "place" | "photoEditor" | "oglink" | "markdown" | null;
 export type ViewMode = "pc" | "mobile" | "tablet";
 /** What 발행 chose. Kept in this tab only: the screen then shows the post as readers would (글 보기). */
 /** The 발행 window's 댓글·공감·검색·공유·외부 공유 checks (PostOptions in /api/posts.ts). */
@@ -112,6 +112,7 @@ export function usePostEditor() {
     switch (key) {
       case "quotation": case "divider": case "code": case "table": return insert(key);
       case "oglink": return setPopup("oglink");
+      case "markdown": return setPopup("markdown");
       case "file": return setPopup("file");
       case "map": return setPopup("place");
     }

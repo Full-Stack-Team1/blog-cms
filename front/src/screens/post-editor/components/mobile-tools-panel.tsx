@@ -4,7 +4,7 @@ import type { PostEditorState } from "@/hooks/use-post-editor";
 import { DOC_ITEMS, type DocKey } from "@/utils/post-editor-config";
 
 /** App order: 장소 first, then the rest of the PC toolbar without 사진 (it has its own camera button). */
-const ORDER: Exclude<DocKey, "image">[] = ["map", "oglink", "quotation", "divider", "file", "code", "table"];
+const ORDER: Exclude<DocKey, "image">[] = ["map", "oglink", "quotation", "divider", "file", "code", "table", "markdown"];
 
 export function MobileToolsPanel({ s, onDone }: { s: PostEditorState; onDone: () => void }) {
   const items = ORDER.map((key) => DOC_ITEMS.find((d) => d.kind !== "line" && d.key === key));
