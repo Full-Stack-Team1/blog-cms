@@ -15,6 +15,9 @@ import {
   replyRoot,
   toComment,
   toCommentPage,
+  toMyComments,
+  MY_COMMENTS_PAGE_SIZE,
+  type MyCommentRow,
   type CommentRow,
   type Viewer,
 } from "../src/routes/comments-schema";
@@ -254,5 +257,37 @@ describe("댓글 목록 모양", () => {
     const { items, nextCursor } = toCommentPage(tops, [], OWNER, nobody);
     expect(items).toHaveLength(COMMENT_PAGE_SIZE - 1);
     expect(decodeCursor(nextCursor ?? undefined)?.id).toBe(lastTop?.id);
+  });
+});
+
+describe("댓글 모음 모양(#263)", () => {
+  const mine = (i: number): MyCommentRow => ({
+    id: `m${i}`,
+    post_id: "p1",
+    user_id: "other",
+    text: `댓글 ${i}`,
+    created_at: `2026-12-09T00:00:${String(59 - i).padStart(2, "0")}.000Z`,
+    nickname: i === 0 ? null : "남",
+    post_title: "내 글",
+  });
+
+  it("줄 칸은 id·postId·postTitle·userId·nickname·text·at", () => {
+    const { items, nextCursor } = toMyComments([mine(1)]);
+    expect(items).toEqual([
+      { id: "m1", postId: "p1", postTitle: "내 글", userId: "other", nickname: "남", text: "댓글 1", at: "2026-12-09T00:00:58.000Z" },
+    ]);
+    expect(nextCursor).toBeNull();
+  });
+
+  it("닉네임 없는 계정은 nickname null", () => {
+    expect(toMyComments([mine(0)]).items[0]?.nickname).toBeNull();
+  });
+
+  it("한 장 20개, 21번째가 있으면 20번째 위치가 다음 장", () => {
+    const rows = Array.from({ length: MY_COMMENTS_PAGE_SIZE + 1 }, (_, i) => mine(i + 1));
+    const { items, nextCursor } = toMyComments(rows);
+    expect(items).toHaveLength(MY_COMMENTS_PAGE_SIZE);
+    expect(decodeCursor(nextCursor ?? undefined)).toEqual({ at: rows[MY_COMMENTS_PAGE_SIZE - 1]?.created_at, id: `m${MY_COMMENTS_PAGE_SIZE}` });
+    expect(toMyComments(rows.slice(0, MY_COMMENTS_PAGE_SIZE)).nextCursor).toBeNull();
   });
 });

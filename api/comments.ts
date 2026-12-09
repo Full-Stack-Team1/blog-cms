@@ -58,3 +58,20 @@ export interface CommentLikeState {
   liked: boolean;
   likeCount: number;
 }
+
+/**
+ * GET /api/me/comments?cursor= (#263, 8-5 댓글 모음) → `data: MyPostComment[]`, 20 per page newest first, `nextCursor`.
+ * Comments and replies others left on my published posts (any visibility, not in the trash); mine and deleted ones are left out.
+ */
+export interface MyPostComment {
+  id: string;
+  postId: string;
+  postTitle: string;
+  /** Who wrote it; `nickname` is null for an account without one. */
+  userId: string;
+  nickname: string | null;
+  /** The whole comment; the screen shortens it. */
+  text: string;
+  /** When it was written (ISO 8601 UTC). */
+  at: string;
+}
