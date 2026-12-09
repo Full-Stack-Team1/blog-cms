@@ -25,6 +25,8 @@
 .bl .bl-icon-button, .bl .bl-top-icon { display: inline-grid; place-items: center; width: var(--bl-icon-hit); height: var(--bl-icon-hit); color: var(--pe-ink); }
 .bl .bl-outline { display: inline-flex; align-items: center; justify-content: center; gap: var(--pe-s4); height: var(--bl-chip-h); padding: 0 var(--pe-s14); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); background: var(--pe-surface); color: var(--pe-text); font-size: var(--bl-fs-meta); white-space: nowrap; }
 .bl .bl-outline.is-small { height: var(--pe-topbtn-h); padding: 0 var(--pe-s10); color: var(--pe-label); }
+/* 탐색 [더 보기] under the results. */
+.bl .bl-more { display: flex; margin: var(--pe-s14) auto; }
 .bl-empty { padding: var(--pe-s40) var(--bl-side); color: var(--pe-muted); font-size: var(--bl-fs-body); text-align: center; }
 .bl-empty.is-page { min-height: 60dvh; display: grid; place-items: center; }
 .bl-private { display: inline-flex; align-items: center; gap: var(--pe-s3); color: var(--pe-muted); }
