@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import { CATEGORIES, COMMENTS, ME, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
 import { api, type ApiResult } from "@/utils/api";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { NO_CATEGORY } from "@/hooks/use-post-editor";
+import { NO_CATEGORY, type PublishOptions } from "@/hooks/use-post-editor";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
@@ -180,7 +180,9 @@ export async function addComment(postId: string, text: string, parentId: string 
 }
 
 /** 발행: a draft first (POST /api/posts/drafts), then publish it. Returns the new post id, or the server's sentence. */
-export async function publishPost(title: string, doc: Node, visibility: "public" | "private", tags: string[], categoryId: string | null = null, saved: { id: string; revision: number } | null = null): Promise<{ id: string } | { error: string }> {
+/** What 발행 and 수정 발행 send besides the title and body (PostEditBody in /api/posts.ts). */
+export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null };
+export async function publishPost(title: string, doc: Node, fields: PublishFields, saved: { id: string; revision: number } | null = null): Promise<{ id: string } | { error: string }> {
   // A draft saved with [저장] is published itself; otherwise one is made now.
   let draft = saved;
   if (!draft) {
@@ -188,7 +190,7 @@ export async function publishPost(title: string, doc: Node, visibility: "public"
     if (!made.ok) return { error: made.error ?? "저장하지 못했어요." };
     draft = { id: made.data.id, revision: made.revision ?? 1 };
   }
-  const done = await api("POST", `/api/posts/${draft.id}/publish`, { title, doc, visibility, tags, categoryId }, { "If-Match": String(draft.revision) });
+  const done = await api("POST", `/api/posts/${draft.id}/publish`, { title, doc, ...fields }, { "If-Match": String(draft.revision) });
   if (!done.ok) return { error: done.error ?? "발행하지 못했어요." };
   await loadPost(draft.id);
   return { id: draft.id };
@@ -578,17 +580,17 @@ export const uploadPhoto = (file: File) => upload<{ id: string }>("/api/media/im
 /** 파일 첨부 (POST /api/media/files, 3-5). Returns the file's id, name and size or the server's sentence. */
 export const uploadFile = (file: File) => upload<{ id: string; fileName: string; bytes: number }>("/api/media/files", file, "파일을 올리지 못했어요.");
 
-export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; revision: number; adminLocked: boolean };
+export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; revision: number; adminLocked: boolean };
 /** 수정하기: my post as the editor needs it (GET /api/posts/:id?for=edit, with its revision). */
 export async function loadForEdit(id: string): Promise<EditablePost | null> {
-  const r = await api<{ title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; adminLocked?: boolean }>("GET", `/api/posts/${encodeURIComponent(id)}?for=edit`);
+  const r = await api<{ title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; adminLocked?: boolean }>("GET", `/api/posts/${encodeURIComponent(id)}?for=edit`);
   if (!r.ok) return null;
   return { ...r.data, adminLocked: r.data.adminLocked === true, revision: r.revision ?? 1 };
 }
 
 /** 수정 발행 (PATCH /api/posts/:id, If-Match). */
-export async function updatePost(id: string, revision: number, title: string, doc: Node, visibility: "public" | "private", tags: string[], categoryId: string | null): Promise<string | null> {
-  const r = await api("PATCH", `/api/posts/${encodeURIComponent(id)}`, { title, doc, visibility, tags, categoryId }, { "If-Match": String(revision) });
+export async function updatePost(id: string, revision: number, title: string, doc: Node, fields: PublishFields): Promise<string | null> {
+  const r = await api("PATCH", `/api/posts/${encodeURIComponent(id)}`, { title, doc, ...fields }, { "If-Match": String(revision) });
   if (!r.ok) return r.error ?? "고치지 못했어요.";
   await loadPost(id);
   return null;

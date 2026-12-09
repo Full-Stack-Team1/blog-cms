@@ -3,7 +3,7 @@
 // What to connect next: button_action.md.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { isImageFile, NEW_POST_START, NO_CATEGORY, NOT_IMAGE, tagsText, usePostEditor, type PublishStart, type Published } from "@/hooks/use-post-editor";
+import { isImageFile, NEW_POST_START, NO_CATEGORY, NO_TOPIC, NOT_IMAGE, tagsText, usePostEditor, type PublishOptions, type PublishStart, type Published } from "@/hooks/use-post-editor";
 import { newBlock, type Block } from "@/utils/post-editor-config";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
@@ -31,6 +31,10 @@ import { OglinkLayer } from "./components/oglink-layer";
 
 /** Shown for an edited post's category before my category list has loaded; 발행 then keeps the post's own category. */
 const KEPT_CATEGORY = "기존 카테고리";
+/** 공개 설정 values the server takes now. 이웃·서로이웃 wait for #245 (feat/backend-post); until then they are saved private. */
+const SENT_VISIBILITY: readonly string[] = ["public", "private"];
+/** 주제: the picked name, or null when none is picked (탐색 narrows search by it). */
+const sentTopic = (topic: string) => (topic === NO_TOPIC ? null : topic);
 /** How long a "not connected yet" notice stays. */
 const NOTICE_MS = 2600;
 
@@ -77,10 +81,10 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
   const editing = useRef<EditablePost | null>(null);
   // The 발행 window starts from the saved post's 공개 설정·태그·카테고리, else 발행 would turn it private and drop its tags.
   // State, not a ref: the post arrives after the first render.
-  const [editStart, setEditStart] = useState<{ visibility: string; tags: string; categoryId: string | null } | null>(null);
+  const [editStart, setEditStart] = useState<{ visibility: string; tags: string; categoryId: string | null; options: PublishOptions; topic: string | null } | null>(null);
   // The category name is looked up when the window opens: my category list may arrive after the post.
   const publishStart: PublishStart = editStart
-    ? { visibility: editStart.visibility, tags: editStart.tags, category: editStart.categoryId ? categoryLabel(editStart.categoryId) || KEPT_CATEGORY : NO_CATEGORY }
+    ? { visibility: editStart.visibility, tags: editStart.tags, category: editStart.categoryId ? categoryLabel(editStart.categoryId) || KEPT_CATEGORY : NO_CATEGORY, options: editStart.options, topic: editStart.topic ?? NO_TOPIC }
     : NEW_POST_START;
   // What the 발행 window last showed: closing and reopening it (or 취소 on the phone) keeps the choices made.
   const [kept, setKept] = useState<PublishStart | null>(null);
@@ -96,7 +100,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       if (!live) return;
       if (!post) { tell("고칠 글을 불러오지 못했어요."); return; }
       editing.current = post;
-      setEditStart({ visibility: post.visibility, tags: tagsText(post.tags), categoryId: post.categoryId });
+      setEditStart({ visibility: post.visibility, tags: tagsText(post.tags), categoryId: post.categoryId, options: post.options, topic: post.topic });
       setKept(null);
       load(post.title, toBlocks(post.doc));
       if (post.adminLocked) tell("관리자가 비공개로 바꾼 글이에요. 비공개로만 저장할 수 있어요.");
@@ -154,21 +158,22 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
     publish: (p: Omit<Published, "at">) => {
       const title = editor.title.trim();
       if (!title) { editor.say("제목을 입력해 주세요."); return; }
-      const visibility = p.visibility === "public" ? "public" : "private";
+      // 전체·비공개 go as they are; anything else is kept private (see SENT_VISIBILITY).
+      const visibility = SENT_VISIBILITY.includes(p.visibility) ? p.visibility : "private";
       const doc = toDoc(editor.blocks);
       const saved = editing.current;
       // An edited post whose category was left as it started keeps its own id, whatever name the window showed.
       const categoryId = editId && saved && p.category === publishStart.category ? saved.categoryId : categoryIdOf(p.category);
       if (editId && saved) {
         editor.say("고친 글을 저장하는 중이에요…");
-        void updatePost(editId, saved.revision, title, doc, visibility, p.tags, categoryId).then((err) => {
+        void updatePost(editId, saved.revision, title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic) }).then((err) => {
           if (err) { editor.say(err); return; }
           navigate(blogHref.post(editId), { replace: true });
         });
         return;
       }
       editor.say("발행하는 중이에요…");
-      void publishPost(title, doc, visibility, p.tags, categoryId, currentDraft()).then((r) => {
+      void publishPost(title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic) }, currentDraft()).then((r) => {
         if ("error" in r) { editor.say(r.error); return; }
         void draftPublished();
         navigate(blogHref.post(r.id), { replace: true });
