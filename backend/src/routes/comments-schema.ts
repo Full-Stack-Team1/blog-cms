@@ -78,6 +78,9 @@ export interface CommentRow {
   updated_at: string;
   deleted_at: string | null;
   nickname: string | null;
+  /** comment_likes count and whether the viewer liked it (1/0), from LIKE_COLUMNS (#261). */
+  like_count: number;
+  liked: number;
 }
 
 /** The answer for one row. A deleted one keeps its place but not its writer or text (the text stays in the table for 8-13). */
@@ -94,6 +97,8 @@ export function toComment(row: CommentRow, postOwner: string, viewer: Viewer): C
     deleted,
     canEdit: canEditComment(row, viewer.id),
     canDelete: canDeleteComment(row, postOwner, viewer),
+    likeCount: deleted ? 0 : row.like_count,
+    liked: !deleted && row.liked === 1,
   };
 }
 
