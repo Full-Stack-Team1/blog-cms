@@ -1,6 +1,7 @@
 // 방문 통계 (Tistory /manage/statistics/blog, measured 2026-11-20): title + "기준" time, the number row, then a box with the picked
 // date ("2026.11.20 금" / "2026.11.16 ~ 2026.11.22"), [조회수|방문자] and [일간|주간|월간], the bar chart, and below it
 // 검색 · SNS · 기타 · 디바이스 columns, 인기글 and 유입 키워드. Numbers are dummy (button_action.md 8-8, 8-13).
+import { useStats } from "@/hooks/use-stats";
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Segmented } from "@/ui/components/segmented";
@@ -22,6 +23,7 @@ const dot = (d: Date) => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart
 const sum = (a: number[]) => a.reduce((s, n) => s + n, 0);
 
 export function ManageStatistics() {
+  useStats();
   const [metric, setMetric] = useState<Metric>("views");
   const [period, setPeriod] = useState<Period>("day");
   const [end, setEnd] = useState(0); // windows back from the newest

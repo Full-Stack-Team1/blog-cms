@@ -3,7 +3,8 @@
 // my dummy posts are replaced by my real posts, and comments of real posts come from the server. Screens that are not
 // connected yet (피드·이웃·통계 …) keep their dummy data. `useServerData()` re-renders a screen when this data changes.
 import { useSyncExternalStore } from "react";
-import { CATEGORIES, COMMENTS, ME, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
+import { CATEGORIES, COMMENTS, DAILY_VIEWS, DAILY_VISITORS, INFLOW_CHANNELS, INFLOW_KEYWORDS, ME, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, setToday, USERS, VISIT_SPLIT, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
+import { REFERRERS } from "@/dummy/blog-manage";
 import { api } from "@/utils/api";
 import { NO_CATEGORY } from "@/hooks/use-post-editor";
 
@@ -96,7 +97,7 @@ export function loadSession(): Promise<boolean> {
     USERS[ME] = { ...USERS[ME], name: myName(), blogTitle: `${myName()}님의 블로그` };
     // Everything the server already has; the rest of the screens keep their stand-in data (button_action.md 8절).
     await Promise.all([loadCategories(me.id), loadProfile(me.id)]);
-    await Promise.all([loadMyPosts(), loadFeed(), loadNeighbors(), loadNotices()]);
+    await Promise.all([loadMyPosts(), loadFeed(), loadNeighbors(), loadNotices(), loadStats()]);
     changed();
     return true;
   })();
@@ -234,6 +235,57 @@ export async function loadFeed(): Promise<void> {
     putListPost(item.id, screenUser(item.author.id), item.title, item.excerpt, "public", item.publishedAt, item.coverUrl);
   }
   changed();
+}
+
+type StatsSummary = {
+  at: string; views: { today: number; yesterday: number; total: number }; visitors: { today: number; yesterday: number; total: number };
+  subscribers: number; daily: { date: string; views: number; visitors: number }[]; popular: { postId: string; title: string; reads: number }[];
+  channels: { name: string; percent: number }[]; keywords: { word: string; count: number }[];
+};
+type StatsPoint = { label: string; total: number; follower: number; mutual: number; other: number };
+/** 누적 조회수·방문자 and 구독자 from the server (null until loaded or in vite dev): the screens sum the 30 days otherwise. */
+export let STATS_TOTAL: { views: number; visitors: number; subscribers: number } | null = null;
+/** Days the 방문분석 split (피이웃·서로이웃) is worked out over. */
+const SPLIT_DAYS = 30;
+/**
+ * 통계 (8-8): my blog's real numbers into the arrays the 통계·블로그관리 screens draw (30 days of views and visitors, 유입,
+ * 피이웃·서로이웃 share, 유입 경로), the server's today, and each popular post's 7-day reads.
+ */
+export async function loadStats(): Promise<void> {
+  const [s, split, refs] = await Promise.all([
+    api<StatsSummary>("GET", "/api/stats/summary"),
+    api<StatsPoint[]>("GET", `/api/stats?metric=views&period=day&count=${SPLIT_DAYS}`),
+    api<{ url: string; count: number; lastAt: string }[]>("GET", "/api/stats/referrers?days=3&sort=latest"),
+  ]);
+  if (!s.ok) return;
+  const d = s.data;
+  setToday(d.at);
+  DAILY_VIEWS.splice(0, DAILY_VIEWS.length, ...d.daily.map((x) => x.views));
+  DAILY_VISITORS.splice(0, DAILY_VISITORS.length, ...d.daily.map((x) => x.visitors));
+  INFLOW_CHANNELS.splice(0, INFLOW_CHANNELS.length, ...d.channels.map((c): [string, number] => [c.name, c.percent]));
+  INFLOW_KEYWORDS.splice(0, INFLOW_KEYWORDS.length, ...d.keywords.map((k): [string, number] => [k.word, k.count]));
+  STATS_TOTAL = { views: d.views.total, visitors: d.visitors.total, subscribers: d.subscribers };
+  for (const p of POSTS) if (p.userId === ME) p.reads = 0;
+  for (const p of d.popular) { const post = POSTS.find((x) => x.id === p.postId); if (post) post.reads = p.reads; }
+  if (split.ok) {
+    const sum = split.data.reduce((a, p) => ({ total: a.total + p.total, follower: a.follower + p.follower, mutual: a.mutual + p.mutual }), { total: 0, follower: 0, mutual: 0 });
+    VISIT_SPLIT.follower = sum.total ? sum.follower / sum.total : 0;
+    VISIT_SPLIT.mutual = sum.total ? sum.mutual / sum.total : 0;
+  }
+  if (refs.ok) REFERRERS.splice(0, REFERRERS.length, ...refs.data.map((r) => ({ url: r.url, count: r.count, at: r.lastAt })));
+  changed();
+}
+
+const LANDING_PATH = typeof location === "undefined" ? "" : location.pathname;
+let referrerSent = false;
+/** 글 보기: count this read for the writer's 통계 (POST /api/posts/:id/read). The server skips my own posts and repeats. */
+export function recordRead(postId: string) {
+  // document.referrer stays the same while moving inside this app, so it is where the reader came from only for the post the
+  // tab opened on. The server drops this site's own pages too.
+  const landed = location.pathname === LANDING_PATH && !referrerSent;
+  referrerSent = true;
+  const from = landed && document.referrer && !document.referrer.startsWith(location.origin) ? document.referrer : null;
+  void api("POST", `/api/posts/${encodeURIComponent(postId)}/read`, { referrer: from });
 }
 
 /** 이웃목록: the stand-in neighbors make way for my real ones (내가 추가한 · 나를 추가한). */

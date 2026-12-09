@@ -1,6 +1,7 @@
 // 블로그관리 홈 (Tistory /manage, measured 2026-11-20): "2026-11-20 기준", the number row with [통계 📊], the 30-day chart,
 // 최근 7일 통계 (인기글 1~9 with accent ranks · 유입 채널 bars · 유입 키워드) and 최근 글 (first card is text, the rest photos,
-// each with 댓글 n · 공감 n). Numbers are dummy (button_action.md 8-8, 8-13).
+// each with 댓글 n · 공감 n). Numbers come from GET /api/stats/summary once signed in (button_action.md 8-8, 8-13).
+import { useStats } from "@/hooks/use-stats";
 import { Link } from "react-router-dom";
 import { BarChart3 } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -15,6 +16,7 @@ const RECENT_LIMIT = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function ManageHome() {
+  useStats();
   const today = TODAY_DATE;
   const days = DAILY_VIEWS.map((_, i) => new Date(today.getTime() - (DAILY_VIEWS.length - 1 - i) * DAY_MS));
   const mine = POSTS.filter((p) => p.userId === ME);
