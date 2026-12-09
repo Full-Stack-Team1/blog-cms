@@ -7,6 +7,10 @@ import type { SignedInUser, UserRole } from "@api/users";
 import { ApiError } from "../http/errors";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
+import {
+  GOOGLE_TOKEN_URL, GOOGLE_USERINFO_URL, authUrl, callbackUrl, clearedStateCookie, loginErrorPath, nicknameFrom,
+  readGoogleAccount, readStateCookie, safeNext, sameState, stateCookie, type GoogleAccount,
+} from "./auth-google";
 import { sessionCookie, signSession } from "./auth-jwt";
 import { checkPassword, hashPassword, needsRehash } from "./auth-password";
 import { EMAIL_TAKEN, LOGIN_FAILED, LOGIN_ID_TAKEN, LoginBody, SignupBody, loginColumn } from "./auth-schema";
@@ -89,4 +93,99 @@ async function upgradeHash(userId: string, oldHash: string, password: string) {
   } catch (error) {
     console.error("password rehash failed", error);
   }
+}
+
+/** GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET from `wrangler secret put` (production) or /.dev.vars (local); null when either is missing. */
+function googleConfig(): { clientId: string; clientSecret: string } | null {
+  const vars = env as unknown as Record<string, unknown>;
+  const clientId = vars.GOOGLE_CLIENT_ID;
+  const clientSecret = vars.GOOGLE_CLIENT_SECRET;
+  if (typeof clientId !== "string" || !clientId || typeof clientSecret !== "string" || !clientSecret) return null;
+  return { clientId, clientSecret };
+}
+
+/** [Google로 로그인]: the button links here with ?next=; the browser goes to Google's account chooser. */
+authRouter.get("/google/start", (req, res) => {
+  const config = googleConfig();
+  if (!config) {
+    console.error("Google login is not configured (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)");
+    res.redirect(302, loginErrorPath("failed"));
+    return;
+  }
+  const state = crypto.randomUUID();
+  res.append("Set-Cookie", stateCookie(state, safeNext(req.query.next)));
+  res.redirect(302, authUrl(config.clientId, callbackUrl(req.get("host") ?? ""), state));
+});
+
+/** Google sends the browser back here. Every failure goes to /login?error= (never a JSON page in the middle of a sign-in). */
+authRouter.get("/google/callback", async (req, res) => {
+  res.append("Set-Cookie", clearedStateCookie());
+  if (req.query.error) {
+    res.redirect(302, loginErrorPath("denied"));
+    return;
+  }
+  try {
+    const config = googleConfig();
+    const saved = readStateCookie(req.get("cookie"));
+    const { code, state } = req.query;
+    if (!config || !saved || typeof code !== "string" || typeof state !== "string" || !sameState(state, saved.state)) {
+      throw new Error("Google callback: missing config, state cookie, code or state");
+    }
+    const account = await fetchGoogleAccount(code, config, callbackUrl(req.get("host") ?? ""));
+    const user = await findOrCreateGoogleUser(account);
+    const token = await signSession({ userId: user.id, role: user.role }, jwtSecret());
+    res.append("Set-Cookie", sessionCookie(token));
+    res.redirect(302, saved.next);
+  } catch (error) {
+    console.error("Google login failed", error);
+    res.redirect(302, loginErrorPath("failed"));
+  }
+});
+
+/** Trades the one-time code for an access token, then reads the account it belongs to. */
+async function fetchGoogleAccount(code: string, config: { clientId: string; clientSecret: string }, redirectUri: string): Promise<GoogleAccount> {
+  const tokenRes = await fetch(GOOGLE_TOKEN_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code,
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      redirect_uri: redirectUri,
+      grant_type: "authorization_code",
+    }),
+  });
+  if (!tokenRes.ok) throw new Error(`Google token exchange answered ${tokenRes.status}`);
+  const { access_token: accessToken } = (await tokenRes.json()) as { access_token?: unknown };
+  if (typeof accessToken !== "string") throw new Error("Google token exchange gave no access_token");
+  const infoRes = await fetch(GOOGLE_USERINFO_URL, { headers: { authorization: `Bearer ${accessToken}` } });
+  if (!infoRes.ok) throw new Error(`Google userinfo answered ${infoRes.status}`);
+  const account = readGoogleAccount(await infoRes.json());
+  if (!account) throw new Error("Google account has no id or no verified e-mail");
+  return account;
+}
+
+/**
+ * The same Google account always signs in as the same user. An existing e-mail account with the same verified e-mail
+ * gets the Google id added, so one person does not end up with two accounts. Otherwise a new user is made
+ * (no password; 아이디 empty until they set one).
+ */
+async function findOrCreateGoogleUser(account: GoogleAccount): Promise<SignedInUser> {
+  const toUser = (row: UserRow): SignedInUser => ({ id: row.id, email: row.email, loginId: row.login_id, nickname: row.nickname, role: row.role });
+  const byGoogle = await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE google_id = ?`).bind(account.sub).first<UserRow>();
+  if (byGoogle) return toUser(byGoogle);
+  const byEmail = await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE email = ?`).bind(account.email).first<UserRow>();
+  if (byEmail) {
+    await env.DB.prepare(
+      "UPDATE users SET google_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND google_id IS NULL",
+    )
+      .bind(account.sub, byEmail.id)
+      .run();
+    return toUser(byEmail);
+  }
+  const user: SignedInUser = { id: crypto.randomUUID(), email: account.email, loginId: null, nickname: nicknameFrom(account.name), role: "user" };
+  await env.DB.prepare("INSERT INTO users (id, email, google_id, nickname) VALUES (?, ?, ?, ?)")
+    .bind(user.id, user.email, account.sub, user.nickname)
+    .run();
+  return user;
 }
