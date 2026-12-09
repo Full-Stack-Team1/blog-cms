@@ -2,6 +2,8 @@
 // paragraph spacing (사용합니다 · 사용하지 않습니다), CCL (표시합니다 · 표시하지 않습니다), [변경사항 저장].
 import { useState } from "react";
 import { CONTENT_SETTING } from "@/dummy/blog-manage";
+import { useBlogCtx } from "@/contexts/blog-context";
+import { saveSettingsThen, useBlogSettings } from "@/utils/blog-settings";
 import { ManageHead } from "./manage-head";
 import { ManageSave } from "./manage-save";
 import { ManageSelect } from "./manage-select";
@@ -13,6 +15,9 @@ const SHOW = ["표시합니다", "표시하지 않습니다"] as const;
 export function ManageSettingContents() {
   const [v, setV] = useState({ ...CONTENT_SETTING });
   const [dirty, setDirty] = useState(false);
+  const { b } = useBlogCtx();
+  useBlogSettings((s) => setV(s.contents));
+  const save = () => saveSettingsThen({ contents: v }, () => setDirty(false), b.say);
   const set = (k: keyof typeof v, value: string) => { setV((s) => ({ ...s, [k]: value })); setDirty(true); };
   return (
     <section className="bm-page">
@@ -25,7 +30,7 @@ export function ManageSettingContents() {
         <div className="bm-form is-line">
           <div className="bm-sentence">저작물 사용 허가(CCL)를 <ManageSelect label="저작물 사용 허가" value={v.ccl} options={SHOW} onChange={(x) => set("ccl", x)} /></div>
         </div>
-        <ManageSave dirty={dirty} onSave={() => setDirty(false)} />
+        <ManageSave dirty={dirty} onSave={save} />
       </div>
     </section>
   );

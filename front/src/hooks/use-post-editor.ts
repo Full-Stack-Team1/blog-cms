@@ -100,6 +100,9 @@ export function usePostEditor() {
     menu, setMenu, toggleMenu, popup, setPopup, view, nextView,
     spellcheck, setSpellcheck, marks, setMarks, style, setStyle, titleLook, notice, say, changedAt,
     insert, update, remove, move, runTool, addImages,
+    /** [저장] and 임시저장 글 → 불러오기; the server version is in screens/post-editor (utils/drafts.ts). */
+    saveDraft: () => say("저장은 서버에 연결된 화면에서 돼요 (button_action.md 1-2)"),
+    openDraft: (_id: string) => {},
     /** 수정하기: the saved post's title and blocks replace the empty editor. */
     load: (t: string, list: Block[]) => { setTitle(t); setBlocks(list.length ? list : [newBlock("text")]); },
     published, publish: (p: Omit<Published, "at">) => { setPopup(null); setMenu(null); setSelected(null); setPublished({ ...p, at: new Date() }); }, editAgain: () => setPublished(null),

@@ -4,13 +4,13 @@ import { FileText, Moon, Sun } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";
 import { blogHref } from "@/utils/blog-routes";
-import { DRAFT_COUNT } from "@/dummy/post-editor";
+import { useDrafts } from "@/utils/drafts";
 import { ToolbarTip } from "./toolbar-tip";
 
 const timeLabel = (d: Date) => d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: true });
-/** Saved drafts. Stays 0 until 임시저장 is connected (button_action.md 1-2). */
 
 export function EditorTopBar({ s, dark, onDark }: { s: PostEditorState; dark: boolean; onDark: (dark: boolean) => void }) {
+  const drafts = useDrafts().count;
   return (
     <div className="pe-topbar">
       <Link className="pe-logo" to={blogHref.feed} aria-label="블로그 홈">
@@ -24,9 +24,9 @@ export function EditorTopBar({ s, dark, onDark }: { s: PostEditorState; dark: bo
           {dark ? <Sun size={icon.md} aria-hidden /> : <Moon size={icon.md} aria-hidden />}
           <ToolbarTip text={dark ? "라이트 테마" : "다크 테마"} />
         </button>
-        <button type="button" className="pe-save" onClick={() => s.say("저장은 아직 서버에 연결되지 않았어요 (button_action.md 1-2)")}>저장</button>
-        <button type="button" className="pe-save-count" aria-haspopup="true" aria-label={`임시저장된 글 보기, ${DRAFT_COUNT}개`}
-          onClick={() => s.setPopup("temp")}>{DRAFT_COUNT}</button>
+        <button type="button" className="pe-save" onClick={s.saveDraft}>저장</button>
+        <button type="button" className="pe-save-count" aria-haspopup="true" aria-label={`임시저장된 글 보기, ${drafts}개`}
+          onClick={() => s.setPopup("temp")}>{drafts}</button>
         <button type="button" className="pe-publish" aria-expanded={s.popup === "publish"}
           onClick={() => s.setPopup(s.popup === "publish" ? null : "publish")}>
           발행 <FileText size={icon.xs} aria-hidden />
