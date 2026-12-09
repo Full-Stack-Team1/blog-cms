@@ -3,6 +3,7 @@
 // 블로그 관리 and 설정 pages are typed by ManagePage / SettingPage (utils/blog-routes.ts), so a new page there needs a name here.
 import { ME, POSTS, USERS } from "@/dummy/blog";
 import { canRead } from "@/utils/blog-view";
+import { usesLocalAuth } from "@/utils/local-auth";
 import type { BlogRoute, ManagePage, SettingPage } from "@/utils/blog-routes";
 
 /** Title when the post is missing or may not be read. */
@@ -40,7 +41,9 @@ export const SETTING_TITLES: Record<SettingPage, string> = {
 export function pageTitle(route: BlogRoute, meName: string, posts = POSTS): string {
   switch (route.screen) {
     case "blog": {
-      const name = route.owner === ME ? `${meName}님의 블로그` : USERS[route.owner]?.blogTitle ?? BLOG_FALLBACK;
+      // My blog's saved name (블로그 정보 → 블로그 이름), so renaming it changes the tab too; vite dev has no saved name.
+      const mine = usesLocalAuth() ? undefined : USERS[ME]?.blogTitle;
+      const name = route.owner === ME ? mine ?? `${meName}님의 블로그` : USERS[route.owner]?.blogTitle ?? BLOG_FALLBACK;
       return route.category ? `${route.category} - ${name}` : name;
     }
     case "post": {

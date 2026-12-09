@@ -1,14 +1,13 @@
 // Phone "등록" opens the publish sheet (Naver blog app capture): category >, topic >, 4 visibility options, writing settings >,
 // save as default, edit tags, post as notice, [발행]. Writing settings and topic open as full pages.
 // Real publishing: button_action.md 1-3.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { endTagOnEnter, parseTags, type PostEditorState, type PublishStart } from "@/hooks/use-post-editor";
 import { TOPICS } from "@/utils/post-editor-config";
-import { CATEGORIES, ME } from "@/dummy/blog";
-import { usesLocalAuth } from "@/utils/local-auth";
-import { ATTACH_WIDTH, EDITOR_CATEGORIES } from "@/dummy/post-editor";
+import { ATTACH_WIDTH } from "@/dummy/post-editor";
+import { editorCategories } from "./publish-layer";
 
 const VISIBILITY = [
   { value: "public", label: "전체", hint: "모든 사람이 이 글을 볼 수 있습니다." },
@@ -20,19 +19,22 @@ const OPTIONS = [
   { key: "comment", label: "댓글 허용" }, { key: "like", label: "공감 허용" }, { key: "search", label: "검색 허용" }, { key: "external", label: "외부 공유 허용" },
 ] as const;
 const NO_TOPIC = "주제 선택 안 함";
+const PAGE_TITLE = { main: "발행 옵션", settings: "글쓰기 설정", topic: "주제", category: "카테고리" } as const;
 /** 외부 공유 sits in its own group under the other three. */
 const EXTERNAL = OPTIONS.find((o) => o.key === "external")!;
 const INNER_OPTIONS = OPTIONS.filter((o) => o !== EXTERNAL);
-export function MobilePublishSheet({ s, start }: { s: PostEditorState; start: PublishStart }) {
-  const [page, setPage] = useState<"main" | "settings" | "topic">("main");
+/** Same start and onKeep as the PC window (publish-layer.tsx). */
+export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; start: PublishStart; onKeep?: (now: PublishStart) => void }) {
+  const [page, setPage] = useState<"main" | "settings" | "topic" | "category">("main");
   const [topic, setTopic] = useState(NO_TOPIC);
   const [visibility, setVisibility] = useState<string>(start.visibility);
   const [options, setOptions] = useState<Record<string, boolean>>({ comment: true, like: true, search: true, external: true });
   const [keepDefault, setKeepDefault] = useState(false);
   const [notice, setNotice] = useState(false);
   const [tags, setTags] = useState(start.tags);
-  // The sheet has no category list yet: a post being edited keeps its own (or 카테고리 없음), a new one gets the first.
-  const category = start.category ?? editorCategories()[0];
+  const categories = editorCategories(start.category);
+  const [category, setCategory] = useState<string>(start.category ?? categories[0]);
+  useEffect(() => { onKeep?.({ visibility, tags, category }); }, [visibility, tags, category, onKeep]);
   const close = () => s.setPopup(null);
   const toggle = (label: string, on: boolean, change: (on: boolean) => void) => (
     <label className="pe-m-row">
@@ -43,12 +45,18 @@ export function MobilePublishSheet({ s, start }: { s: PostEditorState; start: Pu
 
   if (page !== "main") {
     return (
-      <div className="pe-m-page" role="dialog" aria-label={page === "settings" ? "글쓰기 설정" : "주제"}>
+      <div className="pe-m-page" role="dialog" aria-label={PAGE_TITLE[page]}>
         <header className="pe-m-page-head">
           <button type="button" aria-label="뒤로" onClick={() => setPage("main")}><ChevronLeft size={icon.xxl} /></button>
-          <strong>{page === "settings" ? "글쓰기 설정" : "주제"}</strong>
+          <strong>{PAGE_TITLE[page]}</strong>
         </header>
-        {page === "settings" ? (
+        {page === "category" ? (
+          <div className="pe-m-rows">
+            {categories.map((c) => (
+              <label key={c} className="pe-m-row"><span>{c}</span><input type="radio" name="pe-m-category" checked={category === c} onChange={() => { setCategory(c); setPage("main"); }} /></label>
+            ))}
+          </div>
+        ) : page === "settings" ? (
           <div className="pe-m-rows">
             {INNER_OPTIONS.map((o) => toggle(o.label, options[o.key], (on) => setOptions({ ...options, [o.key]: on })))}
             <button type="button" className="pe-m-row"><span>블로그, 카페 공유</span><span className="pe-m-value">링크만 허용 <ChevronRight size={icon.md} aria-hidden /></span></button>
@@ -76,7 +84,7 @@ export function MobilePublishSheet({ s, start }: { s: PostEditorState; start: Pu
           <button type="button" aria-label="닫기" onClick={close}><X size={icon.xxl} /></button>
         </header>
         <div className="pe-m-rows">
-          <button type="button" className="pe-m-row"><strong>카테고리</strong><span className="pe-m-value">{category} <ChevronRight size={icon.md} aria-hidden /></span></button>
+          <button type="button" className="pe-m-row" onClick={() => setPage("category")}><strong>카테고리</strong><span className="pe-m-value">{category} <ChevronRight size={icon.md} aria-hidden /></span></button>
           <button type="button" className="pe-m-row" onClick={() => setPage("topic")}>
             <span><strong>주제</strong> <small>선택하면 더 많은 곳에 추천됩니다.</small></span>
             <span className="pe-m-value">{topic} <ChevronRight size={icon.md} aria-hidden /></span>
@@ -106,9 +114,4 @@ export function MobilePublishSheet({ s, start }: { s: PostEditorState; start: Pu
       </div>
     </div>
   );
-}
-
-/** My categories from the server (GET /api/categories); the stand-in list in vite dev. */
-function editorCategories(): readonly string[] {
-  return usesLocalAuth() ? EDITOR_CATEGORIES : CATEGORIES[ME] ?? EDITOR_CATEGORIES;
 }

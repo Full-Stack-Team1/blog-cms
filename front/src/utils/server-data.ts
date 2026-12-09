@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { CATEGORIES, COMMENTS, ME, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, USERS, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
 import { api } from "@/utils/api";
+import { NO_CATEGORY } from "@/hooks/use-post-editor";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
@@ -354,9 +355,12 @@ export async function loadBlog(userId: string): Promise<void> {
 // ---- 카테고리·블로그 프로필·글 삭제·댓글 고치기/지우기·신고·테마 ----
 
 type CategoryNode = { id: string; name: string; children: { id: string; name: string }[] };
-/** Category id → name, for every blog read so far. Posts without a category go under 게시판 like before. */
+/**
+ * Category id → name, for every blog read so far. A post without a category reads 카테고리 없음, as in 글 관리
+ * (2026-12-09; it used to read 게시판 here). An id whose blog's list has not arrived yet still shows 게시판.
+ */
 const categoryNames = new Map<string, string>();
-const categoryName = (id: string | null | undefined) => (id && categoryNames.get(id)) || CATEGORY;
+const categoryName = (id: string | null | undefined) => (id ? categoryNames.get(id) || CATEGORY : NO_CATEGORY);
 /** My tree as the server has it, and its revision for the next save (If-Match). */
 let myTree: { tree: CategoryNode[]; revision: number } = { tree: [], revision: 1 };
 export const myCategoryTree = () => myTree;
@@ -373,7 +377,8 @@ export async function loadCategories(userId: string): Promise<void> {
     names.push(node.name);
     for (const leaf of node.children ?? []) { categoryNames.set(leaf.id, leaf.name); names.push(leaf.name); }
   }
-  CATEGORIES[mine ? ME : userId] = names.length ? names : [CATEGORY];
+  // Only real categories: a blog without any lists none (분류 전체보기 still shows every post).
+  CATEGORIES[mine ? ME : userId] = names;
   if (mine) myTree = { tree: r.data, revision: r.revision ?? 1 };
   changed();
 }

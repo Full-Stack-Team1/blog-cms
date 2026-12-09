@@ -7,6 +7,7 @@ import { render } from "./render";
 import { NEW_POST_START, NO_CATEGORY, parseTags, tagsText, usePostEditor, type Published, type PublishStart } from "../src/hooks/use-post-editor";
 import { PublishLayer } from "../src/screens/post-editor/components/publish-layer";
 import { MobilePublishSheet } from "../src/screens/post-editor/components/mobile-publish-sheet";
+import PostEditor from "../src/screens/post-editor";
 import { EDITOR_CATEGORIES } from "../src/dummy/post-editor";
 
 afterEach(cleanup);
@@ -78,5 +79,51 @@ describe("글 수정 때 발행 창", () => {
     expect((within(layer).getByLabelText("비공개") as HTMLInputElement).checked).toBe(true);
     fireEvent.click(within(layer).getByRole("button", { name: "발행" }));
     expect(sent).toHaveBeenCalledWith(expect.objectContaining({ visibility: "private", tags: [], category: EDITOR_CATEGORIES[0] }));
+  });
+});
+
+describe("발행 창 다시 열기·카테고리 없음·사진 교체 (2026-12-09 2차)", () => {
+  it("발행 창을 닫았다 다시 열어도 고른 공개 설정·태그·카테고리가 남는다", () => {
+    render(<PostEditor />);
+    fireEvent.click(screen.getByRole("button", { name: /발행/ }));
+    let layer = screen.getByRole("dialog", { name: "발행 설정" });
+    fireEvent.click(within(layer).getByLabelText("전체공개"));
+    fireEvent.change(within(layer).getByLabelText("태그"), { target: { value: "제주, 여행" } });
+    fireEvent.click(within(layer).getByRole("button", { name: new RegExp(EDITOR_CATEGORIES[0]) }));
+    fireEvent.click(within(layer).getByRole("option", { name: NO_CATEGORY }));
+    fireEvent.click(screen.getAllByRole("button", { name: /발행/ })[0]);
+    expect(screen.queryByRole("dialog", { name: "발행 설정" })).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: /발행/ })[0]);
+    layer = screen.getByRole("dialog", { name: "발행 설정" });
+    expect((within(layer).getByLabelText("전체공개") as HTMLInputElement).checked).toBe(true);
+    expect((within(layer).getByLabelText("태그") as HTMLInputElement).value).toBe("제주, 여행");
+    expect(within(layer).getByRole("button", { name: new RegExp(NO_CATEGORY) })).toBeTruthy();
+  });
+
+  it("새 글도 PC·휴대폰에서 '카테고리 없음'을 고를 수 있다", () => {
+    const sent = vi.fn();
+    render(<Window start={NEW_POST_START} phone onPublish={sent} />);
+    fireEvent.click(screen.getByRole("button", { name: /카테고리/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "카테고리" })).getByRole("radio", { name: NO_CATEGORY }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "발행 옵션" })).getByRole("button", { name: "발행" }));
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ category: NO_CATEGORY }));
+  });
+
+  it("사진 교체에 사진이 아닌 파일을 고르면 넣지 않고 안내한다", () => {
+    // jsdom has no object URLs: each picked file gets its own stand-in address.
+    let n = 0;
+    URL.createObjectURL = vi.fn(() => `blob:photo-${++n}`);
+    render(<PostEditor />);
+    const picker = document.querySelector(".pe-doc-toolbar input[type=file]") as HTMLInputElement;
+    const photo = new File(["x"], "a.png", { type: "image/png" });
+    fireEvent.change(picker, { target: { files: [photo] } });
+    const src = () => document.querySelector(".pe-block.is-image img")?.getAttribute("src");
+    expect(src()).toBe("blob:photo-1");
+    const replace = document.querySelector(".pe-prop-toolbar input[type=file]") as HTMLInputElement;
+    fireEvent.change(replace, { target: { files: [new File(["text"], "memo.txt", { type: "text/plain" })] } });
+    expect(screen.getByRole("status").textContent).toContain("사진 파일");
+    expect(src()).toBe("blob:photo-1");
+    fireEvent.change(replace, { target: { files: [new File(["y"], "b.jpg", { type: "image/jpeg" })] } });
+    expect(src()).toBe("blob:photo-2");
   });
 });

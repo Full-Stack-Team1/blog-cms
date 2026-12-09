@@ -27,6 +27,11 @@ export const NO_CATEGORY = "카테고리 없음";
 export type PublishStart = { visibility: string; tags: string; category: string | null };
 /** A new post starts as 비공개 with no tags; category null means the first of my categories (button_action.md 0-2, 8-1). */
 export const NEW_POST_START: PublishStart = { visibility: "private", tags: "", category: null };
+/** Photo kinds the pickers offer and the server takes (POST /api/media/images). */
+export const IMAGE_TYPES = "image/jpeg,image/png,image/gif,image/webp,image/heic";
+/** The file pickers still let people choose "모든 파일", so a picked file is checked again before it becomes a photo. */
+export const isImageFile = (f: File) => IMAGE_TYPES.split(",").includes(f.type);
+export const NOT_IMAGE = "사진 파일(JPG·PNG·GIF·WEBP·HEIC)만 넣을 수 있어요.";
 /** The next view each press of the view button gives (PC → 모바일 → 태블릿 → PC). */
 const NEXT_VIEW: Record<ViewMode, ViewMode> = { pc: "mobile", mobile: "tablet", tablet: "pc" };
 export type TextMarks = { bold: boolean; italic: boolean; underline: boolean; strike: boolean; docWidth: boolean };
@@ -109,7 +114,15 @@ export function usePostEditor() {
   };
   /** Picked photos become image blocks previewed from this tab only (upload: button_action.md 3-1). */
   const addImages = (files: FileList | null) => {
-    for (const f of files ? [...files] : []) insert("image", "default", { src: URL.createObjectURL(f), sub: f.name });
+    for (const f of files ? [...files] : []) {
+      if (!isImageFile(f)) { say(NOT_IMAGE); continue; }
+      insert("image", "default", { src: URL.createObjectURL(f), sub: f.name });
+    }
+  };
+  /** 사진 교체 (2행 툴바): only photos; the server version uploads it first (screens/post-editor). */
+  const replaceImage = (id: string, f: File) => {
+    if (!isImageFile(f)) { say(NOT_IMAGE); return; }
+    update(id, { src: URL.createObjectURL(f), sub: f.name });
   };
 
   /** 내 컴퓨터 → a file block showing its name only (upload: the server version in screens/post-editor, 3-5). */
@@ -119,7 +132,7 @@ export function usePostEditor() {
     title, setTitle: (t: string) => { setTitle(t); touch(); }, blocks, selected, setSelected, current, selectedType,
     menu, setMenu, toggleMenu, popup, setPopup, view, nextView,
     spellcheck, setSpellcheck, marks, setMarks, style, setStyle, titleLook, notice, say, changedAt,
-    insert, update, remove, move, runTool, addImages, addFile,
+    insert, update, remove, move, runTool, addImages, replaceImage, addFile,
     /** [저장] and 임시저장 글 → 불러오기; the server version is in screens/post-editor (utils/drafts.ts). */
     saveDraft: () => say("저장은 서버에 연결된 화면에서 돼요 (button_action.md 1-2)"),
     openDraft: (_id: string) => {},
