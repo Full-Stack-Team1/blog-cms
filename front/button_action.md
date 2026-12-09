@@ -572,7 +572,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 | 🔍 | 탐색 화면으로 | 8-9 |
 | 핫토픽 카드(맨 위) | 좌우로 밀거나 아래 점을 눌러 넘긴다. 카드를 누르면 그 글(`/blog/p/:id`), 뒤로 오면 보던 카드와 피드 위치 그대로 | `GET /api/home/hot-topics`(8-10). **아직 없음**: 담당 최성원 `feat/backend-feed-home`. 지금은 더미 `HOT_TOPICS` |
 | ☰ | 카테고리 창 | 8-5 |
-| ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 새 공감 수 |
+| ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 `{ liked, likeCount }`. 서버 글은 글·목록·피드를 불러올 때 `GET /api/post-likes?ids=`(50개씩)로 수와 내 공감 여부를 받아 ♡ 색과 수를 그린다(새로고침해도 유지). 공감 허용을 끈 글은 "공감을 허용하지 않은 글이에요." 알림. 글쓴이는 "님이 글에 공감했어요." 알림을 한 사람·한 글마다 한 번 받는다 |
 | 💬 | 댓글 창 | 8-3 |
 | 보내기 | 휴대폰은 공유 창(`navigator.share`), PC는 주소 복사 | 공유 수를 세려면 `POST /api/posts/:id/share` |
 | ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { targetType: "post", targetId, reason }` |
