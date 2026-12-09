@@ -595,7 +595,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **API:**
   - `GET /api/posts/:id/comments`
   - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지)
-  - `POST/DELETE /api/comments/:id/like`
+  - `POST/DELETE /api/comments/:id/like` → `{ liked, likeCount }`(#261). 화면의 ♡(공감 n)가 이 주소를 부르고 응답으로 다시 그린다. 댓글 목록(`GET /api/posts/:id/comments`)의 `likeCount`·`liked`로 새로고침해도 유지. 예시 댓글은 탭 안에서만
   - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
   - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
 - **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at, updated_at, deleted_at NULL, deleted_by NULL)`(`backend/migrations/0013_comments.sql`)
