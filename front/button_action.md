@@ -702,14 +702,14 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **뺀 것:** 네이버 전용인 Creator Advisor와 파란 안내 띠는 뺐다.
 - **API:** `GET /api/stats?metric=views|visitors|...&period=day|week|month&date=YYYY-MM-DD` → `[{ label, total, follower, mutual, other }]`
 - **원본 자료:** `post_reads(post_id, viewer_id NULL, referrer, device, created_at)`에서 집계한다. 하루 단위 요약 표를 밤마다 만들어 두면 빠르다.
-- **지금 숫자:** `DAILY_VIEWS` 더미다. 사용자분석의 비율도 더미다.
+- **지금 숫자(2026-12-09 서버 연결):** 로그인하면 `GET /api/stats/summary`(30일 조회수·방문자, 유입, 오늘 날짜)·`GET /api/stats?period=day&count=30`(피이웃·서로이웃 비율)·`GET /api/stats/referrers`로 채운다. 글 화면을 열 때마다 `POST /api/posts/:id/read { referrer }`(내 글·30분 안 같은 글은 안 셈, 유입 주소는 이 탭이 처음 연 글에서만). 사용자분석의 시간대·성별연령·기기 비율과 일간현황의 공감·이웃 변화는 아직 더미.
 - **넓은 화면 `/blog/me/stats` = 통계 대시보드** (티스토리 관리 홈 구성, 사용자 2026-11-20). 위의 4탭 화면은 [상세 통계] → `/blog/me/stats/detail`. 휴대폰은 `/blog/me/stats`에서 그대로 4탭 화면.
   - **숫자 7칸:** 오늘·어제·누적 조회수, 오늘·어제·누적 방문자, 구독자(나를 이웃 추가한 수)
   - **30일 선 그래프:** 조회수(진한 선) + 방문자(회색 선)
   - **최근 7일 통계:** 인기글(내 공개 글, 조회수 순, 최대 9개) · 유입 채널(검색·SNS·기타 %) · 유입 키워드(없으면 "유입된 키워드가 없어요.")
   - **최근 글:** 내 글 최신 4개(비공개 포함, "비공개" 표시), 누르면 글 화면
   - **API:** `GET /api/stats/summary` → `{ at, views: { today, yesterday, total }, visitors: { today, yesterday, total }, subscribers, daily: [{ date, views, visitors }] (30일), popular: [{ postId, title, reads }], channels: [{ name, percent }], keywords: [{ word, count }], recent: [{ postId, title, photo, excerpt, visibility }] }`. 본인만(남이면 403).
-  - **지금 숫자:** `DAILY_VIEWS` · `DAILY_VISITORS` · `INFLOW_CHANNELS` · `INFLOW_KEYWORDS` 더미.
+  - **지금 숫자:** 로그인하면 서버 값(2026-12-09). 인기글은 최근 7일 읽은 수. vite dev(서버 없음)만 더미.
 - **☰ '기록 분석'**은 이 블로그 통계(`/blog/me/stats`)로 간다.
 
 ### 8-9. 탐색 · 알림 · 아래 탭
