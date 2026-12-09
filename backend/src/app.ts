@@ -37,6 +37,7 @@ import { notificationsRouter } from "./routes/notifications";
 // [자리] stats
 // [자리] blog-setting
 import { blogSettingsRouter } from "./routes/blog-settings";
+import { blogResetRouter } from "./routes/blog-reset";
 // [자리] dm
 import { adminDmRouter, blockRouter, dmRouter } from "./routes/dm";
 // [자리] report
@@ -89,6 +90,7 @@ app.use("/api/notifications", notificationsRouter);
 // [자리] stats
 // [자리] blog-setting
 app.use("/api/blog", blogSettingsRouter);
+app.use("/api/blog", blogResetRouter);
 // [자리] dm
 app.use("/api/dm", dmRouter);
 app.use("/api/users", blockRouter);
