@@ -343,6 +343,18 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] search (검색 — 최성원) -->
 <!-- [자리] reaction (공감·북마크 — 최성원) -->
 
+### 검색 (`src/routes/search.ts`, `search-schema.ts`, 최성원)
+
+타입은 `/api/search.ts`. 표는 따로 없고 `posts`·`post_likes`(0026)를 읽습니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/search?q=&topic=&sort=&cursor=` | 탐색·위 막대 검색. 로그인 필요. 공개·발행·휴지통 아님·검색허용 켠 글만 → `[{ id, author, title, excerpt, coverUrl, publishedAt, topic, likeCount }]` 20개씩, `nextCursor` |
+
+- `q`: 100자까지, 제목·본문에서 대소문자 무시(`instr(lower())` — D1의 LIKE는 긴 검색어에서 오류라 쓰지 않음). 없으면 전체.
+- `topic`: 30자까지, 발행 때 고른 주제와 같은 글만. `sort`: `latest`(기본, 발행 시각) · `popular`(♡ 수, 같으면 최신).
+- 두 번 보낸 값·이상한 `sort`·`cursor`·너무 긴 값은 400.
+
 ### 글 공감 ♡ (`src/routes/post-likes.ts`, `post-likes-schema.ts`, 최성원)
 
 타입은 `/api/likes.ts`, 표는 `migrations/0026_post_likes.sql`(`post_likes`, 한 사람이 한 글에 한 줄).
