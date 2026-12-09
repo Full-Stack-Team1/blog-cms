@@ -834,7 +834,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - [보기 ⌄]: 모든 댓글 보기 · 댓글 · 답글 · 고정 · 응원. [댓글 휴지통 >] ↔ [댓글 관리 >].
 - [변경 ⌄]: 관리 화면은 "휴지통으로 이동", 휴지통은 "복구" · "영구 삭제". 줄의 [삭제]/[복구]도 같다.
 - 실측한 블로그에 댓글이 없어 **줄 모양(작성자 · 내용 · 글 제목 · 날짜)과 변경 항목은 우리가 정했다.**
-- API: `GET /api/manage/comments?kind=comment|guestbook&trash=&view=&q=`, `POST /api/manage/comments/trash { ids }`, `POST …/restore`, `DELETE …/comments { ids }`.
+- API(댓글): `GET /api/manage/comments?kind=comment&trash=&view=&q=`, `POST /api/manage/comments/trash { ids }`, `POST …/restore`, `DELETE …/comments { ids }`.
+- API(방명록, 2026-12-09): `GET /api/manage/guestbook?trash=1&q=`, `POST /api/manage/guestbook/trash { ids }`, `POST …/restore`, `DELETE /api/manage/guestbook { ids }`(휴지통 것만). 방문자 화면은 `GET/POST /api/blogs/:userId/guestbook`, `DELETE …/guestbook/:id`(쓴 사람·주인).
 
 **댓글·방명록 설정** (`setting/comments`)
 - 댓글 작성(로그인한 사용자만 · 비로그인 사용자도), 방명록(허용 · 비허용, 허용이면 작성 권한 줄이 보임), 스팸 댓글 휴지통 보내기(사용 · 사용 안 함).

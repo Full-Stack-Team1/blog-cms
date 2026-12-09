@@ -532,6 +532,20 @@ import type { DraftSaved } from "@api/posts";
 - `/wrangler.jsonc`에 `durable_objects`(`USER_HUB`)와 `migrations`(`v1-user-hub`)를 추가했습니다. UserHub는 SQLite 저장 Durable Object라 무료 플랜에서도 됩니다.
 - 프로필 사진(`avatarUrl`)은 #108(블로그 프로필 수정)이 사진 위치를 정할 때까지 `null`입니다.
 
+### 방명록 (`src/routes/guestbook.ts`, `guestbook-schema.ts`, 최성원)
+
+타입은 `/api/guestbook.ts`, 표는 `0029_guestbook.sql`.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/blogs/:userId/guestbook?cursor=` | 누구나. 지우지 않은 방명록 최신순 20개(`nextCursor`). 줄마다 `canDelete`(쓴 사람·블로그 주인). 없는 블로그 404 |
+| `POST /api/blogs/:userId/guestbook` | 로그인·`Idempotency-Key`, `{ text }`(앞뒤 공백 자르고 1~1000자) → 쓴 줄 |
+| `DELETE /api/blogs/:userId/guestbook/:id` | 쓴 사람이나 블로그 주인(아니면 403) → 주인의 방명록 휴지통으로 |
+| `GET /api/manage/guestbook?trash=1&q=&cursor=` | 내 블로그의 방명록 관리·휴지통, `q`는 본문 찾기(대소문자 무시) |
+| `POST /api/manage/guestbook/trash` · `/restore`, `DELETE /api/manage/guestbook` | `{ ids }`(1~100) → `{ changed }`. 영구 삭제는 휴지통에 있는 것만. 내 블로그 것이 아니거나 그 상태가 아닌 id는 건너뜀 |
+
+- 댓글·방명록 설정의 "방명록 허용 · 작성 권한"은 아직 서버 설정에 없어서(`[자리] comment`) 지금은 로그인한 사람 누구나 쓸 수 있습니다.
+
 ### 블로그 초기화 (`src/routes/blog-reset.ts`, `blog-reset-schema.ts`, 최성원)
 
 타입은 `/api/blog-reset.ts`. 새 표는 없습니다.
