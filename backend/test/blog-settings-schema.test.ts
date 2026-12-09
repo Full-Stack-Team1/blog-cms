@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../src/http/errors";
 import { parseInput } from "../src/http/validate";
 import {
-  DEFAULT_SETTINGS, LIMITS, LinksBody, MenuBody, SettingsPatch, SidebarModulesBody, applyPatch, isPluginId, withDefaults,
+  DEFAULT_SETTINGS, LIMITS, LinksBody, MenuBody, SettingsPatch, SidebarModulesBody, applyPatch, isPluginId, withDefaults, type SavedSettings,
 } from "../src/routes/blog-settings-schema";
 
 const ok = (schema: { safeParse: (v: unknown) => { success: boolean } }, value: unknown) => schema.safeParse(value).success;
@@ -86,18 +86,39 @@ describe("기본값과 합치기", () => {
 });
 
 describe("다른 담당의 설정 칸 보존 (리뷰 #51 의견 1)", () => {
-  it("모르는 칸(category 등)은 기본값을 채울 때 그대로 남는다", () => {
-    const saved = withDefaults({ category: { showCount: true }, comments: { login: "로그인한 사용자만" }, menu: ["홈"] });
-    expect(saved.category).toEqual({ showCount: true });
+  it("모르는 칸(address 등)은 기본값을 채울 때 그대로 남는다", () => {
+    const saved = withDefaults({ address: { city: "서울" }, comments: { login: "로그인한 사용자만" }, menu: ["홈"] });
+    expect(saved.address).toEqual({ city: "서울" });
     expect(saved.comments).toEqual({ login: "로그인한 사용자만" });
     expect(saved.menu).toEqual(["홈"]);
     expect(saved.font).toEqual(DEFAULT_SETTINGS.font);
   });
 
   it("PATCH로 내 칸을 바꿔도 모르는 칸은 남는다", () => {
-    const next = applyPatch(withDefaults({ category: { showCount: true } }), { font: { size: "19" } });
+    const next = applyPatch(withDefaults({ address: { city: "서울" } }), { font: { size: "19" } });
     expect(next.font.size).toBe("19");
-    expect(next.category).toEqual({ showCount: true });
+    expect(next.address).toEqual({ city: "서울" });
+  });
+});
+
+describe("카테고리 설정 (#100, 8-13)", () => {
+  it("저장한 적 없거나 일부만 저장했으면 나머지는 화면 기본값", () => {
+    expect(withDefaults(null).category).toEqual({ nameLength: 27, showCount: true, showNew: true, newDays: 3 });
+    expect(withDefaults({ category: { newDays: 5 } } as SavedSettings).category).toEqual({ nameLength: 27, showCount: true, showNew: true, newDays: 5 });
+  });
+
+  it("PATCH는 보낸 칸만 바꾸고 다른 칸은 남긴다", () => {
+    const patch = parseInput(SettingsPatch, { category: { showNew: false } });
+    const next = applyPatch(withDefaults({ category: { newDays: 7 } } as SavedSettings), patch);
+    expect(next.category).toEqual({ nameLength: 27, showCount: true, showNew: false, newDays: 7 });
+  });
+
+  it("새 글 기간은 1~7일 정수, 이름 글자 수는 1~40", () => {
+    expect(() => parseInput(SettingsPatch, { category: { newDays: 1 } })).not.toThrow();
+    expect(() => parseInput(SettingsPatch, { category: { newDays: 7, nameLength: 40 } })).not.toThrow();
+    for (const bad of [{ newDays: 0 }, { newDays: 8 }, { newDays: 1.5 }, { nameLength: 41 }, { showNew: "yes" }, { color: "red" }]) {
+      expect(() => parseInput(SettingsPatch, { category: bad })).toThrow();
+    }
   });
 });
 

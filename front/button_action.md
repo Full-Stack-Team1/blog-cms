@@ -237,7 +237,7 @@ CREATE TABLE idempotency_keys (
   2. revision 확인.
   3. 0-1 검증(노드·마크 종류, 링크 `http(s)`만).
   4. `visibility`는 `public`·`private`만 받는다. `neighbor`·`mutual`은 이웃 기능이 생기기 전까지 400 "이웃 공개는 아직 지원하지 않습니다."
-  5. 본문 블록의 `photo:`·`video:`·`file:` id가 모두 이 사용자 `media`인지 확인하고 `media.post_id`를 이 글로 묶는다.
+  5. 본문 블록의 `photo:` id가 모두 이 사용자가 올린 사진(`media`)인지 확인하고 `post_media`에 이 글의 사진으로 묶는다(#136). 남의 사진·없는 id가 하나라도 있으면 400 "사진을 찾을 수 없어요. 다시 올려 주세요."(남의 카테고리와 같은 400이라 남의 사진이 있는지 드러나지 않음). 확인은 카테고리처럼 같은 묶음의 마지막 줄에서 한다. `file:` id도 같은 방식으로 이 사용자가 올린 파일인지 확인하고 묶는다(#149, 아니면 400 "파일을 찾을 수 없어요. 다시 올려 주세요."). `video:`는 동영상을 빼서(3-4) 없다.
   6. 처음 발행이면 `slug`를 만든다(제목에서 만들고 겹치면 뒤에 짧은 id를 붙임, 규칙은 최성원 `feat/backend-seo-url`). `status='PUBLISHED'`, `published_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')`(예약이면 `publish_at`만 넣고 스케줄러가 시간이 되면 발행).
   7. `post_tags` 갈아끼우기.
   8. 성공 응답에 글 주소 `/blog/p/:slug`를 넣고, 화면은 그 주소로 이동한다(실측: 발행 후 글 보기 화면).
@@ -245,7 +245,7 @@ CREATE TABLE idempotency_keys (
   - 본문: 위 "보낼 값"에 지금 편집기의 `title`·`doc`를 더해 보낸다(임시저장 뒤 고친 내용도 같이 발행). `options`는 `{ comment, like, search, share, external }`(모두 `boolean`).
   - 성공: 200 `{ data: { id, url }, revision }`. `slug`는 최성원 `feat/backend-seo-url` 함수가 생기기 전까지 비워 두므로 `url`은 지금 화면 주소 `/blog/p/<id>`다.
   - `categoryId`: 내 카테고리 id 또는 `null`. 남의·없는 카테고리면 400. 검사 뒤 그 카테고리가 지워지면 같은 `saveOnce` 묶음의 마지막 줄이 0줄이 되어 전체가 되돌려지고 같은 400이다(#73 삭제 409와 반대 방향).
-  - `coverPhotoId`: 본문 `image`의 `src` `photo:<id>` 중 `<id>` 하나. 본문에 없는 id면 400. `null`이면 본문 첫 사진, 사진이 없으면 `null`로 저장한다. 사진이 이 사용자 `media`인지(5번)는 `media` 표가 생긴 뒤 더한다.
+  - `coverPhotoId`: 본문 `image`의 `src` `photo:<id>` 중 `<id>` 하나. 본문에 없는 id면 400. `null`이면 본문 첫 사진, 사진이 없으면 `null`로 저장한다. 사진이 이 사용자 `media`인지는 5번에서 본문 전체와 함께 확인한다.
   - `publishAt`: 없거나 `null`만 받는다. 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."(명세 선택, 팀장님 확인 2026-12-07 #75 댓글: 바로 발행하면 예약한 글이 미리 공개되므로 막는다. 예약 발행은 필수를 끝낸 뒤 다시 다루고, 프론트 발행 창의 예약 선택은 숨기거나 "준비 중"으로 막는다).
   - `keepDefault`: 받기만 하고 저장하지 않는다(`publish-defaults`는 필수를 끝낸 뒤).
   - `published_at`은 `YYYY-MM-DDTHH:MM:SS.sssZ`(밀리초·`Z`까지)로 넣는다. 블로그 카테고리 목록의 `hasNew`(8-5)가 이 글자를 그대로 비교한다.
@@ -270,7 +270,7 @@ CREATE TABLE idempotency_keys (
   | 줄 누르기(그 글 불러오기) | `GET /api/posts/drafts/:id` → `{ id, title, doc, savedAt }` + `revision` → 화면 상태 전체 교체 |
   | [편집] 후 줄마다 X | `DELETE /api/posts/drafts/:id`(`Idempotency-Key`) → `{ data: null }` |
 
-- **삭제:** 행을 지운다(영구 삭제). 연결된 `media` 중 다른 글에 묶이지 않은 것을 지우는 일은 `media` 표가 생긴 뒤 `feat/backend-media-cleanup`에서 더한다.
+- **삭제:** 행을 지운다(영구 삭제). 같은 묶음에서 이 글의 `post_media` 줄도 지운다(#136). 그래서 어느 글에도 안 쓰이게 된 사진을 지우는 일은 정리 작업(`feat/backend-media-cleanup`)이 한다.
   - 영구 삭제라 확인창을 띄운다([팀 공동작업규칙](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md) 6절).
 - **화면에 쓸 값:** `savedAt`은 "2026.11.19 19:20" 형식, 오른쪽 상태 글자 "작성중".
 
@@ -385,18 +385,24 @@ CREATE TABLE idempotency_keys (
 ### 3-1. 사진 넣기 · 대표 · 교체
 
 - **지금:** 고른 사진을 `blob:` 주소로 미리 본다. 첫 사진에 "대표" 표시가 붙는다.
-- **API:** `POST /api/media/images`(multipart, 필드 `file`) → `{ id, width, height }`
+- **API:** `POST /api/media/images`(multipart, 필드 `file`, `Idempotency-Key`, 로그인 필요) → 201 `{ id, width, height }`. 보기는 `GET /api/media/:id` → 사진 바이트.
+- **서버는 사진을 디코딩·변환하지 않는다(#125, 팀장님 2026-12-07 결정).** `sharp`는 Workers에서 돌지 않고, Cloudflare Images는 확정 스택(R2만) 밖이며, CPU를 많이 쓰는 디코딩·변환은 요청마다 비용이 크다(측정 당시 무료 요금제 한도는 요청당 10ms). 회전 보정·크기 줄이기·WebP 변환은 화면이 canvas로 하고 올린다(원본을 그대로 올려도 된다. 아이폰 사파리는 canvas WebP 저장이 안 될 수 있어 JPG·PNG도 받는다).
 - **서버 순서:**
-  1. 크기 제한(사진 1장 10MB)
-  2. **파일 앞부분 바이트로 실제 형식 확인**(확장자만 믿지 않기)
-  3. `sharp`로 회전 보정 + 최대 너비 1920 + WebP 변환 + EXIF 위치 정보 제거
-  4. 저장소에 쓰기
-  5. `media` 행 추가(`owner_id = 로그인 사용자`)
+  1. 로그인 확인, 크기 제한(사진 1장 10MB, 본문을 다 읽기 전에 `Content-Length`로 먼저 거름)
+  2. **파일 앞부분 바이트로 실제 형식 확인**(확장자·브라우저가 보낸 종류는 믿지 않음): JPG(`FF D8 FF`)·PNG(`89 50 4E 47 0D 0A 1A 0A`)·WebP(`RIFF….WEBP`)만
+  3. 파일 머리에서 가로·세로를 읽는다(JPEG SOF, PNG IHDR, WebP VP8·VP8L·VP8X). 둘 다 1920 이하만 받는다(넘으면 400, 화면이 긴 쪽을 1920으로 줄여 올림)
+  4. **메타데이터 덩어리를 바이트 단위로 잘라 낸다**(위치 정보 등): JPEG `APP1`(EXIF·XMP)·`APP13`(IPTC)·`COM`, WebP `EXIF`·`XMP ` 조각(VP8X 표시 비트와 RIFF 길이도 고침), PNG `eXIf`·`tEXt`·`zTXt`·`iTXt`. JPEG의 사진 방향(Orientation)은 지우면 사진이 눕기 때문에 방향 값 하나만 남긴 작은 EXIF로 바꿔 넣는다. 색 정보(`APP2` ICC·`APP14` Adobe·PNG `iCCP`·`sRGB` 등)는 그대로 둔다
+  5. R2에 쓰기, `media` 행 추가(`owner_id = 로그인 사용자`, `post_id` NULL, `mime`은 판별한 형식)
+- **실패 문구:** "파일 이름을 확인할 수 없습니다. 다시 선택해 주세요." / "이미지는 10MB 이하만 올릴 수 있습니다." / "JPG·PNG·WebP 이미지만 올릴 수 있습니다." / HEIC(아이폰 기본)는 "HEIC 사진은 JPG로 바꿔서 올려 주세요." / "사진은 가로·세로 1920px 이하만 올릴 수 있습니다." / 머리가 깨진 파일은 "사진 파일이 손상되었습니다."
 - **참고:**
-  - 형식은 파일 이름·브라우저가 보낸 종류를 믿지 말고 **파일 앞부분 바이트**로 판별한다(JPG·PNG·WebP만). HEIC(아이폰 기본)는 "JPG로 바꿔서 올려 주세요" 안내.
   - 올린 직후의 사진은 아직 어느 글에도 묶이지 않은 상태로 둔다. 일정 시간 안에 글에 쓰이지 않은 사진은 주기적으로 지운다.
-  - **저장 위치는 서버가 정한다:** `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 파일 이름은 공백을 `-`로, 영문·숫자·`._-` 외 글자를 `-`로 바꾸고 96자까지 자른다. 사용자가 경로를 고르게 두면 남의 폴더에 덮어쓰거나 사이트를 파일 호스팅으로 쓸 수 있기 때문이다. 글을 저장할 때 본문 사진의 위치가 `editor-media/<내 id>/`로 시작하는지 확인해 남의 파일을 붙이지 못하게 한다. 클라우드 저장소를 쓰면 이 위치로 서명된 업로드 URL을 발급해 브라우저가 바로 올린다.
-  - 업로드 요청 검증: `byteSize` 1 이상 정수, `fileName` 180자 이하·비어 있지 않음, `mimeType`은 `image/jpeg`·`image/png`·`image/webp`만. 실패 문구: "파일 이름을 확인할 수 없습니다. 다시 선택해 주세요." / "이미지는 10MB 이하만 올릴 수 있습니다." / "JPG·PNG·WebP 이미지만 올릴 수 있습니다." 글을 쓸 수 있는 계정인지 먼저 확인한 뒤 업로드 URL을 준다.
+  - **저장 위치는 서버가 정한다:** `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 파일 이름은 공백을 `-`로, 영문·숫자·`._-` 외 글자를 `-`로 바꾸고 96자까지 자른다. 사용자가 경로를 고르게 두면 남의 폴더에 덮어쓰거나 사이트를 파일 호스팅으로 쓸 수 있기 때문이다. 글을 저장할 때 본문 사진이 내 `media`인지 확인해 남의 파일을 붙이지 못하게 한다(글에 묶기 이슈).
+  - `fileName`은 multipart의 파일 이름(1~180자). 저장 위치에는 위처럼 정리한 이름만 쓴다.
+  - `GET /api/media/:id`는 판별해 둔 `Content-Type`, `X-Content-Type-Options: nosniff`로 준다.
+  - **글에 사진 묶기(#136):** 임시저장·발행·고치기 때마다 본문 `photo:<id>` 목록으로 그 글의 `post_media`(글·사진 한 쌍씩)를 갈아끼운다. 같은 사진을 여러 글에 쓸 수 있다. 본문에서 사진을 빼면 그 글의 줄만 사라지고, 글을 휴지통에 보내도 줄은 남는다(되살리면 그대로). 임시저장 글을 영구 삭제하면 줄도 지운다.
+  - **보기 권한(#136, 박세웅과 맞춤):** ① 글 밖에서 쓰는 사진(블로그 프로필 사진·커버 등)은 누구나 → ② 글에 쓰인 사진은 그 글 중 하나라도 보는 사람이 읽을 수 있으면(공개 발행 글은 누구나, 비공개·임시저장·휴지통 글은 주인만) → ③ 아직 어느 글에도 안 쓰인 사진은 누구나(id는 무작위 UUID). 그 밖은 404. 누구나 보는 사진은 `public, max-age=31536000, immutable`(사진은 바뀌지 않고 바꾸면 새 id), 주인만 보는 사진은 `private, no-store`. ①은 그 사진을 저장할 표가 생기면(박세웅 프로필 사진 이슈) 더한다.
+  - **정리 작업:** 어느 글에도 안 쓰인 사진을 하루 뒤 지운다(`feat/backend-media-cleanup`). ①의 사진은 지우지 않아야 하므로 **프로필 사진 칸이 정해진 뒤에 켠다**.
+  - **CPU 시간·요금제(#129, 팀장님 2026-12-07):** 실제 Cloudflare Worker(무료 플랜)에서 재 보니 10MB 가까운 사진 올리기가 업로드를 Express 밖으로 뺀 뒤에도 CPU 27~146ms(보통 ~70ms)로 무료 한도(요청당 10ms)를 넘는다(수십 KB 사진은 2~8ms). 그래서 **운영은 Workers 유료 플랜(월 5달러, 요청당 CPU 기본 30초)으로 가정**하고, 배포 전에 팀장님이 요금제만 유료로 바꾼다. 측정값은 PR #129 검증 절(로컬 `pnpm dev`는 이 제한이 없음).
 - **화면 연결:** `document-toolbar.tsx`의 `pickImages`에서 업로드 → 받은 id로 `src: "photo:<id>"`. 미리보기는 `GET /api/media/:id`로 그린다.
   - 업로드 중에는 블록에 진행 표시, 실패하면 "다시 올리기 / 빼기"를 띄운다.
 - **대표:** 발행 때 `posts.cover_photo_id`. 대표 버튼은 그 사진 id로 바꾼다.
@@ -406,19 +412,8 @@ CREATE TABLE idempotency_keys (
 ### 3-2. 사진 편집기 "SmartEditor"
 
 - **지금:** 화면 전체 편집기와 도구 10개 패널이 있다. 고른 값은 화면 상태만 바뀐다.
-- **API:** `POST /api/media/images/:id/edit` `{ resize?: { width }, crop?: { x, y, w, h }, rotate?, filter?, brightness?, frame?, mosaic? }` → 새 `media` id(`edited_from = 원본`)
-- **서버:** `sharp`로 처리한다.
-
-  | 도구 | sharp 처리 |
-  | --- | --- |
-  | resize | `resize` |
-  | crop | `extract` |
-  | 밝기 | `modulate` |
-  | 필터 | `tint`·`grayscale` |
-  | 액자 | `extend` + 배경 |
-  | 모자이크 | 그 영역만 작게 줄였다 키우기 |
-
-  서명·텍스트·스티커는 SVG를 만들어 `composite`로 합친다.
+- **편집은 화면(브라우저)에서 한다(#125, 팀장님 2026-12-07 결정).** 서버는 사진을 디코딩·변환하지 않으므로(3-1) resize·crop·회전·밝기·필터·액자·모자이크·서명·텍스트·스티커는 모두 화면이 canvas로 그려 새 사진 파일을 만든다.
+- **API:** 편집 결과를 3-1과 같은 `POST /api/media/images`로 새 사진으로 올리고, 원본 id를 함께 보내 `edited_from = 원본`으로 기록한다(필드 이름·편집 내용 JSON 저장은 `feat/backend-media-edit`에서 정함). 서버 검사(형식·10MB·1920·메타데이터 잘라 내기)는 3-1과 같다.
 - **저장 방식:** 원본은 그대로 두고 편집한 결과를 새 사진으로 저장한다. 새 사진에 `edited_from = 원본 id`와 편집 내용(JSON)을 함께 기록하고, 원본은 마지막 사본이 지워질 때 함께 지운다.
 - **[완료]:** 블록 `src`를 새 id로 바꾼다. **[취소]:** 아무것도 보내지 않는다. 아래 줄의 실행 취소·원본으로는 화면 상태만 바뀐다.
 
@@ -434,12 +429,15 @@ CREATE TABLE idempotency_keys (
 ### 3-5. 파일
 
 - **지금:** 10MB 넘는 파일은 화면에서 막는다. 넣으면 파일 이름 블록이 들어간다.
-- **API:** `POST /api/media/files`(multipart) → `{ id, fileName, bytes }`
-- **서버:**
-  - 10MB 제한(화면과 같은 상수)
-  - 실행 파일 확장자(`.exe` 등) 거부
-  - 저장 이름은 서버가 정함
-  - 내려받기는 `GET /api/media/:id/download`(본인 글의 파일만, `Content-Disposition: attachment`)
+- **API:** `POST /api/media/files`(multipart, 필드 `file`, `Idempotency-Key`, 로그인 필요) → 201 `{ id, fileName, bytes }`. 내려받기는 `GET /api/media/:id/download`.
+- **서버(#149):**
+  - 사진처럼 Express 밖에서 `Request.formData()`로 받는다(10MB 본문을 Express로 읽으면 CPU가 큼, #129). 요청 입구·중복 저장 키도 사진과 같다.
+  - 10MB 제한(화면과 같은 상수), 넘으면 413 "파일은 10MB 이하만 올릴 수 있습니다."
+  - **실행 파일 거부:** 확장자(`.exe` `.msi` `.bat` `.cmd` `.com` `.scr` `.pif` `.ps1` `.vbs` `.js` `.jar` `.apk` `.dll` `.sh` `.app` 등)와, **확장자를 바꿔도** 앞부분 바이트(Windows `MZ`, Linux `ELF`, macOS Mach-O)로 판별해 400 "실행 파일은 올릴 수 없습니다."
+  - 저장 위치는 서버가 정함(`editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`, 사진과 같은 정리 규칙). 원래 이름(1~180자)은 `media.file_name`, `kind = 'FILE'`, `mime`은 `application/octet-stream` 고정. 파일 내용은 건드리지 않는다.
+  - 본문 `file:<id>`은 사진처럼 `post_media`에 묶는다(1-3 5번).
+  - **내려받기 권한:** 글에 쓰인 파일은 그 글 중 하나라도 보는 사람이 읽을 수 있으면(공개 발행 글은 누구나, 비공개·임시저장·휴지통 글은 주인만), **아직 어느 글에도 안 쓰인 파일은 주인만**(사진과 다름, "본인 글의 파일만"). 그 밖은 404.
+  - 내려받기 헤더: `Content-Type: application/octet-stream`, `Content-Disposition: attachment; filename*=UTF-8''<원래 이름>`(한글 이름 안 깨짐), `X-Content-Type-Options: nosniff`. 누구나 받는 파일은 1년 캐시, 주인만 받는 파일은 `private, no-store`.
 
 ---
 
@@ -572,7 +570,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 | ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 새 공감 수 |
 | 💬 | 댓글 창 | 8-3 |
 | 보내기 | 휴대폰은 공유 창(`navigator.share`), PC는 주소 복사 | 공유 수를 세려면 `POST /api/posts/:id/share` |
-| ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { postId, reason }` |
+| ⋯ (남의 글) | 이 추천 더 보지 않기(그 글 숨김) · 이 블로그 추천받지 않기(그 블로그 숨김) · 신고하기 | `POST /api/feed/hide { postId \| userId }` → `feed_hidden`, `POST /api/reports { targetType: "post", targetId, reason }` |
 | ⋯ (내 글) | 수정하기 · 삭제하기 | 수정은 글쓰기 화면에 글 불러오기(1-1), 삭제는 1-4와 같은 확인 후 삭제 |
 | [이웃추가] | 이웃 켜기/끄기 | 8-7 |
 
@@ -590,8 +588,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `POST/DELETE /api/comments/:id/like`
   - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
   - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
-- **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at)`
-- **지금 차이:** [답글]은 입력칸에 `@이름`을 넣는 데까지만 된다. 답글(대댓글)은 과제 명세 필수이므로 연결할 때 반드시 `parentId`로 저장한다(답글 깊이는 박세웅이 정한다).
+- **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at, updated_at, deleted_at NULL, deleted_by NULL)`(`backend/migrations/0013_comments.sql`)
+- **지금 차이:** [답글]은 입력칸에 `@이름`을 넣는 데까지만 된다. 답글(대댓글)은 과제 명세 필수이므로 연결할 때 반드시 `parentId`로 저장한다. 답글 깊이는 1단계다(#140): [답글]을 누른 댓글의 id를 `parentId`로 보내면, 답글에 단 답글은 서버가 그 첫 댓글 밑에 저장한다. `@이름` 넣기는 그대로 둔다.
+- **서버 규칙(#140, `backend/README.md` "댓글·답글"):** 목록은 첫 댓글 오래된 순 50개와 각자의 답글(`replies`), 다음 장은 `nextCursor`. 댓글을 막은 글(발행 창 "댓글 허용" 끔)은 목록만 보이고 쓰면 403 "댓글을 허용하지 않은 글이에요."(입력칸 대신 안내). 고치기는 작성자만, 지우기는 작성자·글 주인·관리자(그 밖 403 "관리자만 할 수 있어요."). 답글이 남은 지운 댓글은 "삭제된 댓글이에요." 줄로 남는다(`deleted: true`). [수정]·[삭제]는 응답의 `canEdit`·`canDelete`가 참일 때만 보인다. 글자는 앞뒤 공백을 지우고 1~3000자.
 - **관리자 페이지(명세 선택):** 신고된 댓글 목록·숨기기·삭제, 사용자 역할 변경. 관리자(`admin`)만, 아니면 403. API 이름은 박세웅이 정한다.
 - **비공개 글:** 댓글 API도 8-1 규칙으로 막는다.
 
@@ -627,7 +626,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 남의 블로그: [이웃추가] · 카테고리
 - **게시판 ⌄ 와 ☰:** 둘 다 카테고리 창을 연다.
   - 창 구성: X · ⚙(내 블로그만, 홈편집으로) · 전체글 n · 카테고리별 수
-  - 하루 안에 새 글이 있으면 빨간 N을 붙인다.
+  - 블로그 관리 "카테고리 설정"의 새 글 표시 기간(1~7일, 기본 3일) 안에 새 글이 있으면 빨간 N을 붙인다. "새 글 발행 여부"를 표시하지 않으면 붙이지 않는다(#100, 팀장님 2026-12-07 기본 3일 확정).
 - **보기 3개:**
   - 그리드: 사진만
   - 목록: 작은 사진 + 제목
@@ -636,7 +635,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **API:**
   - `GET /api/blogs/:userId` → `{ title, nickname, avatar, cover, intro, neighborCount, todayViews, totalViews, defaultView }`
   - `GET /api/blogs/:userId/categories` → `[{ id, parentId, name, count, hasNew }]`(남이 보면 공개 글만 센다)
-  - (#73) 화면 순서(위 단 → 그 하위)로 펼친 목록. `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수, `hasNew`는 그중 하루 안에 발행한 글이 있으면 `true`. 로그인 없어도 된다.
+  - (#73) 화면 순서(위 단 → 그 하위)로 펼친 목록. `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수, `hasNew`는 그중 그 블로그 주인의 `category.newDays`일(1~7, 저장한 적 없으면 3일) 안에 발행한 글이 있으면 `true`, `category.showNew`가 `false`면 모두 `false`(#100). 로그인 없어도 된다.
   - `GET /api/blogs/:userId/posts?category=&sort=&cursor=` → 글 목록(8-1 공개 규칙). **페이지 나누기와 정렬 `sort`(최신순 `latest` 기본·오래된순 `oldest` 등)는 과제 명세 필수**다. 화면에 정렬 선택을 더한다(정민성·프론트)
   - (#76, 정민성 2026-12-07) `GET /api/blogs/:userId/posts?category=&tag=&sort=latest|oldest&cursor=` → `{ data: [{ id, title, excerpt, categoryId, coverPhotoId, isNotice, visibility, publishedAt }], nextCursor }`. 20개씩, 발행 시각(`published_at`) 기준 `latest`(기본, 최신순)·`oldest`. 다른 `sort` 값은 400.
   - 남이 보면 공개 글만, 주인은 모든 발행 글(8-1). 임시저장·휴지통 글은 빠진다. 로그인 없어도 된다.
@@ -821,6 +820,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 내 트리 불러오기: `GET /api/categories` → `[{ id, name, children: [{ id, name }] }]` + `revision`.
   - (#73) 지우는 카테고리에 휴지통 밖 글(공개·비공개·임시저장)이 하나라도 있으면 409 "글이 있는 카테고리는 삭제할 수 없어요.…". 휴지통 글만 있으면 지우고, 그 글들은 같은 저장 묶음에서 카테고리 없음(`category_id` NULL)이 된다.
 - **카테고리 설정:** 이름 표시 글자 수, 글 수 표시, 새 글 표시와 기간(1~7일) → `PATCH /api/blog/settings { category: {...} }`.
+  - (#100) `category: { nameLength, showCount, showNew, newDays }`. `nameLength` 1~40(카테고리 이름 최대 40자), `showCount`·`showNew`는 `true`·`false`, `newDays` 1~7 정수. 보낸 칸만 바뀐다. 저장한 적 없으면 화면 기본값 `{ nameLength: 27, showCount: true, showNew: true, newDays: 3 }`.
+  - `showNew`·`newDays`는 블로그 카테고리 목록 `hasNew`(8-5)에 바로 쓰인다. `nameLength`·`showCount`는 화면이 그릴 때 쓰는 값인데, 남의 블로그 화면은 `GET /api/blog/settings`(본인만)를 못 읽으므로 블로그 정보 API(`GET /api/blogs/:userId`)에 표시 설정을 넣을 때 같이 정한다.
 
 **콘텐츠 설정** (`setting/contents`)
 - 기본 글 상태(공개 · 보호 · 비공개), 단락 앞뒤 공백(사용 · 사용 안 함), CCL(표시 · 표시 안 함). → `PATCH /api/blog/settings { contents }`. (CCL "표시합니다"를 고른 뒤 나오는 세부 항목은 실측하지 않음.)

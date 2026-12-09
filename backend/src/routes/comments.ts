@@ -1,0 +1,196 @@
+// 댓글·답글 API (명세 (2)-필수2, button_action.md 8-3, #140).
+// postCommentsRouter is mounted at /api/posts/:postId/comments (list, write) and commentsRouter at /api/comments (edit, delete).
+// A comment follows its post's reading rule (8-1): only a published, not deleted post the viewer can read, otherwise 404.
+// Writes need Idempotency-Key. Deleting only records deleted_at·deleted_by; the row and its text stay for 8-13.
+import { Router } from "express";
+import { env } from "cloudflare:workers";
+import type { PostVisibility } from "@api/posts";
+import { optionalUser, requireAdmin, requireUser } from "../http/auth";
+import { cursorParam } from "../http/cursor";
+import { idempotent, saveOnce } from "../http/idempotency";
+import { ok } from "../http/response";
+import { parseInput } from "../http/validate";
+import {
+  COMMENT_PAGE_SIZE,
+  CreateCommentBody,
+  EditCommentBody,
+  commentNotFound,
+  commentsClosed,
+  notMyComment,
+  parentNotFound,
+  parseCommentId,
+  replyRoot,
+  toComment,
+  toCommentPage,
+  type CommentRow,
+} from "./comments-schema";
+import { canRead, parsePostId, postNotFound } from "./posts-schema";
+
+interface PostRow {
+  author_id: string;
+  visibility: PostVisibility;
+  allow_comment: number;
+}
+
+/** Published and not in the trash: the same rule as reading a post (GET /api/posts/:id). */
+const LIVE_POST = "status = 'PUBLISHED' AND deleted_at IS NULL";
+const postOf = (postId: string) =>
+  env.DB.prepare(`SELECT author_id, visibility, allow_comment FROM posts WHERE id = ? AND ${LIVE_POST}`).bind(postId);
+/** A comment with its writer's nickname. users is another area's table, read without a foreign key. */
+const COMMENT_COLUMNS = "c.id, c.post_id, c.user_id, c.parent_id, c.text, c.created_at, c.updated_at, c.deleted_at, u.nickname";
+
+/** The post when the viewer can read it, else the same 404 as a missing post (8-1: do not tell it exists). */
+function readable(post: PostRow | null | undefined, viewer: string | null): PostRow {
+  if (!post || !canRead(post, viewer, false)) throw postNotFound();
+  return post;
+}
+
+/** Mounted at /api/posts/:postId/comments, so the router needs the parent's :postId. */
+export const postCommentsRouter = Router({ mergeParams: true });
+
+const postIdOf = (params: unknown) => parsePostId(String((params as { postId?: string }).postId), postNotFound);
+
+/**
+ * 댓글 목록: first comments oldest first, COMMENT_PAGE_SIZE per page, each with its replies. No sign-in needed.
+ * The admin check for canDelete is one role read, only when signed in (not requireAdmin: nothing is refused here).
+ */
+postCommentsRouter.get("/", async (req, res) => {
+  const viewer = optionalUser(res);
+  const postId = postIdOf(req.params);
+  const cursor = cursorParam(req.query.cursor);
+  const [postResult, roleResult] = await env.DB.batch([
+    postOf(postId),
+    ...(viewer ? [env.DB.prepare("SELECT role FROM users WHERE id = ?").bind(viewer)] : []),
+  ]);
+  const post = readable((postResult?.results as PostRow[] | undefined)?.[0], viewer);
+  const isAdmin = (roleResult?.results as { role: string }[] | undefined)?.[0]?.role === "admin";
+
+  const after = cursor ? "AND (c.created_at, c.id) > (?, ?)" : "";
+  const { results: tops } = await env.DB.prepare(
+    `SELECT ${COMMENT_COLUMNS} FROM comments c LEFT JOIN users u ON u.id = c.user_id
+      WHERE c.post_id = ? AND c.parent_id IS NULL ${after}
+        AND (c.deleted_at IS NULL OR EXISTS (
+              SELECT 1 FROM comments r WHERE r.post_id = c.post_id AND r.parent_id = c.id AND r.deleted_at IS NULL))
+      ORDER BY c.created_at, c.id LIMIT ?`,
+  )
+    .bind(...(cursor ? [postId, cursor.at, cursor.id] : [postId]), COMMENT_PAGE_SIZE + 1)
+    .all<CommentRow>();
+  const pageIds = tops.slice(0, COMMENT_PAGE_SIZE).map((top) => top.id);
+  // The page's ids travel as one JSON value read by json_each, so 50 ids bind 2 values (D1 allows 100 per query).
+  const { results: replies } = pageIds.length
+    ? await env.DB.prepare(
+        `SELECT ${COMMENT_COLUMNS} FROM comments c LEFT JOIN users u ON u.id = c.user_id
+          WHERE c.post_id = ? AND c.parent_id IN (SELECT value FROM json_each(?)) AND c.deleted_at IS NULL
+          ORDER BY c.created_at, c.id`,
+      )
+        .bind(postId, JSON.stringify(pageIds))
+        .all<CommentRow>()
+    : { results: [] as CommentRow[] };
+
+  const { items, nextCursor } = toCommentPage(tops, replies, post.author_id, { id: viewer, isAdmin });
+  ok(res, items, { nextCursor });
+});
+
+/**
+ * 댓글·답글 쓰기. A reply to a reply is saved under that reply's first comment (one level deep).
+ * The INSERT checks the post and the first comment again, so a post closed or trashed after the checks above saves nothing.
+ */
+postCommentsRouter.post("/", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const postId = postIdOf(req.params);
+  const { text, parentId } = parseInput(CreateCommentBody, req.body);
+  const [postResult, userResult, parentResult] = await env.DB.batch([
+    postOf(postId),
+    env.DB.prepare("SELECT nickname FROM users WHERE id = ?").bind(me),
+    ...(parentId ? [env.DB.prepare("SELECT id, parent_id FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL").bind(parentId, postId)] : []),
+  ]);
+  const post = readable((postResult?.results as PostRow[] | undefined)?.[0], me);
+  if (post.allow_comment !== 1) throw commentsClosed();
+  let root: string | null = null;
+  if (parentId) {
+    const parent = (parentResult?.results as { id: string; parent_id: string | null }[] | undefined)?.[0];
+    if (!parent) throw parentNotFound();
+    root = replyRoot(parent);
+  }
+
+  const now = new Date().toISOString();
+  const row: CommentRow = {
+    id: crypto.randomUUID(),
+    post_id: postId,
+    user_id: me,
+    parent_id: root,
+    text,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+    nickname: (userResult?.results as { nickname: string | null }[] | undefined)?.[0]?.nickname ?? null,
+  };
+  const write = env.DB.prepare(
+    `INSERT INTO comments (id, post_id, user_id, parent_id, text, created_at, updated_at)
+     SELECT ?, ?, ?, ?, ?, ?, ?
+      WHERE EXISTS (SELECT 1 FROM posts WHERE id = ? AND ${LIVE_POST} AND allow_comment = 1)
+        AND (? IS NULL OR EXISTS (SELECT 1 FROM comments WHERE id = ? AND post_id = ? AND parent_id IS NULL))`,
+  ).bind(row.id, postId, me, root, text, now, now, postId, root, root, postId);
+  // The writer can always edit and delete what they just wrote.
+  if (await saveOnce(res, [write], toComment(row, post.author_id, { id: me, isAdmin: false }), { status: 201 })) return;
+  throw postNotFound();
+});
+
+export const commentsRouter = Router();
+
+interface TargetRow extends CommentRow {
+  post_owner: string;
+  visibility: PostVisibility;
+}
+
+/** A live comment on a post the viewer can read, else 404 (one message for both, see parseCommentId). */
+async function findComment(id: string, viewer: string): Promise<TargetRow> {
+  const row = await env.DB.prepare(
+    `SELECT ${COMMENT_COLUMNS}, p.author_id AS post_owner, p.visibility
+       FROM comments c
+       JOIN posts p ON p.id = c.post_id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL
+       LEFT JOIN users u ON u.id = c.user_id
+      WHERE c.id = ? AND c.deleted_at IS NULL`,
+  )
+    .bind(id)
+    .first<TargetRow>();
+  if (!row || !canRead({ author_id: row.post_owner, visibility: row.visibility }, viewer, false)) throw commentNotFound();
+  return row;
+}
+
+/** 댓글 고치기: the writer only. No If-Match: the last save stays (like PATCH /api/me). Closing comments does not block it. */
+commentsRouter.patch("/:id", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const id = parseCommentId(String(req.params.id));
+  const { text } = parseInput(EditCommentBody, req.body);
+  const target = await findComment(id, me);
+  if (target.user_id !== me) throw notMyComment();
+  const now = new Date().toISOString();
+  const write = env.DB.prepare("UPDATE comments SET text = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL").bind(
+    text,
+    now,
+    id,
+    me,
+  );
+  const saved = toComment({ ...target, text, updated_at: now }, target.post_owner, { id: me, isAdmin: false });
+  // canDelete is true anyway: the writer may delete their own comment.
+  if (!(await saveOnce(res, [write], saved))) throw commentNotFound();
+});
+
+/**
+ * 댓글 지우기. Order (#140): ① missing or unreadable → 404 ② the writer or the post's owner → allowed
+ * ③ anyone else → requireAdmin (403 for a normal user). 404 first, so a comment id of someone's private post never
+ * answers 403 and tells that it exists.
+ */
+commentsRouter.delete("/:id", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const id = parseCommentId(String(req.params.id));
+  const target = await findComment(id, me);
+  if (me !== target.user_id && me !== target.post_owner) await requireAdmin(res, env.DB);
+  const write = env.DB.prepare("UPDATE comments SET deleted_at = ?, deleted_by = ? WHERE id = ? AND deleted_at IS NULL").bind(
+    new Date().toISOString(),
+    me,
+    id,
+  );
+  if (!(await saveOnce(res, [write], null))) throw commentNotFound();
+});

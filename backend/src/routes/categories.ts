@@ -6,13 +6,14 @@
 import { Router } from "express";
 import { env } from "cloudflare:workers";
 import type { BlogCategory, CategoryTree } from "@api/categories";
-import { requireUser } from "../http/auth";
+import { optionalUser, requireUser } from "../http/auth";
 import { ApiError } from "../http/errors";
 import { idempotent, saveOnce } from "../http/idempotency";
 import { parseIfMatch, revisionConflict } from "../http/request-guards";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
-import { CategoryTreeBody, removedIds, sentIds, toBlogCategories, toRows, toTree, type CategoryCount, type CategoryRow } from "./categories-schema";
+import { withDefaults, type SavedSettings } from "./blog-settings-schema";
+import { CategoryTreeBody, newSince, removedIds, sentIds, toBlogCategories, toRows, toTree, type CategoryCount, type CategoryRow } from "./categories-schema";
 import { parseBlogUserId } from "./tags-schema";
 
 export const categoriesRouter = Router();
@@ -102,23 +103,22 @@ categoriesRouter.put("/", idempotent, async (req, res) => {
 /** Mounted at /api/blogs/:userId/categories, so the router needs the parent's :userId. */
 export const blogCategoriesRouter = Router({ mergeParams: true });
 
-/** A day: a category with a post published since then gets the red N (8-5). */
-const NEW_MS = 24 * 60 * 60 * 1000;
-
 /** 블로그 카테고리 창·왼쪽 메뉴. The owner counts every published post; others count public posts only (8-1). No sign-in needed. */
 blogCategoriesRouter.get("/", async (req, res) => {
   const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
-  const viewer: unknown = res.locals.userId;
+  const viewer = optionalUser(res);
   const publicOnly = viewer !== userId;
-  const now = Date.now();
+  // The owner's 카테고리 설정 decides the red N: how many days back, or none (#100). Never saved: the starting values.
+  const saved = await env.DB.prepare("SELECT settings FROM blog_settings WHERE user_id = ?").bind(userId).first<{ settings: string }>();
+  const since = newSince(withDefaults(saved ? (JSON.parse(saved.settings) as SavedSettings) : null).category, Date.now());
   const [rows, counts] = await env.DB.batch([
     env.DB.prepare("SELECT id, parent_id AS parentId, name, position FROM categories WHERE user_id = ?").bind(userId),
     env.DB.prepare(
-      `SELECT category_id AS id, count(*) AS count, max(published_at >= ?) AS hasNew
+      `SELECT category_id AS id, count(*) AS count, ${since === null ? "0" : "max(published_at >= ?)"} AS hasNew
          FROM posts
         WHERE author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND category_id IS NOT NULL ${publicOnly ? "AND visibility = 'public'" : ""}
         GROUP BY category_id`,
-    ).bind(new Date(now - NEW_MS).toISOString(), userId),
+    ).bind(...(since === null ? [userId] : [since, userId])),
   ]);
   const list = ((counts?.results ?? []) as { id: string; count: number; hasNew: number | null }[]).map(
     (c): CategoryCount => ({ id: c.id, count: c.count, hasNew: c.hasNew === 1 }),
