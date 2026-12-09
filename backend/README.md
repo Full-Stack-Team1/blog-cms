@@ -466,13 +466,27 @@ import type { DraftSaved } from "@api/posts";
 | 메서드 | 주소 | 로그인 | 설명 |
 | --- | --- | --- | --- |
 | GET | `/api/places/search?q=&provider=naver\|google` | 필요 | 2~100자. 네이버 지역 검색(최대 5개) 또는 Google Places Text Search(최대 10개). 결과는 `{ places: PlaceItem[] }` |
-| GET | `/api/places/config` | 없음 | 브라우저 지도 키 `{ naverMapKeyId, googleMapsKey }`, 설정 안 됐으면 `null` |
+| GET | `/api/places/config` | 없음 | 브라우저 키 `{ naverMapKeyId, googleMapsKey, odsayUriKey }`, 설정 안 됐으면 `null` |
+| GET | `/api/places/route?from=위도,경도&to=위도,경도&mode=transit\|driving\|walking&provider=naver\|google` | 필요 | 길찾기 한 가지. 결과는 `RouteResult`(시간·거리·요금·경로선·단계). 실패해도 200에 `status: "unavailable"`과 이유 |
+| POST | `/api/places/transit-call` | 필요 | 브라우저가 ODsay를 부르기 전에 하루 한도를 센다. `{ ok }`, 한도면 `{ ok: false, error }` |
 
 - 키는 `wrangler secret put`(운영)이나 `/.dev.vars`(로컬)에 둔다. 운영 키는 **팀장만 넣는다.**
   - 검색(서버 전용): `NAVER_SEARCH_CLIENT_ID`·`NAVER_SEARCH_CLIENT_SECRET`(NAVER API HUB 지역 검색), `GOOGLE_PLACES_API_KEY`(Places API (New), API 제한 키)
   - 지도(브라우저로 보냄): `NAVER_MAP_CLIENT_ID`(Dynamic Map, 허용 URL에 사이트 주소 등록), `GOOGLE_MAPS_BROWSER_KEY`(Maps JavaScript API, HTTP 리퍼러 제한 키)
 - 키가 없으면 검색은 503 "… 검색이 아직 설정되지 않았습니다."를 준다.
 - 외부 응답은 8초 안에 받고, 429는 429로, 그 밖의 실패는 502로 답한다. 링크는 네이버·구글 지도 `https` 주소만 남긴다.
+
+#### 길찾기 (`place-route-schema.ts`, `place-api-store.ts`, 마이그레이션 `0030_place_api.sql`)
+
+`vscodereader/harugil`의 경로 기능(`naverDriving`·`tmapWalking`·`googleRoute`·`googleSteps`·`transit-browser.ts`·`store.ts`)을 옮겼다.
+
+| 지도 | 자동차 | 도보 | 대중교통 |
+| --- | --- | --- | --- |
+| 네이버 | 네이버 Directions 5 (`NAVER_MAP_CLIENT_ID`·`NAVER_MAP_CLIENT_SECRET`) | SK TMAP 보행자 (`TMAP_APP_KEY`) | ODsay, **브라우저에서** URI 키(`ODSAY_URI_KEY`)로. 서버 키는 고정 IP가 필요한데 Workers는 IP가 고정이 아니다 |
+| 구글 | Google Routes API (`GOOGLE_ROUTES_API_KEY`) | 같음 | 같음 |
+
+- 하루·월 호출 한도(`place_api_usage`)는 하루길과 같다: 네이버 자동차 300/일·5,000/월, TMAP 900/일, ODsay 30/일, Google 경로 100/일·2,000/월, 네이버 검색 1,000/일, Google 검색 161/일·4,991/월. 하루는 한국 시각 0시(Google 검색은 미국 태평양 시각)에 바뀐다. 다 쓰면 429.
+- 같은 출발·도착(소수 5자리)·수단의 성공한 경로는 `place_route_cache`에 7일 저장해 다시 쓴다.
 
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
 
