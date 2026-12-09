@@ -584,7 +584,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **창:** "댓글 n" · [글보기] · 목록 · 답글은 회색 들여쓰기 · ↑ 첫 댓글로 이동 · 입력 + [등록](빈 칸이면 비활성).
 - **API:**
   - `GET /api/posts/:id/comments`
-  - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지)
+  - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지). 글 주인과(답글이면 답한 댓글의 작성자도) 🔔 알림 "님이 댓글을 남겼어요."를 받는다. 내가 쓴 것은 나에게 알리지 않는다
   - `POST/DELETE /api/comments/:id/like`
   - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
   - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
