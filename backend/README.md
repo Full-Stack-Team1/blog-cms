@@ -208,10 +208,13 @@ import type { DraftSaved } from "@api/posts";
 | `POST /api/posts/:id/comments` | `{ text, parentId? }` | 201 `Comment`. 로그인 필요 |
 | `PATCH /api/comments/:id` | `{ text }` | 200 `Comment`. 작성자만(남 403 "내가 쓴 댓글만 고칠 수 있어요.") |
 | `DELETE /api/comments/:id` | — | 200 `{ data: null }`. 작성자·글 주인·관리자(그 밖 403 "관리자만 할 수 있어요.") |
+| `POST /api/comments/:id/like` | — | 200 `{ liked: true, likeCount }`(#261). 로그인 필요 |
+| `DELETE /api/comments/:id/like` | — | 200 `{ liked: false, likeCount }`(#261). 로그인 필요 |
 
 - **글 읽기 규칙을 따릅니다.** 발행했고 휴지통에 없는 글(`status = 'PUBLISHED' AND deleted_at IS NULL`) 가운데 보는 사람이 읽을 수 있는 글(`posts-schema.ts`의 `canRead`)의 댓글만 다룹니다. 아니면 목록·쓰기는 404 "글을 찾을 수 없습니다.", 고치기·지우기는 404 "댓글을 찾을 수 없어요."(없는 댓글과 같은 답이라 남의 비공개 글에 댓글이 있는지 드러나지 않음). 글이 비공개·휴지통이 되면 그 글에 단 내 댓글도 404라 고치거나 지울 수 없습니다.
 - **답글은 1단계입니다.** `parentId`는 [답글]을 누른 댓글이고, 답글에 답글을 달면 서버가 그 답글이 달린 첫 댓글 밑에 저장합니다(응답의 `parentId`는 첫 댓글). 다른 글의 댓글·지운 댓글을 보내면 400 "답글을 달 댓글을 찾을 수 없어요."
 - **댓글을 막은 글**(발행 창 "댓글 허용" 끔, `posts.allow_comment = 0`): 목록은 보이고 쓰기(답글 포함)만 403 "댓글을 허용하지 않은 글이에요."(글 주인도). 이미 달린 댓글 고치기·지우기는 됩니다.
+- **알림(8-9, 최성원):** 댓글을 쓰면 글 주인에게, 답글이면 [답글]을 누른 댓글의 작성자에게도 `kind: "comment"` 알림(`postId` = 그 글)이 하나씩 갑니다. 쓴 사람 자신에게는 가지 않고, 같은 사람에게 두 번 가지 않습니다. 알림은 댓글과 같은 batch에서 댓글보다 먼저 쓰여, 댓글이 저장되지 않으면(403·404·같은 키 다시 보냄) 알림도 남지 않습니다. 댓글을 지워도 이미 간 알림은 남습니다.
 - **지우기 순서:** ① 없거나 읽을 수 없으면 404 ② 작성자·글 주인이면 통과 ③ 아니면 `requireAdmin`(일반 사용자 403). 지우면 `deleted_at`·`deleted_by`만 기록하고 글은 표에 남깁니다(8-13 댓글 휴지통·복원용). 이미 지운 댓글을 다시 지우거나 고치면 404입니다.
 - **목록:** 지운 첫 댓글은 남은 답글이 있으면 `deleted: true`, `author: null`, `text: ""`인 "삭제된 댓글이에요." 자리로 오고, 없으면 빠집니다. 지운 답글은 빠집니다. `canEdit`·`canDelete`는 보는 사람 기준이고, 관리자 여부는 로그인했을 때만 `users.role`을 한 번 읽습니다. 다음 장 위치는 `(created_at, id)`입니다(공통 `http/cursor.ts`).
 - **글자:** 앞뒤 공백을 지우고 1~3000자. SQLite `length()`처럼 글자 단위로 세서 이모지도 1자입니다. 글자 그대로 저장하므로 화면은 HTML이 아니라 글자로 그립니다. 고치기는 `If-Match` 없이 마지막 저장이 남습니다.
@@ -219,6 +222,11 @@ import type { DraftSaved } from "@api/posts";
 - **댓글 신고(#168):** 공용 신고 API(아래 `[자리] report` "신고")를 그대로 씁니다. `POST /api/reports { targetType: "comment", targetId: <댓글 id>, reason, detail? }` → 201(내 처리 전 신고가 이미 있으면 200 같은 신고). 새 표·마이그레이션은 없습니다.
   - 신고할 수 있는 댓글은 위 고치기·지우기와 같은 조건(지우지 않은 댓글, 발행·휴지통 아닌 글, 신고한 사람이 읽을 수 있는 글)입니다. 아니면 404 "신고할 댓글을 찾을 수 없어요."(없는 댓글·지운 댓글·남의 비공개 글 댓글이 같은 답), 내 댓글이면 400 "내가 쓴 댓글은 신고할 수 없어요." 답글, 글 주인이 자기 글에 달린 남의 댓글, 댓글을 막은 글의 이미 있는 댓글도 신고할 수 있습니다.
   - 관리자: 목록 `?user=`는 그 사람의 글과 댓글에 대한 신고, 상세 `target`은 `{ kind: "comment", commentId, postId, postTitle, authorId, text, deleted }`(지운 뒤에도 글자를 보여 줌). 조치(`act`)는 댓글을 지웁니다(`deleted_at`·`deleted_by` = 관리자, `DELETE /api/comments/:id`와 같은 열). 글 상태를 다시 보지 않고 댓글 id로 지우므로 신고 뒤 글이 비공개·휴지통이 돼도 조치됩니다(그때 `DELETE /api/comments/:id`는 관리자도 404). 이미 지운 댓글이면 댓글은 그대로 두고 신고만 `resolved`입니다.
+- **댓글 좋아요(#261):** 화면의 ♡("공감")입니다. 누르기 `POST`·취소 `DELETE /api/comments/:id/like`, 둘 다 `Idempotency-Key`가 필요하고 `{ liked, likeCount }`로 답합니다.
+  - 이미 누른 댓글을 또 누르거나 누르지 않은 댓글을 취소해도 200 그대로입니다(같은 사람은 `comment_likes`의 `PRIMARY KEY (comment_id, user_id)`로 한 번만). `likeCount`는 누르기 직전에 읽은 수에서 1을 더하거나 뺀 값이라, 같은 순간에 다른 사람이 누르면 다음 목록에서 맞춰집니다.
+  - 좋아요할 수 있는 댓글은 고치기·지우기와 같은 조건(`findComment`)이고 아니면 404 "댓글을 찾을 수 없어요." 내 댓글에도 누를 수 있고, 글의 "공감 허용"(`allow_like`)·"댓글 허용"(`allow_comment`)과는 상관없습니다.
+  - 목록과 고치기 응답의 댓글·답글마다 `likeCount`·`liked`(보는 사람이 눌렀는지, 비로그인은 `false`)가 있습니다. "삭제된 댓글이에요." 줄은 `0`·`false`입니다. 댓글을 지워도 좋아요 줄은 남습니다(휴지통 복원용).
+  - 표는 `migrations/0015_comment_likes.sql`(`comment_likes`)입니다. 좋아요 알림은 만들지 않습니다.
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 
 ### 블로그 프로필 (`src/routes/blog-profile.ts`, `blog-profile-schema.ts`, 박세웅)
@@ -437,7 +445,7 @@ import type { DraftSaved } from "@api/posts";
 - 쓰기는 `Idempotency-Key` 필수(알림은 revision이 없어 `If-Match`는 받지 않음). 읽을 것·지울 것이 없어도 성공(200)입니다.
 - `nextCursor`는 주소에 그대로 붙여도 되는 값입니다(`?cursor=<값>`, base64url).
 - 알림 한 줄: `{ id, kind: "like" | "comment" | "neighbor", actorId, postId, at, read }`. 보낸 사람 이름·사진은 사용자 API가 생기면 붙입니다. 타입은 `/api/notifications.ts`.
-- 알림은 일이 생기는 곳에서 만듭니다: 공감은 `post-likes.ts`, 이웃은 `neighbors.ts`(댓글은 #268에서 `comments.ts`).
+- 알림은 일이 생기는 곳에서 만듭니다: 댓글·답글은 `comments.ts`(댓글 쓰기), 공감은 `post-likes.ts`, 이웃 추가는 `neighbors.ts`.
 
 <!-- [자리] stats (통계 — 최성원) -->
 <!-- [자리] blog-setting (블로그 설정 — 최성원) -->

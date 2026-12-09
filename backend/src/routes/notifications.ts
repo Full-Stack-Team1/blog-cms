@@ -1,6 +1,7 @@
 // 알림 API, mounted at /api/notifications (button_action.md 8-9, 8-10). Only the signed-in user's own notifications.
 // Writes need Idempotency-Key; notifications have no revision, so no If-Match. Writes answer { data: null }.
-// Creating notifications (comment·like·neighbor) is feat/backend-notification-create.
+// Notifications are made where the thing happens: comment in comments.ts (POST /api/posts/:postId/comments),
+// neighbor in neighbors.ts. like waits for 글 공감.
 import { Router, type Response } from "express";
 import { env } from "cloudflare:workers";
 import type { NotificationPage } from "@api/notifications";

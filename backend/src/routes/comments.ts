@@ -2,6 +2,7 @@
 // postCommentsRouter is mounted at /api/posts/:postId/comments (list, write) and commentsRouter at /api/comments (edit, delete).
 // A comment follows its post's reading rule (8-1): only a published, not deleted post the viewer can read, otherwise 404.
 // Writes need Idempotency-Key. Deleting only records deleted_at·deleted_by; the row and its text stay for 8-13.
+// 댓글 좋아요 (#261): POST/DELETE /api/comments/:id/like, and likeCount·liked on every comment.
 import { Router } from "express";
 import { env } from "cloudflare:workers";
 import type { PostVisibility } from "@api/posts";
@@ -15,6 +16,7 @@ import {
   CreateCommentBody,
   EditCommentBody,
   commentNotFound,
+  commentNotifyTargets,
   commentsClosed,
   notMyComment,
   parentNotFound,
@@ -24,6 +26,7 @@ import {
   toCommentPage,
   type CommentRow,
 } from "./comments-schema";
+import type { CommentLikeState } from "@api/comments";
 import { canRead, neighborColumns, parsePostId, postNotFound, type NeighborFlags } from "./posts-schema";
 
 interface PostRow extends NeighborFlags {
@@ -40,6 +43,13 @@ const postOf = (postId: string, viewer: string | null) =>
     .bind(viewer, viewer, postId);
 /** A comment with its writer's nickname. users is another area's table, read without a foreign key. */
 const COMMENT_COLUMNS = "c.id, c.post_id, c.user_id, c.parent_id, c.text, c.created_at, c.updated_at, c.deleted_at, u.nickname";
+/**
+ * The like count and whether the viewer liked it (#261), both found through comment_likes' primary key.
+ * Binds one value, the viewer (null when signed out: `user_id = NULL` matches nothing), before the query's own values.
+ */
+const LIKE_COLUMNS =
+  "(SELECT count(*) FROM comment_likes l WHERE l.comment_id = c.id) AS like_count, " +
+  "EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?) AS liked";
 
 /** The post when the viewer can read it, else the same 404 as a missing post (8-1: do not tell it exists). */
 function readable(post: PostRow | null | undefined, viewer: string | null): PostRow {
@@ -69,23 +79,23 @@ postCommentsRouter.get("/", async (req, res) => {
 
   const after = cursor ? "AND (c.created_at, c.id) > (?, ?)" : "";
   const { results: tops } = await env.DB.prepare(
-    `SELECT ${COMMENT_COLUMNS} FROM comments c LEFT JOIN users u ON u.id = c.user_id
+    `SELECT ${COMMENT_COLUMNS}, ${LIKE_COLUMNS} FROM comments c LEFT JOIN users u ON u.id = c.user_id
       WHERE c.post_id = ? AND c.parent_id IS NULL ${after}
         AND (c.deleted_at IS NULL OR EXISTS (
               SELECT 1 FROM comments r WHERE r.post_id = c.post_id AND r.parent_id = c.id AND r.deleted_at IS NULL))
       ORDER BY c.created_at, c.id LIMIT ?`,
   )
-    .bind(...(cursor ? [postId, cursor.at, cursor.id] : [postId]), COMMENT_PAGE_SIZE + 1)
+    .bind(viewer, ...(cursor ? [postId, cursor.at, cursor.id] : [postId]), COMMENT_PAGE_SIZE + 1)
     .all<CommentRow>();
   const pageIds = tops.slice(0, COMMENT_PAGE_SIZE).map((top) => top.id);
-  // The page's ids travel as one JSON value read by json_each, so 50 ids bind 2 values (D1 allows 100 per query).
+  // The page's ids travel as one JSON value read by json_each, so 50 ids bind 3 values (D1 allows 100 per query).
   const { results: replies } = pageIds.length
     ? await env.DB.prepare(
-        `SELECT ${COMMENT_COLUMNS} FROM comments c LEFT JOIN users u ON u.id = c.user_id
+        `SELECT ${COMMENT_COLUMNS}, ${LIKE_COLUMNS} FROM comments c LEFT JOIN users u ON u.id = c.user_id
           WHERE c.post_id = ? AND c.parent_id IN (SELECT value FROM json_each(?)) AND c.deleted_at IS NULL
           ORDER BY c.created_at, c.id`,
       )
-        .bind(postId, JSON.stringify(pageIds))
+        .bind(viewer, postId, JSON.stringify(pageIds))
         .all<CommentRow>()
     : { results: [] as CommentRow[] };
 
@@ -104,15 +114,17 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
   const [postResult, userResult, parentResult] = await env.DB.batch([
     postOf(postId, me),
     env.DB.prepare("SELECT nickname FROM users WHERE id = ?").bind(me),
-    ...(parentId ? [env.DB.prepare("SELECT id, parent_id FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL").bind(parentId, postId)] : []),
+    ...(parentId ? [env.DB.prepare("SELECT id, parent_id, user_id FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL").bind(parentId, postId)] : []),
   ]);
   const post = readable((postResult?.results as PostRow[] | undefined)?.[0], me);
   if (post.allow_comment !== 1) throw commentsClosed();
   let root: string | null = null;
+  let parentWriter: string | null = null;
   if (parentId) {
-    const parent = (parentResult?.results as { id: string; parent_id: string | null }[] | undefined)?.[0];
+    const parent = (parentResult?.results as { id: string; parent_id: string | null; user_id: string }[] | undefined)?.[0];
     if (!parent) throw parentNotFound();
     root = replyRoot(parent);
+    parentWriter = parent.user_id;
   }
 
   const now = new Date().toISOString();
@@ -126,6 +138,8 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
     updated_at: now,
     deleted_at: null,
     nickname: (userResult?.results as { nickname: string | null }[] | undefined)?.[0]?.nickname ?? null,
+    like_count: 0,
+    liked: 0,
   };
   const write = env.DB.prepare(
     `INSERT INTO comments (id, post_id, user_id, parent_id, text, created_at, updated_at)
@@ -133,8 +147,14 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
       WHERE EXISTS (SELECT 1 FROM posts WHERE id = ? AND ${LIVE_POST} AND allow_comment = 1)
         AND (? IS NULL OR EXISTS (SELECT 1 FROM comments WHERE id = ? AND post_id = ? AND parent_id IS NULL))`,
   ).bind(row.id, postId, me, root, text, now, now, postId, root, root, postId);
+  // 알림 (8-9 "님이 댓글을 남겼어요."): the post's writer and, for a reply, the writer of the comment answered.
+  // They go before the comment's INSERT in the same batch, so a comment that is not saved takes them back too.
+  const notify = commentNotifyTargets(me, post.author_id, parentWriter).map((userId) =>
+    env.DB.prepare("INSERT INTO notifications (id, user_id, kind, actor_id, post_id) VALUES (?, ?, 'comment', ?, ?)")
+      .bind(crypto.randomUUID(), userId, me, postId),
+  );
   // The writer can always edit and delete what they just wrote.
-  if (await saveOnce(res, [write], toComment(row, post.author_id, { id: me, isAdmin: false }), { status: 201 })) return;
+  if (await saveOnce(res, [...notify, write], toComment(row, post.author_id, { id: me, isAdmin: false }), { status: 201 })) return;
   throw postNotFound();
 });
 
@@ -148,13 +168,13 @@ interface TargetRow extends CommentRow, NeighborFlags {
 /** A live comment on a post the viewer can read, else 404 (one message for both, see parseCommentId). */
 async function findComment(id: string, viewer: string): Promise<TargetRow> {
   const row = await env.DB.prepare(
-    `SELECT ${COMMENT_COLUMNS}, p.author_id AS post_owner, p.visibility, ${neighborColumns("p")}
+    `SELECT ${COMMENT_COLUMNS}, ${LIKE_COLUMNS}, p.author_id AS post_owner, p.visibility, ${neighborColumns("p")}
        FROM comments c
        JOIN posts p ON p.id = c.post_id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL
        LEFT JOIN users u ON u.id = c.user_id
       WHERE c.id = ? AND c.deleted_at IS NULL`,
   )
-    .bind(viewer, viewer, id)
+    .bind(viewer, viewer, viewer, id)
     .first<TargetRow>();
   if (!row || !canRead({ ...row, author_id: row.post_owner }, viewer, false)) throw commentNotFound();
   return row;
@@ -196,3 +216,30 @@ commentsRouter.delete("/:id", idempotent, async (req, res) => {
   );
   if (!(await saveOnce(res, [write], null))) throw commentNotFound();
 });
+
+/**
+ * 댓글 좋아요 누르기(like = true)·취소(false), #261. The same comments as editing (findComment: live comment, readable
+ * post), else 404. Liking twice or taking back a missing like is not an error: it answers the state as it is, without
+ * a write. likeCount is the count read just before plus or minus this one like; a like by someone else at the same
+ * moment shows on the next list. Liking my own comment is allowed, and the post's allow_like·allow_comment do not apply.
+ */
+async function setLike(res: Parameters<typeof requireUser>[0], rawId: string, like: boolean): Promise<void> {
+  const me = requireUser(res);
+  const id = parseCommentId(rawId);
+  const target = await findComment(id, me);
+  const state = (row: TargetRow): CommentLikeState => ({ liked: row.liked === 1, likeCount: row.like_count });
+  if ((target.liked === 1) === like) return void ok(res, state(target));
+  const write = like
+    ? env.DB.prepare(
+        `INSERT OR IGNORE INTO comment_likes (comment_id, user_id)
+         SELECT ?, ? WHERE EXISTS (SELECT 1 FROM comments WHERE id = ? AND deleted_at IS NULL)`,
+      ).bind(id, me, id)
+    : env.DB.prepare("DELETE FROM comment_likes WHERE comment_id = ? AND user_id = ?").bind(id, me);
+  const next: CommentLikeState = { liked: like, likeCount: Math.max(0, target.like_count + (like ? 1 : -1)) };
+  if (await saveOnce(res, [write], next)) return;
+  // Nothing changed: the same like sent twice at once (answer the state now), or the comment was deleted (404).
+  ok(res, state(await findComment(id, me)));
+}
+
+commentsRouter.post("/:id/like", idempotent, async (req, res) => setLike(res, String(req.params.id), true));
+commentsRouter.delete("/:id/like", idempotent, async (req, res) => setLike(res, String(req.params.id), false));
