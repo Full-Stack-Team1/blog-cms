@@ -1,5 +1,6 @@
 // 유입 경로 (Tistory /manage/statistics/referrer, measured 2026-11-20): "유입 경로 최근 3일" + "기준" time; two boxes:
 // 순위 (address · count) and 로그 with [최신순 ⌄] (최신순 · 유입순). Dummy referrers (button_action.md 8-13).
+import { useStats } from "@/hooks/use-stats";
 import { useState } from "react";
 import { TODAY } from "@/dummy/blog";
 import { REFERRERS } from "@/dummy/blog-manage";
@@ -8,6 +9,7 @@ import { ManageHead } from "./manage-head";
 import { ManageDropdown } from "./manage-dropdown";
 
 export function ManageReferrer() {
+  useStats();
   const [sort, setSort] = useState<"최신순" | "유입순">("최신순");
   const ranked = [...REFERRERS].sort((a, b) => b.count - a.count);
   const log = sort === "최신순" ? [...REFERRERS].sort((a, b) => b.at.localeCompare(a.at)) : ranked;
