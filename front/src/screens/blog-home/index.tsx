@@ -66,6 +66,7 @@ export function BlogHome({ owner, category }: { owner: string; category: string 
         <button type="button" className="bl-board-name" onClick={() => b.setSheet({ kind: "category" })}>
           {heading ?? "전체글"} <ChevronDown size={icon.lg} aria-hidden />
         </button>
+        {phone && <Link className="bl-board-guestbook" to={blogHref.guestbook(owner)}>방명록</Link>}
         <ViewSwitch />
       </div>
       {posts.length === 0 ? <p className="bl-empty">{tag ? (tagged ? "이 태그가 붙은 글이 없어요." : "불러오는 중이에요…") : owner === ME ? "아직 쓴 글이 없어요." : "공개된 글이 없어요."}</p>

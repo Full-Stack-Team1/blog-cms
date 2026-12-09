@@ -538,3 +538,45 @@ export async function loadTagPosts(owner: string, tag: string): Promise<string[]
   changed();
   return r.data.map((i) => i.id);
 }
+
+// ── 방명록 (GET/POST /api/blogs/:userId/guestbook, DELETE …/:id; 관리 /api/manage/guestbook; backend/README.md 방명록) ──
+export interface GuestbookEntry { id: string; userId: string; text: string; at: string; canDelete: boolean; deletedAt?: string | null }
+interface ServerGuestbookEntry { id: string; writer: { id: string; nickname: string | null }; text: string; createdAt: string; canDelete?: boolean; deletedAt?: string | null }
+const toGuestbook = (e: ServerGuestbookEntry): GuestbookEntry => {
+  knowUser(e.writer.id, e.writer.nickname);
+  return { id: e.id, userId: screenUser(e.writer.id), text: e.text, at: e.createdAt, canDelete: e.canDelete ?? true, deletedAt: e.deletedAt ?? null };
+};
+export type GuestbookPage = { items: GuestbookEntry[]; nextCursor: string | null } | { error: string };
+const toGuestbookPage = (r: { ok: boolean; data: ServerGuestbookEntry[]; error: string | null; nextCursor: string | null }): GuestbookPage =>
+  r.ok ? { items: r.data.map(toGuestbook), nextCursor: r.nextCursor } : { error: r.error ?? "방명록을 불러오지 못했어요." };
+/** One page of a blog's 방명록, newest first. */
+export async function loadGuestbook(owner: string, cursor: string | null = null): Promise<GuestbookPage> {
+  const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return toGuestbookPage(await api<ServerGuestbookEntry[]>("GET", `/api/blogs/${encodeURIComponent(serverUser(owner))}/guestbook${q}`));
+}
+/** 방명록 남기기 → the saved entry, or the server's sentence. */
+export async function writeGuestbook(owner: string, text: string): Promise<GuestbookEntry | string> {
+  const r = await api<ServerGuestbookEntry>("POST", `/api/blogs/${encodeURIComponent(serverUser(owner))}/guestbook`, { text });
+  if (r.ok) { changed(); return toGuestbook(r.data); }
+  return r.error ?? "방명록을 남기지 못했어요.";
+}
+/** 방명록 지우기 (the writer or the blog owner). null when done. */
+export async function deleteGuestbook(owner: string, id: string): Promise<string | null> {
+  const r = await api("DELETE", `/api/blogs/${encodeURIComponent(serverUser(owner))}/guestbook/${encodeURIComponent(id)}`);
+  return r.ok ? null : r.error ?? "방명록을 지우지 못했어요.";
+}
+/** 방명록 관리 · 휴지통 of my blog; q finds text. */
+export async function loadManageGuestbook(trash: boolean, q: string, cursor: string | null = null): Promise<GuestbookPage> {
+  const params = new URLSearchParams();
+  if (trash) params.set("trash", "1");
+  if (q.trim()) params.set("q", q.trim());
+  if (cursor) params.set("cursor", cursor);
+  const s = params.toString();
+  return toGuestbookPage(await api<ServerGuestbookEntry[]>("GET", `/api/manage/guestbook${s ? `?${s}` : ""}`));
+}
+/** 휴지통으로 · 복구 · 영구 삭제 of my blog's entries → how many changed, or the server's sentence. */
+export async function changeManageGuestbook(action: "trash" | "restore" | "delete", ids: string[]): Promise<number | string> {
+  const r = action === "delete" ? await api<{ changed: number }>("DELETE", "/api/manage/guestbook", { ids })
+    : await api<{ changed: number }>("POST", `/api/manage/guestbook/${action}`, { ids });
+  return r.ok ? r.data.changed : r.error ?? "바꾸지 못했어요.";
+}
