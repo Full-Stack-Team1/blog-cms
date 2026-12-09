@@ -2,7 +2,6 @@
 // Sign-in: 아이디(또는 이메일)·비밀번호. Sign-up: 닉네임 | 아이디 · 이메일 · 비밀번호 | 비밀번호 확인, then 이용약관·개인정보
 // 처리방침 agreement. In `vite` dev the form signs in on this browser only (utils/local-auth.ts) so the screens can be
 // tried without the backend; with VITE_AUTH_MODE=api, or in a production build, it calls /api/auth/login and /signup.
-// The sign-up API (#86) takes only e-mail and password for now, so 닉네임 and 아이디 are not sent there yet.
 // Sign-in goes to ?next= (same-site only); sign-up goes to the onboarding slides first, which then go to ?next=.
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -31,7 +30,7 @@ export function AuthForm({ mode, next }: { mode: AuthMode; next: string | null }
 
   async function send(): Promise<SignInResult> {
     if (usesLocalAuth()) return isSignUp ? localSignUp({ nickname, loginId, email }) : localSignIn(loginId);
-    return isSignUp ? signUpWithEmail(email, password) : signInWithEmail(loginId, password);
+    return isSignUp ? signUpWithEmail({ nickname, loginId, email, password }) : signInWithEmail(loginId, password);
   }
 
   async function submit(e: FormEvent<HTMLFormElement>) {

@@ -6,13 +6,19 @@ import { LogOut, Menu, Moon, Sun } from "lucide-react";
 import { IconButton } from "@/ui/components/icon-button";
 import NavigationDrawer from "@/components/navigation-drawer";
 import { useBlogCtx } from "@/contexts/blog-context";
+import { blogHref } from "@/utils/blog-routes";
+import { usesLocalAuth } from "@/utils/local-auth";
+import { signOut } from "@/utils/server-data";
 
 export function BlogMenuButtons() {
   const { b, dark, setDark } = useBlogCtx();
   const navigate = useNavigate();
   const [drawer, setDrawer] = useState(false);
-  // There is no login yet: the backend team adds it (button_action.md 9. 로그인·로그아웃).
-  const logout = () => b.say("로그아웃은 백엔드 로그인 연결 후 동작해요.");
+  // DELETE /api/session, then the sign-in screen (button_action.md 9). The dummy-only dev mode has no session to end.
+  const logout = () => {
+    if (usesLocalAuth()) { b.say("로그아웃은 서버에 연결한 화면에서 동작해요."); return; }
+    void signOut().then(() => navigate(blogHref.login, { replace: true }));
+  };
   return (
     <div className="bl-menu-buttons">
       <IconButton icon={dark ? Sun : Moon} label={dark ? "밝은 테마로" : "어두운 테마로"} onClick={() => setDark(!dark)} />

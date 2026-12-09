@@ -78,6 +78,7 @@ function fillSignup(f: { nickname?: string; loginId?: string; email?: string; pa
   fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: v.password } });
   fireEvent.change(screen.getByLabelText("비밀번호 확인"), { target: { value: v.confirm } });
 }
+const ACCOUNT = { nickname: "하나", loginId: "hana", email: "a@b.co", password: "password1" };
 const signUpButton = () => screen.getByRole("button", { name: "회원가입" });
 
 describe("프론트만 쓰는 로컬 로그인(개발 서버)", () => {
@@ -134,7 +135,7 @@ describe("아이디·비밀번호 로그인", () => {
     const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(EMAIL_LOGIN_PATH);
     expect(init.method).toBe("POST");
-    expect(JSON.parse(String(init.body))).toEqual({ email: "Me@Example.com", password: "password1" });
+    expect(JSON.parse(String(init.body))).toEqual({ loginId: "Me@Example.com", password: "password1" });
   });
 
   it("백엔드 모드: 틀리면(401) 어느 쪽이 틀렸는지 말하지 않는 한 문구를 보이고 화면에 남는다", async () => {
@@ -226,11 +227,11 @@ describe("회원가입 모드(?mode=signup)", () => {
     expect(screen.getByTestId("at").textContent).toBe("/onboarding?next=%2Fblog%2Fwrite");
     const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(EMAIL_SIGNUP_PATH);
-    expect(JSON.parse(String(init.body))).toEqual({ email: "me@example.com", password: "password1" });
+    expect(JSON.parse(String(init.body))).toEqual({ nickname: "하나의 여행", loginId: "hana-trip", email: "me@example.com", password: "password1" });
   });
 
-  it("백엔드 모드: 이미 있는 이메일(409)은 로그인하라고 안내한다", async () => {
-    expect(await signUpWithEmail("a@b.co", "password1", async () => answer(409, { error: "x", code: "CONFLICT" }))).toEqual({ ok: false, message: LOGIN_FORM_ERRORS.taken });
+  it("백엔드 모드: 이미 있는 이메일·아이디(409)는 서버 문구를 보여 준다", async () => {
+    expect(await signUpWithEmail(ACCOUNT, async () => answer(409, { error: "이미 쓰고 있는 아이디예요.", code: "CONFLICT", field: "loginId" }))).toEqual({ ok: false, message: "이미 쓰고 있는 아이디예요." });
     expect(checkSignupForm({ nickname: "하나", loginId: "hana", email: "a@b.co", password: "password1", confirm: "password1" })).toBeNull();
   });
 });
@@ -241,7 +242,7 @@ describe("로그인 요청(signInWithEmail)", () => {
     expect(await signInWithEmail("a@b.co", "x", async () => answer(429, { error: "잠시 후 다시 시도해 주세요.", code: "TOO_MANY_REQUESTS" }))).toEqual({ ok: false, message: "잠시 후 다시 시도해 주세요." });
     expect(await signInWithEmail("a@b.co", "x", async () => answer(500, { error: "서버 오류" }))).toEqual({ ok: false, message: LOGIN_FORM_ERRORS.failed });
     expect(await signInWithEmail("a@b.co", "x", async () => { throw new TypeError("offline"); })).toEqual({ ok: false, message: LOGIN_FORM_ERRORS.failed });
-    expect(await signUpWithEmail("a@b.co", "password1", async () => answer(404, {}))).toEqual({ ok: false, message: LOGIN_FORM_ERRORS.signupFailed });
+    expect(await signUpWithEmail(ACCOUNT, async () => answer(404, {}))).toEqual({ ok: false, message: LOGIN_FORM_ERRORS.signupFailed });
   });
 
   it("비밀번호는 72바이트까지 보낸다(한글은 한 글자 3바이트)", () => {

@@ -10,12 +10,23 @@ import { blogPosts, canRead, dotDateTime } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
+import { isServerId, loadComments, loadPost, useServerData } from "@/utils/server-data";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
 
 export function BlogPostPage({ id }: { id: string }) {
   const { phone } = useBlogCtx();
   const goBack = useGoBack(blogHref.feed);
+  useServerData();
+  // A real post: its whole text and its comments from the server (the list only had the first lines).
+  const [loading, setLoading] = useState(isServerId(id));
+  useEffect(() => {
+    if (!isServerId(id)) return;
+    let live = true;
+    setLoading(true);
+    Promise.all([loadPost(id), loadComments(id)]).finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [id]);
   const post = POSTS.find((p) => p.id === id);
   const author = useUser(post?.userId ?? ME);
   const [progress, setProgress] = useState(0);
@@ -36,6 +47,7 @@ export function BlogPostPage({ id }: { id: string }) {
     return () => cancelAnimationFrame(frame);
   }, [phone, id]);
 
+  if (loading && !post) return <p className="bl-empty is-page">불러오는 중이에요…</p>;
   if (!canRead(post, ME)) return <p className="bl-empty is-page">글이 없거나 비공개 글이에요.</p>;
   const others = blogPosts(post.userId, ME, post.category).filter((p) => p.id !== post.id);
   // Pictures go between paragraphs: one after each paragraph until they run out, the rest at the end.

@@ -111,17 +111,17 @@ export type SignInResult = { ok: true } | { ok: false; message: string };
  * `known` maps a status to our own sentence (401 sign-in, 409 sign-up); 400 and 429 show the backend's Korean sentence
  * (`error`, api/common.ts); anything else, and no connection, shows the generic message.
  */
-async function postAccount(path: string, email: string, password: string, known: Record<number, string>, send: typeof fetch, failed: string = LOGIN_FORM_ERRORS.failed): Promise<SignInResult> {
+async function postAccount(path: string, account: Record<string, string>, known: Record<number, string>, send: typeof fetch, failed: string = LOGIN_FORM_ERRORS.failed): Promise<SignInResult> {
   try {
     const res = await send(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
       credentials: "same-origin",
-      body: JSON.stringify({ email: email.trim(), password }),
+      body: JSON.stringify(account),
     });
     if (res.ok) return { ok: true };
     if (known[res.status]) return { ok: false, message: known[res.status] };
-    if (res.status === 400 || res.status === 429) {
+    if (res.status === 400 || res.status === 409 || res.status === 429) {
       const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
       if (typeof body?.error === "string" && body.error) return { ok: false, message: body.error };
     }
@@ -132,11 +132,11 @@ async function postAccount(path: string, email: string, password: string, known:
 }
 
 /** Sign in. 401 is one message for a missing e-mail, a wrong password and a Google-only account (#86), so the screen never says which. */
-export function signInWithEmail(email: string, password: string, send: typeof fetch = fetch): Promise<SignInResult> {
-  return postAccount(EMAIL_LOGIN_PATH, email, password, { 401: LOGIN_FORM_ERRORS.wrong }, send);
+export function signInWithEmail(loginId: string, password: string, send: typeof fetch = fetch): Promise<SignInResult> {
+  return postAccount(EMAIL_LOGIN_PATH, { loginId: loginId.trim(), password }, { 401: LOGIN_FORM_ERRORS.wrong }, send);
 }
 
 /** Sign up; the backend signs the new account in at once (201). 409 is an e-mail that already has an account. */
-export function signUpWithEmail(email: string, password: string, send: typeof fetch = fetch): Promise<SignInResult> {
-  return postAccount(EMAIL_SIGNUP_PATH, email, password, { 409: LOGIN_FORM_ERRORS.taken }, send, LOGIN_FORM_ERRORS.signupFailed);
+export function signUpWithEmail(account: { nickname: string; loginId: string; email: string; password: string }, send: typeof fetch = fetch): Promise<SignInResult> {
+  return postAccount(EMAIL_SIGNUP_PATH, { nickname: account.nickname.trim(), loginId: account.loginId.trim(), email: account.email.trim(), password: account.password }, {}, send, LOGIN_FORM_ERRORS.signupFailed);
 }
