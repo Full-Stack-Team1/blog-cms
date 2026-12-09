@@ -585,7 +585,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **API:**
   - `GET /api/posts/:id/comments`
   - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지). 글 주인과(답글이면 답한 댓글의 작성자도) 🔔 알림 "님이 댓글을 남겼어요."를 받는다. 내가 쓴 것은 나에게 알리지 않는다
-  - `POST/DELETE /api/comments/:id/like`
+  - `POST/DELETE /api/comments/:id/like` → `{ liked, likeCount }`(#261, `Idempotency-Key` 필요). 화면의 ♡(공감 n)가 이 주소를 부르고, 응답의 `liked`·`likeCount`로 버튼을 다시 그린다. 이미 누른 것을 또 누르거나 안 누른 것을 취소해도 200 그대로. 목록의 댓글·답글마다 `likeCount`·`liked`가 온다(비로그인 `liked: false`, "삭제된 댓글이에요." 줄은 0). 지운 댓글·읽을 수 없는 글의 댓글은 404 "댓글을 찾을 수 없어요."
   - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
   - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
 - **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at, updated_at, deleted_at NULL, deleted_by NULL)`(`backend/migrations/0013_comments.sql`)
