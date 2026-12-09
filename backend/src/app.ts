@@ -43,7 +43,6 @@ import { postReadRouter, statsRouter } from "./routes/stats";
 // [자리] blog-setting
 import { blogSettingsRouter } from "./routes/blog-settings";
 import { guestbookRouter, manageGuestbookRouter } from "./routes/guestbook";
-
 import { blogResetRouter } from "./routes/blog-reset";
 // [자리] dm
 import { adminDmRouter, blockRouter, dmRouter } from "./routes/dm";
@@ -106,7 +105,6 @@ app.use("/api/stats", statsRouter);
 app.use("/api/blog", blogSettingsRouter);
 app.use("/api/blogs/:userId/guestbook", guestbookRouter);
 app.use("/api/manage/guestbook", manageGuestbookRouter);
-
 app.use("/api/blog", blogResetRouter);
 // [자리] dm
 app.use("/api/dm", dmRouter);
