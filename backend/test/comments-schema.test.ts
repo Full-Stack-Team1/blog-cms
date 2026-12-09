@@ -10,6 +10,7 @@ import {
   EditCommentBody,
   canDeleteComment,
   canEditComment,
+  commentNotifyTargets,
   parseCommentId,
   replyRoot,
   toComment,
@@ -101,6 +102,20 @@ describe("답글 깊이 1단계", () => {
 
   it("답글에 답글 → 그 답글이 달린 첫 댓글 밑", () => {
     expect(replyRoot({ id: "reply", parent_id: "top" })).toBe("top");
+  });
+});
+
+describe("댓글 알림 받는 사람", () => {
+  it("댓글: 글 주인만, 내 글에 내가 쓰면 없음", () => {
+    expect(commentNotifyTargets("b", "owner", null)).toEqual(["owner"]);
+    expect(commentNotifyTargets("owner", "owner", null)).toEqual([]);
+  });
+
+  it("답글: 글 주인과 답한 댓글의 작성자, 나와 겹침은 빼고 한 번씩", () => {
+    expect(commentNotifyTargets("c", "owner", "b")).toEqual(["owner", "b"]);
+    expect(commentNotifyTargets("b", "owner", "b")).toEqual(["owner"]);
+    expect(commentNotifyTargets("owner", "owner", "b")).toEqual(["b"]);
+    expect(commentNotifyTargets("c", "owner", "owner")).toEqual(["owner"]);
   });
 });
 

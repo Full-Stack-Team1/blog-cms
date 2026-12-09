@@ -50,6 +50,14 @@ export function replyRoot(parent: { id: string; parent_id: string | null }): str
   return parent.parent_id ?? parent.id;
 }
 
+/**
+ * Who gets a 'comment' notification (8-9 알림) for a new comment: the post's writer, and for a reply also the writer
+ * of the comment [답글] was pressed on. Never the commenter themself, and nobody twice.
+ */
+export function commentNotifyTargets(me: string, postOwner: string, parentWriter: string | null): string[] {
+  return [...new Set([postOwner, parentWriter])].filter((id): id is string => id !== null && id !== me);
+}
+
 /** The person looking at the comments. `isAdmin` comes from the users table, read once per request. */
 export interface Viewer {
   id: string | null;
