@@ -327,6 +327,14 @@ export async function loadFeed(): Promise<void> {
   changed();
 }
 
+/** The words 블로그 초기화 asks the user to type (BlogResetBody in /api/blog-reset.ts). */
+export const BLOG_RESET_CONFIRM = "블로그 초기화";
+/** 블로그 초기화 (POST /api/blog/reset, 8-15). Returns the server's sentence on failure, else null. Cannot be undone. */
+export async function resetBlog(): Promise<string | null> {
+  const r = await api("POST", "/api/blog/reset", { confirm: BLOG_RESET_CONFIRM });
+  return r.ok ? null : r.error ?? "블로그를 초기화하지 못했어요.";
+}
+
 type StatsSummary = {
   at: string; views: { today: number; yesterday: number; total: number }; visitors: { today: number; yesterday: number; total: number };
   subscribers: number; daily: { date: string; views: number; visitors: number }[]; popular: { postId: string; title: string; reads: number }[];
