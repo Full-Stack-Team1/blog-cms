@@ -14,7 +14,9 @@ export type BlogPost = {
   files?: PostFile[];
 };
 export type BlogNotice = { id: string; kind: "like" | "comment" | "neighbor"; userId: string; postId?: string; at: string; read: boolean };
-export type Neighbor = { userId: string; mutual: boolean; addedAt: string };
+export type Neighbor = { userId: string; mutual: boolean; addedAt: string; /** My group for this neighbor (내가 추가한 only). */ groupId?: string | null };
+/** 이웃 그룹 (button_action.md 8-7): my groups with how many of my neighbors each holds. */
+export type NeighborGroup = { id: string; name: string; count: number };
 
 /** The signed-in user's blog. Its name and title come from the account; the rest is dummy. */
 export const ME = "me";
@@ -84,6 +86,9 @@ export const COMMENTS: BlogComment[] = [
 ];
 
 /** Blogs I added (내가 추가한) and blogs that added me (나를 추가한). Mutual means 서로이웃. */
+/** My 이웃 그룹; empty until I make one. */
+export const NEIGHBOR_GROUPS: NeighborGroup[] = [];
+
 export const MY_NEIGHBORS: Neighbor[] = [
   { userId: "hana", mutual: true, addedAt: "2026-11-01" },
   { userId: "minjun", mutual: false, addedAt: "2026-11-05" },
