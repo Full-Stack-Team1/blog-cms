@@ -6,6 +6,7 @@ import type { PostEditorState } from "@/hooks/use-post-editor";
 import { FONT_FAMILY, type Block, type Look } from "@/utils/post-editor-config";
 import { TextEditable } from "./text-editable";
 import { RichTextEditable } from "./rich-text-editable";
+import { PlaceMap } from "@/components/map/place-map";
 
 const LIST_STYLE: Record<string, string> = { 기호목록: "is-bullet", 숫자목록: "is-number" };
 
@@ -85,7 +86,7 @@ export function BlockBody({ s, block, first }: { s: PostEditorState; block: Bloc
     case "place":
       return (
         <div className={`pe-place is-${block.variant}`}>
-          {block.variant !== "text" && <div className="pe-place-map" aria-hidden><MapPin size={icon.hero} /></div>}
+          {block.variant !== "text" && (block.place ? <PlaceMap place={block.place} className="pe-place-live" /> : <div className="pe-place-map" aria-hidden><MapPin size={icon.hero} /></div>)}
           <div className="pe-place-text"><strong>{block.text || "장소"}</strong><span>{block.sub}</span></div>
         </div>
       );
