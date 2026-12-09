@@ -7,6 +7,7 @@ import type { JSONContent } from "@tiptap/core";
 import { MapPin } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { FONT_FAMILY } from "@/utils/post-editor-config";
+import { PlaceDirections } from "@/components/map/place-directions";
 import { cleanNode, FONT_NAME, SAFE_HREF } from "@/utils/rich-doc";
 
 type Align = CSSProperties["textAlign"];
@@ -55,7 +56,11 @@ function draw(node: JSONContent, key: string, title: string): ReactNode {
     case "image": return typeof a.src === "string" && a.src.startsWith("photo:")
       ? <img key={key} src={`/api/media/${encodeURIComponent(a.src.slice(6))}`} alt={a.alt || `${title} 사진`} loading="lazy" />
       : null;
-    case "place": return <p key={key} className="bl-rich-place"><MapPin size={icon.sm} aria-hidden /> {a.name}{a.address ? ` · ${a.address}` : ""}</p>;
+    case "place": {
+      const line = <p className="bl-rich-place"><MapPin size={icon.sm} aria-hidden /> <b>{a.name}</b>{a.address ? ` · ${a.address}` : ""}</p>;
+      if (a.mapType === "text" || typeof a.lat !== "number" || typeof a.lng !== "number") return <div key={key}>{line}</div>;
+      return <figure key={key} className="bl-rich-map"><PlaceDirections place={{ name: a.name ?? "장소", address: a.address ?? "", lat: a.lat, lng: a.lng, provider: a.provider === "google" ? "google" : "naver" }} />{line}</figure>;
+    }
     case "file": return null;
     default: return <>{kids()}</>;
   }

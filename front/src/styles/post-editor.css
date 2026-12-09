@@ -352,3 +352,11 @@
 .pe-md-input, .pe-md-preview { height: var(--pe-md-h); overflow: auto; padding: var(--pe-s12); border: 1px solid var(--pe-border); background: var(--pe-surface); color: var(--pe-ink); }
 .pe-md-input { resize: none; font-family: var(--pe-font-mono); line-height: var(--pe-lh-body); }
 .pe-md-empty { color: var(--pe-faint); }
+
+/* 장소 검색 결과와 움직이는 지도 (place-popup.tsx, components/map/place-map.tsx) */
+.pe-place-results { flex: 1; min-width: 0; max-height: var(--pe-map-h); overflow: auto; margin: 0; padding: 0; list-style: none; }
+.pe .pe-place-result { display: grid; gap: var(--pe-s4); width: 100%; padding: var(--pe-s12) var(--pe-s16); border-bottom: 1px solid var(--pe-line); text-align: left; }
+.pe .pe-place-result.is-selected { background: var(--pe-hover-bg); }
+.pe-place-result small, .pe-place-result span { color: var(--pe-muted); font-size: var(--pe-fs-small); }
+.pe-place-live { width: 100%; }
+.pe-place-live .pl-map-canvas { width: 100%; height: var(--pe-map-h); }

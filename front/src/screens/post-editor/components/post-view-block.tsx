@@ -3,6 +3,7 @@ import { FolderOpen, MapPin } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { Block } from "@/utils/post-editor-config";
 import { RichDocView } from "@/components/blog/rich-doc-view";
+import { PlaceDirections } from "@/components/map/place-directions";
 import { lookStyle } from "./block-body";
 
 const LIST_STYLE: Record<string, string> = { 기호목록: "is-bullet", 숫자목록: "is-number" };
@@ -39,7 +40,7 @@ export function PostViewBlock({ block, cover }: { block: Block; cover: boolean }
     case "place":
       return (
         <div className={`pe-place is-${block.variant}`}>
-          {block.variant !== "text" && <div className="pe-place-map" aria-hidden><MapPin size={icon.hero} /></div>}
+          {block.variant !== "text" && (block.place ? <PlaceDirections place={block.place} className="pe-place-live" /> : <div className="pe-place-map" aria-hidden><MapPin size={icon.hero} /></div>)}
           <div className="pe-place-text"><strong>{block.text}</strong><span>{block.sub}</span></div>
         </div>
       );

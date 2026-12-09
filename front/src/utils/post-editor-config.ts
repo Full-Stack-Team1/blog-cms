@@ -34,6 +34,8 @@ export type Block = {
   size?: number;
   /** A text block's TipTap content (bold, links, lists…), kept as the editor's JSON; text stays its plain text. */
   doc?: JSONContent;
+  /** A 장소 block's place from the search (GET /api/places/search); variant is its map type (image·text). */
+  place?: { id: string; name: string; address: string; lat: number; lng: number; provider: "naver" | "google" };
 };
 export type Look = { format: string; font: string; size: string; align: string; lineHeight: string; list: string; fontColor: string; bgColor: string };
 export const START_LOOK: Look = { format: "본문", font: "나눔고딕", size: "15", align: "left", lineHeight: "180%", list: "목록해제", fontColor: "", bgColor: "" };

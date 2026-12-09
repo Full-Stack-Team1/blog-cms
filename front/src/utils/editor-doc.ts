@@ -26,6 +26,7 @@ function blockNodes(b: Block): JSONContent[] {
     case "divider": return [{ type: "horizontalRule", attrs: { variant: b.variant } }];
     case "table": return b.rows.some((r) => r.some((c) => c.trim())) ? [{ type: "table", content: b.rows.map((r) => ({ type: "tableRow", content: r.map(cell) })) }] : [];
     case "image": return b.src.startsWith(MEDIA) ? [{ type: "image", attrs: { src: `photo:${b.src.slice(MEDIA.length)}`, arrange: b.arrange } }] : [];
+    case "place": return b.place ? [{ type: "place", attrs: { ...b.place, mapType: b.variant === "text" ? "text" : "image" } }] : [];
     case "file": return b.src.startsWith("file:") ? [{ type: "file", attrs: { src: b.src, name: b.sub, size: b.size ?? 0 } }] : [];
     default: return [];
   }
@@ -55,7 +56,10 @@ export function toBlocks(doc: JSONContent): Block[] {
     const src = typeof a.src === "string" ? a.src : "";
     if (n.type === "image" && src.startsWith("photo:")) out.push({ ...newBlock("image"), src: `${MEDIA}${src.slice(6)}`, arrange: a.arrange ?? "doc" });
     else if (n.type === "file" && src.startsWith("file:")) out.push({ ...newBlock("file"), src, sub: a.name ?? "파일", size: a.size ?? 0 });
-    else if (n.type === "blockquote") {
+    else if (n.type === "place" && typeof a.lat === "number" && typeof a.lng === "number") {
+      const place = { id: String(a.id ?? ""), name: String(a.name ?? "장소"), address: String(a.address ?? ""), lat: a.lat, lng: a.lng, provider: a.provider === "google" ? "google" as const : "naver" as const };
+      out.push({ ...newBlock("place", a.mapType === "text" ? "text" : "image"), text: place.name, sub: place.address, place });
+    } else if (n.type === "blockquote") {
       const lines = (n.content ?? []).map(plainText);
       const cite = lines.at(-1)?.startsWith("— ") ? lines.pop()!.slice(2) : "";
       out.push({ ...newBlock("quotation", a.variant ?? "default"), text: lines.join("\n"), sub: cite });

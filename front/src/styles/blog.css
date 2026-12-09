@@ -724,3 +724,37 @@
 .bl-rich-table { border-collapse: collapse; }
 .bl-rich-table td, .bl-rich-table th { padding: var(--pe-s6) var(--pe-s12); border: 1px solid var(--pe-line); }
 .bl-rich-place { display: flex; align-items: center; gap: var(--pe-s4); color: var(--pe-muted); }
+
+/* 글 속 장소 지도 (components/map/place-map.tsx): drag and zoom work on the map itself. */
+.pl-map { position: relative; width: 100%; }
+.pl-map-canvas { width: 100%; height: var(--pe-map-h); }
+.pl-map-fallback { display: grid; place-items: center; gap: var(--pe-s8); width: 100%; height: var(--pe-map-h); background: var(--pe-thumb-bg); color: var(--pe-green); text-decoration: none; }
+.bl-rich-map { display: grid; gap: var(--pe-s8); margin: 0; }
+
+/* 글 속 장소 길찾기 (components/map/place-directions.tsx, harugil 출발지 → 장소 경로) */
+.pl-map-origin { display: grid; place-items: center; width: var(--pe-s24); height: var(--pe-s24); border: 2px solid; border-radius: var(--pe-radius-round); font-size: var(--bl-fs-meta); font-weight: 700; }
+.pl-dir-open { display: inline-flex; align-items: center; gap: var(--pe-s4); margin-top: var(--pe-s8); padding: var(--pe-s6) var(--pe-s12); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-round); background: var(--pe-surface); color: var(--pe-ink); font-size: var(--bl-fs-small); cursor: pointer; }
+.pl-dir-panel { display: grid; gap: var(--pe-s10); margin-top: var(--pe-s8); padding: var(--pe-s12); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); background: var(--pe-surface); color: var(--pe-ink); font-size: var(--bl-fs-small); text-align: left; }
+.pl-dir-head { display: flex; align-items: center; justify-content: space-between; gap: var(--pe-s8); }
+.pl-dir-close { display: inline-grid; place-items: center; color: var(--pe-muted); background: none; border: 0; cursor: pointer; }
+.pl-dir-search { display: flex; gap: var(--pe-s6); }
+.pl-dir-search input { flex: 1; min-width: 0; padding: var(--pe-s6) var(--pe-s10); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-sm); font: inherit; }
+.pl-dir-search button { display: inline-flex; align-items: center; gap: var(--pe-s4); padding: 0 var(--pe-s10); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-sm); background: var(--pe-surface); color: var(--pe-ink); font: inherit; cursor: pointer; }
+.pl-dir-note, .pl-dir-warn { margin: 0; color: var(--pe-muted); }
+.pl-dir-found { display: grid; max-height: var(--pe-map-h); overflow: auto; margin: 0; padding: 0; list-style: none; }
+.pl-dir-found button { display: grid; gap: var(--pe-s3); width: 100%; padding: var(--pe-s6) var(--pe-s4); border: 0; border-bottom: 1px solid var(--pe-line); background: none; color: var(--pe-ink); font: inherit; text-align: left; cursor: pointer; }
+.pl-dir-found small { color: var(--pe-muted); }
+.pl-dir-modes { display: flex; gap: var(--pe-s4); }
+.pl-dir-modes button { flex: 1; padding: var(--pe-s6) 0; border: 1px solid var(--pe-border); border-radius: var(--pe-radius-sm); background: var(--pe-surface); color: var(--pe-ink); font: inherit; cursor: pointer; }
+.pl-dir-modes button.is-on { border-color: var(--pe-green); background: var(--pe-green); color: var(--pe-on-primary); }
+.pl-dir-result { display: grid; gap: var(--pe-s8); }
+.pl-dir-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pe-s10); margin: 0; }
+.pl-dir-sum strong { font-size: var(--bl-fs-body); }
+.pl-dir-sum small { margin-left: auto; color: var(--pe-muted); }
+.pl-route-times { margin: 0; color: var(--pe-muted); }
+.pl-route-steps { display: grid; gap: var(--pe-s6); margin: 0; padding-left: var(--pe-s20); }
+.pl-route-steps li > small { margin-left: var(--pe-s6); color: var(--pe-muted); }
+.pl-route-steps p { margin: var(--pe-s3) 0 0; }
+.pl-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pe-s6); }
+.pl-step-head small, .pl-step-sub { color: var(--pe-muted); }
+.pl-line-chip { display: inline-block; margin-right: var(--pe-s4); padding: 0 var(--pe-s6); border-radius: var(--pe-radius-xs); background: var(--line-bg, var(--pe-green)); color: var(--line-ink, var(--pe-on-primary)); font-size: var(--bl-fs-meta); }
