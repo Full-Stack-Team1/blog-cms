@@ -26,7 +26,8 @@ export function PostCards({ posts, owner }: { posts: BlogPost[]; owner: string }
               <span className="bl-excerpt is-three">{p.body.join(" ")}</span>
             </span>
           </Link>
-          <PostActions post={p} more={false} />
+          {/* My cards get ⋯ for 수정하기·삭제하기 (more-sheet.tsx, 8-4); others' blog cards stay without it. */}
+          <PostActions post={p} more={p.userId === ME} />
         </li>
       ))}
     </ul>

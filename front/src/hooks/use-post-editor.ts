@@ -1,15 +1,32 @@
 // State of the 글쓰기 screen. Everything stays in the browser tab: nothing here calls a server
 // (what each button must do on the server is in button_action.md).
-import { useCallback, useState } from "react";
+import { useCallback, useState, type KeyboardEvent } from "react";
 import { newBlock, START_LOOK, type Block, type BlockType, type DocKey, type Look, type MenuKey } from "@/utils/post-editor-config";
 
 export type Popup = "publish" | "temp" | "file" | "place" | "photoEditor" | "oglink" | null;
 export type ViewMode = "pc" | "mobile" | "tablet";
 /** What 발행 chose. Kept in this tab only: the screen then shows the post as readers would (글 보기). */
 export type Published = { category: string; topic: string; visibility: string; tags: string[]; at: Date };
-/** Splits "#여행 #제주, 맛집" into ["여행", "제주", "맛집"]; at most 30, like the measured tag box. */
+/** Splits "#여행 #제주, 맛집" into ["여행", "제주", "맛집"] at spaces, commas and #; at most 30, like the measured tag box. */
 export const TAG_MAX = 30;
-export const parseTags = (raw: string) => [...new Set(raw.split(/[s,#]+/).map((t) => t.trim()).filter(Boolean))].slice(0, TAG_MAX);
+export const parseTags = (raw: string) => [...new Set(raw.split(/[\s,#]+/).map((t) => t.trim()).filter(Boolean))].slice(0, TAG_MAX);
+/**
+ * Enter in the tag box ends the tag being typed with ", " instead of doing nothing. Skipped while a Korean syllable is
+ * still being composed, or its last letter would be typed twice.
+ */
+export function endTagOnEnter(e: KeyboardEvent<HTMLInputElement>, setTags: (change: (raw: string) => string) => void) {
+  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+  e.preventDefault();
+  setTags((raw) => (raw.trim() === "" || /[\s,#]$/.test(raw) ? raw : `${raw}, `));
+}
+/** The tag box text for saved tags, so editing a post starts from them (button_action.md 1-3). */
+export const tagsText = (tags: readonly string[]) => tags.join(", ");
+/** The category choice for a post saved without one; categoryIdOf finds no id for it, so it is sent as null. */
+export const NO_CATEGORY = "카테고리 없음";
+/** What the 발행 window starts from: the saved post's values when editing (8-4 수정하기), else a new post's. */
+export type PublishStart = { visibility: string; tags: string; category: string | null };
+/** A new post starts as 비공개 with no tags; category null means the first of my categories (button_action.md 0-2, 8-1). */
+export const NEW_POST_START: PublishStart = { visibility: "private", tags: "", category: null };
 /** The next view each press of the view button gives (PC → 모바일 → 태블릿 → PC). */
 const NEXT_VIEW: Record<ViewMode, ViewMode> = { pc: "mobile", mobile: "tablet", tablet: "pc" };
 export type TextMarks = { bold: boolean; italic: boolean; underline: boolean; strike: boolean; docWidth: boolean };

@@ -101,7 +101,8 @@ function useLocalChat() {
   }, [openRoomWith]);
 
   const showList = useCallback(() => { setView("list"); setRoomId(null); setPendingPost(null); }, []);
-  const showNew = useCallback(() => { setView("new"); setRoomId(null); setPendingPost(null); }, []);
+  // ✎ 새 메시지 also opens the chat window, or on wide screens nothing would show (blog-messages page).
+  const showNew = useCallback(() => { setView("new"); setRoomId(null); setPendingPost(null); setOpen(true); }, []);
   const toggle = useCallback(() => setOpen((o) => !o), []);
   const close = useCallback(() => setOpen(false), []);
 
