@@ -9,15 +9,17 @@ export interface PostLikeState {
   likeCount: number;
 }
 
-/** One post in GET /api/post-likes. */
-export interface PostLikeCount extends PostLikeState {
+/** One post in GET /api/post-counts. commentCount: its comments and replies not deleted. */
+export interface PostCount extends PostLikeState {
   postId: string;
+  commentCount: number;
 }
 
 /**
- * GET /api/post-likes?ids=a,b,c (50 ids at most) → data: the counts of the posts the viewer may read, in the order
- * asked. A missing post or one the viewer may not read is left out. Signed out: liked is false.
+ * GET /api/post-counts?ids=a,b,c (50 ids at most) → data: the ♡ and 💬 numbers of the posts the viewer may read, in the
+ * order asked, for list pages and the feed. A missing post or one the viewer may not read is left out. Signed out:
+ * liked is false.
  */
-export interface PostLikeCounts {
-  items: PostLikeCount[];
+export interface PostCounts {
+  items: PostCount[];
 }

@@ -1,6 +1,6 @@
 // 글 공감 ♡ (button_action.md 8-4, 공동작업규칙 4절 2026-12-09 배분 최성원). Types in /api/likes.ts.
 // postLikeRouter is mounted at /api/posts next to postsRouter (POST·DELETE /:id/like; postsRouter has no such path),
-// postLikesRouter at /api/post-likes (the counts of several posts at once, for the lists). posts.ts is not changed.
+// postCountsRouter at /api/post-counts (♡ and 💬 numbers of several posts at once, for the lists). posts.ts is not changed.
 // A like follows the post's reading rule (canRead): a missing, draft, trashed or unreadable post is 404.
 import { Router, type Response } from "express";
 import { env } from "cloudflare:workers";
@@ -10,13 +10,15 @@ import { optionalUser, requireUser } from "../http/auth";
 import { idempotent, saveOnce } from "../http/idempotency";
 import { ok } from "../http/response";
 import { canRead, parsePostId, postNotFound } from "./posts-schema";
-import { likesClosed, parseLikeIds, toLikeCounts, type LikeCountRow } from "./post-likes-schema";
+import { likesClosed, parseLikeIds, toPostCounts, type LikeCountRow } from "./post-likes-schema";
 
 const LIVE_POST = "p.status = 'PUBLISHED' AND p.deleted_at IS NULL";
 /** The like count and whether the viewer liked it, both through post_likes' primary key. Binds one value: the viewer. */
 const LIKE_COLUMNS =
   "(SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS like_count, " +
-  "EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) AS liked";
+  "EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) AS liked, " +
+  // Comments and replies not deleted (comments_post_parent_created starts with post_id).
+  "(SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comment_count";
 
 interface LikePostRow extends LikeCountRow {
   author_id: string;
@@ -80,10 +82,10 @@ async function setLike(res: Response, rawId: string, like: boolean): Promise<voi
 postLikeRouter.post("/:id/like", idempotent, async (req, res) => setLike(res, String(req.params.id), true));
 postLikeRouter.delete("/:id/like", idempotent, async (req, res) => setLike(res, String(req.params.id), false));
 
-export const postLikesRouter = Router();
+export const postCountsRouter = Router();
 
-/** GET /api/post-likes?ids=a,b,c: counts for a list page or the feed in one request. No sign-in needed. */
-postLikesRouter.get("/", async (req, res) => {
+/** GET /api/post-counts?ids=a,b,c: ♡ and 💬 numbers for a list page or the feed in one request. No sign-in needed. */
+postCountsRouter.get("/", async (req, res) => {
   const viewer = optionalUser(res);
   const ids = parseLikeIds(req.query.ids);
   // The ids travel as one JSON value read by json_each, so 50 ids bind 2 values (D1 allows 100 per query).
@@ -93,5 +95,5 @@ postLikesRouter.get("/", async (req, res) => {
   )
     .bind(viewer, JSON.stringify(ids))
     .all<LikePostRow>();
-  ok(res, toLikeCounts(ids, results.filter((row) => canRead(row, viewer, false))));
+  ok(res, toPostCounts(ids, results.filter((row) => canRead(row, viewer, false))));
 });

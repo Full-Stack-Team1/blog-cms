@@ -1,6 +1,6 @@
 // 글 공감 ♡ 입력·응답 (post-likes-schema.ts).
 import { describe, expect, it } from "vitest";
-import { LIKE_IDS_MAX, likesClosed, parseLikeIds, toLikeCounts } from "../src/routes/post-likes-schema";
+import { LIKE_IDS_MAX, likesClosed, parseLikeIds, toPostCounts } from "../src/routes/post-likes-schema";
 
 const fails = (value: unknown) => expect(() => parseLikeIds(value)).toThrow(expect.objectContaining({ status: 400 }));
 
@@ -20,16 +20,16 @@ describe("공감 수 ids", () => {
   });
 });
 
-describe("공감 수 응답", () => {
+describe("공감·댓글 수 응답", () => {
   it("보낸 순서대로, 줄이 없는 id(없는 글·못 읽는 글)는 뺀다, liked는 1만 true", () => {
     const rows = [
-      { id: "a", like_count: 2, liked: 0 },
-      { id: "c", like_count: 0, liked: 1 },
+      { id: "a", like_count: 2, liked: 0, comment_count: 5 },
+      { id: "c", like_count: 0, liked: 1, comment_count: 0 },
     ];
-    expect(toLikeCounts(["c", "b", "a"], rows)).toEqual({
+    expect(toPostCounts(["c", "b", "a"], rows)).toEqual({
       items: [
-        { postId: "c", likeCount: 0, liked: true },
-        { postId: "a", likeCount: 2, liked: false },
+        { postId: "c", likeCount: 0, liked: true, commentCount: 0 },
+        { postId: "a", likeCount: 2, liked: false, commentCount: 5 },
       ],
     });
   });
