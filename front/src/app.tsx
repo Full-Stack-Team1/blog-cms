@@ -13,12 +13,14 @@ import { ME, USERS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { useScrollMemory } from "@/hooks/use-scroll-memory";
-import { isServerId, loadBlog, loadSession, myName, useServerData } from "@/utils/server-data";
+import { isServerId, loadBlog, loadNotices, loadSession, myName, useServerData } from "@/utils/server-data";
 
 /**
  * The blog and the editor need a signed-in account (GET /api/me): signed out → /login?next=<this address>.
  * `vite` dev without VITE_AUTH_MODE=api keeps the dummy account so the screens can be tried without the server.
  */
+const NOTICE_REFRESH_MS = 60_000;
+
 function SignedIn({ children }: { children: ReactNode }) {
   const local = usesLocalAuth();
   const [state, setState] = useState<"wait" | "in" | "out">(local ? "in" : "wait");
@@ -29,6 +31,14 @@ function SignedIn({ children }: { children: ReactNode }) {
     loadSession().then((ok) => { if (live) setState(ok ? "in" : "out"); });
     return () => { live = false; };
   }, [local]);
+  // 🔔 (8-9): new notices come in without a reload — every minute while the tab is shown, and when it is shown again.
+  useEffect(() => {
+    if (local || state !== "in") return;
+    const refresh = () => { if (document.visibilityState === "visible") void loadNotices(); };
+    const timer = window.setInterval(refresh, NOTICE_REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [local, state]);
   if (state === "wait") return null;
   if (state === "out") return <Navigate to={`${blogHref.login}?${new URLSearchParams({ next: where.pathname + where.search })}`} replace />;
   return <>{children}</>;

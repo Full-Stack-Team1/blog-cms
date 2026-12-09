@@ -209,7 +209,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
 
   return (
     <div className={root} data-view={s.view}>
-      {phone ? <MobileTopBar s={s} /> : <EditorTopBar s={s} dark={dark} onDark={setDark} />}
+      {phone ? <MobileTopBar s={s} start={windowStart} onKeep={setKept} /> : <EditorTopBar s={s} dark={dark} onDark={setDark} />}
       {s.spellcheck ? <SpellcheckBar s={s} /> : !phone && (
         <header className="pe-header">
           <DocumentToolbar s={s} />

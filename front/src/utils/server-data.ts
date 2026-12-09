@@ -221,10 +221,14 @@ function putListPost(id: string, userId: string, title: string, excerpt: string,
   putPost(post);
 }
 
-/** 블로그 홈: the newest public posts of every blog. Not my neighbors' posts show as 추천글 with [이웃추가]. */
+/**
+ * 블로그 홈: the newest public posts of every blog. Not my neighbors' posts show as 추천글 with [이웃추가].
+ * The stand-in posts of made-up people go first, so 이웃새글·인기글·탐색 show only real posts once the server answers.
+ */
 export async function loadFeed(): Promise<void> {
   const r = await api<{ items: FeedItem[] }>("GET", "/api/feed");
   if (!r.ok) return;
+  for (let i = POSTS.length - 1; i >= 0; i -= 1) if (!isServerId(POSTS[i].id)) POSTS.splice(i, 1);
   for (const item of [...r.data.items].reverse()) {
     knowUser(item.author.id, item.author.nickname ?? item.author.loginId);
     putListPost(item.id, screenUser(item.author.id), item.title, item.excerpt, "public", item.publishedAt, item.coverUrl);
