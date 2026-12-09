@@ -24,7 +24,7 @@
 | 동시 수정 | 글마다 `revision` 숫자를 둔다. 수정 요청은 `If-Match: <revision>`. 다르면 **409**와 최신 revision을 돌려준다 | `UPDATE posts SET …, revision = revision + 1 WHERE id = ? AND author_id = ? AND revision = ?` → 바뀐 줄이 0이면 409 `{ latestRevision }` |
 | 응답 형식 | 성공 `{ data, revision }`, 실패 `{ error: "한국어 문구", code: "NOT_FOUND" }` | 목록은 `{ data, revision, nextCursor }`. 앞단은 `error` 문구를 그대로 화면에 띄운다 |
 | XSS | 본문은 TipTap JSON이라 HTML을 저장하지 않는다(0-1). 서버는 `zod`로 **0-1 표에 있는 노드·마크 종류만** 받고, 링크 `href`는 `http(s)://`만, 글자색·배경색은 색 값만 받는다. 화면에 그릴 때도 TipTap(읽기 전용 편집기 또는 TipTap이 만든 HTML)으로만 그리고 받은 HTML을 그대로 넣지 않는다 | 남이 심은 스크립트가 실행되지 않게 저장할 때와 그릴 때 모두 막는다 |
-| 비밀 키 | 지도·검색·맞춤법 API 키는 운영은 `wrangler secret`, 로컬은 저장소 맨 위 `/.dev.vars`(커밋 금지)에만 두고 브라우저로 보내지 않는다 | 코드에서는 `import { env } from "cloudflare:workers"`로 꺼낸다 |
+| 비밀 키 | 지도·검색 API 키는 운영은 `wrangler secret`, 로컬은 저장소 맨 위 `/.dev.vars`(커밋 금지)에만 두고 브라우저로 보내지 않는다 | 코드에서는 `import { env } from "cloudflare:workers"`로 꺼낸다 |
 
 ### 0-1. 글 본문 저장 형식 (TipTap JSON, 2026-12-03)
 
@@ -313,26 +313,9 @@ CREATE TABLE idempotency_keys (
 - **서체 글꼴 파일(완성):** 서체 목록 9개 중 기본서체(기기 글꼴)를 뺀 8개의 woff2 13개를 `front/public/fonts/`에 두었다(네이버 작성기가 쓰는 파일과 같은 것, 약 4.5MB). 연결은 `app/post-editor-fonts.css`, 이름은 토큰 `--pe-font-*`, 서체 이름 → 글꼴 표는 `post-editor-config.ts`의 `FONT_FAMILY`. 서버 작업 없음.
   - **라이선스 확인 필요:** 파일 안의 저작권 표기는 NAVER(2016~2019)이고 라이선스 문구는 비어 있다. 나눔글꼴·마루부리·나눔손글씨는 무료 공개 글꼴이지만, 배포 전에 네이버 한글한글 아름답게(hangeul.naver.com) 라이선스 원문을 확인하고 `public/fonts/`에 라이선스 파일을 함께 둔다.
 
-### 2-3. 맞춤법
+### 2-3. 맞춤법 (뺌)
 
-- **지금:** 검사 바만 열리고 "틀린 단어 0개"로 보인다. 취소·완료로 닫힌다(`spellcheck-bar.tsx`).
-- **API:** `POST /api/spellcheck` `{ text }` → `[{ start, end, wrong, suggestion, reason }]`
-- **서버:** 외부 맞춤법 API(예: 부산대 맞춤법 검사기 계열, 사용 약관 확인 필요)를 서버에서 호출한다.
-  - 키는 `wrangler secret`(로컬은 맨 위 `/.dev.vars`).
-  - 사용자당 분당 횟수 제한(`rateLimit`).
-- **화면:**
-  - 결과로 본문 단어에 밑줄(`inset 0 -2px #ec8285`)을 그린다. 지금 보는 단어는 빨간 칠이다.
-  - 오른쪽 상세 창(400×269)도 띄운다. 모양은 네이버 작성기 실측과 같다.
-- **버튼:**
-
-  | 버튼 | 동작 |
-  | --- | --- |
-  | 수정 | 그 단어 교체 |
-  | 제외 | 목록에서 빼기 |
-  | 모두 수정 | 남은 단어 일괄 교체 |
-  | 재검사 | API 다시 호출 |
-  | 완료 | 고친 내용 유지 |
-  | 취소 | 검사 중 고친 것 전부 되돌리기(검사 시작 때 블록 배열을 복사해 두었다가 되돌린다) |
+- **2026-12-09 팀장 결정으로 맞춤법 기능을 뺐다.** 서버 API(`POST /api/spellcheck`)를 만들지 않고, 글쓰기의 맞춤법 버튼(PC 글자·표 도구막대, 휴대폰 더보기 판)과 검사 바(`spellcheck-bar.tsx`)를 지웠다.
 
 ### 2-4. (뺌) 스티커
 
@@ -479,7 +462,7 @@ CREATE TABLE idempotency_keys (
 | `document-toolbar.tsx` · `property-toolbar.tsx` | 사진 업로드·교체(3-1) |
 | `file-popup.tsx` | 업로드 API(3-5) — 연결됨(#235, `s.addFile`) |
 | `photo-editor-overlay.tsx` | 편집 API(3-2) |
-| `place-popup.tsx` · `oglink-layer.tsx` · `spellcheck-bar.tsx` | 검색·미리보기·맞춤법 API(2-9·2-7·2-3) |
+| `place-popup.tsx` · `oglink-layer.tsx` | 검색·미리보기 API(2-9·2-7) |
 | `mobile-*.tsx` (휴대폰 배치) | 같은 상태·같은 API를 쓴다. 등록 시트(`mobile-publish-sheet.tsx`)는 1-3 발행 API, 아래 줄 저장·개수는 1-2, 사진 버튼은 3-1. 휴대폰 판정은 `hooks/use-phone-layout.ts`(CSS `--layout`) |
 | 새 파일 `lib/post-client.ts` | 모든 API 호출을 한곳에. 공통 함수 하나가: 쓰기 요청이면 새 `Idempotency-Key`(재시도는 같은 키)·`If-Match`(revision)를 붙이고, 응답이 실패면 `error` 문구로 오류를 던지고(연결 실패는 "인터넷 연결을 확인해 주세요."), 409면 `latestRevision`을 함께 넘긴다 |
 
@@ -508,7 +491,7 @@ CREATE TABLE idempotency_keys (
 | 장소 | 지도 핀 | 장소 검색 → 장소 블록 | 장소 |
 | 기본모드 ▾ | 글자 | 기본모드 / 마크다운 / HTML | 없음 |
 | 미리보기 | 글자 | 발행 모양 미리보기 | 없음 |
-| 맞춤법 | 글자 | 틀린 곳 표시, 넘기기·수정·종료 | 맞춤법(2-3) |
+| 맞춤법 | 글자 | 틀린 곳 표시, 넘기기·수정·종료 | 뺌(2-3) |
 | 임시저장 \| 0 | 글자 | 임시저장 / 목록 | 저장 \| 0 (1-2·1-4) |
 | 완료 | 글자 | 발행 설정 창(제목이 비면 제목 칸이 빨개짐) | 발행(1-3) |
 
