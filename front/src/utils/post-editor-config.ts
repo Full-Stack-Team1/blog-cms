@@ -3,7 +3,7 @@
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, Braces,
   FolderPlus, Highlighter, Image, Italic, LayoutTemplate, Link, List, MapPin, Minus, Omega, Pencil,
-  Quote, RefreshCw, Scaling, SpellCheck, Strikethrough, Table, Type, Underline,
+  Quote, RefreshCw, Scaling, Strikethrough, Table, Type, Underline,
   WrapText, type LucideIcon,
 } from "lucide-react";
 
@@ -80,7 +80,6 @@ const paragraph: PropItem[] = [
   { kind: "menu", menu: "align", tip: "정렬 열기", icon: AlignLeft },
   { kind: "menu", menu: "list", tip: "목록 열기", icon: List },
 ];
-const spell: PropItem[] = [sep, { kind: "action", key: "speller", tip: "맞춤법", icon: SpellCheck, text: "맞춤법" }];
 const align3: PropItem = { kind: "group", key: "align3" };
 const arrange3: PropItem = { kind: "group", key: "arrange3" };
 
@@ -95,7 +94,6 @@ export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
     ...textStyle, sep, ...paragraph, sep,
     { kind: "menu", menu: "special", tip: "특수문자 열기", icon: Omega },
     { kind: "menu", menu: "link", tip: "링크 입력 열기", icon: Link },
-    ...spell,
   ],
   quotation: [
     { kind: "select", menu: "format", tip: "문단 서식 변경" },
@@ -118,7 +116,7 @@ export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
     { kind: "select", menu: "font", tip: "서체 변경" }, sep,
     ...textStyle, sep, ...paragraph, sep,
     { kind: "menu", menu: "special", tip: "특수문자 열기", icon: Omega }, { kind: "menu", menu: "link", tip: "링크 입력 열기", icon: Link },
-    ...spell, sep,
+    sep,
     { kind: "group", key: "tableAlign" },
     { kind: "action", key: "tableWidth", tip: "표 너비", icon: Scaling },
     { kind: "color", menu: "cellBg", tip: "셀 배경색" },

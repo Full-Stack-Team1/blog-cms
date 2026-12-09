@@ -1,5 +1,4 @@
 // ··· more panel (Naver blog app capture): icon + name in 4 columns. Only tools both Naver and Tistory have.
-import { SpellCheck } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";
 import { DOC_ITEMS, type DocKey } from "@/utils/post-editor-config";
@@ -20,9 +19,6 @@ export function MobileToolsPanel({ s, onDone }: { s: PostEditorState; onDone: ()
           </button>
         );
       })}
-      <button type="button" role="menuitem" onClick={() => { onDone(); s.setSpellcheck(true); }}>
-        <SpellCheck size={icon.hero} aria-hidden /><span>맞춤법 검사</span>
-      </button>
     </div>
   );
 }

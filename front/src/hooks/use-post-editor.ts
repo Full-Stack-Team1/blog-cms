@@ -52,7 +52,6 @@ export function usePostEditor() {
   const [menu, setMenu] = useState<MenuKey | null>(null);
   const [popup, setPopup] = useState<Popup>(null);
   const [view, setView] = useState<ViewMode>("pc");
-  const [spellcheck, setSpellcheck] = useState(false);
   const [marks, setMarks] = useState<TextMarks>(NO_MARKS);
   /** Look used when nothing with its own look is selected (the title). */
   const [titleLook, setTitleLook] = useState<Look>(START_LOOK);
@@ -136,7 +135,7 @@ export function usePostEditor() {
   return {
     title, setTitle: (t: string) => { setTitle(t); touch(); }, blocks, selected, setSelected, current, selectedType,
     menu, setMenu, toggleMenu, popup, setPopup, view, nextView,
-    spellcheck, setSpellcheck, marks, setMarks, style, setStyle, titleLook, notice, say, changedAt,
+    marks, setMarks, style, setStyle, titleLook, notice, say, changedAt,
     insert, update, remove, move, runTool, addImages, replaceImage, addFile,
     /** [저장] and 임시저장 글 → 불러오기; the server version is in screens/post-editor (utils/drafts.ts). */
     saveDraft: () => say("저장은 서버에 연결된 화면에서 돼요 (button_action.md 1-2)"),

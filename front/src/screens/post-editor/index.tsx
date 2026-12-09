@@ -19,7 +19,6 @@ import { PostView } from "./components/post-view";
 import { EditorTopBar } from "./components/editor-top-bar";
 import { DocumentToolbar } from "./components/document-toolbar";
 import { PropertyToolbar } from "./components/property-toolbar";
-import { SpellcheckBar } from "./components/spellcheck-bar";
 import { EditorCanvas } from "./components/editor-canvas";
 import { EditorUtils } from "./components/editor-utils";
 import { PublishLayer } from "./components/publish-layer";
@@ -215,7 +214,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
   return (
     <div className={root} data-view={s.view}>
       {phone ? <MobileTopBar s={s} start={windowStart} onKeep={setKept} /> : <EditorTopBar s={s} dark={dark} onDark={setDark} />}
-      {s.spellcheck ? <SpellcheckBar s={s} /> : !phone && (
+      {!phone && (
         <header className="pe-header">
           <DocumentToolbar s={s} />
           <PropertyToolbar s={s} />
