@@ -1,5 +1,6 @@
 // Stats (photo mine 9~14): tabs 일간현황 · 방문분석 · 사용자분석 · 순위, sub-tabs, ‹ date 📅 ›, day/week/month, chart, table.
 // Numbers are dummy (DAILY_VIEWS). Naver-only parts (Creator Advisor button, blue notice band) were left out. Real counting: button_action.md 8-8.
+import { useStats } from "@/hooks/use-stats";
 import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -24,6 +25,7 @@ const WEEKS = 4, MONTHS = 6, WEEK = 7;
 const fmt = (d: Date) => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}.`;
 
 export function StatsPage({ back: backHref = blogHref.blog(ME) }: { back?: string }) {
+  useStats();
   const [tab, setTab] = useState<Tab>("daily");
   const [sub, setSub] = useState(0);
   const [period, setPeriod] = useState<Period>("day");

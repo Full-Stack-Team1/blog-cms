@@ -6,7 +6,10 @@ import { newBlock, START_LOOK, type Block, type BlockType, type DocKey, type Loo
 export type Popup = "publish" | "temp" | "file" | "place" | "photoEditor" | "oglink" | null;
 export type ViewMode = "pc" | "mobile" | "tablet";
 /** What 발행 chose. Kept in this tab only: the screen then shows the post as readers would (글 보기). */
-export type Published = { category: string; topic: string; visibility: string; tags: string[]; at: Date };
+/** The 발행 window's 댓글·공감·검색·공유·외부 공유 checks (PostOptions in /api/posts.ts). */
+export type PublishOptions = { comment: boolean; like: boolean; search: boolean; share: boolean; external: boolean };
+export const DEFAULT_OPTIONS: PublishOptions = { comment: true, like: true, search: true, share: true, external: true };
+export type Published = { category: string; topic: string; visibility: string; tags: string[]; options: PublishOptions; at: Date };
 /** Splits "#여행 #제주, 맛집" into ["여행", "제주", "맛집"] at spaces, commas and #; at most 30, like the measured tag box. */
 export const TAG_MAX = 30;
 export const parseTags = (raw: string) => [...new Set(raw.split(/[\s,#]+/).map((t) => t.trim()).filter(Boolean))].slice(0, TAG_MAX);
@@ -24,7 +27,9 @@ export const tagsText = (tags: readonly string[]) => tags.join(", ");
 /** The category choice for a post saved without one; categoryIdOf finds no id for it, so it is sent as null. */
 export const NO_CATEGORY = "카테고리 없음";
 /** What the 발행 window starts from: the saved post's values when editing (8-4 수정하기), else a new post's. */
-export type PublishStart = { visibility: string; tags: string; category: string | null };
+/** 주제 not picked: sent as null (posts.topic). */
+export const NO_TOPIC = "주제 선택 안 함";
+export type PublishStart = { visibility: string; tags: string; category: string | null; options?: PublishOptions; topic?: string };
 /** A new post starts as 비공개 with no tags; category null means the first of my categories (button_action.md 0-2, 8-1). */
 export const NEW_POST_START: PublishStart = { visibility: "private", tags: "", category: null };
 /** Photo kinds the pickers offer and the server takes (POST /api/media/images). */
