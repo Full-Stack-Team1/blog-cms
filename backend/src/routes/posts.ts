@@ -47,7 +47,6 @@ import {
   BulkPostsBody,
   EXCERPT_LENGTH,
   POST_PAGE_SIZE,
-  likePattern,
   parseBlogPostsQuery,
   parseManagePostsQuery,
   toBlogPostPage,
@@ -439,8 +438,10 @@ managePostsRouter.get("/", async (req, res) => {
   }
   if (query.q !== undefined) {
     if (query.field === "tag") where.push("EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id = p.id AND t.tag = ?)");
-    else where.push(`p.${query.field === "title" ? "title" : "plain_text"} LIKE ? ESCAPE '\\'`);
-    values.push(query.field === "tag" ? query.q : likePattern(query.q));
+    // instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes (500), and q may be 100 characters (#272, 세웅님 #258).
+    // % and _ are plain letters to instr; lower() on both sides ignores ASCII case as LIKE did.
+    else where.push(`instr(lower(p.${query.field === "title" ? "title" : "plain_text"}), lower(?)) > 0`);
+    values.push(query.q);
   }
   const dir = query.sort === "latest" ? "DESC" : "ASC";
   const filter = where.join(" AND ");

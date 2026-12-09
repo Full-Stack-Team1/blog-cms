@@ -10,7 +10,6 @@ import {
   EXCERPT_LENGTH,
   POST_PAGE_SIZE,
   SEARCH_MAX,
-  likePattern,
   parseBlogPostsQuery,
   parseManagePostsQuery,
   parsePostSort,
@@ -310,13 +309,6 @@ describe("parseManagePostsQuery (8-13 글 관리)", () => {
     }
     expect(errorOf(() => parseManagePostsQuery({ field: "author" }))).toBe("검색 칸(field)은 title·content·tag로 보내 주세요.");
     expect(errorOf(() => parseManagePostsQuery({ q: "가".repeat(SEARCH_MAX + 1) }))).toBe(`검색어는 ${SEARCH_MAX}자까지 쓸 수 있어요.`);
-  });
-});
-
-describe("likePattern", () => {
-  it("%·_·\\는 글자 그대로 찾는다", () => {
-    expect(likePattern("봄")).toBe("%봄%");
-    expect(likePattern("100%_a\\b")).toBe("%100\\%\\_a\\\\b%");
   });
 });
 
