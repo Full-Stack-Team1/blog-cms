@@ -302,14 +302,18 @@ export interface PhotoUse {
   bound: number;
   /** In the body of at least one published, public, not deleted post. */
   public_post: number;
+  /** In the body of a published, not deleted neighbor or mutual post the viewer may read (#245), or of a 보호 post (#254). */
+  reader_post: number;
 }
 
 /**
  * Who may see a photo (#136, 세웅님과 맞춘 순서): ① used outside posts → everyone; ② in a post → whoever can read one
- * of those posts (a public published post: everyone; private, draft or trashed: only the author, who owns the photo);
+ * of those posts (a public published post: everyone; a neighbour post: the readers canRead allows, #245; private,
+ * draft or trashed: only the author, who owns the photo);
  * ③ not in any post yet → everyone (the id is a random UUID). "hidden" answers 404 as if the photo did not exist.
  */
-export function photoAccess(use: PhotoUse, viewer: string | null): "everyone" | "owner" | "hidden" {
+export function photoAccess(use: PhotoUse, viewer: string | null): "everyone" | "owner" | "reader" | "hidden" {
   if (use.outside || !use.bound || use.public_post) return "everyone";
-  return viewer !== null && viewer === use.owner_id ? "owner" : "hidden";
+  if (viewer !== null && viewer === use.owner_id) return "owner";
+  return use.reader_post ? "reader" : "hidden";
 }

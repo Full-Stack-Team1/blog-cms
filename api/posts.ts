@@ -69,8 +69,12 @@ export interface Draft {
 
 // 글 발행·읽기·고치기·지우기 (button_action.md 1-3, 8-1, 8-4, #75).
 
-/** posts.visibility. Publishing and editing accept only public and private until the neighbour feature exists. */
-export type PostVisibility = "public" | "neighbor" | "mutual" | "private";
+/**
+ * 공개 범위 (8-1). neighbor: readers who added the author as a neighbour; mutual: only when both added each other (#245).
+ * protected (보호, #254): a password opens it — others see the title only until POST /api/posts/:id/unlock. The DB keeps a
+ * protected post as private with a bcrypt hash; the password itself is never in any answer.
+ */
+export type PostVisibility = "public" | "neighbor" | "mutual" | "private" | "protected";
 
 /** The checkboxes of the publish dialog (댓글·공감·검색·블로그/카페 공유·외부 공유). */
 export interface PostOptions {
@@ -87,7 +91,7 @@ export interface PostEditBody extends PostDocumentBody {
   categoryId?: string | null;
   /** null when "주제 선택 안 함". */
   topic?: string | null;
-  visibility: "public" | "private";
+  visibility: PostVisibility;
   options?: PostOptions;
   tags?: string[];
   isNotice?: boolean;
@@ -95,6 +99,11 @@ export interface PostEditBody extends PostDocumentBody {
   coverPhotoId?: string | null;
   /** "이 설정을 기본값으로 유지". Accepted but not stored yet. */
   keepDefault?: boolean;
+  /**
+   * 보호 글 비밀번호 (#254), only with visibility "protected": 4–30 characters, spaces count. Publishing a protected post
+   * needs it; editing one that is already protected may leave it out to keep the old password.
+   */
+  password?: string;
 }
 
 /** POST /api/posts/:id/publish body. publishAt must be null or left out: scheduled publishing is not supported yet. */
@@ -129,6 +138,24 @@ export interface Post {
   adminLocked?: boolean;
 }
 
+/**
+ * GET /api/posts/:id → data when someone else opens a protected post (#254): no body until POST /api/posts/:id/unlock
+ * with the right password, which answers the whole Post.
+ */
+export interface ProtectedPostPreview {
+  id: string;
+  authorId: string;
+  title: string;
+  visibility: "protected";
+  protected: true;
+  publishedAt: string;
+}
+
+/** POST /api/posts/:id/unlock body (#254). Needs sign-in; 10 tries a minute per user. */
+export interface UnlockPostBody {
+  password: string;
+}
+
 /** DELETE /api/posts body: 1–100 of my published posts, moved to the trash together. */
 export interface DeletePostsBody {
   ids: string[];
@@ -153,7 +180,7 @@ export interface BlogPostListItem {
 }
 
 /** ?state= of GET /api/manage/posts. */
-export type ManagePostState = "all" | "public" | "private";
+export type ManagePostState = "all" | PostVisibility;
 /** ?field= of GET /api/manage/posts: what ?q= searches. */
 export type ManageSearchField = "title" | "content" | "tag";
 
@@ -179,7 +206,7 @@ export interface ManagePostPage {
 /** PATCH /api/posts/bulk body: 1–100 of my published posts, and at least one of the two changes. */
 export interface BulkPostsBody {
   ids: string[];
-  visibility?: "public" | "private";
+  visibility?: PostVisibility;
   /** One of my categories, or null for none. */
   categoryId?: string | null;
 }

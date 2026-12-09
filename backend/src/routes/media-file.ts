@@ -63,14 +63,18 @@ export interface FileUse {
   bound: number;
   /** In the body of at least one published, public, not deleted post. */
   public_post: number;
+  /** In the body of a published, not deleted neighbor or mutual post the viewer may read (#245), or of a 보호 post (#254). */
+  reader_post: number;
 }
 
 /**
  * Who may download a file (#149). Unlike a photo, a file not in any post is its owner's only (3-5 "본인 글의 파일만").
- * In a public published post: everyone. Only in private, draft or trashed posts: the author, who owns the file.
+ * In a public published post: everyone. In a neighbour post: the readers canRead allows (#245). Only in private, draft
+ * or trashed posts: the author, who owns the file.
  * "hidden" answers 404 as if the file did not exist.
  */
-export function downloadAccess(use: FileUse, viewer: string | null): "everyone" | "owner" | "hidden" {
+export function downloadAccess(use: FileUse, viewer: string | null): "everyone" | "owner" | "reader" | "hidden" {
   if (use.bound && use.public_post) return "everyone";
-  return viewer !== null && viewer === use.owner_id ? "owner" : "hidden";
+  if (viewer !== null && viewer === use.owner_id) return "owner";
+  return use.bound && use.reader_post ? "reader" : "hidden";
 }
