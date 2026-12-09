@@ -205,6 +205,7 @@ import type { DraftSaved } from "@api/posts";
 | `DELETE /api/comments/:id` | — | 200 `{ data: null }`. 작성자·글 주인·관리자(그 밖 403 "관리자만 할 수 있어요.") |
 | `POST /api/comments/:id/like` | — | 200 `{ liked: true, likeCount }`(#261). 로그인 필요 |
 | `DELETE /api/comments/:id/like` | — | 200 `{ liked: false, likeCount }`(#261). 로그인 필요 |
+| `GET /api/me/comments?cursor=` | — | 200 `MyPostComment[]` + `nextCursor`, 20개씩(#263). 로그인 필요 |
 
 - **글 읽기 규칙을 따릅니다.** 발행했고 휴지통에 없는 글(`status = 'PUBLISHED' AND deleted_at IS NULL`) 가운데 보는 사람이 읽을 수 있는 글(`posts-schema.ts`의 `canRead`)의 댓글만 다룹니다. 아니면 목록·쓰기는 404 "글을 찾을 수 없습니다.", 고치기·지우기는 404 "댓글을 찾을 수 없어요."(없는 댓글과 같은 답이라 남의 비공개 글에 댓글이 있는지 드러나지 않음). 글이 비공개·휴지통이 되면 그 글에 단 내 댓글도 404라 고치거나 지울 수 없습니다.
 - **답글은 1단계입니다.** `parentId`는 [답글]을 누른 댓글이고, 답글에 답글을 달면 서버가 그 답글이 달린 첫 댓글 밑에 저장합니다(응답의 `parentId`는 첫 댓글). 다른 글의 댓글·지운 댓글을 보내면 400 "답글을 달 댓글을 찾을 수 없어요."
@@ -222,6 +223,9 @@ import type { DraftSaved } from "@api/posts";
   - 좋아요할 수 있는 댓글은 고치기·지우기와 같은 조건(`findComment`)이고 아니면 404 "댓글을 찾을 수 없어요." 내 댓글에도 누를 수 있고, 글의 "공감 허용"(`allow_like`)·"댓글 허용"(`allow_comment`)과는 상관없습니다.
   - 목록과 고치기 응답의 댓글·답글마다 `likeCount`·`liked`(보는 사람이 눌렀는지, 비로그인은 `false`)가 있습니다. "삭제된 댓글이에요." 줄은 `0`·`false`입니다. 댓글을 지워도 좋아요 줄은 남습니다(휴지통 복원용).
   - 표는 `migrations/0015_comment_likes.sql`(`comment_likes`)입니다. 좋아요 알림은 만들지 않습니다.
+- **댓글 모음(#263):** `GET /api/me/comments?cursor=` → 200 `MyPostComment[]` + `nextCursor`(`src/routes/my-comments.ts`). 내 블로그 커버 💬 화면(8-5)용입니다.
+  - 내가 쓴 발행 글(휴지통 제외, 공개 범위와 상관없이 내 글 전부)에 **남이 단** 댓글·답글을 `(created_at, id)` 최신순으로 20개씩 줍니다. 내가 단 댓글·지운 댓글은 빠집니다. 로그인 필요(401).
+  - 줄: `{ id, postId, postTitle, userId, nickname, text, at }`. 다음 장 위치는 공통 `http/cursor.ts`(망가진 `cursor` 400). 새 표·인덱스는 없습니다(내 글은 `posts`의 작성자 인덱스, 댓글은 `comments (post_id, …)`로 찾음).
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 
 ### 블로그 프로필 (`src/routes/blog-profile.ts`, `blog-profile-schema.ts`, 박세웅)

@@ -645,7 +645,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `tag`: 그 태그가 달린 글만(앞의 `#`·앞뒤 공백은 지움, #74 태그 규칙).
   - `excerpt`: 카드 보기의 "내용 3줄"용 `plain_text` 앞 150자.
 - **댓글 모음** (`/blog/me/comments`, 내 블로그 커버의 💬, 2026-11-25 추가): 내 글에 달린 댓글을 최신순으로, 줄을 누르면 그 글의 댓글로 간다.
-  - API: `GET /api/me/comments?cursor=` → `{ data: [{ id, postId, postTitle, userId, text, at }], nextCursor }` 20개씩. 본인만(비로그인 401). 지운 댓글·지운 글은 빠진다.
+  - API: `GET /api/me/comments?cursor=` → `{ data: [{ id, postId, postTitle, userId, nickname, text, at }], nextCursor }` 20개씩. 본인만(비로그인 401). 지운 댓글·지운 글은 빠진다.
+  - (#263) 내가 쓴 발행 글(휴지통 제외, 비공개·이웃공개·보호 글 포함)에 **남이 단** 댓글과 답글을 쓴 시각 최신순으로 준다. 내가 단 댓글·답글은 빠진다. `nickname`은 쓴 사람 닉네임(없으면 `null`), `at`은 쓴 시각, `text`는 댓글 전체(화면이 줄임). 다음 장은 `nextCursor`를 `cursor`로 보내고, 망가진 `cursor`는 400 "다음 페이지 위치(cursor)가 올바르지 않습니다."
   - 담당: 박세웅(댓글)
 
 ### 8-6. 홈편집
