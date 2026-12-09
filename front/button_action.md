@@ -572,7 +572,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 | --- | --- | --- |
 | blog ⌄ | 홈 피드 · 내 블로그 · 글쓰기로 가는 목록(**사진에 없어 임시로 만든 것, 확인 필요**) | 없음 |
 | 🔍 | 탐색 화면으로 | 8-9 |
-| 핫토픽 카드(맨 위) | 좌우로 밀거나 아래 점을 눌러 넘긴다. 카드를 누르면 그 글(`/blog/p/:id`), 뒤로 오면 보던 카드와 피드 위치 그대로 | `GET /api/home/hot-topics`(8-10). **아직 없음**: 담당 최성원 `feat/backend-feed-home`. 지금은 더미 `HOT_TOPICS` |
+| 핫토픽 카드(맨 위) | 좌우로 밀거나 아래 점을 눌러 넘긴다. 카드를 누르면 그 글(`/blog/p/:id`), 뒤로 오면 보던 카드와 피드 위치 그대로 | `GET /api/home/hot-topics`(8-10, 2026-12-09 연결). 서버에 로그인하면 `HOT_TOPICS`를 서버 값으로 바꾼다(`loadHome`). 핫토픽이 없으면 카드를 그리지 않는다 |
 | ☰ | 카테고리 창 | 8-5 |
 | ♡ | 공감 켜기/끄기, 수 +1 | `POST/DELETE /api/posts/:id/like` → `post_likes(user_id, post_id)` PK로 중복 방지. 응답은 `{ liked, likeCount }`. 서버 글은 글·목록·피드를 불러올 때 `GET /api/post-counts?ids=`(50개씩)로 공감 수·내 공감 여부·댓글 수를 받아 ♡ 색과 수, 💬 수를 그린다(새로고침해도 유지. 댓글을 연 글은 불러온 댓글로 센다). 공감 허용을 끈 글은 "공감을 허용하지 않은 글이에요." 알림. 글쓴이는 "님이 글에 공감했어요." 알림을 한 사람·한 글마다 한 번 받는다 |
 | 💬 | 댓글 창 | 8-3 |
@@ -757,7 +757,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 
 | 칸 | API |
 | --- | --- |
-| 핫토픽 | `GET /api/home/hot-topics` → `[{ topic, posts: [{ id, title, photo, author: { id, name } }] }]`(공개 글만). 넓은 화면 띠와 휴대폰 맨 위 카드가 함께 쓴다. **아직 없음**: 담당 최성원 `feat/backend-feed-home` |
+| 핫토픽 | `GET /api/home/hot-topics` → `[{ topic, posts: [{ id, title, excerpt, photo, author: { id, nickname, loginId }, publishedAt }] }]`(공개 글만, 최근 30일 글이 많은 주제 5개·주제마다 3개). 넓은 화면 띠와 휴대폰 맨 위 카드가 함께 쓴다(2026-12-09 연결). 핫토픽이 없으면 띠에는 오늘의 블로그만 |
 | 오늘의 블로그 | `GET /api/home/featured` |
 | 인기글 | `GET /api/home/popular?limit=5`(공개 글, 최근 7일 공감·읽음 순) |
 | FOCUS | `GET /api/home/focus` |
@@ -774,9 +774,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 넓은 화면: 위 메뉴 "이달의 블로그", 오른쪽 "이달의 블로그 더보기 >", 사이드바 메뉴
   - 휴대폰: "blog ⌄" 메뉴
 - **화면:** 블로그마다 프로필 · 블로그 이름 · 별명 · 글 수 · 소개 · 최근 공개 글 사진 3장 · [이웃추가]. 넓은 화면은 2칸, 휴대폰은 1칸.
-- **API:** `GET /api/home/monthly-blogs?month=YYYY-MM` → `[{ userId, blogTitle, nickname, avatar, intro, postCount, photos: [{ postId, url }] }]`
+- **API:** `GET /api/home/monthly-blogs?month=YYYY-MM` → `[{ userId, nickname, loginId, blogTitle, intro, postCount, monthPosts, photos: [{ postId, url }] }]`(2026-12-09 연결, 프로필 사진 기능이 없어 `avatar`는 아직 없음). 고른 블로그가 없으면 "이번 달에 글을 올린 블로그가 아직 없어요."
   - 사진과 글 수는 공개 글만 센다(8-1).
-- **고르기:** 운영자가 `home_picks(kind='monthly', user_id, order, from, to)`에 넣는다. 지금은 더미 `MONTHLY_BLOGS`.
+- **고르기:** 관리자 화면 전까지는 집계로 고른다: 그 달(한국 시각)에 공개 글을 많이 쓴 블로그 8개. 나중에 운영자가 `home_picks(kind='monthly', user_id, order, from, to)`에 넣는 방식으로 바꿀 수 있다.
 
 ### 8-12. 관리 화면 위치 (2026-11-20 사용자)
 

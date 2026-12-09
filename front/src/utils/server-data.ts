@@ -3,7 +3,7 @@
 // my dummy posts are replaced by my real posts, and comments of real posts come from the server. Screens that are not
 // connected yet (피드·이웃·통계 …) keep their dummy data. `useServerData()` re-renders a screen when this data changes.
 import { useSyncExternalStore } from "react";
-import { CATEGORIES, COMMENTS, DAILY_VIEWS, DAILY_VISITORS, INFLOW_CHANNELS, INFLOW_KEYWORDS, ME, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, setToday, USERS, VISIT_SPLIT, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
+import { CATEGORIES, COMMENTS, DAILY_VIEWS, DAILY_VISITORS, HOT_TOPICS, INFLOW_CHANNELS, INFLOW_KEYWORDS, ME, MONTHLY_BLOGS, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, setToday, USERS, VISIT_SPLIT, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
 import { REFERRERS } from "@/dummy/blog-manage";
 import { api, type ApiResult } from "@/utils/api";
 import { usesLocalAuth } from "@/utils/local-auth";
@@ -98,7 +98,7 @@ export function loadSession(): Promise<boolean> {
     USERS[ME] = { ...USERS[ME], name: myName(), blogTitle: `${myName()}님의 블로그` };
     // Everything the server already has; the rest of the screens keep their stand-in data (button_action.md 8절).
     await Promise.all([loadCategories(me.id), loadProfile(me.id)]);
-    await Promise.all([loadMyPosts(), loadFeed(), loadNeighbors(), loadNotices(), loadStats(), loadBookmarks()]);
+    await Promise.all([loadMyPosts(), loadFeed().then(loadHome), loadNeighbors(), loadNotices(), loadStats(), loadBookmarks()]);
     changed();
     return true;
   })();
@@ -227,6 +227,44 @@ function putListPost(id: string, userId: string, title: string, excerpt: string,
   if (known) { post.category = known.category; post.photos = known.photos; post.files = known.files; }
   if (cover && !post.photos.length) post.photos = [cover];
   putPost(post);
+}
+
+// ── 핫토픽 · 이달의 블로그 (GET /api/home/hot-topics, /api/home/monthly-blogs; button_action.md 8-2·8-10·8-11) ──
+interface ServerHotTopic { topic: string; posts: { id: string; title: string; excerpt: string; photo: string | null; author: FeedItem["author"]; publishedAt: string }[] }
+interface ServerMonthlyBlog { userId: string; nickname: string | null; loginId: string | null; blogTitle: string | null; intro: string; postCount: number; monthPosts: number; photos: { postId: string; url: string }[] }
+/** What the server counted for each 이달의 블로그 (public posts in all, newest photos); the screens' id → it. */
+export const MONTHLY_INFO: Record<string, { postCount: number; photos: { postId: string; url: string }[] }> = {};
+/**
+ * The home's 핫토픽 and 이달의 블로그 from the server, in place of the stand-ins (HOT_TOPICS, MONTHLY_BLOGS).
+ * Runs after loadFeed, which clears the made-up posts; a failed answer keeps what the screens have.
+ */
+export async function loadHome(): Promise<void> {
+  const [hot, monthly] = await Promise.all([
+    api<ServerHotTopic[]>("GET", "/api/home/hot-topics"),
+    api<ServerMonthlyBlog[]>("GET", "/api/home/monthly-blogs"),
+  ]);
+  if (hot.ok) {
+    const topics = hot.data.map((t) => ({
+      topic: t.topic,
+      postIds: t.posts.map((p) => {
+        knowUser(p.author.id, p.author.nickname ?? p.author.loginId);
+        putListPost(p.id, screenUser(p.author.id), p.title, p.excerpt, "public", p.publishedAt, p.photo);
+        return p.id;
+      }),
+    }));
+    HOT_TOPICS.splice(0, HOT_TOPICS.length, ...topics);
+  }
+  if (monthly.ok) {
+    const ids = monthly.data.map((m) => {
+      knowUser(m.userId, m.nickname ?? m.loginId);
+      const id = screenUser(m.userId);
+      if (id !== ME && USERS[id]) USERS[id] = { ...USERS[id], intro: m.intro, ...(m.blogTitle ? { blogTitle: m.blogTitle } : {}) };
+      MONTHLY_INFO[id] = { postCount: m.postCount, photos: m.photos };
+      return id;
+    });
+    MONTHLY_BLOGS.splice(0, MONTHLY_BLOGS.length, ...ids);
+  }
+  if (hot.ok || monthly.ok) changed();
 }
 
 // ---- 글 공감 ♡ · 댓글 수 💬 (POST/DELETE /api/posts/:id/like, GET /api/post-counts) ----
