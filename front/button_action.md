@@ -968,9 +968,9 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   | 회원가입: 닉네임 · 아이디 · 이메일 · 비밀번호 · 비밀번호 확인 · 약관 동의 | 순서대로 검사: 모두 입력 → 닉네임 2~10자(블로그 설정 "별명"과 같은 10자, #109; 서버 #112처럼 실제 글자 수로 세어 이모지도 1자, #113; 칸에 10자까지만 입력됨, 한글 조합 중에는 조합이 끝난 뒤 자름) → 아이디 3~30자 영문·숫자·`_`·`.`·`-`(소문자로 저장) → 이메일 형식 → 비밀번호 8자 이상·72바이트 이하 → 두 비밀번호 같음 → 약관 동의. 걸리면 카드 안에 문구 하나 | `POST /api/auth/signup`(#86) → 세션 쿠키, 그다음 `/onboarding?next=`. 409는 "이미 가입된 이메일이에요. 로그인해 주세요.". 지금 #86은 이메일·비밀번호만 받아 닉네임·아이디는 보내지 않는다 → 서버가 받게 되면 함께 보낸다(아이디 중복도 409) |
   | [회원가입] · [로그인] 글자 버튼 | `?mode=signup`을 붙이거나 뺀다(뒤로 가기 한 단계 늘지 않음). `?next=`는 남기고 `?error=`는 지운다. 칸은 비운 채 시작 | 그대로 |
   | 로컬 모드(개발용) | `pnpm dev`에서는 서버 없이 회원가입·로그인이 바로 성공한다. 계정(닉네임·아이디·이메일)과 로그인 상태를 이 브라우저의 `localStorage`(`blog.localAccounts`, `blog.localSession`)에 두고, **비밀번호는 저장하지 않는다**. `VITE_AUTH_MODE=api`로 켜면 dev에서도 서버로 보낸다. 배포 빌드에서는 항상 서버로 보낸다. 코드: `front/src/utils/local-auth.ts` | 서버 연결 뒤 지운다 |
-  | [Google로 로그인] | `/api/auth/google/start?next=<돌아갈 주소>`로 이동(새로 불러오기). 백엔드가 아직 없으면 그 주소가 열리지 않는다 | 서버가 Google 로그인 화면으로 보내고, 콜백(`/api/auth/google/callback`)에서 사용자를 찾거나 만든 뒤(처음이면 회원가입) 세션 쿠키를 심고 `next`로 돌려보낸다 |
+  | [Google로 로그인] | `/api/auth/google/start?next=<돌아갈 주소>`로 이동(새로 불러오기). 서버에 `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`이 없으면 `/login?error=failed`로 돌아온다(`backend/README.md` "Google 로그인") | 서버가 Google 로그인 화면으로 보내고, 콜백(`/api/auth/google/callback`)에서 사용자를 찾거나 만든 뒤(처음이면 회원가입) 세션 쿠키를 심고 `next`로 돌려보낸다 |
   | 돌아갈 주소 `?next=` | 같은 사이트 안 주소(`/`로 시작, `//`·`/\` 아님)만 쓰고, 아니면 `/blog` | 서버도 같은 규칙으로 다시 검사한다(다른 사이트로 보내지 않기) |
-  | 오류 문구 `?error=` | `denied` → "Google 로그인을 취소했어요.", `failed` → "로그인하지 못했어요. 잠시 후 다시 시도해 주세요.", 그 밖의 값은 `failed` 문구(주소의 글자를 그대로 보이지 않음) | 콜백이 실패하면 `/login?error=denied`(사용자가 취소) 또는 `/login?error=failed`(그 밖)로 보낸다 |
+  | 오류 문구 `?error=` | `denied` → "Google 로그인을 취소했어요.", `exists` → "이 이메일로 가입한 계정이 있어요. 이메일과 비밀번호로 로그인해 주세요.", `failed` → "로그인하지 못했어요. 잠시 후 다시 시도해 주세요.", 그 밖의 값은 `failed` 문구(주소의 글자를 그대로 보이지 않음) | 콜백이 실패하면 `/login?error=denied`(사용자가 취소), `/login?error=exists`(그 이메일로 가입한 계정이 있음. 자동으로 연결하지 않는다), `/login?error=failed`(그 밖)로 보낸다 |
 
   - **권한:** 누구나 연다. 이미 로그인한 사용자가 열면(연결 후) `GET /api/me`가 성공하므로 `next`로 바로 보낸다.
   - **담당:** 로그인 시작·콜백·세션 API는 박세웅(`feat/backend-auth-google-login`), 화면은 프론트(팀장). 로그인 사용자 id는 `res.locals.userId`(0절).

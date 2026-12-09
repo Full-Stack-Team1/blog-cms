@@ -9,6 +9,7 @@ export const GOOGLE_START_PATH = "/api/auth/google/start";
 export const LOGIN_ERRORS = {
   denied: "Google 로그인을 취소했어요.",
   failed: "로그인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+  exists: "이 이메일로 가입한 계정이 있어요. 이메일과 비밀번호로 로그인해 주세요.",
 } as const;
 export const LOGIN_ERROR_FALLBACK = LOGIN_ERRORS.failed;
 
