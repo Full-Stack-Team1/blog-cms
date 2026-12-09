@@ -4,7 +4,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { isImageFile, NEW_POST_START, NO_CATEGORY, NOT_IMAGE, tagsText, usePostEditor, type PublishStart, type Published } from "@/hooks/use-post-editor";
-import { newBlock, type Block } from "@/utils/post-editor-config";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { currentDraft, draftPublished, forgetDraft, loadDrafts, openDraft, saveDraft } from "@/utils/drafts";
@@ -28,46 +27,14 @@ import { FilePopup } from "./components/file-popup";
 import { PlacePopup } from "./components/place-popup";
 import { PhotoEditorOverlay } from "./components/photo-editor-overlay";
 import { OglinkLayer } from "./components/oglink-layer";
+import { MarkdownLayer } from "./components/markdown-layer";
+import { toBlocks, toDoc } from "@/utils/editor-doc";
+export { toDoc } from "@/utils/editor-doc";
 
 /** Shown for an edited post's category before my category list has loaded; 발행 then keeps the post's own category. */
 const KEPT_CATEGORY = "기존 카테고리";
 /** How long a "not connected yet" notice stays. */
 const NOTICE_MS = 2600;
-
-/** Lines of a block's text (the editable box keeps HTML; tags and entities are read as the browser shows them). */
-function lines(html: string): string[] {
-  const box = document.createElement("div");
-  box.innerHTML = html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li)>/gi, "\n");
-  return (box.textContent ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
-}
-
-/** A photo block shows /api/media/<id> once it is uploaded; the document keeps it as photo:<id>. */
-const MEDIA = "/api/media/";
-
-/** The editor's blocks as the server's TipTap document: one paragraph per line of text, quotation and code; uploaded photos and files as image and file nodes. */
-type DocOut = { type: string; attrs?: { src: string; name?: string; size?: number }; content?: { type: string; text: string }[] };
-export function toDoc(blocks: Block[]): { type: string; content: DocOut[] } {
-  const content = blocks.flatMap((b): DocOut[] => {
-    if (b.type === "image") return b.src.startsWith(MEDIA) ? [{ type: "image", attrs: { src: `photo:${b.src.slice(MEDIA.length)}` } }] : [];
-    if (b.type === "file") return b.src.startsWith("file:") ? [{ type: "file", attrs: { src: b.src, name: b.sub, size: b.size ?? 0 } }] : [];
-    if (b.type !== "text" && b.type !== "quotation" && b.type !== "code") return [];
-    return lines(b.text).map((text) => ({ type: "paragraph", content: [{ type: "text", text }] }));
-  });
-  return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
-}
-
-type DocNode = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: DocNode[] };
-/** A saved document back into editor blocks (the text boxes hold plain text): one text block per paragraph, photos their own block. */
-function toBlocks(doc: DocNode): Block[] {
-  const plain = (n: DocNode): string => n.text ?? (n.content ?? []).map(plain).join("");
-  return (doc.content ?? []).flatMap((n): Block[] => {
-    const src = n.attrs?.src;
-    if (n.type === "image" && src?.startsWith("photo:")) return [{ ...newBlock("image"), src: `${MEDIA}${src.slice(6)}` }];
-    if (n.type === "file" && src?.startsWith("file:")) return [{ ...newBlock("file"), src, sub: n.attrs?.name ?? "파일", size: n.attrs?.size ?? 0 }];
-    const text = plain(n);
-    return text.trim() ? [{ ...newBlock("text"), text }] : [];
-  });
-}
 
 export default function PostEditor({ author = "나" }: { author?: string }) {
   const editor = usePostEditor();
@@ -226,6 +193,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       {s.popup === "place" && <PlacePopup s={s} />}
       {s.popup === "photoEditor" && <PhotoEditorOverlay s={s} />}
       {s.popup === "oglink" && <OglinkLayer s={s} />}
+      {s.popup === "markdown" && <MarkdownLayer s={s} />}
       {notice && <p className="pe-notice" role="status">{notice}</p>}
     </div>
   );

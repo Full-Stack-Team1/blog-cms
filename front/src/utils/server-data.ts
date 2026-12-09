@@ -143,6 +143,7 @@ export async function loadPost(id: string): Promise<boolean> {
   const post = toPost(p.id, screenUser(p.authorId), p.title, paragraphs(p.doc), p.visibility, p.publishedAt);
   post.photos = photoUrls(p.doc);
   post.files = fileList(p.doc);
+  post.doc = p.doc;
   post.category = categoryName(p.categoryId);
   putPost(post);
   changed();

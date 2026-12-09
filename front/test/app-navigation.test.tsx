@@ -10,7 +10,8 @@ afterEach(cleanup);
 
 it("글쓰기에서 다크로 바꾸고 로고를 누르면 다크 그대로 블로그 첫 화면으로 간다", async () => {
   render(<MemoryRouter initialEntries={["/blog/write"]}><App /></MemoryRouter>);
-  fireEvent.click(screen.getByRole("button", { name: "다크 테마로 바꾸기" }));
+  // The writing screen loads on its own (App.tsx lazy), so wait for it.
+  fireEvent.click(await screen.findByRole("button", { name: "다크 테마로 바꾸기" }, { timeout: 10000 }));
   expect(document.documentElement.dataset.theme).toBe("dark");
   fireEvent.click(screen.getByRole("link", { name: "블로그 홈" }));
   expect(await screen.findByRole("button", { name: "밝은 테마로" })).toBeTruthy();

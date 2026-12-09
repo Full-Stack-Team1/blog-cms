@@ -700,3 +700,18 @@
 .bl .bl-text-button.is-danger { color: var(--pe-error); }
 .bl-groups-empty { padding: var(--pe-s8) var(--pe-s16) var(--pe-s16); color: var(--pe-muted); font-size: var(--bl-fs-small); }
 .bl .bl-groups-unfollow { margin: var(--pe-s8) var(--pe-s16) calc(var(--pe-s16) + env(safe-area-inset-bottom)); height: var(--bl-input-h); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-lg); color: var(--pe-error); font-size: var(--bl-fs-body); }
+
+/* TipTap 본문 drawn with its formatting (rich-doc-view.tsx): post page, editor preview and 마크다운 미리보기. */
+.bl-rich { display: grid; gap: var(--pe-s12); }
+.bl-rich p, .bl-rich h2, .bl-rich h3, .bl-rich h4, .bl-rich h5, .bl-rich h6 { margin: 0; }
+.bl-rich h2, .bl-rich h3, .bl-rich h4 { font-weight: var(--pe-fw-bold); }
+.bl-rich ul, .bl-rich ol { margin: 0; padding-left: var(--pe-s20); }
+.bl-rich ul { list-style: disc; }
+.bl-rich ol { list-style: decimal; }
+.bl-rich a { color: var(--pe-green-strong); text-decoration: underline; }
+.bl-rich-quote { margin: 0; padding-left: var(--pe-s12); border-left: 2px solid var(--pe-line); color: var(--pe-cite); }
+.bl-rich-hr { width: 100%; border: 0; border-top: 1px solid var(--pe-line); }
+.bl-rich-code { overflow: auto; padding: var(--pe-s12); background: var(--pe-hover-bg); font-family: var(--pe-font-mono); white-space: pre-wrap; }
+.bl-rich-table { border-collapse: collapse; }
+.bl-rich-table td, .bl-rich-table th { padding: var(--pe-s6) var(--pe-s12); border: 1px solid var(--pe-line); }
+.bl-rich-place { display: flex; align-items: center; gap: var(--pe-s4); color: var(--pe-muted); }

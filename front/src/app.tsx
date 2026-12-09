@@ -1,8 +1,7 @@
 // Every address of the app. The blog reads the rest of its address itself (utils/blog-routes.ts parseBlogPath).
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 import BlogApp from "@/screens/blog";
-import PostEditor from "@/screens/post-editor";
 import LoginScreen from "@/screens/login";
 import OnboardingScreen from "@/screens/onboarding";
 import { PrivacyScreen, TermsScreen } from "@/screens/legal";
@@ -14,6 +13,9 @@ import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { useScrollMemory } from "@/hooks/use-scroll-memory";
 import { isServerId, loadBlog, loadNotices, loadSession, myName, useServerData } from "@/utils/server-data";
+
+// The writing screen carries the TipTap editor, so it loads only when opened.
+const PostEditor = lazy(() => import("@/screens/post-editor"));
 
 /**
  * The blog and the editor need a signed-in account (GET /api/me): signed out → /login?next=<this address>.
@@ -66,7 +68,7 @@ export function App() {
         <Route path={blogHref.onboarding} element={<OnboardingScreen />} />
         <Route path={blogHref.terms} element={<TermsScreen />} />
         <Route path={blogHref.privacy} element={<PrivacyScreen />} />
-        <Route path={blogHref.write} element={<SignedIn><PostEditor author={usesLocalAuth() ? USERS[ME].name : myName()} /></SignedIn>} />
+        <Route path={blogHref.write} element={<SignedIn><Suspense fallback={null}><PostEditor author={usesLocalAuth() ? USERS[ME].name : myName()} /></Suspense></SignedIn>} />
         {/* Likes, bookmarks, the folded sidebar and open conversations stay while moving between /blog pages. */}
         <Route element={<SignedIn><BlogStateProvider><ChatStateProvider><Outlet /></ChatStateProvider></BlogStateProvider></SignedIn>}>
           <Route path={`${blogHref.feed}/*`} element={<BlogPage />} />
