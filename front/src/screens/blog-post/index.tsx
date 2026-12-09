@@ -3,10 +3,10 @@
 // Only the author can open a private post.
 import { Link, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { ChevronLeft, Lock } from "lucide-react";
+import { ChevronLeft, Lock, Paperclip } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME, POSTS } from "@/dummy/blog";
-import { blogPosts, canRead, dotDateTime } from "@/utils/blog-view";
+import { blogPosts, canRead, dotDateTime, fileSize } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
@@ -80,6 +80,14 @@ export function BlogPostPage({ id }: { id: string }) {
           ? <p key={part.key}>{part.text}</p>
           : <img key={part.key} src={part.src} alt={`${post.title} 사진`} />)}
       </div>
+      {post.files && post.files.length > 0 && (
+        <section className="bl-post-files" aria-label="첨부파일">
+          <h2>첨부파일 {post.files.length}</h2>
+          <ul>{post.files.map((f) => (
+            <li key={f.id}><a href={`/api/media/${encodeURIComponent(f.id)}/download`} download={f.name}><Paperclip size={icon.sm} aria-hidden />{f.name}</a><small>{fileSize(f.size)}</small></li>
+          ))}</ul>
+        </section>
+      )}
       <PostActions post={post} more={post.userId !== ME} />
       {others.length > 0 && (
         <section className="bl-related" aria-label={`'${post.category}' 카테고리의 다른 글`}>

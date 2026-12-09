@@ -1,6 +1,6 @@
 // Left sidebar on wide screens (measured on a live Tistory blog 2026-11-20): avatar, blog name, total/today/yesterday, search, all posts with counts,
-// blog menu, and a back-to-top button bottom right. [←] on top folds it to a thin rail with [→] to open it again (user 2026-11-20). The theme, log out and ☰ buttons sit top right of the page (BlogApp).
-import { Link, useNavigate } from "react-router-dom";
+// tags (server), blog menu, and a back-to-top button bottom right. [←] on top folds it to a thin rail with [→] to open it again (user 2026-11-20). The theme, log out and ☰ buttons sit top right of the page (BlogApp).
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUp, Search } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -8,6 +8,7 @@ import { CATEGORIES, DAILY_VIEWS, ME, POSTS } from "@/dummy/blog";
 import { blogPosts } from "@/utils/blog-view";
 import { blogHref, type BlogRoute } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
+import { TagList, useBlogTags } from "@/components/blog/tag-list";
 
 const MENU = [
   { label: "홈", href: blogHref.feed, screen: "feed" },
@@ -27,6 +28,9 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
   const u = useUser(owner);
   const posts = blogPosts(owner, ME);
   const current = route.screen === "blog" ? route.category : null;
+  const [params] = useSearchParams();
+  const tag = route.screen === "blog" ? params.get("tag") : null;
+  const tags = useBlogTags(owner, posts.length);
   const [q, setQ] = useState("");
   const today = owner === ME ? DAILY_VIEWS[DAILY_VIEWS.length - 1] : 0;
   const yesterday = owner === ME ? DAILY_VIEWS[DAILY_VIEWS.length - 2] : 0;
@@ -63,6 +67,12 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
           ))}
         </ul>
       </nav>
+      {tags.length > 0 && (
+        <nav aria-label="태그">
+          <p className="bl-side-title">태그</p>
+          <TagList owner={owner} tags={tags} current={tag} className="bl-side-tags" />
+        </nav>
+      )}
       <nav aria-label="블로그 메뉴">
         <p className="bl-side-title">블로그 메뉴</p>
         <ul className="bl-side-list">

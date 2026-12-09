@@ -29,6 +29,8 @@ export type Block = {
   rows: string[][];
   /** Paragraph look chosen in the row 2 toolbar (style, font, size, align, line spacing, list, colour). */
   look: Look;
+  /** A file block's size in bytes, once it is on the server (src is then file:<id>). */
+  size?: number;
 };
 export type Look = { format: string; font: string; size: string; align: string; lineHeight: string; list: string; fontColor: string; bgColor: string };
 export const START_LOOK: Look = { format: "본문", font: "나눔고딕", size: "15", align: "left", lineHeight: "180%", list: "목록해제", fontColor: "", bgColor: "" };

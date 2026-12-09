@@ -256,6 +256,7 @@ CREATE TABLE idempotency_keys (
 - **태그(#74, 명세 (1)-필수2):**
   - 보낼 모양: `tags: string[]`(화면이 쉼표·`#`·띄어쓰기로 나눈 결과). 서버는 앞의 `#`와 앞뒤 공백을 지우고, 같은 태그는 하나로 합친다. 30개까지, 한 개 1~30자, 태그 안에 띄어쓰기·쉼표·`#`가 있으면 400.
   - 발행·수정 때 그 글의 `post_tags`를 통째로 갈아끼운다(`routes/tags.ts`의 `replaceTagWrites`). 같은 `saveOnce` 묶음의 **앞쪽**에 넣고, 글 주인·revision을 확인하는 `UPDATE posts`를 마지막에 둔다(실패하면 태그도 되돌려진다).
+  - 화면 연결됨(#235): 블로그 왼쪽 사이드바 "태그"와 휴대폰 카테고리 창 아래 "태그"에 `#태그 (글 수)`. 내 블로그는 사이드바 설정의 태그 개수·순서(임의순은 섞음, 이름순 `name`, 인기순 `popular`), 남의 블로그는 인기순 30개. 태그를 누르면 `/blog/me?tag=` (남은 `/blog/u/:id?tag=`) → `GET /api/blogs/:userId/posts?tag=`의 글만, 제목은 `#태그`. 발행 창 추천은 아직 없다.
   - 태그 목록(사이드바 태그 모듈·발행 창 추천): `GET /api/tags?sort=popular|name`(내 블로그, 로그인 필요) · `GET /api/blogs/:userId/tags?sort=`(남이 보면 공개 글의 태그만, 로그인 없어도 됨) → `{ data: [{ tag, count }] }`. 발행한 글(`status='PUBLISHED'`, `deleted_at IS NULL`)만 센다. `popular`(기본)는 글 수가 많은 순, `name`은 이름순, 100개까지. 사이드바의 "임의순"은 화면이 섞는다.
 
 ### 1-4. 저장 개수 → 임시저장 글 목록
@@ -428,7 +429,7 @@ CREATE TABLE idempotency_keys (
 
 ### 3-5. 파일
 
-- **지금:** 10MB 넘는 파일은 화면에서 막는다. 넣으면 파일 이름 블록이 들어간다.
+- **지금:** 10MB 넘는 파일은 화면에서 막는다. 서버 연결됨(#235): [내 컴퓨터]로 고르면 먼저 `POST /api/media/files`로 올리고("파일을 올리는 중이에요…" → "파일을 첨부했어요.", 실패하면 서버 문장), 본문에 파일 이름 블록이 들어간다. 발행할 때 그 블록은 `{ type: "file", attrs: { src: "file:<id>", name, size } }`로 간다. 수정 화면에서도 파일 블록이 그대로 돌아온다. 글 보기는 본문 아래 "첨부파일 n" 목록(이름·크기)을 그리고, 이름을 누르면 `GET /api/media/:id/download`로 내려받는다. vite 개발 모드는 올리지 않고 이름 블록만 넣는다.
 - **API:** `POST /api/media/files`(multipart, 필드 `file`, `Idempotency-Key`, 로그인 필요) → 201 `{ id, fileName, bytes }`. 내려받기는 `GET /api/media/:id/download`.
 - **서버(#149):**
   - 사진처럼 Express 밖에서 `Request.formData()`로 받는다(10MB 본문을 Express로 읽으면 CPU가 큼, #129). 요청 입구·중복 저장 키도 사진과 같다.
@@ -473,7 +474,7 @@ CREATE TABLE idempotency_keys (
 | `publish-layer.tsx` | 카테고리·기본값 불러오기, [발행] API(1-3) |
 | `temp-save-list.tsx` | `DRAFTS` → API 목록·불러오기·삭제(1-4) |
 | `document-toolbar.tsx` · `property-toolbar.tsx` | 사진 업로드·교체(3-1) |
-| `file-popup.tsx` | 업로드 API(3-5) |
+| `file-popup.tsx` | 업로드 API(3-5) — 연결됨(#235, `s.addFile`) |
 | `photo-editor-overlay.tsx` | 편집 API(3-2) |
 | `place-popup.tsx` · `oglink-layer.tsx` · `spellcheck-bar.tsx` | 검색·미리보기·맞춤법 API(2-9·2-7·2-3) |
 | `mobile-*.tsx` (휴대폰 배치) | 같은 상태·같은 API를 쓴다. 등록 시트(`mobile-publish-sheet.tsx`)는 1-3 발행 API, 아래 줄 저장·개수는 1-2, 사진 버튼은 3-1. 휴대폰 판정은 `hooks/use-phone-layout.ts`(CSS `--layout`) |
@@ -651,6 +652,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `category`: 위 단 카테고리를 고르면 그 하위 카테고리 글도 함께 나온다(카테고리 창의 위 단 → 하위 묶음과 같음). 남의·없는 카테고리 id면 빈 목록.
   - `tag`: 그 태그가 달린 글만(앞의 `#`·앞뒤 공백은 지움, #74 태그 규칙).
   - `excerpt`: 카드 보기의 "내용 3줄"용 `plain_text` 앞 150자.
+  - 화면(#235): 내 블로그·남의 블로그·태그 목록은 `nextCursor`를 따라 10쪽(200개)까지 읽는다. 전에는 첫 20개만 읽어 21번째 글부터 보이지 않았다.
 - **댓글 모음** (`/blog/me/comments`, 내 블로그 커버의 💬, 2026-11-25 추가): 내 글에 달린 댓글을 최신순으로, 줄을 누르면 그 글의 댓글로 간다.
   - API: `GET /api/me/comments?cursor=` → `{ data: [{ id, postId, postTitle, userId, text, at }], nextCursor }` 20개씩. 본인만(비로그인 401). 지운 댓글·지운 글은 빠진다.
   - 담당: 박세웅(댓글)
@@ -805,7 +807,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
   - 줄의 [공개 ⇕](그 글 상태만 변경)도 같은 API에 `ids: [id]`로 보낸다(`PATCH /api/posts/:id`는 #75에서 글 전체 고치기라 쓰지 않는다).
   - (#190) `visibility: "public"`인데 ids 중 하나라도 관리자 잠금 글이면 아무것도 바꾸지 않고 403 "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(404 다음, 카테고리 400 앞). 공개 범위를 안 바꾸는(카테고리만) 일괄 변경은 잠긴 글도 된다.
-- **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별. 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=&sort=`. 정렬 `sort`(최신순·오래된순 등)는 과제 명세 필수라 화면에 정렬 선택을 더한다.
+- **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별 / 정렬(최신순 · 오래된순). 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=&sort=`. 정렬 `sort`는 과제 명세 필수라 [보기 ⌄] 맨 아래에 "정렬"을 더했다.
+  - 서버 연결됨(#235): 목록·"글 관리 n"(거른 뒤 전체 수)·페이지 번호(20개씩)를 서버 값으로 그린다. 보기·검색·정렬을 바꾸면 1페이지부터, 상태·카테고리 변경·삭제 뒤에는 지금 페이지를 다시 읽는다(삭제로 빈 페이지가 되면 앞 페이지). 보호는 "보호 글은 아직 서버에서 지원하지 않아요." 관리자 잠금 글은 줄에 "관리자 잠금". vite 개발 모드는 예전처럼 화면에서 거른다.
 - **[검색]:** 칸이 검색 줄로 바뀜. 제목 · 내용 · 태그 고르고 Enter. [닫기]는 검색을 지운다. → 같은 API에 `field=&q=`.
   - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt, adminLocked }], total, page, pageSize } }`(`adminLocked`는 #190, 줄에 자물쇠 표시). 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
   - `state`: `all`(기본)·`public`·`private`. `protected`(보호)는 400 "보호 글은 아직 지원하지 않습니다.".
