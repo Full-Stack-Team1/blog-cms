@@ -342,6 +342,22 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] feed (피드 — 최성원) -->
 <!-- [자리] search (검색 — 최성원) -->
 <!-- [자리] reaction (공감·북마크 — 최성원) -->
+
+### 글 공감 ♡ (`src/routes/post-likes.ts`, `post-likes-schema.ts`, 최성원)
+
+타입은 `/api/likes.ts`, 표는 `migrations/0026_post_likes.sql`(`post_likes`, 한 사람이 한 글에 한 줄).
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `POST /api/posts/:id/like` | 공감. 로그인·`Idempotency-Key` 필요, 본문 없음 → `{ liked: true, likeCount }` |
+| `DELETE /api/posts/:id/like` | 공감 취소 → `{ liked: false, likeCount }` |
+| `GET /api/post-likes?ids=a,b,c` | 글 여러 개(50개까지)의 `{ postId, likeCount, liked }`를 보낸 순서대로. 로그인 없어도 됨(liked는 false) |
+
+- 글 읽기 규칙(`canRead`)을 그대로 따릅니다. 없는 글·임시저장·휴지통·못 읽는 글은 404, 목록에서는 빠집니다.
+- 두 번 누르기·없는 공감 취소는 오류가 아니라 지금 상태를 200으로 돌려줍니다. 동시에 두 번 눌러도 한 줄만 생깁니다.
+- 발행 창의 공감 허용(`options.like`)을 끈 글은 새 공감이 403 "공감을 허용하지 않은 글이에요."입니다. 이미 한 공감의 취소는 됩니다.
+- 공감 알림(`kind: "like"`)은 글쓴이에게 한 사람·한 글마다 한 번만 갑니다(취소 후 다시 눌러도 더 안 감). 내 글에 내가 누르면 알림 없음.
+
 <!-- [자리] neighbor (이웃 — 최성원) -->
 
 ### 이웃 (`src/routes/neighbors.ts`, `src/routes/neighbor-groups.ts`, 최성원)
@@ -376,7 +392,7 @@ import type { DraftSaved } from "@api/posts";
 - 쓰기는 `Idempotency-Key` 필수(알림은 revision이 없어 `If-Match`는 받지 않음). 읽을 것·지울 것이 없어도 성공(200)입니다.
 - `nextCursor`는 주소에 그대로 붙여도 되는 값입니다(`?cursor=<값>`, base64url).
 - 알림 한 줄: `{ id, kind: "like" | "comment" | "neighbor", actorId, postId, at, read }`. 보낸 사람 이름·사진은 사용자 API가 생기면 붙입니다. 타입은 `/api/notifications.ts`.
-- 알림을 만드는 쪽(댓글·공감·이웃 신청 때)은 `feat/backend-notification-create`에서 만듭니다.
+- 알림은 일이 생기는 곳에서 만듭니다: 공감은 `post-likes.ts`, 이웃은 `neighbors.ts`(댓글은 #268에서 `comments.ts`).
 
 <!-- [자리] stats (통계 — 최성원) -->
 <!-- [자리] blog-setting (블로그 설정 — 최성원) -->
