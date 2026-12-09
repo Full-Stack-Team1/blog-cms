@@ -6,6 +6,8 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { parseTags, type PostEditorState } from "@/hooks/use-post-editor";
 import { TOPICS } from "@/utils/post-editor-config";
+import { CATEGORIES, ME } from "@/dummy/blog";
+import { usesLocalAuth } from "@/utils/local-auth";
 import { ATTACH_WIDTH, EDITOR_CATEGORIES } from "@/dummy/post-editor";
 
 const VISIBILITY = [
@@ -75,7 +77,7 @@ export function MobilePublishSheet({ s }: { s: PostEditorState }) {
           <button type="button" aria-label="닫기" onClick={close}><X size={icon.xxl} /></button>
         </header>
         <div className="pe-m-rows">
-          <button type="button" className="pe-m-row"><strong>카테고리</strong><span className="pe-m-value">{EDITOR_CATEGORIES[0]} <ChevronRight size={icon.md} aria-hidden /></span></button>
+          <button type="button" className="pe-m-row"><strong>카테고리</strong><span className="pe-m-value">{editorCategories()[0]} <ChevronRight size={icon.md} aria-hidden /></span></button>
           <button type="button" className="pe-m-row" onClick={() => setPage("topic")}>
             <span><strong>주제</strong> <small>선택하면 더 많은 곳에 추천됩니다.</small></span>
             <span className="pe-m-value">{topic} <ChevronRight size={icon.md} aria-hidden /></span>
@@ -101,8 +103,13 @@ export function MobilePublishSheet({ s }: { s: PostEditorState }) {
           </label>
           {toggle("공지사항으로 등록", notice, setNotice)}
         </div>
-        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category: EDITOR_CATEGORIES[0], topic, visibility, tags: parseTags(tags) })}>발행</button>
+        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category: editorCategories()[0], topic, visibility, tags: parseTags(tags) })}>발행</button>
       </div>
     </div>
   );
+}
+
+/** My categories from the server (GET /api/categories); the stand-in list in vite dev. */
+function editorCategories(): readonly string[] {
+  return usesLocalAuth() ? EDITOR_CATEGORIES : CATEGORIES[ME] ?? EDITOR_CATEGORIES;
 }

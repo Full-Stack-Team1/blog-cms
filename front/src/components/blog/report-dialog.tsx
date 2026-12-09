@@ -4,11 +4,13 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { useBlogCtx } from "@/contexts/blog-context";
+import { usesLocalAuth } from "@/utils/local-auth";
+import { sendReport } from "@/utils/server-data";
 import {
   REPORT_DETAIL_MAX, REPORT_DETAIL_MIN, REPORT_REASONS, REPORT_TARGET_LABELS, reportReady, type ReportReason, type ReportTarget,
 } from "@/utils/report-reasons";
 
-export function ReportDialog({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
+export function ReportDialog({ target, targetId, onClose }: { target: ReportTarget; targetId?: string; onClose: () => void }) {
   const { b } = useBlogCtx();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [detail, setDetail] = useState("");
@@ -21,9 +23,13 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
   }, [onClose]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!ready) return;
-    b.say("신고를 받았어요. 운영자가 확인할게요.");
-    onClose();
+    if (!ready || !reason) return;
+    // POST /api/reports; the stand-in screens (vite dev) only say it.
+    if (usesLocalAuth() || !targetId) { b.say("신고를 받았어요. 운영자가 확인할게요."); onClose(); return; }
+    void sendReport(target, targetId, reason, reason === "other" ? detail.trim() : undefined).then((err) => {
+      b.say(err ?? "신고를 받았어요. 운영자가 확인할게요.");
+      onClose();
+    });
   };
   return (
     <div className="bl-dim" onClick={onClose}>

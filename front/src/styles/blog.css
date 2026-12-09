@@ -652,3 +652,10 @@
   .bl-chat-panel, .bl-chat-panel.is-open { transition: none; }
   .bl-dm.is-room .bl-chat-room { animation: none; }
 }
+
+/* 댓글 ⋮ 메뉴와 고치기 칸 (8-3) */
+.bl-comment-menu { display: flex; gap: var(--pe-s8); margin: var(--pe-s4) 0; padding: 0; list-style: none; }
+.bl-comment-menu button { padding: var(--pe-s4) var(--pe-s12); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); background: var(--pe-surface); color: var(--pe-text); font-size: var(--bl-fs-meta); }
+.bl-comment-menu .is-danger { color: var(--pe-error); }
+.bl-comment-edit { display: flex; flex-wrap: wrap; gap: var(--pe-s8); align-items: flex-end; }
+.bl-comment-edit textarea { flex: 1 1 100%; padding: var(--pe-s8); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); background: var(--pe-surface); color: var(--pe-text); font: inherit; resize: vertical; }
