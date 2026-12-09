@@ -62,6 +62,8 @@ export const photoGone = () => new ApiError(400, "VALIDATION_FAILED", "사진을
 /** A body file:<id> is not a file I uploaded (#149); same kind of 400 as photoGone. */
 export const fileGone = () => new ApiError(400, "VALIDATION_FAILED", "파일을 찾을 수 없어요. 다시 올려 주세요.");
 /** The chosen category is not one of mine (never was, or was deleted after the check). */
+/** An admin made this post private (#190); the author cannot make it public again. */
+export const postLocked = () => new ApiError(403, "FORBIDDEN", "관리자가 비공개로 바꾼 글이라 공개할 수 없어요.");
 export const categoryGone = () => new ApiError(400, "VALIDATION_FAILED", "카테고리를 찾을 수 없어요. 카테고리를 다시 골라 주세요.");
 
 /** Posts one DELETE /api/posts may move to the trash. */
@@ -204,6 +206,8 @@ export interface PostRow {
   cover_photo_id: string | null;
   published_at: string;
   updated_at: string;
+  /** 1 when an admin made the post private (#190). */
+  admin_locked: number;
 }
 
 /**
@@ -215,7 +219,8 @@ export function canRead(post: { author_id: string; visibility: PostVisibility },
   return !forEdit && post.visibility === "public";
 }
 
-export function toPost(row: PostRow, tags: string[]): Post {
+/** `forEdit` adds adminLocked (#190): only the author filling the editor needs it. */
+export function toPost(row: PostRow, tags: string[], forEdit = false): Post {
   return {
     id: row.id,
     authorId: row.author_id,
@@ -236,6 +241,7 @@ export function toPost(row: PostRow, tags: string[]): Post {
     coverPhotoId: row.cover_photo_id,
     publishedAt: row.published_at,
     updatedAt: row.updated_at,
+    ...(forEdit ? { adminLocked: row.admin_locked === 1 } : {}),
   };
 }
 
@@ -358,6 +364,7 @@ export interface PostListRow {
   is_notice: number;
   visibility: PostVisibility;
   published_at: string;
+  admin_locked: number;
 }
 
 /** Rows are fetched one past the page; that extra row only tells whether there is a next page. */
@@ -379,6 +386,11 @@ export function toBlogPostPage(rows: PostListRow[]): { items: BlogPostListItem[]
   };
 }
 
-export function toManageItem(row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at">): ManagePostItem {
-  return { id: row.id, title: row.title, categoryId: row.category_id, visibility: row.visibility, publishedAt: row.published_at };
+export function toManageItem(
+  row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at" | "admin_locked">,
+): ManagePostItem {
+  return {
+    id: row.id, title: row.title, categoryId: row.category_id, visibility: row.visibility, publishedAt: row.published_at,
+    adminLocked: row.admin_locked === 1,
+  };
 }

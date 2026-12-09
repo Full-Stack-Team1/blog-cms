@@ -125,6 +125,8 @@ export interface Post {
   /** ISO 8601 UTC with milliseconds (YYYY-MM-DDTHH:MM:SS.sssZ). */
   publishedAt: string;
   updatedAt: string;
+  /** Only with ?for=edit: the post was made private by an admin (#190), so the editor must not offer "공개". */
+  adminLocked?: boolean;
 }
 
 /** DELETE /api/posts body: 1–100 of my published posts, moved to the trash together. */
@@ -162,6 +164,8 @@ export interface ManagePostItem {
   categoryId: string | null;
   visibility: PostVisibility;
   publishedAt: string;
+  /** Made private by an admin (#190): the author cannot make it public; the row shows a lock. */
+  adminLocked: boolean;
 }
 
 /** GET /api/manage/posts → data. Pages are numbered from 1; total counts every match, not just this page. */

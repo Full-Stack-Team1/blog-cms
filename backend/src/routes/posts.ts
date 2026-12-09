@@ -22,6 +22,7 @@ import {
   bodyMedia,
   fileGone,
   photoGone,
+  postLocked,
   draftNotFound,
   parseDraftSort,
   parsePostId,
@@ -169,17 +170,22 @@ function fieldValues(body: PostFields): (string | number | null)[] {
 }
 
 /**
- * Why the last write of publishing or editing changed nothing: not my post in that state (404), another save came
- * first (409 with the revision to reload), the category is not mine any more (400) or a photo or file is not mine (400, #136·#149).
+ * Why the last write of publishing or editing changed nothing, in this order: not my post in that state (404), another
+ * save came first (409 with the revision to reload — the reloaded editor then sees adminLocked), an admin locked it and
+ * this save makes it public (403, #190), the category is not mine any more (400) or a photo or file is not mine (400, #136·#149).
  */
 async function whySaveFailed(
   id: string, me: string, status: "DRAFT" | "PUBLISHED", expected: number, categoryId: string | null, media: BodyMedia,
+  makesPublic = false,
 ): Promise<ApiError> {
-  const row = await env.DB.prepare("SELECT revision FROM posts WHERE id = ? AND author_id = ? AND status = ? AND deleted_at IS NULL")
+  const row = await env.DB.prepare(
+    "SELECT revision, admin_locked FROM posts WHERE id = ? AND author_id = ? AND status = ? AND deleted_at IS NULL",
+  )
     .bind(id, me, status)
-    .first<{ revision: number }>();
+    .first<{ revision: number; admin_locked: number }>();
   if (!row) return postNotFound();
   if (row.revision !== expected) return revisionConflict(row.revision);
+  if (makesPublic && row.admin_locked === 1) return postLocked();
   if (categoryId !== null) {
     const mine = await env.DB.prepare("SELECT 1 FROM categories WHERE id = ? AND user_id = ?").bind(categoryId, me).first();
     if (!mine) return categoryGone();
@@ -213,6 +219,9 @@ postsRouter.post("/:id/publish", idempotent, async (req, res) => {
  * Registered before PATCH /:id so "bulk" is never read as a post id. One UPDATE holds both checks — every id is one of
  * my published posts (else nothing changes, 404, like DELETE /api/posts) and the category is mine — so its 0 rows undo
  * the batch. Each changed post's revision goes up, so an editor still holding the old one gets 409 on save.
+ * Making posts public while one of them is admin-locked changes nothing either (403, #190); a category-only change is fine.
+ * The check compares with IS, not =: a category-only change sends visibility as NULL, and NULL = 'public' is NULL, which would
+ * turn the whole condition NULL and fail the update when a locked post is among the ids.
  */
 postsRouter.patch("/bulk", idempotent, async (req, res) => {
   const me = requireUser(res);
@@ -224,19 +233,27 @@ postsRouter.patch("/bulk", idempotent, async (req, res) => {
   const change = env.DB.prepare(
     `UPDATE posts SET visibility = coalesce(?, visibility), category_id = CASE WHEN ? THEN ? ELSE category_id END,
         revision = revision + 1, updated_at = ?
-      WHERE ${mine} AND (SELECT count(*) FROM posts WHERE ${mine}) = ? AND ${CATEGORY_OK}`,
+      WHERE ${mine} AND (SELECT count(*) FROM posts WHERE ${mine}) = ? AND ${CATEGORY_OK}
+        AND NOT (? IS 'public' AND EXISTS (SELECT 1 FROM posts WHERE ${mine} AND admin_locked = 1))`,
   ).bind(
     body.visibility ?? null, setCategory ? 1 : 0, categoryId, new Date().toISOString(),
-    me, list, me, list, body.ids.length, categoryId, categoryId, me,
+    me, list, me, list, body.ids.length, categoryId, categoryId, me, body.visibility ?? null, me, list,
   );
   const data: BulkPostsResult = { count: body.ids.length };
   if (await saveOnce(res, [change], data)) return;
   const row = await env.DB.prepare(`SELECT count(*) AS n FROM posts WHERE ${mine}`).bind(me, list).first<{ n: number }>();
   if ((row?.n ?? 0) !== body.ids.length) throw postNotFound();
+  if (body.visibility === "public") {
+    const locked = await env.DB.prepare(`SELECT 1 FROM posts WHERE ${mine} AND admin_locked = 1`).bind(me, list).first();
+    if (locked) throw postLocked();
+  }
   throw categoryGone();
 });
 
-/** 발행한 글 고치기 (8-4 [수정하기]): the whole post is replaced; published_at stays. */
+/**
+ * 발행한 글 고치기 (8-4 [수정하기]): the whole post is replaced; published_at stays. An admin-locked post (#190) can be
+ * edited while it stays private, but not made public (403): that check is in the same last UPDATE.
+ */
 postsRouter.patch("/:id", idempotent, async (req, res) => {
   const me = requireUser(res);
   const id = parsePostId(String(req.params.id), postNotFound);
@@ -245,16 +262,19 @@ postsRouter.patch("/:id", idempotent, async (req, res) => {
   const media = bodyMedia(body.doc);
   const edit = env.DB.prepare(
     `UPDATE posts SET ${FIELD_SET}, revision = revision + 1, updated_at = ?
-      WHERE ${MY_POST} AND revision = ? AND ${CATEGORY_OK} AND ${MEDIA_OK}`,
-  ).bind(...fieldValues(body), new Date().toISOString(), id, me, revision, body.categoryId, body.categoryId, me, ...mediaValues(me, media));
+      WHERE ${MY_POST} AND revision = ? AND ${CATEGORY_OK} AND ${MEDIA_OK} AND NOT (admin_locked = 1 AND ? = 'public')`,
+  ).bind(
+    ...fieldValues(body), new Date().toISOString(), id, me, revision, body.categoryId, body.categoryId, me, ...mediaValues(me, media),
+    body.visibility,
+  );
   const saved: PostSaved = { id, url: postUrl(id) };
   const writes = [...replaceMediaWrites(id, media), ...replaceTagWrites(id, body.tags), edit];
   if (await saveOnce(res, writes, saved, { revision: revision + 1 })) return;
-  throw await whySaveFailed(id, me, "PUBLISHED", revision, body.categoryId, media);
+  throw await whySaveFailed(id, me, "PUBLISHED", revision, body.categoryId, media, body.visibility === "public");
 });
 
 const POST_COLUMNS = `id, author_id, title, content, category_id, topic, visibility, allow_comment, allow_like, allow_search,
-  allow_share, allow_external, is_notice, cover_photo_id, published_at, updated_at, revision`;
+  allow_share, allow_external, is_notice, cover_photo_id, published_at, updated_at, revision, admin_locked`;
 
 /**
  * 글 읽기 (8-1·8-4). Anyone sees a public post; a private one only its author, and everybody else gets 404 as if it
@@ -271,7 +291,7 @@ postsRouter.get("/:id", async (req, res) => {
   ]);
   const row = (post?.results as (PostRow & { revision: number })[] | undefined)?.[0];
   if (!row || !canRead(row, me, forEdit)) throw postNotFound();
-  const data: Post = toPost(row, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag));
+  const data: Post = toPost(row, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag), forEdit);
   ok(res, data, forEdit ? { revision: row.revision } : {});
 });
 
@@ -296,7 +316,7 @@ postsRouter.delete("/", idempotent, async (req, res) => {
 // ---- 블로그 글 목록·글 관리 목록 (#76) ----
 
 /** excerpt is cut in SQL: substr counts characters (an emoji is not split in half) and the full body is not read. */
-const LIST_COLUMNS = `p.id, p.title, substr(p.plain_text, 1, ${EXCERPT_LENGTH}) AS excerpt, p.category_id, p.cover_photo_id, p.is_notice, p.visibility, p.published_at`;
+const LIST_COLUMNS = `p.id, p.title, substr(p.plain_text, 1, ${EXCERPT_LENGTH}) AS excerpt, p.category_id, p.cover_photo_id, p.is_notice, p.visibility, p.published_at, p.admin_locked`;
 /** A chosen category: itself and, when it is a top-level one, its sub categories (the category window groups them so). */
 const IN_CATEGORY = "p.category_id IN (SELECT id FROM categories WHERE user_id = ? AND (id = ? OR parent_id = ?))";
 
