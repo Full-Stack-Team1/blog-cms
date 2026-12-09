@@ -326,6 +326,30 @@ export async function loadFeed(): Promise<void> {
   changed();
 }
 
+export type SearchSort = "latest" | "popular";
+type SearchItem = FeedItem & { topic: string | null; likeCount: number };
+/**
+ * 탐색 검색 (GET /api/search, 8-9): one page of public posts matching q (title or text) and topic. The posts join POSTS so the
+ * grid and rows show them; returns their ids in order and where the next page starts, or the server's sentence.
+ */
+export async function searchPosts(q: string, topic: string | null, sort: SearchSort, cursor: string | null): Promise<{ ids: string[]; next: string | null } | { error: string }> {
+  const params = new URLSearchParams();
+  if (q.trim()) params.set("q", q.trim());
+  if (topic) params.set("topic", topic);
+  params.set("sort", sort);
+  if (cursor) params.set("cursor", cursor);
+  const r = await api<SearchItem[]>("GET", `/api/search?${params}`);
+  if (!r.ok) return { error: r.error ?? "검색하지 못했어요." };
+  for (const item of r.data) {
+    knowUser(item.author.id, item.author.nickname ?? item.author.loginId);
+    putListPost(item.id, screenUser(item.author.id), item.title, item.excerpt, "public", item.publishedAt, item.coverUrl);
+    const post = POSTS.find((p) => p.id === item.id);
+    if (post) post.likes = item.likeCount;
+  }
+  changed();
+  return { ids: r.data.map((item) => item.id), next: r.nextCursor };
+}
+
 /** 이웃목록: the stand-in neighbors make way for my real ones (내가 추가한 · 나를 추가한). */
 export async function loadNeighbors(): Promise<void> {
   const [out, inc] = await Promise.all([
