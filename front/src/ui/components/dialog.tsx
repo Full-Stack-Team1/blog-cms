@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { cx } from "../lib/cx";
+import { useModalLayer } from "../lib/use-modal-layer";
 
 type HeadProps = {
   title?: React.ReactNode;
@@ -33,10 +34,22 @@ function Head({ title, eyebrow, closeLabel = "닫기", closeText, dismissible, c
   );
 }
 
+/** The "sheet" look: a plain panel, so focus, Tab and Esc come from useModalLayer (a <dialog> does them itself). */
+function SheetPanel({ close, className, name, children }: { close: () => void; className: string; name?: string; children: React.ReactNode }) {
+  const ref = useModalLayer<HTMLElement>(close);
+  return (
+    <div className="sheet-backdrop" onClick={close}>
+      <section ref={ref} className={className} role="dialog" aria-modal="true" aria-label={name} onClick={(e) => e.stopPropagation()}>
+        {children}
+      </section>
+    </div>
+  );
+}
+
 /**
  * A window over the page. Two looks:
  * - "modal" (default): the browser's <dialog> (backdrop, Esc, focus kept inside), opened by `open`.
- * - "sheet": a panel on a dimmed backdrop; closes on the backdrop or ×.
+ * - "sheet": a panel on a dimmed backdrop; closes on the backdrop, × or Esc, with focus kept inside.
  * Without `title` the content brings its own header.
  */
 export function Dialog({
@@ -74,12 +87,10 @@ export function Dialog({
   const head = title !== undefined && <Head title={title} eyebrow={eyebrow} closeLabel={closeLabel} closeText={closeText} dismissible={dismissible} close={close} />;
   if (variant === "sheet")
     return open ? (
-      <div className="sheet-backdrop" onClick={close}>
-        <section className={cx("sheet-panel", wide && "wide-sheet", className)} role="dialog" aria-label={name} onClick={(e) => e.stopPropagation()}>
-          {head}
-          {children}
-        </section>
-      </div>
+      <SheetPanel close={close} className={cx("sheet-panel", wide && "wide-sheet", className)} name={name}>
+        {head}
+        {children}
+      </SheetPanel>
     ) : null;
   return (
     <dialog
