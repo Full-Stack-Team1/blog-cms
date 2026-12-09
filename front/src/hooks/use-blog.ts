@@ -1,6 +1,8 @@
 // Screen state for the blog pages. Everything stays in this tab until the server exists (button_action.md 8절).
 import { useCallback, useMemo, useState } from "react";
-import type { BlogComment } from "@/dummy/blog";
+import { MY_NEIGHBORS, type BlogComment } from "@/dummy/blog";
+import { usesLocalAuth } from "@/utils/local-auth";
+import { isServerId, setNeighbor } from "@/utils/server-data";
 
 export type ListView = "grid" | "list" | "card";
 export type Sheet = { kind: "comments"; postId: string } | { kind: "more"; postId: string } | { kind: "category" } | null;
@@ -24,7 +26,12 @@ export function useBlog() {
     return next;
   };
   const toggleLike = useCallback((postId: string) => setLiked((s) => toggle(s, postId)), []);
-  const follow = useCallback((userId: string) => setFollows((s) => toggle(s, userId)), []);
+  // A real member: POST / DELETE /api/neighbors/:id, and MY_NEIGHBORS says who my neighbors are. Stand-in people stay in this tab.
+  const follow = useCallback((userId: string) => {
+    if (usesLocalAuth() || !isServerId(userId)) { setFollows((s) => toggle(s, userId)); return; }
+    const on = !MY_NEIGHBORS.some((n) => n.userId === userId);
+    void setNeighbor(userId, on).then((err) => setNotice(err ?? (on ? "이웃으로 추가했어요." : "이웃을 끊었어요.")));
+  }, []);
   const toggleBookmark = useCallback((postId: string) => setBookmarks((s) => toggle(s, postId)), []);
   const hide = useCallback((key: string) => setHidden((s) => new Set(s).add(key)), []);
   const addComment = useCallback((postId: string, text: string, userId: string) => {

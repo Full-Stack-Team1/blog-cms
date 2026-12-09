@@ -78,7 +78,7 @@ export function PortalSide() {
         <h2>추천 블로거</h2>
         <ul className="bp-bloggers">
           {recommend.map((u) => {
-            const on = b.follows.has(u.id);
+            const on = b.follows.has(u.id) || MY_NEIGHBORS.some((n) => n.userId === u.id);
             return (
               <li key={u.id}>
                 <Link to={blogHref.blog(u.id)}>
