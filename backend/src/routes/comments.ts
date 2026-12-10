@@ -14,6 +14,8 @@ import { parseInput } from "../http/validate";
 import {
   COMMENT_PAGE_SIZE,
   CreateCommentBody,
+  canWriteComment,
+  commentAudienceDenied,
   EditCommentBody,
   commentNotFound,
   commentNotifyTargets,
@@ -30,6 +32,7 @@ import {
 } from "./comments-schema";
 import type { CommentLikeState } from "@api/comments";
 import { canRead, neighborColumns, parsePostId, postNotFound, type NeighborFlags } from "./posts-schema";
+import { withDefaults, type SavedSettings } from "./blog-settings-schema";
 
 interface PostRow extends NeighborFlags {
   author_id: string;
@@ -125,9 +128,11 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
   const me = requireUser(res);
   const postId = postIdOf(req.params);
   const { text, parentId } = parseInput(CreateCommentBody, req.body);
-  const [postResult, userResult, parentResult] = await env.DB.batch([
+  const [postResult, userResult, settingsResult, parentResult] = await env.DB.batch([
     postOf(postId, me),
     env.DB.prepare("SELECT nickname FROM users WHERE id = ?").bind(me),
+    // The post owner's 댓글 쓰기 권한 (#329); blog_settings is another area's table, read only.
+    env.DB.prepare("SELECT settings FROM blog_settings WHERE user_id = (SELECT author_id FROM posts WHERE id = ?)").bind(postId),
     ...(parentId ? [parentOf(parentId, postId)] : []),
   ]);
   const post = readable((postResult?.results as PostRow[] | undefined)?.[0], me);
@@ -140,6 +145,10 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
     root = replyRoot(parent);
     parentWriter = replyNotifyWriter(parent, post);
   }
+  // After the checks above, so a post the writer cannot read is still 404 (#329, 팀장 2026-12-10).
+  const saved = (settingsResult?.results as { settings: string }[] | undefined)?.[0];
+  const { commentAudience } = withDefaults(saved ? (JSON.parse(saved.settings) as SavedSettings) : null).comments;
+  if (!canWriteComment(commentAudience, me, post)) throw commentAudienceDenied();
 
   const now = new Date().toISOString();
   const row: CommentRow = {

@@ -9,6 +9,7 @@ import {
   CreateCommentBody,
   EditCommentBody,
   canDeleteComment,
+  canWriteComment,
   canEditComment,
   commentNotifyTargets,
   parseCommentId,
@@ -313,5 +314,26 @@ describe("댓글 모음 모양(#263)", () => {
     expect(items).toHaveLength(MY_COMMENTS_PAGE_SIZE);
     expect(decodeCursor(nextCursor ?? undefined)).toEqual({ at: rows[MY_COMMENTS_PAGE_SIZE - 1]?.created_at, id: `m${MY_COMMENTS_PAGE_SIZE}` });
     expect(toMyComments(rows.slice(0, MY_COMMENTS_PAGE_SIZE)).nextCursor).toBeNull();
+  });
+});
+
+describe("댓글 쓰기 권한 commentAudience (#329)", () => {
+  const post = (viewer_follows = 0, author_follows = 0) => ({ author_id: "owner", viewer_follows, author_follows });
+  it("글 주인은 어떤 값이든 쓸 수 있음", () => {
+    for (const a of ["public", "neighbor", "mutual", "none"] as const) expect(canWriteComment(a, "owner", post())).toBe(true);
+  });
+  it("public은 누구나, none은 아무도", () => {
+    expect(canWriteComment("public", "b", post())).toBe(true);
+    expect(canWriteComment("none", "b", post(1, 1))).toBe(false);
+  });
+  it("neighbor는 쓰는 사람이 글 주인을 이웃으로 둘 때, mutual은 서로일 때", () => {
+    expect(canWriteComment("neighbor", "b", post(1, 0))).toBe(true);
+    expect(canWriteComment("neighbor", "b", post(0, 1))).toBe(false);
+    expect(canWriteComment("mutual", "b", post(1, 1))).toBe(true);
+    expect(canWriteComment("mutual", "b", post(1, 0))).toBe(false);
+    expect(canWriteComment("mutual", "b", post(0, 1))).toBe(false);
+  });
+  it("이웃 칸을 안 읽은 경우는 이웃 아님으로", () => {
+    expect(canWriteComment("neighbor", "b", { author_id: "owner" })).toBe(false);
   });
 });
