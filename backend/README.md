@@ -258,6 +258,9 @@ import type { DraftSaved } from "@api/posts";
   - **휴지통 = 내가 지운 것만:** `deleted_by` = 나인 댓글만 나오고 복구·영구 삭제됩니다(관리 화면의 휴지통으로, 글 주인인 내가 `DELETE /api/comments/:id`로 지운 것). 작성자가 스스로 지운 댓글, 관리자가 신고 조치로 지운 댓글은 나오지 않습니다(그 결정을 글 주인이 되돌리지 않게).
   - **휴지통으로·복구·영구 삭제:** 본문 `{ ids }` 1~100개(같은 id는 한 번), `Idempotency-Key` 필요. **하나라도 대상이 아니면 아무것도 바꾸지 않고** 404 "댓글을 찾을 수 없어요."(휴지통으로: 내 글의 지우지 않은 댓글 / 복구·영구 삭제: 내 휴지통의 댓글). 첫 댓글만 휴지통으로 보내면 글의 댓글 목록에는 답글 위에 "삭제된 댓글이에요." 자리가 남습니다. 복구하면 좋아요 수도 그대로 돌아옵니다.
   - **영구 삭제:** 표에서 줄을 지우고, 그 댓글의 `comment_likes`와 첫 댓글이면 그 밑 답글 전부(살아 있는 것·누가 지운 것이든)와 그 좋아요도 함께 지웁니다. 그 가운데 **처리 전 신고**(`reports.status = 'pending'`)가 걸린 댓글이 있으면 409 "신고 처리 중인 댓글은 영구 삭제할 수 없어요."(관리자가 글자를 보고 판단해야 해서). 처리가 끝난 신고만 있으면 지워지고, 신고 상세는 `target: { kind: "missing" }`이 됩니다. 휴지통을 저절로 비우지는 않습니다.
+- **댓글 쓰기 권한·스팸 휴지통 설정(#329 ①):** 블로그 주인의 `blog_settings` 문서 안 `comments` 칸(`blog-settings-schema.ts`의 `[자리] comment` 줄 밑, 마이그레이션 없음). `GET/PATCH /api/blog/settings { comments: { spamToTrash, commentAudience } }`, 처음 값 `{ spamToTrash: true, commentAudience: "public" }`. 타입은 `/api/blog-settings.ts`의 `CommentSetting`.
+  - **`commentAudience`:** 댓글·답글 쓰기(`POST /api/posts/:id/comments`)에서 글 주인의 설정과 쓰는 사람의 이웃 관계(`neighbors`, 조회만)를 봅니다. `public` 누구나 · `neighbor` 쓰는 사람이 글 주인을 이웃으로 추가 · `mutual` 서로 추가 · `none` 아무도. 글 주인 자신은 늘 됩니다(관리자 예외 없음). 아니면 403 "블로그 주인이 댓글 쓰기를 허용한 사람만 쓸 수 있어요."(`comments-schema.ts`의 `canWriteComment`). 기존 검사(읽을 수 없는 글 404 → 댓글을 막은 글 403 → 없는 답글 대상 404) 뒤에 봅니다. 고치기·지우기·좋아요·목록은 그대로입니다.
+  - **`spamToTrash`:** 저장만 합니다. 스팸 필터에 걸린 새 댓글을 휴지통으로 보내는 일은 #329 ②.
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 
 ### 블로그 프로필 (`src/routes/blog-profile.ts`, `blog-profile-schema.ts`, 박세웅)
