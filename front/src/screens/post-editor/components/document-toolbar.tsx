@@ -1,11 +1,10 @@
 // Row 1 document toolbar: 18 buttons with the icon above the label; quote and divider are split [icon|▾].
 import { useRef } from "react";
 import { icon } from "@/ui/theme";
-import type { PostEditorState } from "@/hooks/use-post-editor";
+import { IMAGE_TYPES, type PostEditorState } from "@/hooks/use-post-editor";
 import { DIVIDER_STYLES, DOC_ITEMS, QUOTE_STYLES, type DocKey } from "@/utils/post-editor-config";
 import { ToolbarTip } from "./toolbar-tip";
 
-const IMAGE_TYPES = "image/jpeg,image/png,image/gif,image/webp,image/heic";
 
 export function DocumentToolbar({ s }: { s: PostEditorState }) {
   const picker = useRef<HTMLInputElement>(null);

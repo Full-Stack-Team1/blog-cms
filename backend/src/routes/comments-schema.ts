@@ -50,6 +50,14 @@ export function replyRoot(parent: { id: string; parent_id: string | null }): str
   return parent.parent_id ?? parent.id;
 }
 
+/**
+ * Who gets a 'comment' notification (8-9 알림) for a new comment: the post's writer, and for a reply also the writer
+ * of the comment [답글] was pressed on. Never the commenter themself, and nobody twice.
+ */
+export function commentNotifyTargets(me: string, postOwner: string, parentWriter: string | null): string[] {
+  return [...new Set([postOwner, parentWriter])].filter((id): id is string => id !== null && id !== me);
+}
+
 /** The person looking at the comments. `isAdmin` comes from the users table, read once per request. */
 export interface Viewer {
   id: string | null;
@@ -78,6 +86,9 @@ export interface CommentRow {
   updated_at: string;
   deleted_at: string | null;
   nickname: string | null;
+  /** comment_likes count and whether the viewer liked it (1/0), from LIKE_COLUMNS (#261). */
+  like_count: number;
+  liked: number;
 }
 
 /** The answer for one row. A deleted one keeps its place but not its writer or text (the text stays in the table for 8-13). */
@@ -94,6 +105,8 @@ export function toComment(row: CommentRow, postOwner: string, viewer: Viewer): C
     deleted,
     canEdit: canEditComment(row, viewer.id),
     canDelete: canDeleteComment(row, postOwner, viewer),
+    likeCount: deleted ? 0 : row.like_count,
+    liked: !deleted && row.liked === 1,
   };
 }
 

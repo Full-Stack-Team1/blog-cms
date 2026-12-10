@@ -3,15 +3,13 @@
 import { useRef, useState } from "react";
 import { AlignLeft, Camera, Ellipsis, Moon, Sun, Type } from "lucide-react";
 import { icon } from "@/ui/theme";
-import type { PostEditorState } from "@/hooks/use-post-editor";
-import { DRAFT_COUNT } from "@/dummy/post-editor";
+import { IMAGE_TYPES, type PostEditorState } from "@/hooks/use-post-editor";
+import { useDrafts } from "@/utils/drafts";
 import { PropertyToolbar } from "./property-toolbar";
 import { MobileToolsPanel } from "./mobile-tools-panel";
 import { MobileParagraphPanel } from "./mobile-paragraph-panel";
 
 type Panel = "text" | "paragraph" | "tools" | null;
-const IMAGE_TYPES = "image/jpeg,image/png,image/gif,image/webp,image/heic";
-/** Saved drafts. Stays 0 until 임시저장 is connected (button_action.md 1-2). */
 
 export function MobileToolBar({ s, dark, onDark }: { s: PostEditorState; dark: boolean; onDark: (dark: boolean) => void }) {
   const [panel, setPanel] = useState<Panel>(null);
@@ -22,6 +20,7 @@ export function MobileToolBar({ s, dark, onDark }: { s: PostEditorState; dark: b
       <Icon size={icon.xxl} aria-hidden />
     </button>
   );
+  const drafts = useDrafts().count;
   return (
     <div className="pe-m-bottom">
       <div className="pe-m-toolbar">
@@ -34,8 +33,8 @@ export function MobileToolBar({ s, dark, onDark }: { s: PostEditorState; dark: b
         <button type="button" className="pe-m-tool is-small" aria-pressed={dark} aria-label={dark ? "라이트 테마로 바꾸기" : "다크 테마로 바꾸기"} onClick={() => onDark(!dark)}>
           {dark ? <Sun size={icon.lg} aria-hidden /> : <Moon size={icon.lg} aria-hidden />}
         </button>
-        <button type="button" className="pe-m-save" onClick={() => s.say("저장은 아직 서버에 연결되지 않았어요 (button_action.md 1-2)")}>저장</button>
-        <button type="button" className="pe-m-count" aria-label={`임시저장된 글 보기, ${DRAFT_COUNT}개`} onClick={() => s.setPopup("temp")}>{DRAFT_COUNT}</button>
+        <button type="button" className="pe-m-save" onClick={s.saveDraft}>저장</button>
+        <button type="button" className="pe-m-count" aria-label={`임시저장된 글 보기, ${drafts}개`} onClick={() => s.setPopup("temp")}>{drafts}</button>
       </div>
       {panel === "text" && <div className="pe-m-panel is-text"><PropertyToolbar s={s} /></div>}
       {panel === "paragraph" && <MobileParagraphPanel s={s} />}

@@ -10,6 +10,7 @@ import {
   EditCommentBody,
   canDeleteComment,
   canEditComment,
+  commentNotifyTargets,
   parseCommentId,
   replyRoot,
   toComment,
@@ -48,6 +49,8 @@ const row = (fields: Partial<CommentRow> = {}): CommentRow => {
     updated_at: at,
     deleted_at: null,
     nickname: "글쓴이",
+    like_count: 0,
+    liked: 0,
     ...fields,
   };
 };
@@ -104,6 +107,20 @@ describe("답글 깊이 1단계", () => {
   });
 });
 
+describe("댓글 알림 받는 사람", () => {
+  it("댓글: 글 주인만, 내 글에 내가 쓰면 없음", () => {
+    expect(commentNotifyTargets("b", "owner", null)).toEqual(["owner"]);
+    expect(commentNotifyTargets("owner", "owner", null)).toEqual([]);
+  });
+
+  it("답글: 글 주인과 답한 댓글의 작성자, 나와 겹침은 빼고 한 번씩", () => {
+    expect(commentNotifyTargets("c", "owner", "b")).toEqual(["owner", "b"]);
+    expect(commentNotifyTargets("b", "owner", "b")).toEqual(["owner"]);
+    expect(commentNotifyTargets("owner", "owner", "b")).toEqual(["b"]);
+    expect(commentNotifyTargets("c", "owner", "owner")).toEqual(["owner"]);
+  });
+});
+
 describe("고치기·지우기 권한", () => {
   const live = { user_id: "writer", deleted_at: null };
   const gone = { user_id: "writer", deleted_at: "2026-12-08T01:00:00.000Z" };
@@ -141,6 +158,8 @@ describe("댓글 한 개 모양", () => {
       deleted: false,
       canEdit: true,
       canDelete: true,
+      likeCount: 0,
+      liked: false,
     });
     expect(toComment(r, OWNER, nobody)).toMatchObject({ canEdit: false, canDelete: false });
   });
@@ -153,6 +172,25 @@ describe("댓글 한 개 모양", () => {
     const r = row({ deleted_at: "2026-12-08T01:00:00.000Z", text: "지워질 글" });
     expect(toComment(r, OWNER, as(OWNER))).toMatchObject({ deleted: true, author: null, text: "", canEdit: false, canDelete: false });
     expect(r.text).toBe("지워질 글");
+  });
+});
+
+describe("댓글 좋아요 칸(#261)", () => {
+  it("좋아요 수와 내가 눌렀는지(1/0)를 likeCount·liked로", () => {
+    expect(toComment(row({ like_count: 3, liked: 1 }), OWNER, as("me"))).toMatchObject({ likeCount: 3, liked: true });
+    expect(toComment(row({ like_count: 3, liked: 0 }), OWNER, nobody)).toMatchObject({ likeCount: 3, liked: false });
+  });
+
+  it("'삭제된 댓글' 자리는 좋아요 줄이 남아도 0·false", () => {
+    const r = row({ deleted_at: "2026-12-08T01:00:00.000Z", like_count: 5, liked: 1 });
+    expect(toComment(r, OWNER, as("me"))).toMatchObject({ deleted: true, likeCount: 0, liked: false });
+  });
+
+  it("목록의 첫 댓글과 답글 모두 자기 좋아요 칸을 갖는다", () => {
+    const top = row({ like_count: 2, liked: 1 });
+    const reply = row({ parent_id: top.id, like_count: 1, liked: 0 });
+    const { items } = toCommentPage([top], [reply], OWNER, as("me"));
+    expect([items[0]?.likeCount, items[0]?.liked, items[0]?.replies[0]?.likeCount, items[0]?.replies[0]?.liked]).toEqual([2, true, 1, false]);
   });
 });
 

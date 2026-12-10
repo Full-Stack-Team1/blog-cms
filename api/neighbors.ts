@@ -41,3 +41,13 @@ export interface NeighborGroup {
   id: string;
   name: string;
 }
+
+/** GET /api/neighbor-groups → data: my groups, oldest first, with how many neighbors each holds. */
+export interface NeighborGroupItem extends NeighborGroup {
+  count: number;
+}
+
+/** PATCH /api/neighbors/:userId body (⋮ 그룹 이동): one of my groups, or null for 그룹 없음. */
+export interface NeighborGroupMove {
+  groupId: string | null;
+}

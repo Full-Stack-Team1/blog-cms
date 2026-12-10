@@ -1,0 +1,111 @@
+// 블로그 관리 설정 (button_action.md 8-13, 8-15): GET /api/blog/settings once per screen, PATCH or PUT with If-Match on [변경사항 저장].
+// Every save shares the one settings revision, so whichever screen saves last moves it on.
+import { useEffect } from "react";
+import { api } from "./api";
+import { usesLocalAuth } from "./local-auth";
+
+export type SidebarSetting = {
+  posts: number; postLength: number; comments: number; commentLength: number; notices: number; noticeLength: number;
+  archiveMonths: number; linkLength: number; tags: number; tagOrder: string;
+};
+export type BlogLink = { url: string; name: string };
+
+export type BlogSettings = {
+  sidebarModules: string[];
+  sidebar: SidebarSetting;
+  menu: string[];
+  links: BlogLink[];
+  plugins: Record<string, { on: boolean }>;
+  mobile: { autoLink: string };
+  contents: { defaultState: string; paragraphSpace: string; ccl: string };
+  font: { font: string; size: string };
+  share: { rightClick: string; source: string; ccl: string };
+  timezone: string;
+  category: { nameLength: number; showCount: boolean; showNew: boolean; newDays: number };
+};
+
+/** The sections PATCH /api/blog/settings takes; each may be partial. */
+export type SettingsPatch = Partial<{
+  sidebar: Partial<SidebarSetting>;
+  mobile: Partial<BlogSettings["mobile"]>;
+  contents: Partial<BlogSettings["contents"]>;
+  font: Partial<BlogSettings["font"]>;
+  share: Partial<BlogSettings["share"]>;
+  timezone: string;
+  category: Partial<BlogSettings["category"]>;
+}>;
+
+/** The lists saved with PUT: 사이드바 모듈, 메뉴, 나의 링크, one plugin. */
+export type SettingsPut =
+  | { path: "/api/blog/sidebar"; body: { modules: string[] } }
+  | { path: "/api/blog/menu"; body: { items: string[] } }
+  | { path: "/api/blog/links"; body: { items: BlogLink[] } }
+  | { path: `/api/blog/plugins/${string}`; body: { on: boolean } };
+
+/** The settings revision this tab last saw; null until a GET or save told us. */
+let revision: number | null = null;
+
+/** The saved settings fill the screen once (server mode only); the stand-in values stay in vite dev. */
+export function useBlogSettings(fill: (s: BlogSettings) => void) {
+  useEffect(() => {
+    if (usesLocalAuth()) return;
+    let live = true;
+    void api<BlogSettings>("GET", "/api/blog/settings").then((r) => {
+      if (!live || !r.ok) return;
+      revision = r.revision ?? 1;
+      fill(r.data);
+    });
+    return () => { live = false; };
+    // fill only sets this screen's state
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
+async function send(method: "PATCH" | "PUT", path: string, body: unknown): Promise<string | null> {
+  // The screen's first GET may have failed (busy server); read the revision now rather than guess and get 409.
+  if (revision === null) {
+    const cur = await api("GET", "/api/blog/settings");
+    if (!cur.ok) return cur.error ?? "설정을 불러오지 못했어요.";
+    revision = cur.revision ?? 1;
+  }
+  const r = await api(method, path, body, { "If-Match": String(revision) });
+  // A wrong value: the field's own sentence ("1 이상으로 입력해 주세요.") says more than "입력값을 확인해 주세요.".
+  if (!r.ok) return r.fields[0]?.message ?? r.error ?? "저장하지 못했어요.";
+  revision = r.revision ?? (revision ?? 1) + 1;
+  sidebarRead = null;
+  return null;
+}
+
+let sidebarRead: Promise<SidebarSetting | null> | null = null;
+/** My 사이드바 설정 (태그 개수·순서) for the blog sidebar, read once and again after a save. */
+export function mySidebarSetting(): Promise<SidebarSetting | null> {
+  sidebarRead ??= api<BlogSettings>("GET", "/api/blog/settings").then((r) => (r.ok ? r.data.sidebar : null));
+  return sidebarRead;
+}
+
+/** [변경사항 저장]: only the part this screen shows. Returns the server's sentence on failure; vite dev saves nothing. */
+export async function saveBlogSettings(patch: SettingsPatch): Promise<string | null> {
+  if (usesLocalAuth()) return null;
+  return send("PATCH", "/api/blog/settings", patch);
+}
+
+export const SAVED = "저장했어요.";
+
+/** After a save: the server's sentence on failure, otherwise `done` (the button turns off) and SAVED. */
+const settle = (done: () => void, say: (text: string) => void) => (err: string | null) => {
+  if (err) { say(err); return; }
+  done();
+  say(SAVED);
+};
+
+/** Save, then `done`; vite dev has no server, so it is done at once. */
+export function saveSettingsThen(patch: SettingsPatch, done: () => void, say: (text: string) => void) {
+  if (usesLocalAuth()) { done(); return; }
+  void saveBlogSettings(patch).then(settle(done, say));
+}
+
+/** Same as saveSettingsThen for a list saved with PUT. */
+export function putSettingsThen(put: SettingsPut, done: () => void, say: (text: string) => void) {
+  if (usesLocalAuth()) { done(); return; }
+  void send("PUT", put.path, put.body).then(settle(done, say));
+}
