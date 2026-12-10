@@ -67,6 +67,7 @@ export function isPublicIPv4(ip: string): boolean {
   if (a === 172 && b >= 16 && b <= 31) return false;
   if (a === 192 && b === 0 && c === 0) return false;
   if (a === 192 && b === 0 && c === 2) return false;
+  if (a === 192 && b === 88 && c === 99) return false;
   if (a === 192 && b === 168) return false;
   if (a === 198 && (b === 18 || b === 19)) return false;
   if (a === 198 && b === 51 && c === 100) return false;
@@ -97,19 +98,20 @@ function ipv6Groups(ip: string): number[] | null {
   return all.map((g) => parseInt(g, 16));
 }
 
-/** A public IPv6 address: not unspecified, loopback, unique-local, link-local or multicast; IPv4-mapped is judged as IPv4. */
+/**
+ * A public IPv6 address. Only global unicast 2000::/3 passes (an allow list, #343 리뷰), minus 2001::/32 (Teredo, an
+ * IPv4 inside), 2001:db8::/32 (documentation) and 2002::/16 (6to4, an IPv4 inside). So everything else is refused with
+ * it: ::, ::1, IPv4-compatible ::/96, IPv4-translated ::ffff:0:0/96, NAT64 64:ff9b::/96, discard 100::/64, fc00::/7,
+ * fe80::/10, old site-local fec0::/10, ff00::/8. IPv4-mapped ::ffff:a.b.c.d is judged as its IPv4.
+ */
 export function isPublicIPv6(ip: string): boolean {
   const g = ipv6Groups(ip);
   if (!g) return false;
-  const [g0, , , , g4, g5, g6, g7] = g as [number, number, number, number, number, number, number, number];
-  if (g.every((n) => n === 0)) return false;
-  if (g.slice(0, 7).every((n) => n === 0) && g7 === 1) return false;
+  const [g0, g1, , , , g5, g6, g7] = g as [number, number, number, number, number, number, number, number];
   if (g.slice(0, 5).every((n) => n === 0) && g5 === 0xffff) return isPublicIPv4(`${g6 >> 8}.${g6 & 255}.${g7 >> 8}.${g7 & 255}`);
-  if ((g0 & 0xfe00) === 0xfc00) return false;
-  if ((g0 & 0xffc0) === 0xfe80) return false;
-  if ((g0 & 0xff00) === 0xff00) return false;
-  if (g0 === 0x2001 && g[1] === 0x0db8) return false;
-  void g4;
+  if ((g0 & 0xe000) !== 0x2000) return false;
+  if (g0 === 0x2001 && (g1 === 0 || g1 === 0x0db8)) return false;
+  if (g0 === 0x2002) return false;
   return true;
 }
 

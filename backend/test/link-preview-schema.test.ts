@@ -59,6 +59,13 @@ describe("사설·내부 IP 판정", () => {
       expect(isPublicIPv6(bad)).toBe(false);
     }
     expect(isPublicIPv6("::ffff:8.8.8.8")).toBe(true);
+  });
+  it("IPv4를 담는 다른 형식·전역 주소 밖은 막음(#343 리뷰)", () => {
+    const inside = ["64:ff9b::7f00:1", "64:ff9b::a00:1", "64:ff9b::8.8.8.8", "::7f00:1", "::127.0.0.1", "2002:7f00:1::1", "2002:808:808::1", "::ffff:0:7f00:1"];
+    const outside = ["fec0::1", "100::1", "2001::1", "2001:0:4136:e378::1", "4000::1", "1fff::1"];
+    for (const bad of [...inside, ...outside]) expect(isPublicIPv6(bad)).toBe(false);
+    for (const good of ["2001:4860:4860::8888", "2a00:1450::1", "2600::1"]) expect(isPublicIPv6(good)).toBe(true);
+    expect(isPublicIPv4("192.88.99.1")).toBe(false);
     expect(isPublicIp("::1")).toBe(false);
     expect(isPublicIp("8.8.8.8")).toBe(true);
   });
