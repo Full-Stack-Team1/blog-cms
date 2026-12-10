@@ -42,8 +42,9 @@ export function ManageSettingComments() {
     <section className="bm-page">
       <ManageHead title="댓글·방명록 설정" />
       <div className="bm-box">
-        <div className="bm-form"><div className="bm-sentence">댓글 작성은 <ManageSelect label="댓글 작성 권한" value={v.comment} options={WHO} onChange={(x) => set("comment", x, "who")} /> 가능합니다.</div></div>
-        <div className="bm-form is-line">
+        {/* 댓글 작성 "로그인한 사용자만 · 비로그인 사용자도"는 뺐다: 로그인해야 블로그를 볼 수 있어 의미가 없다(2026-12-09 배분, 공동규칙 4절).
+            누가 댓글을 쓸 수 있는지는 설정 → 댓글·안부글 권한의 "댓글 쓰기"(commentAudience)에서 정한다. */}
+        <div className="bm-form">
           <div className="bm-sentence">방명록 작성을 <ManageSelect label="방명록 허용" value={v.guestbook} options={ALLOW} onChange={(x) => set("guestbook", x, "who")} /> 합니다.</div>
           {v.guestbook === "허용" && <div className="bm-sentence is-sub">방명록 작성은 <ManageSelect label="방명록 작성 권한" value={v.guestbookWho} options={WHO} onChange={(x) => set("guestbookWho", x, "who")} /> 가능합니다.</div>}
         </div>

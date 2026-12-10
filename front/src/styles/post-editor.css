@@ -360,3 +360,9 @@
 .pe-place-result small, .pe-place-result span { color: var(--pe-muted); font-size: var(--pe-fs-small); }
 .pe-place-live { width: 100%; }
 .pe-place-live .pl-map-canvas { width: 100%; height: var(--pe-map-h); }
+
+/* 사진 편집 (3-2): the 흑백 · 밝기 sliders with their value above. */
+.pe-photo-range { display: grid; gap: var(--pe-s4); font-size: var(--pe-fs-small); }
+
+/* 보호 글 비밀번호 칸 (#254): under the 공개 설정 choices when 보호 is picked. */
+.pe-publish-password { margin-top: var(--pe-s8); max-width: var(--bl-protected-w); }

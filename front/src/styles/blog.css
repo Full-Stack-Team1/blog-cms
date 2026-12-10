@@ -783,3 +783,12 @@
 .bl-revisions-view .bl-post-body { padding: 0 var(--pe-s16); }
 .bl .bl-revisions-restore { margin: var(--pe-s12) var(--pe-s16) calc(var(--pe-s16) + env(safe-area-inset-bottom)); height: var(--bl-input-h); border-radius: var(--pe-radius-lg); background: var(--pe-green); color: var(--pe-on-primary); font-size: var(--bl-fs-body); font-weight: var(--pe-fw-bold); }
 .bl .bl-revisions-restore:disabled { opacity: var(--pe-disabled-opacity); }
+
+/* 링크 카드 (oglink, 2-7, #342): picture on the left, title · description · site on the right. Editor, preview and post page. */
+.bl-link-card { display: flex; gap: var(--pe-s12); align-items: stretch; margin: var(--pe-s12) 0; border: 1px solid var(--pe-line); border-radius: var(--pe-radius-lg); overflow: hidden; color: inherit; text-decoration: none; background: var(--pe-surface); }
+.bl-link-card-image { flex: none; width: var(--bl-link-card-image); min-height: var(--bl-link-card-image); object-fit: cover; }
+.bl-link-card-image.is-empty { display: grid; place-items: center; color: var(--pe-muted); background: var(--pe-line); }
+.bl-link-card-text { display: grid; align-content: center; gap: var(--pe-s4); min-width: 0; padding: var(--pe-s12) var(--pe-s12) var(--pe-s12) 0; }
+.bl-link-card-text b { overflow: hidden; color: var(--pe-ink); text-overflow: ellipsis; white-space: nowrap; }
+.bl-link-card-desc { display: -webkit-box; overflow: hidden; color: var(--pe-muted); font-size: var(--bl-fs-small); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bl-link-card-text small { color: var(--pe-muted); font-size: var(--bl-fs-small); }

@@ -4,6 +4,7 @@ import { icon } from "@/ui/theme";
 import type { Block } from "@/utils/post-editor-config";
 import { RichDocView } from "@/components/blog/rich-doc-view";
 import { PlaceDirections } from "@/components/map/place-directions";
+import { LinkCard } from "@/components/blog/link-card";
 import { lookStyle } from "./block-body";
 
 const LIST_STYLE: Record<string, string> = { 기호목록: "is-bullet", 숫자목록: "is-number" };
@@ -44,6 +45,8 @@ export function PostViewBlock({ block, cover }: { block: Block; cover: boolean }
           <div className="pe-place-text"><strong>{block.text}</strong><span>{block.sub}</span></div>
         </div>
       );
+    case "oglink":
+      return block.link ? <LinkCard link={block.link} /> : null;
     case "file":
       return <div className="pe-card pe-file"><FolderOpen size={icon.xl} aria-hidden /><span className="pe-file-name">{block.sub}</span></div>;
   }

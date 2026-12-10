@@ -8,6 +8,7 @@ import { MapPin } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { FONT_FAMILY } from "@/utils/post-editor-config";
 import { PlaceDirections } from "@/components/map/place-directions";
+import { LinkCard } from "./link-card";
 import { cleanNode, FONT_NAME, SAFE_HREF } from "@/utils/rich-doc";
 
 type Align = CSSProperties["textAlign"];
@@ -61,6 +62,7 @@ function draw(node: JSONContent, key: string, title: string): ReactNode {
       if (a.mapType === "text" || typeof a.lat !== "number" || typeof a.lng !== "number") return <div key={key}>{line}</div>;
       return <figure key={key} className="bl-rich-map"><PlaceDirections place={{ name: a.name ?? "장소", address: a.address ?? "", lat: a.lat, lng: a.lng, provider: a.provider === "google" ? "google" : "naver" }} />{line}</figure>;
     }
+    case "oglink": return typeof a.url === "string" ? <LinkCard key={key} link={{ url: a.url, title: a.title, description: a.description, image: a.image, siteName: a.siteName }} /> : null;
     case "file": return null;
     default: return <>{kids()}</>;
   }
