@@ -8,7 +8,7 @@ import {
   type HotRow, type MonthlyRow, type PhotoRow,
 } from "./home-schema";
 
-const PUBLIC = "p.status = 'PUBLISHED' AND p.visibility = 'public' AND p.deleted_at IS NULL";
+const PUBLIC = "p.status = 'PUBLISHED' AND p.visibility = 'public' AND p.deleted_at IS NULL AND p.kind = 'post'";
 
 export const homeRouter = Router();
 

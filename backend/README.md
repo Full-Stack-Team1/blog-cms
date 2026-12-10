@@ -335,6 +335,15 @@ import type { DraftSaved } from "@api/posts";
 - 글 관리 `state=protected`는 `password_hash IS NOT NULL`, `state=private`은 `IS NULL`인 비공개 글.
 - 관리자 잠금 글은 보호로 바꿀 수 없고(403), 해시가 남아 있어도 남에게는 비공개(목록·미리보기·잠금 풀기 없음).
 
+### 글 종류·공지·페이지·서식 관리 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #317)
+
+`posts.kind`(`post`·`page`·`template`, #255의 `0008`)를 씁니다. 마이그레이션 없음.
+
+- **종류는 처음 임시저장 때 한 번:** `POST /api/posts/drafts`의 `kind`(기본 `post`, `DraftCreateBody`). 이후 본문(`PostDocument`·`PublishBody`·`PostEditBody`)은 `kind`를 받지 않아 바뀌지 않으므로, 발행·고치기는 `refuseByKind`가 먼저 읽어 서식 발행(400)·페이지의 카테고리·태그·공지(400)를 막습니다.
+- **`post`만 나오는 곳:** 블로그 글 목록, 글 관리, 태그·카테고리 글 수, 피드(`feed.ts`)·홈(`home.ts`)·검색(`search.ts`)·통계(`stats.ts`의 인기 글·최근 글, 팀장님 파일에 — 팀장님 확인 2026-12-10, `p.kind = 'post'` 한 줄씩). 임시저장 목록·개수는 `template`만 뺍니다. 공감·책갈피·댓글·글 읽기는 페이지에도 됩니다.
+- **서식:** 임시저장(`DRAFT`)으로만, `TEMPLATES_MAX`(50)는 INSERT 조건 안에서 셉니다.
+- **관리 API:** `/api/manage/notices`·`/pages`·`/templates`(`[자리] post`에 `app.use` 세 줄). `GET ?page=&q=`(`parseManageListQuery`, 제목 `instr`), `DELETE { ids }`는 공지·페이지 휴지통(`trashManaged`), 서식 영구 삭제(`post_media` 함께) — 모두 "전부 아니면 전부 안 함" 404.
+
 ### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
 
 `button_action.md` 1-3 "태그". 글 하나의 태그는 `post_tags` 표(`migrations/0003_post_tags.sql`)에 한 줄씩 있습니다.
