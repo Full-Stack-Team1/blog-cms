@@ -9,6 +9,8 @@ export type SidebarSetting = {
   archiveMonths: number; linkLength: number; tags: number; tagOrder: string;
 };
 export type BlogLink = { url: string; name: string };
+/** 댓글 설정 (#329): spam to the trash, and who may comment (public · neighbor · mutual · none). */
+export type CommentSettings = { spamToTrash: boolean; commentAudience: "public" | "neighbor" | "mutual" | "none" };
 
 export type BlogSettings = {
   sidebarModules: string[];
@@ -22,6 +24,7 @@ export type BlogSettings = {
   share: { rightClick: string; source: string; ccl: string };
   timezone: string;
   category: { nameLength: number; showCount: boolean; showNew: boolean; newDays: number };
+  comments: CommentSettings;
 };
 
 /** The sections PATCH /api/blog/settings takes; each may be partial. */
@@ -33,6 +36,7 @@ export type SettingsPatch = Partial<{
   share: Partial<BlogSettings["share"]>;
   timezone: string;
   category: Partial<BlogSettings["category"]>;
+  comments: Partial<CommentSettings>;
 }>;
 
 /** The lists saved with PUT: 사이드바 모듈, 메뉴, 나의 링크, one plugin. */

@@ -922,3 +922,42 @@ export async function deleteManageKind(kind: ManageKind, ids: string[]): Promise
   const r = await api("DELETE", `/api/manage/${MANAGE_KIND_PATH[kind]}`, { ids });
   return r.ok ? null : r.error ?? "지우지 못했어요.";
 }
+
+// ---- 댓글 관리·휴지통 (#266, 8-13: /api/manage/comments) · 댓글 모음 (#263, 8-5: /api/me/comments) ----
+
+export type ManageCommentRow = { id: string; postId: string; postTitle: string; reply: boolean; userId: string; text: string; at: string; replyCount: number };
+export type ManageCommentList = { items: ManageCommentRow[]; total: number; page: number; pageSize: number };
+type ServerManageComment = { id: string; postId: string; postTitle: string; parentId: string | null; userId: string; nickname: string | null; text: string; at: string; replyCount: number };
+
+/** One page (20) of comments on my posts, or of my comment trash. view: all · comment · reply; q searches the text. */
+export async function loadManageComments(trash: boolean, view: "all" | "comment" | "reply", q: string, page: number): Promise<ManageCommentList | { error: string }> {
+  const params = new URLSearchParams({ trash: String(trash), view, page: String(page) });
+  if (q.trim()) params.set("q", q.trim());
+  const r = await api<{ items: ServerManageComment[]; total: number; page: number; pageSize: number }>("GET", `/api/manage/comments?${params}`);
+  if (!r.ok) return { error: r.error ?? "댓글을 불러오지 못했어요." };
+  return {
+    ...r.data,
+    items: r.data.items.map((c) => {
+      knowUser(c.userId, c.nickname);
+      return { id: c.id, postId: c.postId, postTitle: c.postTitle, reply: c.parentId !== null, userId: screenUser(c.userId), text: c.text, at: c.at, replyCount: c.replyCount };
+    }),
+  };
+}
+
+/** 휴지통으로 · 복구 · 영구 삭제 → null when done, else the server's sentence. */
+export async function changeManageComments(action: "trash" | "restore" | "delete", ids: string[]): Promise<string | null> {
+  const r = action === "delete" ? await api("DELETE", "/api/manage/comments", { ids }) : await api("POST", `/api/manage/comments/${action}`, { ids });
+  return r.ok ? null : r.error ?? "바꾸지 못했어요.";
+}
+
+export type MyPostCommentRow = { id: string; postId: string; postTitle: string; userId: string; text: string; at: string };
+/** 댓글 모음: others' comments on my posts, newest first, 20 a page. */
+export async function loadMyPostComments(cursor: string | null): Promise<{ items: MyPostCommentRow[]; nextCursor: string | null } | { error: string }> {
+  type Item = { id: string; postId: string; postTitle: string; userId: string; nickname: string | null; text: string; at: string };
+  const r = await api<Item[]>("GET", `/api/me/comments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
+  if (!r.ok) return { error: r.error ?? "댓글을 불러오지 못했어요." };
+  return {
+    items: r.data.map((c) => { knowUser(c.userId, c.nickname); return { id: c.id, postId: c.postId, postTitle: c.postTitle, userId: screenUser(c.userId), text: c.text, at: c.at }; }),
+    nextCursor: r.nextCursor ?? null,
+  };
+}
