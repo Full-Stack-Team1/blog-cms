@@ -211,6 +211,9 @@ import type { DraftSaved } from "@api/posts";
 | `POST /api/comments/:id/like` | — | 200 `{ liked: true, likeCount }`(#261). 로그인 필요 |
 | `DELETE /api/comments/:id/like` | — | 200 `{ liked: false, likeCount }`(#261). 로그인 필요 |
 | `GET /api/me/comments?cursor=` | — | 200 `MyPostComment[]` + `nextCursor`, 20개씩(#263). 로그인 필요 |
+| `GET /api/manage/comments?trash=&view=&q=&page=` | — | 200 `ManageCommentPage` `{ items, total, page, pageSize }`, 20개씩(#266). 로그인 필요 |
+| `POST /api/manage/comments/trash` · `POST /api/manage/comments/restore` | `{ ids }` | 200 `{ data: null }`(#266) |
+| `DELETE /api/manage/comments` | `{ ids }` | 200 `{ data: null }`, 영구 삭제(#266) |
 
 - **글 읽기 규칙을 따릅니다.** 발행했고 휴지통에 없는 글(`status = 'PUBLISHED' AND deleted_at IS NULL`) 가운데 보는 사람이 읽을 수 있는 글(`posts-schema.ts`의 `canRead`)의 댓글만 다룹니다. 아니면 목록·쓰기는 404 "글을 찾을 수 없습니다.", 고치기·지우기는 404 "댓글을 찾을 수 없어요."(없는 댓글과 같은 답이라 남의 비공개 글에 댓글이 있는지 드러나지 않음). 글이 비공개·휴지통이 되면 그 글에 단 내 댓글도 404라 고치거나 지울 수 없습니다.
 - **답글은 1단계입니다.** `parentId`는 [답글]을 누른 댓글이고, 답글에 답글을 달면 서버가 그 답글이 달린 첫 댓글 밑에 저장합니다(응답의 `parentId`는 첫 댓글). 다른 글의 댓글·지운 댓글을 보내면 400 "답글을 달 댓글을 찾을 수 없어요."
@@ -231,6 +234,13 @@ import type { DraftSaved } from "@api/posts";
 - **댓글 모음(#263):** `GET /api/me/comments?cursor=` → 200 `MyPostComment[]` + `nextCursor`(`src/routes/my-comments.ts`). 내 블로그 커버 💬 화면(8-5)용입니다.
   - 내가 쓴 발행 글(휴지통 제외, 공개 범위와 상관없이 내 글 전부)에 **남이 단** 댓글·답글을 `(created_at, id)` 최신순으로 20개씩 줍니다. 내가 단 댓글·지운 댓글은 빠집니다. 로그인 필요(401).
   - 줄: `{ id, postId, postTitle, userId, nickname, text, at }`. 다음 장 위치는 공통 `http/cursor.ts`(망가진 `cursor` 400). 새 표·인덱스는 없습니다(내 글은 `posts`의 작성자 인덱스, 댓글은 `comments (post_id, …)`로 찾음).
+- **댓글 관리·휴지통(#266):** 블로그 관리 > 댓글 관리·댓글 휴지통(8-13)용, `src/routes/manage-comments.ts`. 새 표·마이그레이션은 없습니다(`comments.deleted_at`·`deleted_by`를 휴지통으로 씀). 로그인 필요(401).
+  - **대상:** 내 글(발행했고 휴지통에 없는 글, 공개 범위와 상관없이)에 달린 댓글·답글. 내가 단 것도 나옵니다(댓글 모음과 다름).
+  - **목록 `GET`:** `trash`는 없거나 `false`면 관리(지우지 않은 댓글), `true`면 휴지통. `view`는 `all`(기본)·`comment`(첫 댓글만)·`reply`(답글만). `q`는 댓글 내용 부분 일치(앞뒤 공백 지움, 100자까지, `instr`라 `%`·`_`도 글자, 대소문자 무시는 영문만). `page`는 1부터, 20개씩 쓴 시각 최신순 `(created_at, id)`. `total`은 거른 뒤 전체 수. 다른 값은 400.
+  - **줄:** `{ id, postId, postTitle, parentId, userId, nickname, text, at, deletedAt, replyCount }`. `at`은 쓴 시각, `deletedAt`은 휴지통에서만 값. `replyCount`는 첫 댓글 밑의 답글 중 살아 있는 것 + 내 휴지통 것(영구 삭제 확인 창 "답글 n개도 함께 지워져요"용), 답글 줄은 `0`.
+  - **휴지통 = 내가 지운 것만:** `deleted_by` = 나인 댓글만 나오고 복구·영구 삭제됩니다(관리 화면의 휴지통으로, 글 주인인 내가 `DELETE /api/comments/:id`로 지운 것). 작성자가 스스로 지운 댓글, 관리자가 신고 조치로 지운 댓글은 나오지 않습니다(그 결정을 글 주인이 되돌리지 않게).
+  - **휴지통으로·복구·영구 삭제:** 본문 `{ ids }` 1~100개(같은 id는 한 번), `Idempotency-Key` 필요. **하나라도 대상이 아니면 아무것도 바꾸지 않고** 404 "댓글을 찾을 수 없어요."(휴지통으로: 내 글의 지우지 않은 댓글 / 복구·영구 삭제: 내 휴지통의 댓글). 첫 댓글만 휴지통으로 보내면 글의 댓글 목록에는 답글 위에 "삭제된 댓글이에요." 자리가 남습니다. 복구하면 좋아요 수도 그대로 돌아옵니다.
+  - **영구 삭제:** 표에서 줄을 지우고, 그 댓글의 `comment_likes`와 첫 댓글이면 그 밑 답글 전부(살아 있는 것·누가 지운 것이든)와 그 좋아요도 함께 지웁니다. 그 가운데 **처리 전 신고**(`reports.status = 'pending'`)가 걸린 댓글이 있으면 409 "신고 처리 중인 댓글은 영구 삭제할 수 없어요."(관리자가 글자를 보고 판단해야 해서). 처리가 끝난 신고만 있으면 지워지고, 신고 상세는 `target: { kind: "missing" }`이 됩니다. 휴지통을 저절로 비우지는 않습니다.
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 
 ### 블로그 프로필 (`src/routes/blog-profile.ts`, `blog-profile-schema.ts`, 박세웅)
