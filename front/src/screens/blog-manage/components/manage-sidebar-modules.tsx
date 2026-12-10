@@ -5,11 +5,15 @@ import { useState } from "react";
 import { GripVertical, Minus, Plus, RotateCcw } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { SIDEBAR_FREE, SIDEBAR_ON, SIDEBAR_SETTING } from "@/dummy/blog-manage";
+import { useBlogCtx } from "@/contexts/blog-context";
+import { putSettingsThen, saveSettingsThen, useBlogSettings } from "@/utils/blog-settings";
 import { ManageHead } from "./manage-head";
 import { ManageSave } from "./manage-save";
 import { ManageSelect } from "./manage-select";
 
 const TAG_ORDER = ["임의순", "이름순", "인기순"] as const;
+/** Every module the screen offers; the ones not on 사이드바1 are 기본 모듈. */
+const ALL_MODULES = [...SIDEBAR_ON, ...SIDEBAR_FREE];
 
 export function ManageSidebarModules() {
   const [free, setFree] = useState(SIDEBAR_FREE);
@@ -18,6 +22,14 @@ export function ManageSidebarModules() {
   const [dirty, setDirty] = useState(false);
   const [s, setS] = useState({ ...SIDEBAR_SETTING });
   const [sDirty, setSDirty] = useState(false);
+  const { b } = useBlogCtx();
+  useBlogSettings((saved) => {
+    setOn(saved.sidebarModules);
+    setFree(ALL_MODULES.filter((m) => !saved.sidebarModules.includes(m)));
+    setS({ ...saved.sidebar });
+  });
+  const saveModules = () => putSettingsThen({ path: "/api/blog/sidebar", body: { modules: on } }, () => setDirty(false), b.say);
+  const saveSetting = () => saveSettingsThen({ sidebar: s }, () => setSDirty(false), b.say);
   const move = (m: string, to: "on" | "free") => {
     setFree((f) => (to === "free" ? [...f, m] : f.filter((x) => x !== m)));
     setOn((o) => (to === "on" ? [...o, m] : o.filter((x) => x !== m)));
@@ -54,7 +66,7 @@ export function ManageSidebarModules() {
             </ul>
           </div>
         </div>
-        <ManageSave dirty={dirty} preview onSave={() => setDirty(false)} left={<button type="button" className="bm-text-button" onClick={() => { setFree(SIDEBAR_FREE); setOn(SIDEBAR_ON); setDirty(true); }}><RotateCcw size={icon.sm} aria-hidden /> 초기화</button>} />
+        <ManageSave dirty={dirty} preview onSave={saveModules} left={<button type="button" className="bm-text-button" onClick={() => { setFree(SIDEBAR_FREE); setOn(SIDEBAR_ON); setDirty(true); }}><RotateCcw size={icon.sm} aria-hidden /> 초기화</button>} />
       </div>
 
       <ManageHead title="사이드바 설정" />
@@ -67,7 +79,7 @@ export function ManageSidebarModules() {
           <div className="bm-sentence">링크는 {num("linkLength", "링크 글자 수")} 글자까지 표시됩니다.</div>
           <div className="bm-sentence">태그는 {num("tags", "태그 개수")} 개 표시되며 <ManageSelect label="태그 순서" value={s.tagOrder} options={TAG_ORDER} onChange={(v) => { setS((x) => ({ ...x, tagOrder: v })); setSDirty(true); }} /> 으로 표시됩니다.</div>
         </div>
-        <ManageSave dirty={sDirty} onSave={() => setSDirty(false)} />
+        <ManageSave dirty={sDirty} onSave={saveSetting} />
       </div>
     </section>
   );

@@ -41,7 +41,7 @@ export function ManageSettingComments() {
           <div className="bm-sentence">방명록 작성을 <ManageSelect label="방명록 허용" value={v.guestbook} options={ALLOW} onChange={(x) => set("guestbook", x, "who")} /> 합니다.</div>
           {v.guestbook === "허용" && <div className="bm-sentence is-sub">방명록 작성은 <ManageSelect label="방명록 작성 권한" value={v.guestbookWho} options={WHO} onChange={(x) => set("guestbookWho", x, "who")} /> 가능합니다.</div>}
         </div>
-        <ManageSave dirty={dirty.who} onSave={() => setDirty((d) => ({ ...d, who: false }))} />
+        <ManageSave local dirty={dirty.who} onSave={() => setDirty((d) => ({ ...d, who: false }))} />
       </div>
 
       <ManageHead title="스팸 댓글 휴지통 보내기" />
@@ -50,7 +50,7 @@ export function ManageSettingComments() {
           <div className="bm-sentence">스팸 댓글 휴지통 보내기를 <ManageSelect label="스팸 댓글 휴지통 보내기" value={v.spamToTrash} options={USE} onChange={(x) => set("spamToTrash", x, "spam")} /></div>
           <small>이 기능을 사용하면 스팸 댓글을 자동으로 댓글 휴지통으로 보냅니다. 댓글 휴지통 속 댓글은 블로그 관리자가 직접 삭제 혹은 복구할 수 있습니다.</small>
         </div>
-        <ManageSave dirty={dirty.spam} onSave={() => setDirty((d) => ({ ...d, spam: false }))} />
+        <ManageSave local dirty={dirty.spam} onSave={() => setDirty((d) => ({ ...d, spam: false }))} />
       </div>
 
       <ManageHead title="스팸필터" />
@@ -74,7 +74,7 @@ export function ManageSettingComments() {
             ))}
           </div>
         </div>
-        <ManageSave dirty={dirty.filter} onSave={() => setDirty((d) => ({ ...d, filter: false }))} />
+        <ManageSave local dirty={dirty.filter} onSave={() => setDirty((d) => ({ ...d, filter: false }))} />
       </div>
     </section>
   );

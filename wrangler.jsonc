@@ -16,12 +16,12 @@
   },
 
   // DB: Cloudflare D1. 로컬 개발은 wrangler가 만드는 로컬 D1(.wrangler/)을 쓴다.
-  // database_id는 운영 D1을 만들 때 팀장이 채운다.
+  // 운영 D1(blog-cms-db, APAC, 2026-12-09 팀장이 만듦). id는 비밀값이 아니다.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "blog-cms-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "185f7b6c-8b56-4f87-a539-fde3deb8f5dd",
       "migrations_dir": "backend/migrations"
     }
   ],

@@ -24,6 +24,10 @@ export interface Comment {
   deleted: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  /** ♡ count of this comment (#261); 0 on a deleted one. */
+  likeCount: number;
+  /** Whether the person viewing liked it; false when signed out or deleted. */
+  liked: boolean;
 }
 
 /** A first comment with its replies, both oldest first. */
@@ -44,4 +48,13 @@ export interface CreateCommentBody {
 /** PATCH /api/comments/:id body (the writer only, needs Idempotency-Key) → 200 `data: Comment`. No If-Match: the last save stays. */
 export interface EditCommentBody {
   text: string;
+}
+
+/**
+ * POST /api/comments/:id/like and DELETE /api/comments/:id/like (#261, Idempotency-Key needed, no body) → data.
+ * Liking twice or taking back a like that is not there answers 200 with the state as it is.
+ */
+export interface CommentLikeState {
+  liked: boolean;
+  likeCount: number;
 }

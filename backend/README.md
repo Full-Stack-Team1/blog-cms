@@ -189,7 +189,12 @@ import type { DraftSaved } from "@api/posts";
 - 표는 `migrations/0010_users.sql`(`users`: 이메일, bcrypt 해시, Google 계정 id, 역할 `user`·`admin`), `migrations/0011_users_login_id_nickname.sql`(아이디 `login_id`·닉네임 `nickname`, 이전 계정이 깨지지 않게 DB에서는 비워 둘 수 있음), `migrations/0012_users_theme.sql`(테마 `theme`, 기본 `light`), 타입은 `/api/users.ts`입니다.
 - **로그인이 선택인 API**(남의 블로그 글·태그·카테고리 목록, 글 읽기처럼 비로그인도 되지만 주인에게는 더 보이는 곳)는 `optionalUser(res)`(`src/http/auth.ts`)로 보는 사람을 읽습니다. 로그인했으면 사용자 id, 아니면 `null`이고 401을 내지 않습니다. `res.locals.userId`를 직접 읽지 않습니다(#131).
 - **관리자만 되는 작업**은 `await requireAdmin(res, env.DB)`(`src/http/auth.ts`)로 막습니다. 비로그인 401, 지워진 계정은 401과 함께 `GET /api/me`처럼 쿠키도 지움, `admin`이 아니면 403 `FORBIDDEN` "관리자만 할 수 있어요.", 통과하면 사용자 id. 역할은 `GET /api/me`처럼 JWT가 아니라 `users` 표에서 다시 읽습니다. 처음 쓰는 곳은 댓글 지우기(#140)입니다(#131).
-- Google 로그인은 `feat/backend-auth-google-login`에서 만듭니다.
+- **Google 로그인**(`src/routes/auth.ts`, 규칙은 `src/routes/auth-google.ts`):
+  - `GET /api/auth/google/start?next=` → state(무작위)와 `next`를 10분짜리 HttpOnly 쿠키(경로 `/api/auth/google/callback`)에 두고 Google 계정 고르기 화면으로 302.
+  - `GET /api/auth/google/callback?code=&state=` → state 쿠키와 비교 → code를 토큰으로 바꾸고 Google 사용자 정보(`sub`·확인된 이메일·이름)를 읽음 → `google_id`로 찾고, 없으면 새 계정(비밀번호 없음, 아이디 비움, 닉네임 = Google 이름 10자까지) → 이메일 로그인과 같은 JWT 쿠키 → `next`(사이트 안 주소만, 아니면 `/`)로 302.
+  - **같은 이메일 계정에 자동으로 붙이지 않는다.** 그 이메일로 가입한 계정이 이미 있으면 `/login?error=exists`로 보내고 이메일·비밀번호로 로그인하게 한다. 회원가입이 이메일을 확인하지 않아서, 남이 내 이메일로 먼저 가입해 두면 자동 연결 때 그 사람이 비밀번호로 같은 계정에 들어올 수 있기 때문이다.
+  - 실패는 JSON 대신 `/login?error=denied`(사용자가 취소)·`/login?error=exists`(같은 이메일 계정 있음)·`/login?error=failed`(그 밖)로 302. 화면 문구는 `front/src/utils/login.ts` `LOGIN_ERRORS`.
+  - 설정: `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`을 운영은 `wrangler secret put`, 로컬은 `/.dev.vars`에 넣는다. 없으면 시작 주소가 `/login?error=failed`로 보낸다. Google Cloud 콘솔 OAuth 클라이언트의 "승인된 리디렉션 URI"에 `https://<운영 주소>/api/auth/google/callback`과 `http://127.0.0.1:8794/api/auth/google/callback`(로컬)을 넣는다.
 
 <!-- [자리] comment (댓글 — 박세웅) -->
 
@@ -203,10 +208,13 @@ import type { DraftSaved } from "@api/posts";
 | `POST /api/posts/:id/comments` | `{ text, parentId? }` | 201 `Comment`. 로그인 필요 |
 | `PATCH /api/comments/:id` | `{ text }` | 200 `Comment`. 작성자만(남 403 "내가 쓴 댓글만 고칠 수 있어요.") |
 | `DELETE /api/comments/:id` | — | 200 `{ data: null }`. 작성자·글 주인·관리자(그 밖 403 "관리자만 할 수 있어요.") |
+| `POST /api/comments/:id/like` | — | 200 `{ liked: true, likeCount }`(#261). 로그인 필요 |
+| `DELETE /api/comments/:id/like` | — | 200 `{ liked: false, likeCount }`(#261). 로그인 필요 |
 
 - **글 읽기 규칙을 따릅니다.** 발행했고 휴지통에 없는 글(`status = 'PUBLISHED' AND deleted_at IS NULL`) 가운데 보는 사람이 읽을 수 있는 글(`posts-schema.ts`의 `canRead`)의 댓글만 다룹니다. 아니면 목록·쓰기는 404 "글을 찾을 수 없습니다.", 고치기·지우기는 404 "댓글을 찾을 수 없어요."(없는 댓글과 같은 답이라 남의 비공개 글에 댓글이 있는지 드러나지 않음). 글이 비공개·휴지통이 되면 그 글에 단 내 댓글도 404라 고치거나 지울 수 없습니다.
 - **답글은 1단계입니다.** `parentId`는 [답글]을 누른 댓글이고, 답글에 답글을 달면 서버가 그 답글이 달린 첫 댓글 밑에 저장합니다(응답의 `parentId`는 첫 댓글). 다른 글의 댓글·지운 댓글을 보내면 400 "답글을 달 댓글을 찾을 수 없어요."
 - **댓글을 막은 글**(발행 창 "댓글 허용" 끔, `posts.allow_comment = 0`): 목록은 보이고 쓰기(답글 포함)만 403 "댓글을 허용하지 않은 글이에요."(글 주인도). 이미 달린 댓글 고치기·지우기는 됩니다.
+- **알림(8-9, 최성원):** 댓글을 쓰면 글 주인에게, 답글이면 [답글]을 누른 댓글의 작성자에게도 `kind: "comment"` 알림(`postId` = 그 글)이 하나씩 갑니다. 쓴 사람 자신에게는 가지 않고, 같은 사람에게 두 번 가지 않습니다. 알림은 댓글과 같은 batch에서 댓글보다 먼저 쓰여, 댓글이 저장되지 않으면(403·404·같은 키 다시 보냄) 알림도 남지 않습니다. 댓글을 지워도 이미 간 알림은 남습니다.
 - **지우기 순서:** ① 없거나 읽을 수 없으면 404 ② 작성자·글 주인이면 통과 ③ 아니면 `requireAdmin`(일반 사용자 403). 지우면 `deleted_at`·`deleted_by`만 기록하고 글은 표에 남깁니다(8-13 댓글 휴지통·복원용). 이미 지운 댓글을 다시 지우거나 고치면 404입니다.
 - **목록:** 지운 첫 댓글은 남은 답글이 있으면 `deleted: true`, `author: null`, `text: ""`인 "삭제된 댓글이에요." 자리로 오고, 없으면 빠집니다. 지운 답글은 빠집니다. `canEdit`·`canDelete`는 보는 사람 기준이고, 관리자 여부는 로그인했을 때만 `users.role`을 한 번 읽습니다. 다음 장 위치는 `(created_at, id)`입니다(공통 `http/cursor.ts`).
 - **글자:** 앞뒤 공백을 지우고 1~3000자. SQLite `length()`처럼 글자 단위로 세서 이모지도 1자입니다. 글자 그대로 저장하므로 화면은 HTML이 아니라 글자로 그립니다. 고치기는 `If-Match` 없이 마지막 저장이 남습니다.
@@ -214,6 +222,11 @@ import type { DraftSaved } from "@api/posts";
 - **댓글 신고(#168):** 공용 신고 API(아래 `[자리] report` "신고")를 그대로 씁니다. `POST /api/reports { targetType: "comment", targetId: <댓글 id>, reason, detail? }` → 201(내 처리 전 신고가 이미 있으면 200 같은 신고). 새 표·마이그레이션은 없습니다.
   - 신고할 수 있는 댓글은 위 고치기·지우기와 같은 조건(지우지 않은 댓글, 발행·휴지통 아닌 글, 신고한 사람이 읽을 수 있는 글)입니다. 아니면 404 "신고할 댓글을 찾을 수 없어요."(없는 댓글·지운 댓글·남의 비공개 글 댓글이 같은 답), 내 댓글이면 400 "내가 쓴 댓글은 신고할 수 없어요." 답글, 글 주인이 자기 글에 달린 남의 댓글, 댓글을 막은 글의 이미 있는 댓글도 신고할 수 있습니다.
   - 관리자: 목록 `?user=`는 그 사람의 글과 댓글에 대한 신고, 상세 `target`은 `{ kind: "comment", commentId, postId, postTitle, authorId, text, deleted }`(지운 뒤에도 글자를 보여 줌). 조치(`act`)는 댓글을 지웁니다(`deleted_at`·`deleted_by` = 관리자, `DELETE /api/comments/:id`와 같은 열). 글 상태를 다시 보지 않고 댓글 id로 지우므로 신고 뒤 글이 비공개·휴지통이 돼도 조치됩니다(그때 `DELETE /api/comments/:id`는 관리자도 404). 이미 지운 댓글이면 댓글은 그대로 두고 신고만 `resolved`입니다.
+- **댓글 좋아요(#261):** 화면의 ♡("공감")입니다. 누르기 `POST`·취소 `DELETE /api/comments/:id/like`, 둘 다 `Idempotency-Key`가 필요하고 `{ liked, likeCount }`로 답합니다.
+  - 이미 누른 댓글을 또 누르거나 누르지 않은 댓글을 취소해도 200 그대로입니다(같은 사람은 `comment_likes`의 `PRIMARY KEY (comment_id, user_id)`로 한 번만). `likeCount`는 누르기 직전에 읽은 수에서 1을 더하거나 뺀 값이라, 같은 순간에 다른 사람이 누르면 다음 목록에서 맞춰집니다.
+  - 좋아요할 수 있는 댓글은 고치기·지우기와 같은 조건(`findComment`)이고 아니면 404 "댓글을 찾을 수 없어요." 내 댓글에도 누를 수 있고, 글의 "공감 허용"(`allow_like`)·"댓글 허용"(`allow_comment`)과는 상관없습니다.
+  - 목록과 고치기 응답의 댓글·답글마다 `likeCount`·`liked`(보는 사람이 눌렀는지, 비로그인은 `false`)가 있습니다. "삭제된 댓글이에요." 줄은 `0`·`false`입니다. 댓글을 지워도 좋아요 줄은 남습니다(휴지통 복원용).
+  - 표는 `migrations/0015_comment_likes.sql`(`comment_likes`)입니다. 좋아요 알림은 만들지 않습니다.
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 
 ### 블로그 프로필 (`src/routes/blog-profile.ts`, `blog-profile-schema.ts`, 박세웅)
@@ -353,6 +366,47 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] feed (피드 — 최성원) -->
 <!-- [자리] search (검색 — 최성원) -->
 <!-- [자리] reaction (공감·북마크 — 최성원) -->
+
+### 검색 (`src/routes/search.ts`, `search-schema.ts`, 최성원)
+
+타입은 `/api/search.ts`. 표는 따로 없고 `posts`·`post_likes`(0026)를 읽습니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/search?q=&topic=&sort=&cursor=` | 탐색·위 막대 검색. 로그인 필요. 공개·발행·휴지통 아님·검색허용 켠 글만 → `[{ id, author, title, excerpt, coverUrl, publishedAt, topic, likeCount }]` 20개씩, `nextCursor` |
+
+- `q`: 100자까지, 제목·본문에서 대소문자 무시(`instr(lower())` — D1의 LIKE는 긴 검색어에서 오류라 쓰지 않음). 없으면 전체.
+- `topic`: 30자까지, 발행 때 고른 주제와 같은 글만. `sort`: `latest`(기본, 발행 시각) · `popular`(♡ 수, 같으면 최신).
+- 두 번 보낸 값·이상한 `sort`·`cursor`·너무 긴 값은 400.
+
+### 글 공감 ♡ (`src/routes/post-likes.ts`, `post-likes-schema.ts`, 최성원)
+
+타입은 `/api/likes.ts`, 표는 `migrations/0026_post_likes.sql`(`post_likes`, 한 사람이 한 글에 한 줄).
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `POST /api/posts/:id/like` | 공감. 로그인·`Idempotency-Key` 필요, 본문 없음 → `{ liked: true, likeCount }` |
+| `DELETE /api/posts/:id/like` | 공감 취소 → `{ liked: false, likeCount }` |
+| `GET /api/post-counts?ids=a,b,c` | 글 여러 개(50개까지)의 `{ postId, likeCount, liked, commentCount, bookmarked }`를 보낸 순서대로(목록·피드의 ♡·💬 수). `commentCount`는 지우지 않은 댓글·답글 수. 로그인 없어도 됨(liked는 false) |
+
+- 글 읽기 규칙(`canRead`)을 그대로 따릅니다. 없는 글·임시저장·휴지통·못 읽는 글은 404, 목록에서는 빠집니다.
+- 두 번 누르기·없는 공감 취소는 오류가 아니라 지금 상태를 200으로 돌려줍니다. 동시에 두 번 눌러도 한 줄만 생깁니다.
+- 발행 창의 공감 허용(`options.like`)을 끈 글은 새 공감이 403 "공감을 허용하지 않은 글이에요."입니다. 이미 한 공감의 취소는 됩니다.
+- 공감 알림(`kind: "like"`)은 글쓴이에게 한 사람·한 글마다 한 번만 갑니다(취소 후 다시 눌러도 더 안 감). 내 글에 내가 누르면 알림 없음.
+
+### 북마크(책갈피) (`src/routes/bookmarks.ts`, `bookmarks-schema.ts`, 최성원)
+
+타입은 `/api/bookmarks.ts`, 표는 `migrations/0027_bookmarks.sql`(`bookmarks`, 한 사람이 한 글에 한 줄). 모두 로그인 필요, 내 북마크만 다룹니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `PUT /api/bookmarks/:postId` | 북마크. `Idempotency-Key` 필요, 본문 없음 → `{ bookmarked: true }`. 읽을 수 없는 글(남의 비공개·휴지통·없는 글)은 404 |
+| `DELETE /api/bookmarks/:postId` | 해제 → `{ bookmarked: false }`. 글이 비공개·휴지통이 되었어도 내 줄은 지울 수 있음 |
+| `GET /api/bookmarks?cursor=` | ☰ 북마크: `[{ postId, bookmarkedAt, post }]` 최근에 북마크한 것부터 20개씩, `nextCursor`. 지금 읽을 수 없는 글은 빠짐 |
+
+- 두 번 누르기·없는 북마크 해제는 오류가 아니라 200입니다.
+- 목록·피드의 책갈피 표시는 `GET /api/post-counts`의 `bookmarked`(로그아웃이면 false)로 같이 옵니다.
+
 <!-- [자리] neighbor (이웃 — 최성원) -->
 
 ### 이웃 (`src/routes/neighbors.ts`, `src/routes/neighbor-groups.ts`, 최성원)
@@ -365,11 +419,15 @@ import type { DraftSaved } from "@api/posts";
 | `GET /api/neighbors/requests` | — | 서로이웃 신청 `[{ userId, requestedAt }]` = 나를 추가했지만 내가 아직 추가하지 않은 사람 |
 | `POST /api/neighbors/:userId` | — | 201 `{ userId, mutual }` (자기 자신 400, 이미 이웃 409) |
 | `DELETE /api/neighbors/:userId` | — | `null` (이웃이 아니면 404) |
+| `PATCH /api/neighbors/:userId` | `{ groupId }` (내 그룹 id, `null`이면 그룹 없음) | `{ groupId }` (내가 추가한 이웃이 아니면 404 "이웃이 아닙니다.", 내 그룹이 아니면 404 "그룹을 찾을 수 없습니다.") |
+| `GET /api/neighbor-groups` | — | `[{ id, name, count }]` 만든 순서, `count` = 그 그룹의 내 이웃 수 (50개까지라 쪽 나눔 없음) |
 | `POST /api/neighbor-groups` | `{ name }` (1~20자) | 201 `{ id, name }` (같은 이름 409, 50개까지 — 한도는 INSERT 안에서 확인해 동시에 만들어도 넘지 않음) |
+| `PATCH /api/neighbor-groups/:id` | `{ name }` (1~20자) | `{ id, name }` (같은 이름 409, 내 그룹이 아니면 404) |
+| `DELETE /api/neighbor-groups/:id` | — | `null`, 그 그룹의 이웃은 그대로 두고 그룹 없음으로 바꿈 (내 그룹이 아니면 404) |
 
 - 쓰기는 `Idempotency-Key` 필수. 타입은 `/api/neighbors.ts`.
 - 이름 검색(`q`)·이름순 정렬은 사용자 표(박세웅)가 생긴 뒤 지원합니다. 그전에는 보내면 400입니다(무시하지 않음).
-- 상대 사용자가 실제로 있는지 확인, 그룹 목록·그룹 이동, 이웃 추가 알림은 이후 작업입니다.
+- 상대 사용자가 실제로 있는지 확인은 이후 작업입니다.
 
 <!-- [자리] notification (알림 — 최성원) -->
 
@@ -387,7 +445,7 @@ import type { DraftSaved } from "@api/posts";
 - 쓰기는 `Idempotency-Key` 필수(알림은 revision이 없어 `If-Match`는 받지 않음). 읽을 것·지울 것이 없어도 성공(200)입니다.
 - `nextCursor`는 주소에 그대로 붙여도 되는 값입니다(`?cursor=<값>`, base64url).
 - 알림 한 줄: `{ id, kind: "like" | "comment" | "neighbor", actorId, postId, at, read }`. 보낸 사람 이름·사진은 사용자 API가 생기면 붙입니다. 타입은 `/api/notifications.ts`.
-- 알림을 만드는 쪽(댓글·공감·이웃 신청 때)은 `feat/backend-notification-create`에서 만듭니다.
+- 알림은 일이 생기는 곳에서 만듭니다: 댓글·답글은 `comments.ts`(댓글 쓰기), 공감은 `post-likes.ts`, 이웃 추가는 `neighbors.ts`.
 
 <!-- [자리] stats (통계 — 최성원) -->
 <!-- [자리] blog-setting (블로그 설정 — 최성원) -->
@@ -428,6 +486,35 @@ import type { DraftSaved } from "@api/posts";
 - 처리 기록은 신고 행에 남습니다(`resolved_by` 관리자 id, `resolved_at`, `resolve_reason`). 대상이 지워져도 신고는 남습니다.
 - **댓글 신고(`targetType: 'comment'`)도 받습니다**(#168, 박세웅). 대상 확인·`user` 거르기·상세·조치(댓글 지우기)는 위 `[자리] comment` "댓글 신고"를 봅니다. 1:1 대화 신고(`dm_room`·`dm_message`)는 대화 기능이 들어올 때까지 400("대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.")입니다. 표와 타입은 이미 이 종류를 받습니다.
 
+
+### 장소 검색·지도 설정 (`src/routes/places.ts`, `places-schema.ts`, 최성원)
+
+글쓰기 "장소"에서 쓴다(`/api/places.ts`). 검색 코드는 `vscodereader/harugil`의 네이버·구글 장소 검색을 옮겼다.
+
+| 메서드 | 주소 | 로그인 | 설명 |
+| --- | --- | --- | --- |
+| GET | `/api/places/search?q=&provider=naver\|google` | 필요 | 2~100자. 네이버 지역 검색(최대 5개) 또는 Google Places Text Search(최대 10개). 결과는 `{ places: PlaceItem[] }` |
+| GET | `/api/places/config` | 없음 | 브라우저 키 `{ naverMapKeyId, googleMapsKey, odsayUriKey }`, 설정 안 됐으면 `null` |
+| GET | `/api/places/route?from=위도,경도&to=위도,경도&mode=transit\|driving\|walking&provider=naver\|google` | 필요 | 길찾기 한 가지. 결과는 `RouteResult`(시간·거리·요금·경로선·단계). 실패해도 200에 `status: "unavailable"`과 이유 |
+| POST | `/api/places/transit-call` | 필요 | 브라우저가 ODsay를 부르기 전에 하루 한도를 센다. `{ ok }`, 한도면 `{ ok: false, error }` |
+
+- 키는 `wrangler secret put`(운영)이나 `/.dev.vars`(로컬)에 둔다. 운영 키는 **팀장만 넣는다.**
+  - 검색(서버 전용): `NAVER_SEARCH_CLIENT_ID`·`NAVER_SEARCH_CLIENT_SECRET`(NAVER API HUB 지역 검색), `GOOGLE_PLACES_API_KEY`(Places API (New), API 제한 키)
+  - 지도(브라우저로 보냄): `NAVER_MAP_CLIENT_ID`(Dynamic Map, 허용 URL에 사이트 주소 등록), `GOOGLE_MAPS_BROWSER_KEY`(Maps JavaScript API, HTTP 리퍼러 제한 키)
+- 키가 없으면 검색은 503 "… 검색이 아직 설정되지 않았습니다."를 준다.
+- 외부 응답은 8초 안에 받고, 429는 429로, 그 밖의 실패는 502로 답한다. 링크는 네이버·구글 지도 `https` 주소만 남긴다.
+
+#### 길찾기 (`place-route-schema.ts`, `place-api-store.ts`, 마이그레이션 `0030_place_api.sql`)
+
+`vscodereader/harugil`의 경로 기능(`naverDriving`·`tmapWalking`·`googleRoute`·`googleSteps`·`transit-browser.ts`·`store.ts`)을 옮겼다.
+
+| 지도 | 자동차 | 도보 | 대중교통 |
+| --- | --- | --- | --- |
+| 네이버 | 네이버 Directions 5 (`NAVER_MAP_CLIENT_ID`·`NAVER_MAP_CLIENT_SECRET`) | SK TMAP 보행자 (`TMAP_APP_KEY`) | ODsay, **브라우저에서** URI 키(`ODSAY_URI_KEY`)로. 서버 키는 고정 IP가 필요한데 Workers는 IP가 고정이 아니다 |
+| 구글 | Google Routes API (`GOOGLE_ROUTES_API_KEY`) | 같음 | 같음 |
+
+- 하루·월 호출 한도(`place_api_usage`)는 하루길과 같다: 네이버 자동차 300/일·5,000/월, TMAP 900/일, ODsay 30/일, Google 경로 100/일·2,000/월, 네이버 검색 1,000/일, Google 검색 161/일·4,991/월. 하루는 한국 시각 0시(Google 검색은 미국 태평양 시각)에 바뀐다. 다 쓰면 429.
+- 같은 출발·도착(소수 5자리)·수단의 성공한 경로는 `place_route_cache`에 7일 저장해 다시 쓴다.
 
 ## 과제 명세로 백엔드가 할 일 (2026-12-03)
 
@@ -486,3 +573,53 @@ import type { DraftSaved } from "@api/posts";
 - **실시간:** `GET /api/dm/socket`(WebSocket)은 사진 올리기처럼 Express보다 먼저 `src/index.ts`에서 받습니다(`src/realtime/socket.ts`: 같은 출처 → 로그인 쿠키 확인). 회원 한 명당 Durable Object `UserHub` 하나(`src/realtime/user-hub.ts`, WebSocket Hibernation, `{"type":"ping"}`은 깨우지 않고 `pong`). 저장이 끝난 뒤 `src/realtime/notify.ts`가 `waitUntil`로 두 사람의 UserHub에 이벤트를 넘깁니다. 이벤트 모양은 `/api/dm.ts`의 `DmSocketEvent`.
 - `/wrangler.jsonc`에 `durable_objects`(`USER_HUB`)와 `migrations`(`v1-user-hub`)를 추가했습니다. UserHub는 SQLite 저장 Durable Object라 무료 플랜에서도 됩니다.
 - 프로필 사진(`avatarUrl`)은 #108(블로그 프로필 수정)이 사진 위치를 정할 때까지 `null`입니다.
+
+### 핫토픽 · 이달의 블로그 (`src/routes/home.ts`, `home-schema.ts`, 최성원)
+
+타입은 `/api/home.ts`. 새 표는 없고, 운영자 고르기(`home_picks`) 대신 공개 글 수로 집계합니다. 로그인 없이 읽습니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/home/hot-topics` | 최근 30일 공개 글이 많은 글 주제 5개까지(많은 순), 주제마다 글 3개(사진 있는 글 먼저, 그다음 최신) |
+| `GET /api/home/monthly-blogs?month=YYYY-MM` | 그 달(한국 시각, 없으면 이번 달)에 공개 글을 많이 쓴 블로그 8개까지. 블로그 이름·소개·공개 글 수·그 달 글 수·사진 있는 최신 공개 글 3장. 모양이 다르면 400 |
+
+### 방명록 (`src/routes/guestbook.ts`, `guestbook-schema.ts`, 최성원)
+
+타입은 `/api/guestbook.ts`, 표는 `0029_guestbook.sql`.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/blogs/:userId/guestbook?cursor=` | 누구나. 지우지 않은 방명록 최신순 20개(`nextCursor`). 줄마다 `canDelete`(쓴 사람·블로그 주인). 없는 블로그 404 |
+| `POST /api/blogs/:userId/guestbook` | 로그인·`Idempotency-Key`, `{ text }`(앞뒤 공백 자르고 1~1000자) → 쓴 줄 |
+| `DELETE /api/blogs/:userId/guestbook/:id` | 쓴 사람이나 블로그 주인(아니면 403) → 주인의 방명록 휴지통으로 |
+| `GET /api/manage/guestbook?trash=1&q=&cursor=` | 내 블로그의 방명록 관리·휴지통, `q`는 본문 찾기(대소문자 무시) |
+| `POST /api/manage/guestbook/trash` · `/restore`, `DELETE /api/manage/guestbook` | `{ ids }`(1~100) → `{ changed }`. 영구 삭제는 휴지통에 있는 것만. 내 블로그 것이 아니거나 그 상태가 아닌 id는 건너뜀 |
+
+- 댓글·방명록 설정의 "방명록 허용 · 작성 권한"은 아직 서버 설정에 없어서(`[자리] comment`) 지금은 로그인한 사람 누구나 쓸 수 있습니다.
+
+### 블로그 초기화 (`src/routes/blog-reset.ts`, `blog-reset-schema.ts`, 최성원)
+
+타입은 `/api/blog-reset.ts`. 새 표는 없습니다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `POST /api/blog/reset` | 로그인·`Idempotency-Key`, 본문 `{ confirm: "블로그 초기화" }`(다르면 400) → `{ posts, media, comments, categories }`(지운 수) |
+
+- 지우는 것: 내 글(임시저장·휴지통 포함)과 그 태그·사진 연결·댓글·알림, 내가 올린 사진·동영상·파일(D1 줄과 R2 파일), 카테고리, 블로그 설정(처음 값으로). `post_likes`·`bookmarks`·`post_reads`·`comment_likes`는 표가 있을 때만 내 글 것을 지웁니다(아직 다른 PR에 있는 표라서).
+- 남는 것: 계정·별명·블로그 이름·소개, 내가 남의 글에 쓴 댓글·공감·북마크, 신고 기록.
+- D1은 한 묶음(batch)이라 전부 지워지거나 하나도 안 지워집니다. R2 파일은 그 뒤에 1000개씩 지우고, 실패하면 기록만 남깁니다(가리키는 줄은 이미 없음).
+
+### 통계 (`src/routes/stats.ts`, `stats-schema.ts`, 최성원)
+
+타입은 `/api/stats.ts`, 표는 `migrations/0028_post_reads.sql`(`post_reads`, 남의 글을 읽을 때마다 한 줄). 날짜는 모두 한국 날짜(UTC+9). 모두 로그인 필요, 숫자는 내 블로그 것만.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `POST /api/posts/:id/read` | 글 보기 때 읽음 기록. `Idempotency-Key`, 본문 `{ referrer? }` → `{ counted }`. 내 글·30분 안에 같은 사람이 같은 글은 안 셈(동시에 여러 번 와도 한 줄). 못 읽는 글 404 |
+| `GET /api/stats/summary` | 블로그관리 홈: 오늘·어제·누적 조회수/방문자, 구독자, 30일, 최근 7일 인기글 9개·유입 채널 %·키워드 10개, 최근 글 4개 |
+| `GET /api/stats?metric=views\|visitors&period=day\|week\|month&to=&count=` | 기간마다 `{ label, total, follower, mutual, other }`(피이웃·서로이웃·기타). count 1~60(기본 21), 주는 월요일부터, 오늘 이후 400 |
+| `GET /api/stats/referrers?days=&sort=latest\|count` | 유입 경로 `{ url, count, lastAt }` 50개까지, days 1~30(기본 3) |
+
+- 방문자는 한 사람이 하루 한 번. 누적 방문자는 (사람, 날)의 수.
+- `referrer`는 이 사이트가 아닌 http(s) 주소만 남깁니다(아이디·비밀번호 부분은 지움, 500자까지). 검색 사이트(구글·네이버·다음·빙 등)면 "검색", SNS면 "SNS", 나머지·없음은 "기타". 키워드는 검색 사이트 주소의 `q`·`query` 등.
+- `0026`·`0027`은 글 공감·북마크 PR이 쓰고 있어서 `0028`입니다.

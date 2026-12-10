@@ -23,20 +23,28 @@ import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
 // [자리] media
 import { mediaRouter } from "./routes/media";
 // [자리] editor
+import { placesRouter } from "./routes/places";
 // [자리] seo
 // [자리] perf
 // [자리] feed
 import { feedRouter, usersRouter } from "./routes/feed";
+import { homeRouter } from "./routes/home";
 // [자리] search
+import { searchRouter } from "./routes/search";
 // [자리] reaction
+import { postCountsRouter, postLikeRouter } from "./routes/post-likes";
+import { bookmarksRouter } from "./routes/bookmarks";
 // [자리] neighbor
 import { neighborGroupsRouter } from "./routes/neighbor-groups";
 import { neighborsRouter } from "./routes/neighbors";
 // [자리] notification
 import { notificationsRouter } from "./routes/notifications";
 // [자리] stats
+import { postReadRouter, statsRouter } from "./routes/stats";
 // [자리] blog-setting
 import { blogSettingsRouter } from "./routes/blog-settings";
+import { guestbookRouter, manageGuestbookRouter } from "./routes/guestbook";
+import { blogResetRouter } from "./routes/blog-reset";
 // [자리] dm
 import { adminDmRouter, blockRouter, dmRouter } from "./routes/dm";
 // [자리] report
@@ -75,20 +83,31 @@ app.use("/api/blogs/:userId/categories", blogCategoriesRouter);
 // [자리] media
 app.use("/api/media", mediaRouter);
 // [자리] editor
+app.use("/api/places", placesRouter);
 // [자리] seo
 // [자리] perf
 // [자리] feed
 app.use("/api/feed", feedRouter);
+app.use("/api/home", homeRouter);
 // [자리] search
+app.use("/api/search", searchRouter);
 // [자리] reaction
+app.use("/api/posts", postLikeRouter);
+app.use("/api/post-counts", postCountsRouter);
+app.use("/api/bookmarks", bookmarksRouter);
 // [자리] neighbor
 app.use("/api/neighbors", neighborsRouter);
 app.use("/api/neighbor-groups", neighborGroupsRouter);
 // [자리] notification
 app.use("/api/notifications", notificationsRouter);
 // [자리] stats
+app.use("/api/posts", postReadRouter);
+app.use("/api/stats", statsRouter);
 // [자리] blog-setting
 app.use("/api/blog", blogSettingsRouter);
+app.use("/api/blogs/:userId/guestbook", guestbookRouter);
+app.use("/api/manage/guestbook", manageGuestbookRouter);
+app.use("/api/blog", blogResetRouter);
 // [자리] dm
 app.use("/api/dm", dmRouter);
 app.use("/api/users", blockRouter);

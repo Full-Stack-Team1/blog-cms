@@ -6,10 +6,17 @@ import { useEffect, useMemo } from "react";
 import { useBlog } from "@/hooks/use-blog";
 import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
+import { usePageTitle } from "@/hooks/use-page-title";
+import { pageTitle } from "@/utils/page-title";
+import { useServerData } from "@/utils/server-data";
 import { blogHref, parseBlogPath, type ManagePage, type SettingPage } from "@/utils/blog-routes";
 import { ME } from "@/dummy/blog";
 import { BlogContext } from "@/contexts/blog-context";
 import { useSharedBlogState } from "@/contexts/blog-state";
+import { useChat } from "@/hooks/use-chat";
+import { ChatContext, useSharedChat } from "@/contexts/chat-context";
+import { ChatLauncher } from "@/components/chat/chat-launcher";
+import { ChatPanel } from "@/components/chat/chat-panel";
 import { BlogSidebar } from "./components/blog-sidebar";
 import { BlogMenuButtons } from "@/components/blog/blog-menu-buttons";
 import { BlogBottomTabs } from "./components/blog-bottom-tabs";
@@ -27,8 +34,10 @@ import { PageHead } from "@/components/blog/page-head";
 import { MyComments } from "@/screens/blog-my-comments";
 import { ExplorePage } from "@/screens/blog-explore";
 import { NoticePage } from "@/screens/blog-notice";
+import { MessagesPage } from "@/screens/blog-messages";
 import { MonthlyPage } from "@/screens/blog-monthly";
 import { BookmarksPage } from "@/screens/blog-bookmarks";
+import { GuestbookPage } from "@/screens/blog-guestbook";
 import { CommentSheet } from "./components/comment-sheet";
 import { MoreSheet } from "./components/more-sheet";
 import { CategoryPanel } from "./components/category-panel";
@@ -38,17 +47,23 @@ const NOTICE_MS = 2600;
 /** Full-screen settings pages have their own top bar and no bottom tabs, as in the app. */
 const NO_TABS = new Set(["edit", "neighbors", "stats", "statsDetail", "comments", "manage", "settings"]);
 /** Wide screens show these like the Naver blog home (top bar, no personal-blog sidebar). */
-const PORTAL = { feed: "home", explore: "topic", notice: "home", monthly: "monthly", bookmarks: null } as const;
+const PORTAL = { feed: "home", explore: "topic", notice: "home", messages: null, monthly: "monthly", bookmarks: null } as const;
 
 export default function BlogApp({ slug, category, me = "나" }: { slug: string[]; category: string | null; me?: string }) {
   const route = parseBlogPath(slug, category);
   // The /blog layout's state when there is one (kept across pages); tests and other hosts get their own.
   const own = useBlog();
   const b = useSharedBlogState() ?? own;
+  // 1:1 대화 (docs/dm-chat-design.md): the same way, so an open conversation stays across blog pages.
+  const ownChat = useChat();
+  const chat = useSharedChat() ?? ownChat;
   const layout = usePhoneLayout();
   const phone = layout === true;
   const [dark, setDark] = useTheme();
   const ctx = useMemo(() => ({ b, meName: me, phone, dark, setDark }), [b, me, phone, dark, setDark]);
+  // Read again when server data changes (a saved blog name, a post that just loaded), so the tab title follows.
+  useServerData();
+  usePageTitle(pageTitle(route, me));
   const { notice, say } = b;
   useEffect(() => {
     if (!notice) return;
@@ -56,7 +71,7 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
     return () => clearTimeout(t);
   }, [notice, say]);
 
-  const owner = route.screen === "blog" ? route.owner : null;
+  const owner = route.screen === "blog" || route.screen === "guestbook" ? route.owner : null;
   const inPortal = !phone && route.screen in PORTAL;
   const portal = inPortal ? PORTAL[route.screen as keyof typeof PORTAL] : null;
   // Wide 통계 is Tistory's 블로그관리 홈 / 방문 통계 (user 2026-11-20); phones keep the app's tabbed 통계 screen.
@@ -65,11 +80,14 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
   // 설정 (Naver admin layout). On wide screens 홈편집 (/blog/me/edit) opens inside it (user 2026-11-21).
   const settings: SettingPage | null = route.screen === "settings" ? route.page : !phone && route.screen === "edit" ? "home-edit" : null;
   const admin = manage !== null || settings !== null;
+  // Inside a conversation on a phone the send box sits at the bottom instead of the tabs (3-5).
+  const inRoom = phone && route.screen === "messages" && chat.view !== "list";
   const page = (() => {
     switch (route.screen) {
       case "feed": return phone ? <BlogFeed /> : <BlogPortal />;
       case "blog": return <BlogHome owner={route.owner} category={route.category} />;
       case "post": return <BlogPostPage id={route.id} />;
+      case "guestbook": return <GuestbookPage owner={route.owner} />;
       case "edit": return <HomeEdit />;
       case "neighbors": return <NeighborsPage />;
       case "stats": return <StatsPage />;
@@ -77,6 +95,7 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
       case "comments": return <MyComments />;
       case "explore": return <ExplorePage />;
       case "notice": return <NoticePage />;
+      case "messages": return <MessagesPage />;
       case "monthly": return <MonthlyPage />;
       case "bookmarks": return <BookmarksPage />;
       case "manage": case "settings": return null;
@@ -85,6 +104,7 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
 
   return (
     <BlogContext.Provider value={ctx}>
+      <ChatContext.Provider value={chat}>
       <div className={`bl${phone ? " is-phone" : inPortal ? " is-portal" : admin ? " is-manage" : " is-wide"}${admin ? " has-manage" : ""}${settings !== null ? " has-settings" : ""}${b.sideOpen ? "" : " is-side-closed"}${layout === null ? " is-measuring" : ""}`}>
         {(inPortal || (admin && !phone)) && <PortalTopBar current={portal} />}
         {admin && phone && <PageHead title={settings !== null ? "설정" : "블로그 관리"} back={blogHref.blog(ME)} />}
@@ -92,12 +112,15 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
         {/* Same place as on the blog home: top right (the home has them in its top bar). */}
         {!phone && !inPortal && !admin && <div className="bl-wide-tools"><BlogMenuButtons /></div>}
         <main className="bl-main">{manage !== null ? <ManageScreen page={manage} phone={phone} /> : settings !== null ? <SettingsScreen page={settings} phone={phone} /> : page}</main>
-        {phone && !NO_TABS.has(route.screen) && <BlogBottomTabs route={route} />}
+        {phone && !NO_TABS.has(route.screen) && !inRoom && <BlogBottomTabs route={route} />}
+        {/* Desktop: the floating 메시지 button and its box on every blog screen (R6). Phones use the bottom tab (R7). */}
+        {layout === false && <><ChatPanel /><ChatLauncher /></>}
         {b.sheet?.kind === "comments" && <CommentSheet postId={b.sheet.postId} />}
         {b.sheet?.kind === "more" && <MoreSheet postId={b.sheet.postId} />}
         {b.sheet?.kind === "category" && <CategoryPanel owner={owner ?? ME} current={route.screen === "blog" ? route.category : null} />}
         {notice && <p className="bl-notice" role="status">{notice}</p>}
       </div>
+      </ChatContext.Provider>
     </BlogContext.Provider>
   );
 }

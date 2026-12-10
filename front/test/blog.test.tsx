@@ -88,6 +88,20 @@ describe("휴대폰 화면", () => {
     expect(screen.queryByRole("article", { name: "10분 만에 만드는 한 그릇 비빔밥" })).toBeNull();
   });
 
+  it("내 글에도 ⋯ 가 있어 수정하기·삭제하기가 나온다(글 페이지·내 블로그 카드)", () => {
+    const mine = POSTS.find((p) => p.userId === ME)!;
+    render(<BlogApp slug={["p", mine.id]} category={null} />, `/blog/p/${mine.id}`);
+    fireEvent.click(screen.getAllByRole("button", { name: "더보기" })[0]);
+    expect(screen.getByRole("button", { name: "수정하기" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "삭제하기" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "신고하기" })).toBeNull();
+    cleanup();
+    render(<BlogApp slug={["me"]} category={null} />, "/blog/me");
+    const card = document.querySelector(".bl-card") as HTMLElement;
+    fireEvent.click(within(card).getByRole("button", { name: "더보기" }));
+    expect(screen.getByRole("button", { name: "수정하기" })).toBeTruthy();
+  });
+
   it("내 블로그는 비공개 글도 보이고, 보기 방식 3개(그리드·목록·카드)로 바뀐다", () => {
     render(<BlogApp slug={["me"]} category={null} me="테스트" />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("테스트님의 블로그");

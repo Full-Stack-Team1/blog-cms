@@ -6,22 +6,35 @@ import { ME } from "@/dummy/blog";
 import { commentsOf } from "@/utils/blog-view";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { CommentItem } from "./components/comment-item";
+import { addComment, isServerId, useServerData } from "@/utils/server-data";
 
 /** Longest comment the input takes (our choice; the server checks the same number, button_action.md 8-3). */
 const COMMENT_MAX = 3000;
 
 export function CommentList({ postId }: { postId: string }) {
   const { b } = useBlogCtx();
+  useServerData();
   const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const top = useRef<HTMLUListElement>(null);
   const list = commentsOf(postId, b.added);
   const reply = (name: string) => { setText(`@${name} `); input.current?.focus(); };
   const submit = () => {
     const t = text.trim();
-    if (!t) return;
-    b.addComment(postId, t, ME);
-    setText("");
+    if (!t || busy) return;
+    if (!isServerId(postId)) {
+      b.addComment(postId, t, ME);
+      setText("");
+      return;
+    }
+    // A real post: saved on the server, then the list is read again.
+    setBusy(true);
+    void addComment(postId, t).then((problem) => {
+      setBusy(false);
+      if (problem) { b.say(problem); return; }
+      setText("");
+    });
   };
   return (
     <>
@@ -43,7 +56,7 @@ export function CommentList({ postId }: { postId: string }) {
       </ul>
       <form className="bl-comment-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <textarea ref={input} rows={1} value={text} maxLength={COMMENT_MAX} placeholder="댓글을 입력해주세요." aria-label="댓글 입력" onChange={(e) => setText(e.target.value)} />
-        <button type="submit" disabled={!text.trim()}>등록</button>
+        <button type="submit" disabled={!text.trim() || busy}>등록</button>
       </form>
     </>
   );
