@@ -75,3 +75,43 @@ export interface MyPostComment {
   /** When it was written (ISO 8601 UTC). */
   at: string;
 }
+
+/**
+ * GET /api/manage/comments?trash=&view=&q=&page= (#266, 8-13 댓글 관리 · 휴지통) → `data: ManageCommentPage`.
+ * Comments and replies on my published posts (not in the trash, any visibility), mine included; newest first, 20 per page.
+ * `trash=true` lists what I deleted (deleted_by = me) instead; a comment its writer or an admin deleted is not there.
+ */
+export interface ManageComment {
+  id: string;
+  postId: string;
+  postTitle: string;
+  /** The first comment this reply hangs under; null for a first comment. */
+  parentId: string | null;
+  userId: string;
+  /** null for an account without one. */
+  nickname: string | null;
+  text: string;
+  /** When it was written (ISO 8601 UTC). */
+  at: string;
+  /** When it went to the trash; null outside the trash. */
+  deletedAt: string | null;
+  /** On a first comment: its live replies plus the ones in my trash (영구 삭제 takes them too). 0 on a reply. */
+  replyCount: number;
+}
+
+export interface ManageCommentPage {
+  items: ManageComment[];
+  /** Rows that pass the filters, all pages together. */
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/**
+ * POST /api/manage/comments/trash · POST /api/manage/comments/restore · DELETE /api/manage/comments body
+ * (Idempotency-Key needed) → 200 `data: null`. 1–100 ids; if any is not one it can change, nothing changes (404).
+ * DELETE (영구 삭제) takes a first comment's replies and the likes too, and is 409 while a report on any of them is pending.
+ */
+export interface ManageCommentIdsBody {
+  ids: string[];
+}
