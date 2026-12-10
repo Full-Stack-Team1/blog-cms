@@ -28,6 +28,12 @@ import {
   parsePostId,
   postNotFound,
   postUrl,
+  REVISIONS_MAX,
+  parseRevisionNumber,
+  revisionNotFound,
+  toRevision,
+  toRevisionItem,
+  type RevisionRow,
   scheduleAt,
   scheduleNotFound,
   toDraftPage,
@@ -318,9 +324,95 @@ postsRouter.patch("/:id", idempotent, async (req, res) => {
     body.visibility, flag(keepsPassword(body)),
   );
   const saved: PostSaved = { id, url: postUrl(id) };
-  const writes = [...replaceMediaWrites(id, media), ...replaceTagWrites(id, body.tags), edit];
+  const writes = [...replaceMediaWrites(id, media), ...replaceTagWrites(id, body.tags), ...keepRevisionWrites(id, me, revision), edit];
   if (await saveOnce(res, writes, saved, { revision: revision + 1 })) return;
   throw await whySaveFailed(id, me, "PUBLISHED", revision, body.categoryId, media, body.visibility !== "private", keepsPassword(body));
+});
+
+// ---- 수정 이력 (#332, 명세 (1)-선택2) ----
+
+/**
+ * The post's title and body as they are now become a revision (its current revision number), and revisions past
+ * REVISIONS_MAX go. Put them before the edit's last UPDATE: a failed edit (0 rows) undoes them with the batch. Only my
+ * published post at that revision is copied, so a stale or foreign edit copies nothing.
+ */
+function keepRevisionWrites(id: string, me: string, revision: number): D1PreparedStatement[] {
+  return [
+    env.DB.prepare(
+      `INSERT OR IGNORE INTO post_revisions (post_id, revision, title, doc, created_at)
+       SELECT id, revision, title, content, ? FROM posts WHERE ${MY_POST} AND revision = ?`,
+    ).bind(new Date().toISOString(), id, me, revision),
+    env.DB.prepare(
+      `DELETE FROM post_revisions WHERE post_id = ?
+         AND revision NOT IN (SELECT revision FROM post_revisions WHERE post_id = ? ORDER BY revision DESC LIMIT ?)`,
+    ).bind(id, id, REVISIONS_MAX),
+  ];
+}
+
+/** My published post, else 404 as if it did not exist (8-1): the history is the author's only. */
+async function requireMyPost(id: string, me: string): Promise<void> {
+  const row = await env.DB.prepare(`SELECT 1 AS x FROM posts WHERE ${MY_POST}`).bind(id, me).first();
+  if (!row) throw postNotFound();
+}
+
+/** 이력 목록: newest first, no bodies (at most REVISIONS_MAX, so no pages). */
+postsRouter.get("/:id/revisions", async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id), postNotFound);
+  await requireMyPost(id, me);
+  const { results } = await env.DB.prepare(
+    "SELECT revision, title, created_at FROM post_revisions WHERE post_id = ? ORDER BY revision DESC",
+  )
+    .bind(id)
+    .all<RevisionRow>();
+  ok(res, results.map(toRevisionItem));
+});
+
+/** 이력 한 판: its title and body. */
+postsRouter.get("/:id/revisions/:rev", async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id), postNotFound);
+  const rev = parseRevisionNumber(String(req.params.rev));
+  await requireMyPost(id, me);
+  const row = await env.DB.prepare("SELECT revision, title, doc, created_at FROM post_revisions WHERE post_id = ? AND revision = ?")
+    .bind(id, rev)
+    .first<RevisionRow & { doc: string }>();
+  if (!row) throw revisionNotFound();
+  ok(res, toRevision(row));
+});
+
+/**
+ * 되돌리기: the post's title and body become that revision's, and its cover photo one of that revision's photos; the replaced ones are kept as a revision first, so a
+ * restore can be undone the same way. Other fields stay. If-Match is the post's revision (409 when stale); a photo or
+ * file of that revision that is not mine any more — the clean-up job may have taken one only an old revision used — is 400.
+ */
+postsRouter.post("/:id/revisions/:rev/restore", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id), postNotFound);
+  const rev = parseRevisionNumber(String(req.params.rev));
+  const revision = parseIfMatch(req.get("If-Match"));
+  await requireMyPost(id, me);
+  const old = await env.DB.prepare("SELECT title, doc FROM post_revisions WHERE post_id = ? AND revision = ?")
+    .bind(id, rev)
+    .first<{ title: string; doc: string }>();
+  if (!old) throw revisionNotFound();
+  const doc = JSON.parse(old.doc) as Post["doc"];
+  const media = bodyMedia(doc);
+  const restore = env.DB.prepare(
+    // 대표 사진도 그 판에 맞춘다(세웅님 #335 리뷰): 지금 대표가 그 판의 사진이면 그대로, 아니면 그 판의 첫 사진, 없으면 NULL —
+    // 발행·고치기의 withCover와 같은 규칙. 안 그러면 post_media에 없는 사진이 대표로 남아 정리 작업(#201)이 지울 수 있다.
+    `UPDATE posts SET title = ?, content = ?, plain_text = ?,
+        cover_photo_id = CASE WHEN cover_photo_id IN (SELECT value FROM json_each(?)) THEN cover_photo_id ELSE ? END,
+        revision = revision + 1, updated_at = ?
+      WHERE ${MY_POST} AND revision = ? AND ${MEDIA_OK}`,
+  ).bind(
+    old.title, old.doc, plainText(doc), JSON.stringify(media.photos), media.photos[0] ?? null, new Date().toISOString(),
+    id, me, revision, ...mediaValues(me, media),
+  );
+  const saved: PostSaved = { id, url: postUrl(id) };
+  const writes = [...replaceMediaWrites(id, media), ...keepRevisionWrites(id, me, revision), restore];
+  if (await saveOnce(res, writes, saved, { revision: revision + 1 })) return;
+  throw await whySaveFailed(id, me, "PUBLISHED", revision, null, media);
 });
 
 const POST_COLUMNS = `id, author_id, title, content, category_id, topic, visibility, allow_comment, allow_like, allow_search,
