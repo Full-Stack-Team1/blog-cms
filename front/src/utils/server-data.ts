@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 import { CATEGORIES, COMMENTS, DAILY_VIEWS, DAILY_VISITORS, HOT_TOPICS, INFLOW_CHANNELS, INFLOW_KEYWORDS, ME, MONTHLY_BLOGS, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, setToday, USERS, VISIT_SPLIT, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
 import { REFERRERS } from "@/dummy/blog-manage";
 import { api, type ApiResult } from "@/utils/api";
+import type { JSONContent } from "@tiptap/core";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { NO_CATEGORY, type PublishOptions } from "@/hooks/use-post-editor";
 
@@ -866,4 +867,35 @@ export async function changeManageGuestbook(action: "trash" | "restore" | "delet
   const r = action === "delete" ? await api<{ changed: number }>("DELETE", "/api/manage/guestbook", { ids })
     : await api<{ changed: number }>("POST", `/api/manage/guestbook/${action}`, { ids });
   return r.ok ? r.data.changed : r.error ?? "바꾸지 못했어요.";
+}
+
+// ---- 수정 이력 (#332, 명세 (1)-선택2): my published post's earlier titles and bodies (GET/POST /api/posts/:id/revisions…). ----
+
+export type RevisionItem = { revision: number; title: string; createdAt: string };
+export type RevisionDetail = RevisionItem & { doc: JSONContent };
+
+/** The list, newest first (at most 50). null when it could not be read. */
+export async function loadRevisions(postId: string): Promise<RevisionItem[] | null> {
+  const r = await api<RevisionItem[]>("GET", `/api/posts/${encodeURIComponent(postId)}/revisions`);
+  return r.ok ? r.data : null;
+}
+
+/** One revision with its body. null when it is gone. */
+export async function loadRevision(postId: string, revision: number): Promise<RevisionDetail | null> {
+  const r = await api<RevisionDetail>("GET", `/api/posts/${encodeURIComponent(postId)}/revisions/${revision}`);
+  return r.ok ? r.data : null;
+}
+
+/**
+ * 되돌리기: the post's title and body become that revision's (the replaced ones are kept as a revision too). If-Match is the
+ * post's revision now, read first (GET ?for=edit). null when done (the post is read again), else what to say.
+ */
+export async function restoreRevision(postId: string, revision: number): Promise<string | null> {
+  const now = await api("GET", `/api/posts/${encodeURIComponent(postId)}?for=edit`);
+  if (!now.ok || now.revision === null) return now.error ?? "글을 불러오지 못했어요.";
+  const r = await api("POST", `/api/posts/${encodeURIComponent(postId)}/revisions/${revision}/restore`, undefined, { "If-Match": String(now.revision) });
+  if (r.status === 409) return "그사이 글이 바뀌었어요. 다시 시도해 주세요.";
+  if (!r.ok) return r.fields[0]?.message ?? r.error ?? "되돌리지 못했어요. 잠시 후 다시 시도해 주세요.";
+  await loadPost(postId);
+  return null;
 }
