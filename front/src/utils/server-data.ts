@@ -12,6 +12,7 @@ import { NO_CATEGORY, type PublishOptions } from "@/hooks/use-post-editor";
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
 type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null };
+type ProtectedPostPreview = { id: string; authorId: string; title: string; visibility: "protected"; protected: true; publishedAt: string };
 type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null };
 type ServerComment = { id: string; postId: string; parentId: string | null; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; likeCount?: number; liked?: boolean; replies?: ServerComment[] };
 
@@ -146,11 +147,53 @@ export async function postIdOfSlug(key: string): Promise<string | null> {
   return r.ok ? r.data.id : null;
 }
 
-/** One post with its whole text (GET /api/posts/:id). false when it is missing or not readable. */
+/**
+ * 보호 글 (#254) someone else opened: the server answers only the title until the password is given (POST /unlock).
+ * The post screen shows these with a password box (screens/blog-post/components/protected-gate.tsx).
+ */
+export const PROTECTED = new Map<string, { title: string; authorId: string; publishedAt: string }>();
+
+/**
+ * One post with its whole text (GET /api/posts/:id). false when it is missing or not readable, and also for a 보호 글 of
+ * someone else, which goes into PROTECTED instead.
+ */
 export async function loadPost(id: string): Promise<boolean> {
-  const r = await api<ServerPost>("GET", `/api/posts/${encodeURIComponent(id)}`);
+  const r = await api<ServerPost | ProtectedPostPreview>("GET", `/api/posts/${encodeURIComponent(id)}`);
   if (!r.ok) return false;
-  const p = r.data;
+  if ("protected" in r.data && r.data.protected) {
+    const { title, authorId, publishedAt } = r.data;
+    if (authorId !== me?.id) knowUser(authorId, null);
+    PROTECTED.set(id, { title, authorId, publishedAt });
+    changed();
+    return false;
+  }
+  putServerPost(r.data as ServerPost);
+  await loadLikes([id]);
+  changed();
+  return true;
+}
+
+export type UnlockResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * 보호 글 열기 (#254): POST /api/posts/:id/unlock with the password answers the whole post. A wrong password is 403,
+ * too many tries 429 (10 a minute); the server remembers nothing, so opening the post again asks again.
+ */
+export async function unlockPost(id: string, password: string): Promise<UnlockResult> {
+  const r = await api<ServerPost>("POST", `/api/posts/${encodeURIComponent(id)}/unlock`, { password });
+  if (r.ok) {
+    PROTECTED.delete(id);
+    putServerPost(r.data);
+    await loadLikes([id]);
+    changed();
+    return { ok: true };
+  }
+  if (r.status === 403) return { ok: false, message: "비밀번호가 맞지 않아요." };
+  if (r.status === 404) return { ok: false, message: "글이 없거나 더 이상 보호 글이 아니에요. 새로고침해 주세요." };
+  return { ok: false, message: r.fields[0]?.message ?? r.error ?? "글을 열지 못했어요. 잠시 후 다시 시도해 주세요." };
+}
+
+function putServerPost(p: ServerPost) {
   if (p.authorId !== me?.id) knowUser(p.authorId, null);
   const post = toPost(p.id, screenUser(p.authorId), p.title, paragraphs(p.doc), p.visibility, p.publishedAt);
   post.photos = photoUrls(p.doc);
@@ -158,9 +201,6 @@ export async function loadPost(id: string): Promise<boolean> {
   post.doc = p.doc;
   post.category = categoryName(p.categoryId);
   putPost(post);
-  await loadLikes([p.id]);
-  changed();
-  return true;
 }
 
 function toComment(c: ServerComment): BlogComment {
