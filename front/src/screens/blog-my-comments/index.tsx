@@ -24,7 +24,7 @@ export function MyComments() {
           return (
             <li key={c.id}>
               <Link to={blogHref.post(c.postId)}>
-                <img className="bl-avatar is-row" src={u.avatar} alt="" />
+                <img className="bl-avatar is-row" src={u.avatar} alt="" loading="lazy" />
                 <span><b>{u.name}</b> {c.text}<small>{post?.title} · {dotDateTime(c.at)}</small></span>
               </Link>
             </li>

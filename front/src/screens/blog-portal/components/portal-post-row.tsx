@@ -26,7 +26,7 @@ export function PortalPostRow({ post, recommended = false }: { post: BlogPost; r
     <article className="bp-row" aria-label={post.title}>
       <div className="bp-row-text">
         <Link className="bp-row-author" to={blogHref.blog(post.userId)}>
-          <img className="bl-avatar" src={author.avatar} alt="" />
+          <img className="bl-avatar" src={author.avatar} alt="" loading="lazy" />
           <span>{recommended && <small>당신을 위한 추천글</small>}<b>{author.name}</b><small>{relTime(post.at)}</small></span>
         </Link>
         {recommended && (

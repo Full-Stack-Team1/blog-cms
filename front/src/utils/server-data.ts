@@ -137,6 +137,15 @@ export async function loadMyPosts(): Promise<void> {
   changed();
 }
 
+/**
+ * The post id behind a /blog/p/<slug> address (GET /api/post-slug/:key, #353). sitemap.xml and the shared links use the
+ * slug (title + the first 8 characters of the id); null when no published post has it.
+ */
+export async function postIdOfSlug(key: string): Promise<string | null> {
+  const r = await api<{ id: string; slug: string | null }>("GET", `/api/post-slug/${encodeURIComponent(key)}`);
+  return r.ok ? r.data.id : null;
+}
+
 /** One post with its whole text (GET /api/posts/:id). false when it is missing or not readable. */
 export async function loadPost(id: string): Promise<boolean> {
   const r = await api<ServerPost>("GET", `/api/posts/${encodeURIComponent(id)}`);
@@ -756,10 +765,17 @@ export async function loadTags(owner: string, sort: "popular" | "name"): Promise
   return r.ok ? r.data : [];
 }
 
-/** The posts of one blog with this tag (GET /api/blogs/:id/posts?tag=), put into the lists; null when it failed. */
-export async function loadTagPosts(owner: string, tag: string): Promise<string[] | null> {
+/** 블로그 글 목록 정렬(과제 명세 (1)-필수1, 8-5): 최신순(기본)·오래된순, 발행 시각 기준. */
+export type BlogPostSort = "latest" | "oldest";
+/**
+ * One blog's post ids in the server's order (GET /api/blogs/:id/posts?tag=&sort=), with the posts put into the lists;
+ * null when it failed. Reads up to LIST_PAGES pages like the other blog lists.
+ */
+export async function loadBlogPostOrder(owner: string, query: { tag: string | null; sort: BlogPostSort }): Promise<string[] | null> {
   if (!me) return null;
-  const r = await blogList(serverUser(owner), `tag=${encodeURIComponent(tag)}`);
+  const params = new URLSearchParams({ sort: query.sort });
+  if (query.tag) params.set("tag", query.tag);
+  const r = await blogList(serverUser(owner), params.toString());
   if (!r.ok) return null;
   for (const item of [...r.data].reverse()) {
     if (!POSTS.some((p) => p.id === item.id)) putListPost(item.id, owner, item.title, item.excerpt, item.visibility, item.publishedAt);

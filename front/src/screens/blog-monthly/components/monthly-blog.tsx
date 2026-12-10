@@ -26,7 +26,7 @@ export function MonthlyBlog({ id }: { id: string }) {
     <li className="bm-blog">
       <div className="bm-head">
         <Link to={blogHref.blog(id)} className="bm-who">
-          <img className="bl-avatar is-cover" src={u.avatar} alt="" />
+          <img className="bl-avatar is-cover" src={u.avatar} alt="" loading="lazy" />
           <span><b>{u.blogTitle}</b><small>{u.name} · 글 {count}개</small></span>
         </Link>
         <button type="button" className={`bp-follow${neighbor ? " is-on" : ""}`} aria-pressed={neighbor} onClick={() => b.follow(id)}>

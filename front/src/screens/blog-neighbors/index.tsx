@@ -56,7 +56,7 @@ export function NeighborsPage({ initialTab = "mine" }: { initialTab?: "mine" | "
           return (
             <li key={n.userId}>
               <Link to={blogHref.blog(n.userId)}>
-                <img className="bl-avatar is-row" src={u.avatar} alt="" />
+                <img className="bl-avatar is-row" src={u.avatar} alt="" loading="lazy" />
                 <span><b>{u.name}</b><small>{u.blogTitle}</small></span>
               </Link>
               <span className="bl-badge">{n.mutual ? "서로이웃" : "이웃"}</span>

@@ -17,7 +17,7 @@ export function FeedCard({ post, recommended }: { post: BlogPost; recommended: b
     <article className="bl-feed-card" aria-label={post.title}>
       <header className="bl-author">
         <Link to={blogHref.blog(post.userId)} className="bl-author-link">
-          <img className="bl-avatar" src={author.avatar} alt="" />
+          <img className="bl-avatar" src={author.avatar} alt="" loading="lazy" />
           <span className="bl-author-text">
             {recommended && <small>당신을 위한 추천글</small>}
             <b>{author.name}</b>
