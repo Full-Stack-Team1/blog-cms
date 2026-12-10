@@ -830,7 +830,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 **페이지 관리 · 공지 관리 · 서식 관리** (`pages`, `notices`, `templates`)
 - 비어 있으면 "아직 등록된 ○○가(이) 없습니다." + [새 ○○ 쓰기]. 머리 [○○ 쓰기 ✎] → `/blog/write?type=`.
 - [변경 ⌄](서식은 [삭제 ⌄]) → 체크한 것 삭제. [검색] → 제목.
-- API: `GET/DELETE /api/manage/{pages|notices|templates}`.
+- API: `GET/DELETE /api/manage/{pages|notices|templates}`. **연결됨(#317 화면):** 20개씩, 검색은 서버(`?q=`, 제목), 쪽수가 2쪽 이상이면 아래 페이지 번호. 삭제는 확인 창 뒤 공지·페이지는 휴지통, 서식은 영구 삭제. 공지·페이지 제목은 그 글로 이동. vite dev는 예시 목록 그대로.
 
 **카테고리 관리** (`category`)
 - **미정(2026-11-25):** 줄의 [관리](주제 연결 · 공개 설정)는 화면도 API도 아직 없다. 티스토리 실측이 필요하고, 정해지면 `PUT /api/categories`에 칸을 더한다.
