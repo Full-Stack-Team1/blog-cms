@@ -68,7 +68,7 @@ statsRouter.get("/summary", async (_req, res) => {
     env.DB.prepare("SELECT count(*) AS n FROM neighbors WHERE target_id = ?").bind(me),
     env.DB.prepare(
       `SELECT r.post_id, p.title, count(*) AS reads FROM post_reads r JOIN posts p ON p.id = r.post_id
-        WHERE r.blog_id = ? AND r.created_at >= ? AND p.visibility = 'public' AND ${LIVE_POST}
+        WHERE r.blog_id = ? AND r.created_at >= ? AND p.visibility = 'public' AND p.kind = 'post' AND ${LIVE_POST}
         GROUP BY r.post_id ORDER BY reads DESC, r.post_id LIMIT ?`,
     ).bind(me, week, POPULAR_MAX),
     env.DB.prepare(
@@ -76,7 +76,7 @@ statsRouter.get("/summary", async (_req, res) => {
     ).bind(me, week, REFERRER_ROWS_MAX),
     env.DB.prepare(
       `SELECT p.id, p.title, p.cover_photo_id AS cover, substr(p.plain_text, 1, ${EXCERPT}) AS excerpt, p.visibility
-         FROM posts p WHERE p.author_id = ? AND ${LIVE_POST} ORDER BY p.published_at DESC, p.id DESC LIMIT ?`,
+         FROM posts p WHERE p.author_id = ? AND p.kind = 'post' AND ${LIVE_POST} ORDER BY p.published_at DESC, p.id DESC LIMIT ?`,
     ).bind(me, RECENT_POSTS),
   ]);
   const byDay = new Map((daily.results as { day: string; views: number; visitors: number }[]).map((r) => [r.day, r]));

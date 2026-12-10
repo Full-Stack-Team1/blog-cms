@@ -117,7 +117,7 @@ blogCategoriesRouter.get("/", async (req, res) => {
     env.DB.prepare(
       `SELECT category_id AS id, count(*) AS count, ${since === null ? "0" : "max(published_at >= ?)"} AS hasNew
          FROM posts p
-        WHERE author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND category_id IS NOT NULL AND ${listedSql("p")}
+        WHERE author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND category_id IS NOT NULL AND p.kind = 'post' AND ${listedSql("p")}
         GROUP BY category_id`,
     ).bind(...(since === null ? [userId] : [since, userId]), ...readableValues(viewer)),
   ]);
