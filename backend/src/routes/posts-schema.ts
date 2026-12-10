@@ -10,7 +10,12 @@ import type {
   ManagePostState,
   ManageSearchField,
   Post,
+  PostKind,
+  ManageTemplateItem,
   PostOptions,
+  PublishDefaults,
+  PostRevision,
+  PostRevisionItem,
   PostSort,
   PostVisibility,
   ProtectedPostPreview,
@@ -40,10 +45,37 @@ export function parsePostId(value: string, notFound: () => ApiError = draftNotFo
 
 export const draftNotFound = () => new ApiError(404, "NOT_FOUND", "임시저장 글을 찾을 수 없습니다.");
 
+// ---- 글 종류: 공지·페이지·서식 (#317) ----
+
+/** 서식 a user may keep (counted apart from drafts). */
+export const TEMPLATES_MAX = 50;
+export const templatesFull = () => new ApiError(400, "VALIDATION_FAILED", `서식은 ${TEMPLATES_MAX}개까지 저장할 수 있어요.`);
+export const templateNotPublished = () => new ApiError(400, "VALIDATION_FAILED", "서식은 발행하지 않아요.");
+export const pageFieldsRefused = () => new ApiError(400, "VALIDATION_FAILED", "페이지에는 카테고리·태그·공지를 넣지 않아요.");
+
+/** POST /api/posts/drafts body: the kind is chosen here once (default post). */
+export const DraftCreateBody = PostDocument.extend({
+  kind: z.enum(["post", "page", "template"], { error: "글 종류(kind)는 post·page·template 중 하나로 보내 주세요." }).default("post"),
+});
+
+/** A page is reached from the menu, not the post list: no category, tags or 공지 (#317). */
+export function pageRefusal(body: { categoryId: string | null; tags: string[]; isNotice: boolean }): boolean {
+  return body.categoryId !== null || body.tags.length > 0 || body.isNotice;
+}
+
+export interface TemplateRow {
+  id: string;
+  title: string;
+  updated_at: string;
+}
+export const toTemplateItem = (row: TemplateRow): ManageTemplateItem => ({ id: row.id, title: row.title, savedAt: row.updated_at });
+
 export interface DraftRow {
   id: string;
   title: string;
   updated_at: string;
+  kind: Exclude<PostKind, "template">;
+  publish_at: string | null;
 }
 
 /** Rows are fetched one past the page; that extra row only tells whether there is a next page. */
@@ -51,7 +83,7 @@ export function toDraftPage(rows: DraftRow[]): { items: DraftListItem[]; nextCur
   const page = rows.slice(0, DRAFT_PAGE_SIZE);
   const last = page[page.length - 1];
   return {
-    items: page.map((row) => ({ id: row.id, title: row.title, savedAt: row.updated_at })),
+    items: page.map((row) => ({ id: row.id, title: row.title, savedAt: row.updated_at, kind: row.kind, publishAt: row.publish_at })),
     nextCursor: rows.length > DRAFT_PAGE_SIZE && last ? encodeCursor({ at: last.updated_at, id: last.id }) : null,
   };
 }
@@ -63,9 +95,9 @@ export const postNotFound = () => new ApiError(404, "NOT_FOUND", "글을 찾을 
 export const photoGone = () => new ApiError(400, "VALIDATION_FAILED", "사진을 찾을 수 없어요. 다시 올려 주세요.");
 /** A body file:<id> is not a file I uploaded (#149); same kind of 400 as photoGone. */
 export const fileGone = () => new ApiError(400, "VALIDATION_FAILED", "파일을 찾을 수 없어요. 다시 올려 주세요.");
-/** The chosen category is not one of mine (never was, or was deleted after the check). */
 /** An admin made this post private (#190); the author cannot make it public again. */
 export const postLocked = () => new ApiError(403, "FORBIDDEN", "관리자가 비공개로 바꾼 글이라 공개할 수 없어요.");
+/** The chosen category is not one of mine (never was, or was deleted after the check). */
 export const categoryGone = () => new ApiError(400, "VALIDATION_FAILED", "카테고리를 찾을 수 없어요. 카테고리를 다시 골라 주세요.");
 
 /** Posts one DELETE /api/posts may move to the trash. */
@@ -214,15 +246,83 @@ function withCover<T extends { doc: TipTapDoc; coverPhotoId: string | null }>(bo
 /** PATCH /api/posts/:id body. */
 export const PostEditBody = z.strictObject(editShape).transform((body, ctx) => passwordFits(withCover(body, ctx), ctx, false));
 
-/** POST /api/posts/:id/publish body. A date in publishAt is refused (scheduled publishing waits, 팀장님 2026-12-07). */
+/** POST /api/posts/:id/publish body. publishAt schedules it (#318; the time window is checked by scheduleAt). */
 export const PublishBody = z
   .strictObject({
     ...editShape,
-    publishAt: z.null({ error: "예약 발행은 아직 지원하지 않습니다." }).optional(),
+    publishAt: z.iso.datetime({ offset: true, error: "예약 시각을 날짜와 시각(ISO 8601)으로 보내 주세요." }).nullable().default(null),
   })
-  .transform(({ publishAt: _publishAt, ...body }, ctx) => passwordFits(withCover(body, ctx), ctx, true));
+  .transform(({ publishAt, ...body }, ctx) => ({ ...passwordFits(withCover(body, ctx), ctx, true), publishAt }));
 
 export type PostFields = z.infer<typeof PostEditBody>;
+
+// ---- 발행 기본값 (#341) ----
+
+/** A user_publish_defaults row with whether its category is still mine (1/0). */
+export interface PublishDefaultsRow {
+  category_id: string | null;
+  category_ok: number;
+  topic: string | null;
+  visibility: Exclude<PostVisibility, "protected">;
+  options: string;
+}
+
+/** 콘텐츠 설정 "기본 글 상태" (blog-settings) as an API visibility. */
+export function visibilityOfDefaultState(state: string): PostVisibility {
+  if (state === "공개") return "public";
+  if (state === "보호") return "protected";
+  return "private";
+}
+
+/** What the publish dialog starts with: the saved defaults, or the starting values with the 기본 글 상태 visibility. */
+export function toPublishDefaults(row: PublishDefaultsRow | null, defaultState: string): PublishDefaults {
+  if (!row) return { categoryId: null, visibility: visibilityOfDefaultState(defaultState), options: ALL_ON, topic: null };
+  return {
+    categoryId: row.category_ok === 1 ? row.category_id : null,
+    visibility: row.visibility,
+    options: { ...ALL_ON, ...(JSON.parse(row.options) as Partial<PostOptions>) },
+    topic: row.topic,
+  };
+}
+
+// ---- 수정 이력 (#332) ----
+
+/** Revisions kept per post; saving one more drops the oldest in the same batch. */
+export const REVISIONS_MAX = 50;
+export const revisionNotFound = () => new ApiError(404, "NOT_FOUND", "수정 이력을 찾을 수 없어요.");
+
+/** The :rev of /revisions/:rev: a whole number from 1, else the same 404 as a missing revision. */
+export function parseRevisionNumber(value: string): number {
+  if (!/^[1-9]\d{0,8}$/.test(value)) throw revisionNotFound();
+  return Number(value);
+}
+
+export interface RevisionRow {
+  revision: number;
+  title: string;
+  created_at: string;
+  doc?: string;
+}
+export const toRevisionItem = (row: RevisionRow): PostRevisionItem => ({ revision: row.revision, title: row.title, createdAt: row.created_at });
+export const toRevision = (row: RevisionRow & { doc: string }): PostRevision => ({ ...toRevisionItem(row), doc: JSON.parse(row.doc) as TipTapDoc });
+
+// ---- 예약 발행 (#318) ----
+
+/** A schedule is from SCHEDULE_MIN_MS to SCHEDULE_MAX_MS ahead (the job runs every 5 minutes). */
+export const SCHEDULE_MIN_MS = 5 * 60 * 1000;
+export const SCHEDULE_MAX_MS = 365 * 24 * 60 * 60 * 1000;
+const scheduleOutOfRange = () => new ApiError(400, "VALIDATION_FAILED", "예약 시각은 5분 뒤부터 1년 안으로 정해 주세요.");
+export const scheduleNotFound = () => new ApiError(404, "NOT_FOUND", "예약된 글을 찾을 수 없어요.");
+
+/**
+ * The stored form of a publishAt: UTC with milliseconds (the same text as now.toISOString(), so the job compares it as
+ * text), or the 400 when it is not 5 minutes to 1 year after now.
+ */
+export function scheduleAt(publishAt: string, now: number): string {
+  const at = Date.parse(publishAt);
+  if (!Number.isFinite(at) || at < now + SCHEDULE_MIN_MS || at > now + SCHEDULE_MAX_MS) throw scheduleOutOfRange();
+  return new Date(at).toISOString();
+}
 
 /** DELETE /api/posts body. The same id twice counts once. */
 export const DeletePostsBody = z.strictObject({
@@ -419,7 +519,9 @@ export interface ManagePostsQuery {
 /** GET /api/manage/posts?state=&category=&page=&sort=&field=&q= */
 export function parseManagePostsQuery(query: Record<string, unknown>): ManagePostsQuery {
   const state = oneValue(query.state, "상태(state)") ?? "all";
-  if (state !== "all" && !isVisibility(state)) throw invalid("상태(state)는 all·public·neighbor·mutual·private·protected로 보내 주세요.");
+  if (state !== "all" && state !== "scheduled" && !isVisibility(state)) {
+    throw invalid("상태(state)는 all·public·neighbor·mutual·private·protected·scheduled로 보내 주세요.");
+  }
   const pageText = oneValue(query.page, "페이지(page)") ?? "1";
   if (!/^[1-9]\d{0,5}$/.test(pageText)) throw invalid("페이지(page)는 1 이상의 숫자로 보내 주세요.");
   const field = oneValue(query.field, "검색 칸(field)") ?? "title";
@@ -438,9 +540,18 @@ export function parseManagePostsQuery(query: Record<string, unknown>): ManagePos
   };
 }
 
-/** A search typed into LIKE: % and _ are letters here, not wildcards. Use with ESCAPE '\'. */
-export function likePattern(text: string): string {
-  return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+/** 공지·페이지·서식 관리 ?page=&q= (#317): the same page and title search rules as 글 관리. */
+export interface ManageListQuery {
+  page: number;
+  q: string | undefined;
+}
+
+export function parseManageListQuery(query: Record<string, unknown>): ManageListQuery {
+  const pageText = oneValue(query.page, "페이지(page)") ?? "1";
+  if (!/^[1-9]\d{0,5}$/.test(pageText)) throw invalid("페이지(page)는 1 이상의 숫자로 보내 주세요.");
+  const qText = oneValue(query.q, "검색어(q)")?.trim();
+  if (qText !== undefined && qText.length > SEARCH_MAX) throw invalid(`검색어는 ${SEARCH_MAX}자까지 쓸 수 있어요.`);
+  return { page: Number(pageText), q: qText === undefined || qText === "" ? undefined : qText };
 }
 
 /** PATCH /api/posts/bulk body. The same id twice counts once. */
@@ -474,7 +585,6 @@ export interface PostListRow {
   is_protected: number;
 }
 
-/** Rows are fetched one past the page; that extra row only tells whether there is a next page. */
 /**
  * Rows are fetched one past the page; that extra row only tells whether there is a next page. Someone else sees a
  * protected post's title only: no excerpt and no cover photo (#254).
@@ -501,10 +611,12 @@ export function toBlogPostPage(rows: PostListRow[], viewer: string | null): { it
 }
 
 export function toManageItem(
-  row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at" | "admin_locked" | "is_protected">,
+  row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at" | "admin_locked" | "is_protected"> & {
+    publish_at?: string | null;
+  },
 ): ManagePostItem {
   return {
-    id: row.id, title: row.title, categoryId: row.category_id, publishedAt: row.published_at,
+    id: row.id, title: row.title, categoryId: row.category_id, publishedAt: row.published_at, publishAt: row.publish_at ?? null,
     visibility: row.is_protected === 1 ? "protected" : row.visibility,
     adminLocked: row.admin_locked === 1,
   };

@@ -43,6 +43,11 @@ export const DEFAULT_SETTINGS: BlogSettings = {
   share: { rightClick: "사용 안 함", source: "사용", ccl: "사용 안 함" },
   timezone: "Asia/Seoul",
   // [자리] comment
+  comments: {
+    spamToTrash: true,
+    commentAudience: "public",
+    // [자리] guestbook
+  },
   // [자리] category
   category: { nameLength: 27, showCount: true, showNew: true, newDays: 3 },
 };
@@ -93,6 +98,13 @@ export const SettingsPatch = z
     timezone,
     // 다른 담당의 설정 칸은 자기 "[자리] <영역>" 줄 바로 밑에만 쓴다(app.ts와 같은 방식, 어떤 순서로 병합해도 충돌 없음).
     // [자리] comment
+    comments: z
+      .strictObject({
+        spamToTrash: z.boolean({ error: "사용(true)·사용 안 함(false)으로 보내 주세요." }),
+        commentAudience: choice(["public", "neighbor", "mutual", "none"]),
+        // [자리] guestbook
+      })
+      .partial(),
     // [자리] category
     category: z
       .strictObject({
@@ -170,6 +182,7 @@ export function withDefaults(saved: SavedSettings | null): BlogSettings & Record
     share: { ...DEFAULT_SETTINGS.share, ...s.share },
     timezone: s.timezone ?? DEFAULT_SETTINGS.timezone,
     // [자리] comment
+    comments: { ...DEFAULT_SETTINGS.comments, ...s.comments },
     // [자리] category
     category: { ...DEFAULT_SETTINGS.category, ...(s.category as Partial<BlogSettings["category"]> | undefined) },
   };
@@ -186,6 +199,7 @@ export function applyPatch<T extends BlogSettings>(current: T, patch: z.infer<ty
     share: { ...current.share, ...patch.share },
     timezone: patch.timezone ?? current.timezone,
     // [자리] comment
+    comments: { ...current.comments, ...patch.comments },
     // [자리] category
     category: { ...current.category, ...patch.category },
   };

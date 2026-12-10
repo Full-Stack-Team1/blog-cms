@@ -36,11 +36,15 @@ export function resetStatements(present: ReadonlySet<string>): string[] {
     `DELETE FROM comments WHERE post_id IN ${MY_POSTS}`,
     `DELETE FROM post_media WHERE post_id IN ${MY_POSTS} OR media_id IN (SELECT id FROM media WHERE owner_id = ?1)`,
     `DELETE FROM post_tags WHERE post_id IN ${MY_POSTS}`,
+    // 수정 이력(#332, 0009): 지운 글의 옛 제목·본문이 남지 않게 posts보다 먼저.
+    `DELETE FROM post_revisions WHERE post_id IN ${MY_POSTS}`,
     "DELETE FROM posts WHERE author_id = ?1",
     "DELETE FROM media WHERE owner_id = ?1",
     "DELETE FROM categories WHERE user_id = ?1",
     "DELETE FROM category_trees WHERE user_id = ?1",
     "DELETE FROM blog_settings WHERE user_id = ?1",
+    // 발행 기본값(0009): blog_settings처럼 처음 상태로(팀장님 #335 결정).
+    "DELETE FROM user_publish_defaults WHERE user_id = ?1",
   ];
 }
 

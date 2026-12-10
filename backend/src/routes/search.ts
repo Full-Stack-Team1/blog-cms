@@ -26,7 +26,7 @@ searchRouter.get("/", async (req, res) => {
                   p.cover_photo_id AS cover, p.topic, p.published_at,
                   (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS like_count
              FROM posts p LEFT JOIN users u ON u.id = p.author_id
-            WHERE p.status = 'PUBLISHED' AND p.visibility = 'public' AND p.deleted_at IS NULL AND p.allow_search = 1
+            WHERE p.status = 'PUBLISHED' AND p.visibility = 'public' AND p.deleted_at IS NULL AND p.kind = 'post' AND p.allow_search = 1
               ${where.map((w) => `AND ${w}`).join(" ")}
          ) p
      ) ${after}

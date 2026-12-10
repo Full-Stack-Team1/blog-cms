@@ -31,6 +31,8 @@ const STYLE_NAME = pattern(/^[a-z0-9-]{1,30}$/);
 const BLOCK_ALIGN = oneOf("left", "center", "right");
 const TEXT_ALIGN = oneOf("left", "center", "right", "justify");
 const MEDIA_ID = { image: /^photo:[A-Za-z0-9_-]{1,64}$/, file: /^file:[A-Za-z0-9_-]{1,64}$/ } as const;
+/** 링크 카드 (2-7, #342): an http(s) address of at most 2048 characters, no spaces. */
+const WEB_URL = (v: unknown): boolean => typeof v === "string" && v.length <= 2048 && /^https?:\/\/\S+$/i.test(v);
 
 /**
  * The attrs each node and mark may carry (button_action.md 0-1 table). A name missing here is refused; null is always
@@ -53,6 +55,8 @@ export const ATTRS: Record<string, Record<string, Check>> = {
   image: { src: text(80), alt: text(180), title: text(180), width: int(1, 10_000), height: int(1, 10_000), align: BLOCK_ALIGN, arrange: oneOf("small", "doc", "side") },
   file: { src: text(80), name: text(180), size: int(0, Number.MAX_SAFE_INTEGER), align: BLOCK_ALIGN },
   place: { id: text(100), name: text(100), address: text(200), lat: num(-90, 90), lng: num(-180, 180), provider: oneOf("naver", "google"), mapType: oneOf("image", "text"), align: BLOCK_ALIGN },
+  // 링크 카드 (#342): what POST /api/link-preview answered when the card was put in. Stored as it is; never fetched again.
+  oglink: { url: WEB_URL, title: text(100), description: text(300), image: WEB_URL, siteName: text(100), align: BLOCK_ALIGN },
   hardBreak: {},
   text: {},
 };
@@ -168,7 +172,14 @@ function checkNode(node: unknown, path: (string | number)[], depth: number, walk
     const what = type === "image" ? "사진" : "파일";
     walk.issues.push({ message: `${what}은 업로드한 ${what}만 넣을 수 있어요.`, path: [...path, "attrs", "src"] });
   }
+  if (type === "oglink" && !WEB_URL(attrs?.url)) {
+    walk.issues.push({ message: "링크 카드 주소는 http:// 또는 https://로 시작해야 합니다.", path: [...path, "attrs", "url"] });
+  }
   if (node.content === undefined) return;
+  if (type === "oglink") {
+    walk.issues.push({ message: "본문 형식이 올바르지 않습니다.", path: [...path, "content"] });
+    return;
+  }
   if (!Array.isArray(node.content)) {
     walk.issues.push({ message: "본문 형식이 올바르지 않습니다.", path: [...path, "content"] });
     return;
@@ -233,6 +244,12 @@ export function plainText(doc: TipTapDoc): string {
     }
     if (node.type === "hardBreak") {
       flush();
+      return;
+    }
+    if (node.type === "oglink") {
+      // 링크 카드의 제목·설명도 검색되게 한 줄씩 (#342).
+      flush();
+      for (const value of [node.attrs?.title, node.attrs?.description]) if (typeof value === "string" && value.trim() !== "") lines.push(value);
       return;
     }
     flush();

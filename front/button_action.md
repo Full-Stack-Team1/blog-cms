@@ -68,6 +68,7 @@
   | `image` | `src`: `photo:<id>`(필수), `alt`·`title`: 180자, `width`·`height`: 1~10000, `align`, `arrange`: small·doc·side |
   | `file` | `src`: `file:<id>`(필수), `name`: 180자, `size`: 0 이상, `align` |
   | `place` | `id`: 100자, `name`: 100자, `address`: 200자, `lat`: -90~90, `lng`: -180~180, `provider`: naver·google, `mapType`: image·text, `align` |
+  | `oglink`(링크 카드, #342) | `url`: http·https 2048자(필수), `title`: 100자, `description`: 300자, `image`: http·https 주소, `siteName`: 100자, `align`. 안에 `content` 없음. 검색 글자에 제목·설명이 들어간다 |
   | `listItem`·`tableRow`·`hardBreak`·`text` | 없음 |
   | 마크 `bold`·`italic`·`underline`·`strike`·`superscript`·`subscript` | 없음 |
   | 마크 `textStyle` | `color`·`backgroundColor`: 색(`#fff`·`rgb()`·영문 색 이름), `fontFamily`: 글자·숫자·공백·`,'"-` 100자, `fontSize`: 숫자 + px·pt·em·rem·%, `lineHeight`: 숫자 + %·px·em 또는 숫자만 |
@@ -249,11 +250,14 @@ CREATE TABLE idempotency_keys (
   - 성공: 200 `{ data: { id, url }, revision }`. `slug`는 최성원 `feat/backend-seo-url` 함수가 생기기 전까지 비워 두므로 `url`은 지금 화면 주소 `/blog/p/<id>`다.
   - `categoryId`: 내 카테고리 id 또는 `null`. 남의·없는 카테고리면 400. 검사 뒤 그 카테고리가 지워지면 같은 `saveOnce` 묶음의 마지막 줄이 0줄이 되어 전체가 되돌려지고 같은 400이다(#73 삭제 409와 반대 방향).
   - `coverPhotoId`: 본문 `image`의 `src` `photo:<id>` 중 `<id>` 하나. 본문에 없는 id면 400. `null`이면 본문 첫 사진, 사진이 없으면 `null`로 저장한다. 사진이 이 사용자 `media`인지는 5번에서 본문 전체와 함께 확인한다.
-  - `publishAt`: 없거나 `null`만 받는다. 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."(명세 선택, 팀장님 확인 2026-12-07 #75 댓글: 바로 발행하면 예약한 글이 미리 공개되므로 막는다. 예약 발행은 필수를 끝낸 뒤 다시 다루고, 프론트 발행 창의 예약 선택은 숨기거나 "준비 중"으로 막는다).
-  - `keepDefault`: 받기만 하고 저장하지 않는다(`publish-defaults`는 필수를 끝낸 뒤).
+  - `publishAt`(예약 발행, 명세 (1)-선택2, #318 정민성 2026-12-10): 없거나 `null`이면 바로 발행. ISO 8601 시각(예 `2026-12-20T18:00:00+09:00`)이면 **예약**: 글은 `DRAFT` 그대로 모든 칸(제목·본문·카테고리·태그·공개 범위·옵션·대표 사진·보호 비밀번호)을 저장하고 `publish_at`에 UTC로 적는다. 응답 `{ id, url, publishAt }`. 지금보다 5분 뒤 ~ 1년 안만(아니면 400 "예약 시각은 5분 뒤부터 1년 안으로 정해 주세요.", 형식이 아니면 400 "예약 시각을 날짜와 시각(ISO 8601)으로 보내 주세요.").
+  - 예약 작업(5분마다)이 시간이 된 글을 발행한다: `published_at` = 예약 시각, 그 사이 카테고리가 지워졌으면 카테고리 없이. 최대 5분 늦게 보인다. 서식은 예약·발행하지 않는다.
+  - 바꾸기: 아직 임시저장이므로 같은 `POST /:id/publish`를 다시(새 시각, 또는 `null`이면 바로 발행). 취소: `DELETE /api/posts/:id/schedule`(`If-Match`·`Idempotency-Key`) → 임시저장 글로 남음, 예약이 없으면 404 "예약된 글을 찾을 수 없어요.". 임시저장 목록·불러오기와 글 관리 `state=scheduled`(예약 시각 빠른 순)에 `publishAt`.
+  - `keepDefault`(#341, 정민성 2026-12-10): `true`면 그 발행(예약 포함)이 **성공할 때만** 카테고리·주제·공개 범위·옵션을 `user_publish_defaults`(0009)에 덮어쓴다. 보호는 기본값으로 두지 않는다(공개 범위만 이전 값 유지, 처음이면 `public`). 페이지는 저장하지 않는다. `false`·생략은 그대로. 고치기(`PATCH /:id`)에서는 무시.
   - `published_at`은 `YYYY-MM-DDTHH:MM:SS.sssZ`(밀리초·`Z`까지)로 넣는다. 블로그 카테고리 목록의 `hasNew`(8-5)가 이 글자를 그대로 비교한다.
   - 임시저장 글만 발행한다. 이미 발행한 글·남의 글·없는 글은 404, revision이 다르면 409(`latestRevision`).
 - **"이 설정을 기본값으로 유지":** `user_publish_defaults` 표(사용자당 한 줄)에 저장하고, 다음에 창을 열 때 `GET /api/posts/publish-defaults`로 채운다.
+  - (#341) `GET /api/posts/publish-defaults`(로그인 필요) → `{ data: { categoryId, visibility, options, topic } }`. 저장한 적이 없으면 공개 범위는 콘텐츠 설정 "기본 글 상태"(공개 → `public`, 비공개 → `private`, 보호 → `protected`), 카테고리·주제 없음, 옵션 전부 켬. 저장한 카테고리가 그 뒤 지워졌으면 `categoryId: null`. 블로그 초기화는 기본값도 지운다.
 - **수정 이력(명세 선택):** 발행한 글을 고칠 때마다 이전 내용을 `post_revisions`(0-2)에 남긴다. 필수를 끝낸 뒤 한다(정민성).
 - **카테고리 목록:** `GET /api/categories`(본인 것만). 지금 화면은 "게시판" 하나만 고정으로 보여 준다.
 - **태그(#74, 명세 (1)-필수2):**
@@ -274,7 +278,7 @@ CREATE TABLE idempotency_keys (
   | 줄 누르기(그 글 불러오기) | `GET /api/posts/drafts/:id` → `{ id, title, doc, savedAt }` + `revision` → 화면 상태 전체 교체 |
   | [편집] 후 줄마다 X | `DELETE /api/posts/drafts/:id`(`Idempotency-Key`) → `{ data: null }` |
 
-- **삭제:** 행을 지운다(영구 삭제). 같은 묶음에서 이 글의 `post_media` 줄도 지운다(#136). 그래서 어느 글에도 안 쓰이게 된 사진을 지우는 일은 정리 작업(`feat/backend-media-cleanup`)이 한다.
+- **삭제:** 행을 지운다(영구 삭제). 같은 묶음에서 이 글의 `post_media` 줄도 지운다(#136). 그래서 어느 글에도 안 쓰이게 된 사진을 지우는 일은 정리 작업(3-1, #201)이 한다.
   - 영구 삭제라 확인창을 띄운다([팀 공동작업규칙](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md) 6절).
 - **화면에 쓸 값:** `savedAt`은 "2026.11.19 19:20" 형식, 오른쪽 상태 글자 "작성중".
 
@@ -348,6 +352,8 @@ CREATE TABLE idempotency_keys (
   - **사설 IP 차단**(`publicPreviewAddress`): 서버가 내부망을 대신 열지 못하게 한다(SSRF 방지).
   - 시간 제한, 크기 제한.
 - **저장:** 결과로 `type: "oglink"` 블록을 하나 더 만들어 저장한다. 프론트에 블록 종류 추가가 필요하다: `post-editor-config.ts`의 `BlockType`, `block-body.tsx`.
+- **(#342, 정민성 2026-12-10) 서버 구현:** `POST /api/link-preview { url }`(로그인 필요, 사용자당 1분 20번 → 넘으면 429 "링크 미리보기를 너무 많이 요청했어요. 1분 후 다시 시도해 주세요.") → `{ data: { title, description, image, siteName } }`(없는 값은 `null`, 제목이 없으면 주소, 사이트 이름이 없으면 호스트). 페이지를 못 읽으면 200 `{ data: { status: "unavailable" } }`. 본문이 틀리면 400("주소를 입력해 주세요." / "주소를 글자로 보내 주세요." / "주소는 2048자까지 쓸 수 있어요.").
+  - 안전 장치: http·https, 포트 80·443(또는 없음)만, `user:pass@` 주소·`localhost`·`.local`·`.internal` 이름 거절 → DoH(`cloudflare-dns.com`, A·AAAA)로 조회한 주소가 **하나라도** 사설·내부(IPv4 `0/8`·`10/8`·`100.64/10`·`127/8`·`169.254/16`·`172.16/12`·`192.0.0/24`·`192.88.99/24`·`192.168/16`·`198.18/15`·문서용·`224/4` 이상, IPv6는 전역 주소 `2000::/3`만 받고 그 안의 `2001::/32`(Teredo)·`2001:db8::/32`·`2002::/16`(6to4)도 거절, IPv4 사상 `::ffff:a.b.c.d`만 안의 IPv4로 판정)면 접속 안 함 → 리다이렉트 3번까지 단계마다 다시 검사(`redirect: "manual"`) → 5초·앞 64KB → `text/html`만 → og 태그 먼저, 없으면 `<title>`·description, 글자만(태그·엔티티·제어 문자 정리).
 
 ### 2-8. (뺌) 일정
 
@@ -395,20 +401,20 @@ CREATE TABLE idempotency_keys (
   - `GET /api/media/:id`는 판별해 둔 `Content-Type`, `X-Content-Type-Options: nosniff`로 준다.
   - **글에 사진 묶기(#136):** 임시저장·발행·고치기 때마다 본문 `photo:<id>` 목록으로 그 글의 `post_media`(글·사진 한 쌍씩)를 갈아끼운다. 같은 사진을 여러 글에 쓸 수 있다. 본문에서 사진을 빼면 그 글의 줄만 사라지고, 글을 휴지통에 보내도 줄은 남는다(되살리면 그대로). 임시저장 글을 영구 삭제하면 줄도 지운다.
   - **보기 권한(#136, 박세웅과 맞춤):** ① 글 밖에서 쓰는 사진(블로그 프로필 사진·커버 등)은 누구나 → ② 글에 쓰인 사진은 그 글 중 하나라도 보는 사람이 읽을 수 있으면(공개 발행 글은 누구나, 이웃공개·서로이웃공개 글은 그 글을 읽을 수 있는 이웃(#245), 비공개·임시저장·휴지통 글은 주인만) → ③ 아직 어느 글에도 안 쓰인 사진은 누구나(id는 무작위 UUID). 그 밖은 404. 누구나 보는 사진은 `public, max-age=31536000, immutable`(사진은 바뀌지 않고 바꾸면 새 id), 주인·이웃만 보는 사진은 `private, no-store`. ①은 그 사진을 저장할 표가 생기면(박세웅 프로필 사진 이슈) 더한다.
-  - **정리 작업:** 어느 글에도 안 쓰인 사진을 하루 뒤 지운다(`feat/backend-media-cleanup`). ①의 사진은 지우지 않아야 하므로 **프로필 사진 칸이 정해진 뒤에 켠다**.
+  - **정리 작업:** 어느 글에도 안 쓰인(`post_media` 줄 없음·글 밖 사용 없음) 사진·동영상·파일을 **안 쓰인 지 7일** 뒤 지운다(#201, 매시 정각). 7일은 올린 날이 아니라 정리 작업이 처음 "안 쓰임"을 본 때(`media.unused_since`)부터 세고, 다시 글에 넣으면 표시가 풀린다. 임시저장 글·휴지통 글의 사진은 줄이 남아 있어 안 지운다. 편집 사본이 남은 원본은 안 지우고, 마지막 사본이 지워지면 원본도 같은 실행에서 지운다. ①의 사진(글 밖 사용)은 `USED_OUTSIDE_POSTS`로 빼므로, **프로필 사진처럼 글 밖에서 사진을 쓰는 기능은 같은 PR에서 그 표를 `USED_OUTSIDE_POSTS`에 더해야 한다**(안 더하면 7일 뒤 지워짐).
   - **CPU 시간·요금제(#129, 팀장님 2026-12-07):** 실제 Cloudflare Worker(무료 플랜)에서 재 보니 10MB 가까운 사진 올리기가 업로드를 Express 밖으로 뺀 뒤에도 CPU 27~146ms(보통 ~70ms)로 무료 한도(요청당 10ms)를 넘는다(수십 KB 사진은 2~8ms). 그래서 **운영은 Workers 유료 플랜(월 5달러, 요청당 CPU 기본 30초)으로 가정**하고, 배포 전에 팀장님이 요금제만 유료로 바꾼다. 측정값은 PR #129 검증 절(로컬 `pnpm dev`는 이 제한이 없음).
 - **화면 연결:** `document-toolbar.tsx`의 `pickImages`에서 업로드 → 받은 id로 `src: "photo:<id>"`. 미리보기는 `GET /api/media/:id`로 그린다.
   - 업로드 중에는 블록에 진행 표시, 실패하면 "다시 올리기 / 빼기"를 띄운다.
 - **대표:** 발행 때 `posts.cover_photo_id`. 대표 버튼은 그 사진 id로 바꾼다.
 - **교체(2행 "교체"):** 새 사진 업로드(`POST /api/media/images`) → 블록 `src`를 `/api/media/<id>`로 교체 → 예전 사진은 다른 글에 쓰이지 않으면 삭제. 연결됨(2026-12-09): 사진(JPG·PNG·GIF·WEBP·HEIC)이 아니면 넣지 않고 "사진 파일(…)만 넣을 수 있어요."를 보인다. 사진 넣기 버튼도 같게 거른다. 전에는 txt도 받아 깨진 사진이 되고, 교체한 사진은 서버에 올라가지 않아 발행하면 빠졌다.
-- **글에 묶이지 않은 사진:** 하루 지나면 지우는 정리 작업(cron)을 둔다.
+- **글에 묶이지 않은 사진:** 안 쓰인 지 7일 지나면 정리 작업(cron, #201)이 지운다(위 "정리 작업").
 
 ### 3-2. 사진 편집기 "SmartEditor"
 
 - **지금:** 화면 전체 편집기와 도구 10개 패널이 있다. 고른 값은 화면 상태만 바뀐다.
 - **편집은 화면(브라우저)에서 한다(#125, 팀장님 2026-12-07 결정).** 서버는 사진을 디코딩·변환하지 않으므로(3-1) resize·crop·회전·밝기·필터·액자·모자이크·서명·텍스트·스티커는 모두 화면이 canvas로 그려 새 사진 파일을 만든다.
-- **API:** 편집 결과를 3-1과 같은 `POST /api/media/images`로 새 사진으로 올리고, 원본 id를 함께 보내 `edited_from = 원본`으로 기록한다(필드 이름·편집 내용 JSON 저장은 `feat/backend-media-edit`에서 정함). 서버 검사(형식·10MB·1920·메타데이터 잘라 내기)는 3-1과 같다.
-- **저장 방식:** 원본은 그대로 두고 편집한 결과를 새 사진으로 저장한다. 새 사진에 `edited_from = 원본 id`와 편집 내용(JSON)을 함께 기록하고, 원본은 마지막 사본이 지워질 때 함께 지운다.
+- **API:** 편집 결과를 3-1과 같은 `POST /api/media/images`로 새 사진으로 올리고, 글자 칸 `editedFrom=<원본 사진 id>`를 함께 보내 `edited_from`을 기록한다(#347). 내 사진만 되고, 남의 사진·파일·없는 id·빈 값은 400 "편집할 원본 사진을 찾을 수 없어요.". 사본을 다시 편집하면 맨 처음 원본을 적는다(응답 `editedFrom`도 그 id). 서버 검사(형식·10MB·1920·메타데이터 잘라 내기)는 3-1과 같다.
+- **저장 방식:** 원본은 그대로 두고 편집한 결과를 새 사진으로 저장한다. 새 사진에 `edited_from = 원본 id`를 기록하고, 원본은 마지막 사본이 지워질 때 함께 지운다(정리 작업 #201). 편집 내용(JSON)은 저장하지 않는다(#347: 담을 열이 없고, 실행 취소·원본으로는 화면 상태만 바꿈).
 - **[완료]:** 블록 `src`를 새 id로 바꾼다. **[취소]:** 아무것도 보내지 않는다. 아래 줄의 실행 취소·원본으로는 화면 상태만 바뀐다.
 
 ### 3-3. 사진 크기 창 (2행 "크기")
@@ -590,7 +596,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **창:** "댓글 n" · [글보기] · 목록 · 답글은 회색 들여쓰기 · ↑ 첫 댓글로 이동 · 입력 + [등록](빈 칸이면 비활성).
 - **API:**
   - `GET /api/posts/:id/comments`
-  - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지). 글 주인과(답글이면 답한 댓글의 작성자도) 🔔 알림 "님이 댓글을 남겼어요."를 받는다. 내가 쓴 것은 나에게 알리지 않는다
+  - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지). 글 주인과(답글이면 답한 댓글의 작성자도) 🔔 알림 "님이 댓글을 남겼어요."를 받는다. 내가 쓴 것은 나에게 알리지 않는다. 답한 댓글의 작성자가 그 글을 이제 읽을 수 없으면(비공개로 바뀜, 이웃을 끊은 이웃공개 글 등) 알리지 않는다(#322)
   - `POST/DELETE /api/comments/:id/like` → `{ liked, likeCount }`(#261, `Idempotency-Key` 필요). 화면의 ♡(공감 n)가 이 주소를 부르고, 응답의 `liked`·`likeCount`로 버튼을 다시 그린다. 이미 누른 것을 또 누르거나 안 누른 것을 취소해도 200 그대로. 목록의 댓글·답글마다 `likeCount`·`liked`가 온다(비로그인 `liked: false`, "삭제된 댓글이에요." 줄은 0). 지운 댓글·읽을 수 없는 글의 댓글은 404 "댓글을 찾을 수 없어요."
   - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
   - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
@@ -624,6 +630,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `GET /api/posts/:id?for=edit` → 같은 `data` + `revision`. 작성자만(아니면 404), 로그인 필요. `data`에 `adminLocked`(관리자 잠금, #190)도 담는다 — `true`면 발행 창의 "공개"를 막는다.
   - `PATCH /api/posts/:id`(`If-Match`, `Idempotency-Key`) → 본문은 발행과 같은 값 전체(`title`·`doc`·`categoryId`·`topic`·`visibility`·`options`·`tags`·`isNotice`·`coverPhotoId`). 200 `{ data: { id, url }, revision }`. `published_at`은 그대로 둔다.
   - **관리자 잠금(#190, 정민성 2026-12-09):** 신고 조치로 관리자가 비공개로 바꾼 글은 `posts.admin_locked = 1`이다. 작성자가 고치기에서 `visibility`를 `private` 말고 다른 값(`public`·`neighbor`·`mutual`·`protected`, #245·#254)으로 보내면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(글 그대로). 비공개인 채로 내용 고치기·카테고리 바꾸기·휴지통 보내기는 된다. 실패 원인은 404(내 글 아님) → 409(옛 revision) → 403(잠금) → 400(카테고리) → 400(사진·파일) 순서로 답한다(옛 revision이면 다시 불러온 화면이 `adminLocked`를 보고 공개를 막는다). 잠금 켜기는 신고 조치, 풀기는 관리자 화면 작업 때.
+  - **수정 이력(#332, 정민성 2026-12-10, 명세 (1)-선택2):** 발행한 글 고치기(`PATCH /api/posts/:id`)가 성공할 때마다 고치기 전 제목·본문을 한 판으로 남긴다(글마다 최근 50판, 일괄 변경·예약·임시저장은 남기지 않음). 작성자만(남이면 404, 비로그인 401): `GET /api/posts/:id/revisions` → `[{ revision, title, createdAt }]` 최신순, `GET /api/posts/:id/revisions/:rev` → `{ revision, title, doc, createdAt }`, `POST /api/posts/:id/revisions/:rev/restore`(`If-Match` = 글 revision, `Idempotency-Key`) → 그 판의 제목·본문으로 바꾸고 바꾸기 전 판도 남긴다. 대표 사진은 그 판의 사진 중에서(지금 대표가 그 판에 있으면 그대로, 아니면 그 판의 첫 사진, 없으면 없음), 나머지 칸 그대로. 블로그 초기화는 이력·발행 기본값도 지운다. 없는 판 404 "수정 이력을 찾을 수 없어요.", 옛 revision 409. 이전 판에만 있던 사진은 정리 작업(#201)이 지웠을 수 있어 되돌리기가 400 "사진을 찾을 수 없어요."일 수 있다.
   - `DELETE /api/posts { ids }`(`Idempotency-Key`, 1~100개) → 200 `{ data: null }`. `deleted_at`에 지운 시각을 넣는다(휴지통). 하나라도 남의 글·없는 글·이미 지운 글이면 아무것도 지우지 않고 404.
 - **⋯ 메뉴 (2026-11-25 추가, 2026-12-09: 내 글에도 ⋯가 보임 — 글 보기와 내 블로그 카드):**
 
@@ -658,7 +665,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `excerpt`: 카드 보기의 "내용 3줄"용 `plain_text` 앞 150자.
   - 화면(#235): 내 블로그·남의 블로그·태그 목록은 `nextCursor`를 따라 10쪽(200개)까지 읽는다. 전에는 첫 20개만 읽어 21번째 글부터 보이지 않았다.
 - **댓글 모음** (`/blog/me/comments`, 내 블로그 커버의 💬, 2026-11-25 추가): 내 글에 달린 댓글을 최신순으로, 줄을 누르면 그 글의 댓글로 간다.
-  - API: `GET /api/me/comments?cursor=` → `{ data: [{ id, postId, postTitle, userId, text, at }], nextCursor }` 20개씩. 본인만(비로그인 401). 지운 댓글·지운 글은 빠진다.
+  - API: `GET /api/me/comments?cursor=` → `{ data: [{ id, postId, postTitle, userId, nickname, text, at }], nextCursor }` 20개씩. 본인만(비로그인 401). 지운 댓글·지운 글은 빠진다.
+  - (#263) 내가 쓴 발행 글(휴지통 제외, 비공개·이웃공개·보호 글 포함)에 **남이 단** 댓글과 답글을 쓴 시각 최신순으로 준다. 내가 단 댓글·답글은 빠진다. `nickname`은 쓴 사람 닉네임(없으면 `null`), `at`은 쓴 시각, `text`는 댓글 전체(화면이 줄임). 다음 장은 `nextCursor`를 `cursor`로 보내고, 망가진 `cursor`는 400 "다음 페이지 위치(cursor)가 올바르지 않습니다."
   - 담당: 박세웅(댓글)
 
 ### 8-6. 홈편집
@@ -812,7 +820,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **[변경 ⌄]:** 상태 변경(공개 · 비공개 · 보호 · 삭제), 카테고리 변경(카테고리 없음 · 각 카테고리). → `PATCH /api/posts/bulk { ids, visibility? , category? }`, 삭제는 `DELETE /api/posts { ids }`.
   - (#76, 정민성 2026-12-07) 본문은 `{ ids, visibility?, categoryId? }`(카테고리 이름은 #75 발행 본문과 같은 `categoryId`, `null`이면 카테고리 없음). `ids` 1~100개, `visibility`·`categoryId` 중 하나 이상. `Idempotency-Key` 필요, 성공 200 `{ data: { count } }`.
   - `visibility`는 `public`·`neighbor`·`mutual`·`private`(#245). 보호는 글마다 비밀번호가 필요해서 400 "보호 글은 일괄 변경으로 바꿀 수 없어요. 글마다 비밀번호를 정해 주세요."(#254). 보호 글의 공개 범위를 일괄로 바꾸면 비밀번호도 지워진다.
-  - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
+  - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글, 그리고 #317의 페이지·서식) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
   - 줄의 [공개 ⇕](그 글 상태만 변경)도 같은 API에 `ids: [id]`로 보낸다(`PATCH /api/posts/:id`는 #75에서 글 전체 고치기라 쓰지 않는다).
   - (#190·#245) `visibility`가 `private`가 아닌데(`public`·`neighbor`·`mutual`) ids 중 하나라도 관리자 잠금 글이면 아무것도 바꾸지 않고 403 "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(404 다음, 카테고리 400 앞). 공개 범위를 안 바꾸는(카테고리만) 일괄 변경은 잠긴 글도 된다.
 - **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별 / 정렬(최신순 · 오래된순). 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=&sort=`. 정렬 `sort`는 과제 명세 필수라 [보기 ⌄] 맨 아래에 "정렬"을 더했다.
@@ -821,7 +829,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt, adminLocked }], total, page, pageSize } }`(`adminLocked`는 #190, 줄에 자물쇠 표시). 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). `state`는 `all`·`public`·`neighbor`·`mutual`·`private`(#245, `protected`는 보호 글 작업 전까지 400). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
   - `state`: `all`(기본)·`public`·`neighbor`·`mutual`·`private`·`protected`(#245·#254). `protected` = 비밀번호가 있는 비공개 글, `private` = 비밀번호가 없는 비공개 글. 줄의 `visibility`도 보호면 `"protected"`.
   - `category`: 카테고리 id(그 카테고리만, 위 단이면 하위 포함 — 블로그 목록과 같음) 또는 `none`(카테고리 없음).
-  - `sort`: `latest`(기본)·`oldest`, 발행 시각 기준. `field`: `title`(기본)·`content`·`tag`, `q`: 1~100자. 제목·내용은 포함 검색(`%`·`_`는 글자 그대로), 태그는 같은 태그.
+  - `sort`: `latest`(기본)·`oldest`, 발행 시각 기준. `field`: `title`(기본)·`content`·`tag`, `q`: 1~100자. 제목·내용은 포함 검색(`%`·`_`는 글자 그대로, 영문 대소문자 무시. 서버는 `instr` — D1이 50바이트 넘는 `LIKE` 패턴을 거절해서, #272), 태그는 같은 태그.
   - 잘못된 값(모르는 `state`·`sort`·`field`, `page` 0·문자)은 400.
 - **줄에 마우스:** [수정] → 글쓰기(`/blog/write?id=`, 불러오기는 아직), [삭제] → 확인 창 뒤 삭제, [통계] → 방문 통계(티스토리는 글별 통계 `/manage/statistics/entry/:id`; 우리는 아직 블로그 전체 통계), [공개 ⇕] → 그 글 상태만 변경(`PATCH /api/posts/:id { visibility }`).
 - 아래 페이지 번호(‹ 1 ›).
@@ -830,6 +838,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - 비어 있으면 "아직 등록된 ○○가(이) 없습니다." + [새 ○○ 쓰기]. 머리 [○○ 쓰기 ✎] → `/blog/write?type=`.
 - [변경 ⌄](서식은 [삭제 ⌄]) → 체크한 것 삭제. [검색] → 제목.
 - API: `GET/DELETE /api/manage/{pages|notices|templates}`.
+  - (#317, 정민성 2026-12-10) **글 종류 `kind`**(`post`·`page`·`template`, `0008`의 `posts.kind`)는 처음 임시저장 `POST /api/posts/drafts { title, doc, kind? }`(없으면 `post`) 때 정하고 바꾸지 않는다(임시저장 고치기·발행·고치기에 `kind`를 보내면 400). 글쓰기 `?type=notice`는 종류가 아니라 `kind: "post"` + 발행 창 `isNotice: true`.
+  - **페이지:** 글처럼 발행하고 읽기 규칙·주소(`/blog/p/:id`)도 같다. 블로그 글 목록·태그·카테고리 글 수·글 관리·피드·홈·검색에는 나오지 않는다. 카테고리·태그·공지를 보내면 400 "페이지에는 카테고리·태그·공지를 넣지 않아요."
+  - **서식:** 발행하지 않는다(400 "서식은 발행하지 않아요."). 임시저장으로만 저장, 50개까지(넘으면 400 "서식은 50개까지 저장할 수 있어요."). 임시저장 목록·개수에는 안 나오고(`post`·`page`만, 줄에 `kind`), `GET /api/posts/drafts/:id`로 불러와 화면이 새 임시저장 글에 복사한다.
+  - **목록:** `?page=`(20개씩)·`?q=`(제목, 100자, `instr`) → 공지·페이지는 글 관리와 같은 `{ items, total, page, pageSize }`(최신 발행순), 서식은 `items: [{ id, title, savedAt }]`(최근 저장순). 공지 = `kind='post'` + `is_notice=1`.
+  - **지우기** `DELETE { ids }`(1~100개): 공지·페이지는 휴지통(`DELETE /api/posts`와 같음), 서식은 바로 지움(사진 묶음도). 하나라도 대상이 아니면 아무것도 안 바뀌고 404.
 
 **카테고리 관리** (`category`)
 - **미정(2026-11-25):** 줄의 [관리](주제 연결 · 공개 설정)는 화면도 API도 아직 없다. 티스토리 실측이 필요하고, 정해지면 `PUT /api/categories`에 칸을 더한다.
@@ -853,7 +866,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - [보기 ⌄]: 모든 댓글 보기 · 댓글 · 답글(고정·응원은 그런 기능이 없어 뺐다, #266). [댓글 휴지통 >] ↔ [댓글 관리 >].
 - [변경 ⌄]: 관리 화면은 "휴지통으로 이동", 휴지통은 "복구" · "영구 삭제". 줄의 [삭제]/[복구]도 같다.
 - 실측한 블로그에 댓글이 없어 **줄 모양(작성자 · 내용 · 글 제목 · 날짜)과 변경 항목은 우리가 정했다.**
-- API(댓글): `GET /api/manage/comments?kind=comment&trash=&view=&q=`, `POST /api/manage/comments/trash { ids }`, `POST …/restore`, `DELETE …/comments { ids }`.
+- API(댓글, #266): `GET /api/manage/comments?trash=&view=&q=&page=` → `{ items, total, page, pageSize }` 20개씩 최신순. `trash=true`면 휴지통, `view`는 `all`·`comment`·`reply`, `q`는 내용 검색(100자). 줄 `{ id, postId, postTitle, parentId, userId, nickname, text, at, deletedAt, replyCount }`. 내 글(발행, 휴지통 제외)의 댓글·답글이고 내가 단 것도 나온다. 휴지통에는 **내가 지운 것만** 나온다(작성자가 지운 것·관리자가 신고 조치로 지운 것은 안 나옴).
+  - [변경] → `POST /api/manage/comments/trash { ids }` · `POST …/restore { ids }` · `DELETE /api/manage/comments { ids }`(영구 삭제, 1~100개). 하나라도 대상이 아니면 아무것도 안 바뀌고 404 "댓글을 찾을 수 없어요." 영구 삭제는 첫 댓글이면 그 밑 답글도 함께 지운다 → 확인 창에 "답글 n개도 함께 지워져요"(`replyCount`). 처리 전 신고가 있으면 409 "신고 처리 중인 댓글은 영구 삭제할 수 없어요." 문구 그대로.
 - 방명록 관리 · 휴지통(2026-12-09 연결): `GET /api/manage/guestbook?trash=1&q=`, [변경] 휴지통으로 이동 · 복구 · 영구 삭제 → `POST /api/manage/guestbook/trash|restore { ids }`, `DELETE /api/manage/guestbook { ids }`(휴지통 것만, 확인 창). [더 보기]로 20개씩.
 
 **방명록** (`/blog/me/guestbook`, `/blog/u/:id/guestbook`; 넓은 화면은 사이드바 "방명록", 휴대폰은 블로그 홈 "방명록")
@@ -866,6 +880,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **하나로 합친 저장 위치(2026-11-25 정리):** 8-15의 댓글·안부글 권한과 차단 설정도 이 두 곳에 저장한다.
   - `comments` = `{ login, guestbook, guestbookWho, spamToTrash, commentAudience, guestAudience }`. `login`(로그인한 사용자만 · 비로그인 사용자도)은 이 화면, `commentAudience`·`guestAudience`(전체공개 · 이웃 · 서로이웃 · 사용 안 함)는 8-15 화면이 바꾼다. 댓글을 쓰려면 두 조건을 모두 통과해야 한다.
   - 8-15 차단 설정의 "스팸 차단"은 `comments.spamToTrash`, "차단할 단어"는 스팸 필터 `body[]`, "차단할 사용자"는 스팸 필터 `name[]`과 같은 값이다.
+  - **서버 칸(#329 ①, 박세웅 2026-12-10):** `GET/PATCH /api/blog/settings`의 `comments` = `{ spamToTrash: boolean, commentAudience: "public" | "neighbor" | "mutual" | "none" }`, 처음 값 `{ spamToTrash: true, commentAudience: "public" }`. 화면 글자(8-13 "사용합니다."·"사용하지 않습니다.", 8-15 "사용"·"사용 안 함", 전체공개·이웃·서로이웃·사용 안 함) 대신 이 값으로 저장하고 화면이 글자로 바꾼다. `login` 칸은 뺀다(로그인해야 댓글을 쓸 수 있음, 팀장 2026-12-10). 방명록 칸(`guestbook`·`guestbookWho`·`guestAudience`)은 최성원이 같은 `comments` 안에 더한다.
+  - **댓글 쓰기 권한 `commentAudience`:** 댓글·답글을 쓸 때 글 주인과 쓰는 사람의 이웃 관계로 본다. `public` 로그인한 누구나, `neighbor` 쓰는 사람이 글 주인을 이웃으로 추가했을 때, `mutual` 서로 추가했을 때, `none` 아무도. 글 주인 자신은 늘 쓸 수 있고 관리자라고 따로 허용하지 않는다. 아니면 403 "블로그 주인이 댓글 쓰기를 허용한 사람만 쓸 수 있어요." 검사 순서는 읽을 수 없는 글 404 → 댓글을 막은 글 403 → 답글 대상이 없으면 400 "답글을 달 댓글을 찾을 수 없어요." → 이 403. 고치기·지우기·좋아요·목록은 막지 않는다. `spamToTrash`는 스팸 필터(#329 ②)가 쓴다.
   - 담당: 박세웅
 
 **방문 통계** (`statistics/blog`)
@@ -940,6 +956,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **모바일 > 모바일 화면 관리:** 메뉴 맨 아래. 누르면 홈편집 화면(옛 꾸미기 설정 화면)이 본문에 나온다(`/blog/me/settings/home-edit`). 넓은 화면에서 `/blog/me/edit`도 여기로 연다. 휴대폰은 앱처럼 커버의 [홈편집] → 홈편집 화면 그대로(8-6).
 - **[확인]:** 바뀐 것이 있을 때만 켜진다. 블로그 정보 · 기본 서체 · 콘텐츠 공유는 서버에 저장된다(#231, 블로그 정보는 "블로그 정보를 저장했어요.", 서체·공유는 "저장했어요."). 서버 칸이 없는 차단 설정 · 댓글·안부글 권한은 "이 탭에서만 바뀌었어요" 안내.
 - **API:** 블로그 정보는 `PATCH /api/blog { title, nickname, intro, image }`(8-6·8-13과 같은 API), 서체·공유는 `GET/PATCH /api/blog/settings { font: { font, size }, share: { rightClick, source, ccl } }`, 댓글·안부글 권한은 `PATCH /api/blog/settings { comments: { commentAudience, guestAudience } }`, 차단 설정은 `PATCH /api/blog/settings { comments: { spamToTrash } }`와 `PUT /api/blog/spam-filters`(8-13 "하나로 합친 저장 위치", 2026-11-25 정리), `GET /api/blog/blocked`, `GET /api/neighbors/requests`, `POST /api/blog/reset`(확인 문구 + 재로그인 확인, 내 글 · 사진 · 동영상 · 댓글 · 카테고리 삭제). 본인만, 남이면 403.
+- **(#329 ①, 박세웅 2026-12-10) 서버 칸:** 댓글·안부글 권한의 댓글 쪽은 `comments.commentAudience`(전체공개 `public` · 이웃 `neighbor` · 서로이웃 `mutual` · 사용 안 함 `none`), 차단 설정의 스팸 차단은 `comments.spamToTrash`(`true`·`false`)로 저장된다(8-13 "댓글·방명록 설정"과 같은 칸). 화면 연결은 최성원. 스팸 필터·차단된 글목록은 #329 ②.
 - **휴대폰 아래 탭:** 탐색 아이콘을 나침반에서 돋보기로 바꿨다(사용자 2026-11-21). 누르면 탐색(검색) 화면.
 
 ### 8-17. 페이지 이동과 방문 기록별 스크롤 복원 (2026-11-26)

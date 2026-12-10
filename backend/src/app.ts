@@ -14,10 +14,15 @@ import { readLogin } from "./routes/auth-session";
 import { adminUsersRouter } from "./routes/admin-users";
 // [자리] comment
 import { commentsRouter, postCommentsRouter } from "./routes/comments";
+import { myCommentsRouter } from "./routes/my-comments";
+import { manageCommentsRouter } from "./routes/manage-comments";
 // [자리] profile
 import { blogProfileRouter, myBlogProfileRouter } from "./routes/blog-profile";
 // [자리] post
-import { blogPostsRouter, managePostsRouter, postsRouter } from "./routes/posts";
+import {
+  blogPostsRouter, manageNoticesRouter, managePagesRouter, managePostsRouter, manageTemplatesRouter, postsRouter,
+} from "./routes/posts";
+import { linkPreviewRouter } from "./routes/link-preview";
 import { blogTagsRouter, tagsRouter } from "./routes/tags";
 // [자리] category
 import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
@@ -71,6 +76,8 @@ app.use("/api/admin/users", adminUsersRouter);
 // [자리] comment
 app.use("/api/posts/:postId/comments", postCommentsRouter);
 app.use("/api/comments", commentsRouter);
+app.use("/api/me/comments", myCommentsRouter);
+app.use("/api/manage/comments", manageCommentsRouter);
 // [자리] profile
 app.use("/api/blogs/:userId", blogProfileRouter);
 app.use("/api/blog", myBlogProfileRouter);
@@ -80,6 +87,10 @@ app.use("/api/tags", tagsRouter);
 app.use("/api/blogs/:userId/tags", blogTagsRouter);
 app.use("/api/blogs/:userId/posts", blogPostsRouter);
 app.use("/api/manage/posts", managePostsRouter);
+app.use("/api/link-preview", linkPreviewRouter);
+app.use("/api/manage/notices", manageNoticesRouter);
+app.use("/api/manage/pages", managePagesRouter);
+app.use("/api/manage/templates", manageTemplatesRouter);
 // [자리] category
 app.use("/api/categories", categoriesRouter);
 app.use("/api/blogs/:userId/categories", blogCategoriesRouter);
