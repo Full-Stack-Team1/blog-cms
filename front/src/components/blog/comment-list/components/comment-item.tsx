@@ -41,7 +41,7 @@ export function CommentItem({ c, reply = false, onReply }: { c: BlogComment; rep
   };
   return (
     <li className={`bl-comment${reply ? " is-reply" : ""}`}>
-      <img className="bl-avatar is-comment" src={u.avatar} alt="" />
+      <img className="bl-avatar is-comment" src={u.avatar} alt="" loading="lazy" />
       <div className="bl-comment-body">
         <div className="bl-comment-head">
           <b>{u.name}</b>

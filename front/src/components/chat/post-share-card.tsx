@@ -13,8 +13,8 @@ export function PostShareCard({ postId, mine }: { postId: string; mine: boolean 
   const cover = post.photos[0];
   return (
     <Link className={cls} to={blogHref.post(post.id)} aria-label={`${author.name}의 글: ${post.title}`}>
-      <span className="bl-chat-card-who"><img className="bl-avatar is-comment" src={author.avatar} alt="" /><b>{author.name}</b></span>
-      {cover && <img className="bl-chat-card-cover" src={cover} alt="" />}
+      <span className="bl-chat-card-who"><img className="bl-avatar is-comment" src={author.avatar} alt="" loading="lazy" /><b>{author.name}</b></span>
+      {cover && <img className="bl-chat-card-cover" src={cover} alt="" loading="lazy" />}
       <span className="bl-chat-card-text"><strong>{post.title}</strong><span>{post.body.join(" ")}</span></span>
     </Link>
   );

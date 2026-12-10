@@ -25,7 +25,7 @@ export function PostViewBlock({ block, cover }: { block: Block; cover: boolean }
     case "image":
       return (
         <figure className={`pe-media pe-image is-${block.arrange}`}>
-          {block.src ? <img src={block.src} alt={block.sub || "사진"} /> : <div className="pe-media-empty" aria-hidden />}
+          {block.src ? <img src={block.src} alt={block.sub || "사진"} loading="lazy" /> : <div className="pe-media-empty" aria-hidden />}
           {cover && <span className="pe-sr">대표 사진</span>}
         </figure>
       );

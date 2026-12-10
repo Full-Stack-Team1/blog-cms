@@ -33,7 +33,7 @@ export function ChatNew({ onClose }: { onClose?: () => void }) {
   const row = (u: BlogUser) => (
     <li key={u.id}>
       <button type="button" onClick={() => chat.openRoomWith(u.id)}>
-        <img className="bl-avatar is-row" src={u.avatar} alt="" />
+        <img className="bl-avatar is-row" src={u.avatar} alt="" loading="lazy" />
         <span><b>{u.name}</b>{!isServerId(u.id) && <small>@{u.id}</small>}</span>
       </button>
     </li>

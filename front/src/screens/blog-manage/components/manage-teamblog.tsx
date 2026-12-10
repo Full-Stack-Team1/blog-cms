@@ -34,7 +34,7 @@ export function ManageTeamblog() {
             <li key={t.userId} className="bm-row">
               <label className="bm-check"><input type="checkbox" checked={picked.has(t.userId)} aria-label={`${owner.name} 선택`} onChange={(e) => setPicked(e.target.checked ? new Set([t.userId]) : new Set())} /></label>
               <em className="bm-role">{t.role}</em>
-              <img className="bm-avatar" src={owner.avatar} alt="" />
+              <img className="bm-avatar" src={owner.avatar} alt="" loading="lazy" />
               <b className="bm-row-title">{owner.name}</b>
               <span className="bm-row-meta is-right"><span>작성글 {t.posts}</span><span>가입 {dotDay(t.joined)}</span></span>
             </li>

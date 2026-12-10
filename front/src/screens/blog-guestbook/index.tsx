@@ -89,7 +89,7 @@ function GuestbookItem({ e, onDelete }: { e: GuestbookEntry; onDelete: () => voi
   const w = USERS[e.userId] ?? USERS[ME];
   return (
     <li className="bl-comment">
-      <Link to={blogHref.blog(e.userId)}><img className="bl-avatar is-comment" src={w.avatar} alt="" /></Link>
+      <Link to={blogHref.blog(e.userId)}><img className="bl-avatar is-comment" src={w.avatar} alt="" loading="lazy" /></Link>
       <div className="bl-comment-body">
         <div className="bl-comment-head">
           <Link to={blogHref.blog(e.userId)}><b>{w.name}</b></Link>
