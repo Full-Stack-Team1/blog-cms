@@ -4,6 +4,8 @@ import { httpServerHandler } from "cloudflare:node";
 import { app } from "./app";
 import { handleUpload, isUploadPath } from "./routes/media-upload";
 import { scheduled } from "./scheduled";
+import { postPageHtml, robots, sitemap } from "./routes/seo";
+import { postKey } from "./routes/seo-schema";
 import { DM_SOCKET_PATH, handleDmSocket } from "./realtime/socket";
 
 // 1:1 대화 실시간: one Durable Object per member (UserHub, WebSocket Hibernation). Bound as USER_HUB in /wrangler.jsonc.
@@ -24,6 +26,14 @@ export default {
     if (request.method === "POST" && isUploadPath(pathname)) return handleUpload(request, pathname);
     // The 1:1 대화 WebSocket is also read before Express: Express cannot hand a socket to a Durable Object.
     if (request.method === "GET" && pathname === DM_SOCKET_PATH) return handleDmSocket(request);
+    // 검색·공유 (명세 (3)-필수2): these are not /api/*, so /wrangler.jsonc "run_worker_first" sends them here before the screen's files.
+    if (request.method === "GET") {
+      if (pathname === "/sitemap.xml") return sitemap(request);
+      if (pathname === "/robots.txt") return robots(request);
+      const key = postKey(pathname);
+      if (key) return postPageHtml(request, key);
+      if (pathname.startsWith("/blog/p/")) return env.ASSETS.fetch(request);
+    }
     return http.fetch!(request, env, ctx);
   },
   scheduled,
