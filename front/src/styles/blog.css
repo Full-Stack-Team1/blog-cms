@@ -769,3 +769,17 @@
 .bl .bl-comment-form.is-protected { width: min(100%, var(--bl-protected-w)); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-sm); padding: var(--pe-s6) var(--pe-s6) var(--pe-s6) var(--pe-s12); }
 .bl .bl-comment-form.is-protected input { flex: 1; min-width: 0; font-size: var(--bl-fs-body); }
 .bl-protected-error { margin: 0; color: var(--pe-error); font-size: var(--bl-fs-body); }
+
+/* 수정 이력 (#332): ⋯ → 수정 이력. A list of earlier versions, one version's body, and 이 판으로 되돌리기. */
+.bl-revisions { overflow: hidden; }
+.bl-revisions .bl-sheet-head h2 { flex: 1; margin-left: var(--pe-s8); }
+.bl-revisions-list { overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.bl-revisions-list li + li { border-top: 1px solid var(--pe-line); }
+.bl .bl-revisions-list button { display: grid; justify-items: start; gap: var(--pe-s4); width: 100%; padding: var(--pe-s12) var(--pe-s16); text-align: left; }
+.bl-revisions-list b { color: var(--pe-ink); font-size: var(--bl-fs-body); }
+.bl-revisions-list time { color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bl-revisions-view { overflow-y: auto; padding: var(--pe-s16) 0; }
+.bl-revisions-view h3 { margin: 0 var(--pe-s16) var(--pe-s12); font-size: var(--bl-fs-title); }
+.bl-revisions-view .bl-post-body { padding: 0 var(--pe-s16); }
+.bl .bl-revisions-restore { margin: var(--pe-s12) var(--pe-s16) calc(var(--pe-s16) + env(safe-area-inset-bottom)); height: var(--bl-input-h); border-radius: var(--pe-radius-lg); background: var(--pe-green); color: var(--pe-on-primary); font-size: var(--bl-fs-body); font-weight: var(--pe-fw-bold); }
+.bl .bl-revisions-restore:disabled { opacity: var(--pe-disabled-opacity); }

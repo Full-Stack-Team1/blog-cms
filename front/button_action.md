@@ -258,7 +258,7 @@ CREATE TABLE idempotency_keys (
   - 임시저장 글만 발행한다. 이미 발행한 글·남의 글·없는 글은 404, revision이 다르면 409(`latestRevision`).
 - **"이 설정을 기본값으로 유지":** `user_publish_defaults` 표(사용자당 한 줄)에 저장하고, 다음에 창을 열 때 `GET /api/posts/publish-defaults`로 채운다.
   - (#341) `GET /api/posts/publish-defaults`(로그인 필요) → `{ data: { categoryId, visibility, options, topic } }`. 저장한 적이 없으면 공개 범위는 콘텐츠 설정 "기본 글 상태"(공개 → `public`, 비공개 → `private`, 보호 → `protected`), 카테고리·주제 없음, 옵션 전부 켬. 저장한 카테고리가 그 뒤 지워졌으면 `categoryId: null`. 블로그 초기화는 기본값도 지운다.
-- **수정 이력(명세 선택):** 발행한 글을 고칠 때마다 이전 내용을 `post_revisions`(0-2)에 남긴다. 필수를 끝낸 뒤 한다(정민성).
+- **수정 이력(명세 선택):** 발행한 글을 고칠 때마다 이전 내용을 `post_revisions`(0-2)에 남긴다. 필수를 끝낸 뒤 한다(정민성). **화면(연결됨, #332):** 내 글 ⋯ → [수정 이력] → 판 목록(제목·"고치기 전" 시각, 최신순) → 판을 누르면 제목·본문 → [이 판으로 되돌리기](확인 창, 지금 내용도 이력에 남음). 그사이 글이 바뀌었으면 "그사이 글이 바뀌었어요. 다시 시도해 주세요."(`components/blog/revisions-dialog.tsx`).
 - **카테고리 목록:** `GET /api/categories`(본인 것만). 지금 화면은 "게시판" 하나만 고정으로 보여 준다.
 - **태그(#74, 명세 (1)-필수2):**
   - 보낼 모양: `tags: string[]`(화면이 쉼표·`#`·띄어쓰기로 나눈 결과). 서버는 앞의 `#`와 앞뒤 공백을 지우고, 같은 태그는 하나로 합친다. 30개까지, 한 개 1~30자, 태그 안에 띄어쓰기·쉼표·`#`가 있으면 400.
@@ -838,7 +838,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 **페이지 관리 · 공지 관리 · 서식 관리** (`pages`, `notices`, `templates`)
 - 비어 있으면 "아직 등록된 ○○가(이) 없습니다." + [새 ○○ 쓰기]. 머리 [○○ 쓰기 ✎] → `/blog/write?type=`.
 - [변경 ⌄](서식은 [삭제 ⌄]) → 체크한 것 삭제. [검색] → 제목.
-- API: `GET/DELETE /api/manage/{pages|notices|templates}`.
+- API: `GET/DELETE /api/manage/{pages|notices|templates}`. **연결됨(#317 화면):** 20개씩, 검색은 서버(`?q=`, 제목), 쪽수가 2쪽 이상이면 아래 페이지 번호. 삭제는 확인 창 뒤 공지·페이지는 휴지통, 서식은 영구 삭제. 공지·페이지 제목은 그 글로 이동. vite dev는 예시 목록 그대로.
   - (#317, 정민성 2026-12-10) **글 종류 `kind`**(`post`·`page`·`template`, `0008`의 `posts.kind`)는 처음 임시저장 `POST /api/posts/drafts { title, doc, kind? }`(없으면 `post`) 때 정하고 바꾸지 않는다(임시저장 고치기·발행·고치기에 `kind`를 보내면 400). 글쓰기 `?type=notice`는 종류가 아니라 `kind: "post"` + 발행 창 `isNotice: true`.
   - **페이지:** 글처럼 발행하고 읽기 규칙·주소(`/blog/p/:id`)도 같다. 블로그 글 목록·태그·카테고리 글 수·글 관리·피드·홈·검색에는 나오지 않는다. 카테고리·태그·공지를 보내면 400 "페이지에는 카테고리·태그·공지를 넣지 않아요."
   - **서식:** 발행하지 않는다(400 "서식은 발행하지 않아요."). 임시저장으로만 저장, 50개까지(넘으면 400 "서식은 50개까지 저장할 수 있어요."). 임시저장 목록·개수에는 안 나오고(`post`·`page`만, 줄에 `kind`), `GET /api/posts/drafts/:id`로 불러와 화면이 새 임시저장 글에 복사한다.
