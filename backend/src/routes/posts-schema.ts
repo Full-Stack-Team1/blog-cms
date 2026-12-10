@@ -13,6 +13,8 @@ import type {
   PostKind,
   ManageTemplateItem,
   PostOptions,
+  PostRevision,
+  PostRevisionItem,
   PostSort,
   PostVisibility,
   ProtectedPostPreview,
@@ -252,6 +254,27 @@ export const PublishBody = z
   .transform(({ publishAt, ...body }, ctx) => ({ ...passwordFits(withCover(body, ctx), ctx, true), publishAt }));
 
 export type PostFields = z.infer<typeof PostEditBody>;
+
+// ---- 수정 이력 (#332) ----
+
+/** Revisions kept per post; saving one more drops the oldest in the same batch. */
+export const REVISIONS_MAX = 50;
+export const revisionNotFound = () => new ApiError(404, "NOT_FOUND", "수정 이력을 찾을 수 없어요.");
+
+/** The :rev of /revisions/:rev: a whole number from 1, else the same 404 as a missing revision. */
+export function parseRevisionNumber(value: string): number {
+  if (!/^[1-9]\d{0,8}$/.test(value)) throw revisionNotFound();
+  return Number(value);
+}
+
+export interface RevisionRow {
+  revision: number;
+  title: string;
+  created_at: string;
+  doc?: string;
+}
+export const toRevisionItem = (row: RevisionRow): PostRevisionItem => ({ revision: row.revision, title: row.title, createdAt: row.created_at });
+export const toRevision = (row: RevisionRow & { doc: string }): PostRevision => ({ ...toRevisionItem(row), doc: JSON.parse(row.doc) as TipTapDoc });
 
 // ---- 예약 발행 (#318) ----
 

@@ -182,6 +182,23 @@ export interface UnlockPostBody {
   password: string;
 }
 
+/**
+ * 수정 이력 (#332, 명세 (1)-선택2), the author's only (anyone else gets 404). Each edit of a published post keeps the
+ * title and body it had before; revision is the post's revision at that time. The 50 newest are kept per post.
+ * GET /api/posts/:id/revisions → data: PostRevisionItem[] newest first. GET /api/posts/:id/revisions/:rev → data: PostRevision.
+ * POST /api/posts/:id/revisions/:rev/restore (If-Match = the post's revision, Idempotency-Key) → data: PostSaved, the
+ * post's title and body become that revision's, and the replaced ones become a revision too.
+ */
+export interface PostRevisionItem {
+  revision: number;
+  title: string;
+  createdAt: string;
+}
+
+export interface PostRevision extends PostRevisionItem {
+  doc: TipTapDoc;
+}
+
 /** DELETE /api/posts body: 1–100 of my published posts, moved to the trash together. */
 export interface DeletePostsBody {
   ids: string[];

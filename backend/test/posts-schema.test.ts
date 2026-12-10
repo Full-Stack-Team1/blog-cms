@@ -32,6 +32,10 @@ import {
   parseManageListQuery,
   templatesFull,
   toTemplateItem,
+  REVISIONS_MAX,
+  parseRevisionNumber,
+  toRevision,
+  toRevisionItem,
   scheduleAt,
   SCHEDULE_MAX_MS,
   PASSWORD_MAX,
@@ -517,5 +521,26 @@ describe("공지·페이지·서식 관리 목록 입력(#317)", () => {
   });
   it("서식 줄 모양", () => {
     expect(toTemplateItem({ id: "t1", title: "서식", updated_at: "x" })).toEqual({ id: "t1", title: "서식", savedAt: "x" });
+  });
+});
+
+// ---- #332 수정 이력 ----
+
+describe("수정 이력(#332)", () => {
+  it("판 번호: 1 이상의 정수만, 아니면 404 \"수정 이력을 찾을 수 없어요.\"", () => {
+    expect(parseRevisionNumber("1")).toBe(1);
+    expect(parseRevisionNumber("37")).toBe(37);
+    for (const bad of ["0", "-1", "1.5", "abc", "", "01", "1234567890"]) {
+      try { parseRevisionNumber(bad); throw new Error("no throw"); } catch (e) { expect((e as ApiError).status).toBe(404); }
+      expect(errorOf(() => parseRevisionNumber(bad))).toBe("수정 이력을 찾을 수 없어요.");
+    }
+  });
+  it("목록 줄은 본문 없이, 한 판은 본문(JSON)까지", () => {
+    const row = { revision: 3, title: "옛 제목", created_at: "2026-12-10T00:00:00.000Z", doc: JSON.stringify(base.doc) };
+    expect(toRevisionItem(row)).toEqual({ revision: 3, title: "옛 제목", createdAt: "2026-12-10T00:00:00.000Z" });
+    expect(toRevision(row)).toEqual({ revision: 3, title: "옛 제목", createdAt: "2026-12-10T00:00:00.000Z", doc: base.doc });
+  });
+  it("글마다 50판", () => {
+    expect(REVISIONS_MAX).toBe(50);
   });
 });
