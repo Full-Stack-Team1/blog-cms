@@ -528,7 +528,7 @@ import type { DraftSaved } from "@api/posts";
 | 댓글·답글(`parentId`) 작성·삭제(작성자·글 주인·관리자), 댓글 신고 | (2)-필수2 | 박세웅 | 8-3 |
 | 글 CRUD, 목록 페이지 나누기·**정렬 `sort`** | (1)-필수1 | 정민성 | 8-5, 8-13 |
 | **TipTap JSON** 본문 저장·검증·렌더링용 응답, 카테고리·태그 연결 | (1)-필수2 | 정민성 | 0-1, 1-3 |
-| **슬러그** 글 주소, 메타 태그(title·description·Open Graph), `sitemap.xml` | (3)-필수2 | 최성원(`posts.slug`는 정민성과 협의) | 0-2, 1-3, 8-0 |
+| **슬러그** 글 주소, 메타 태그(title·description·Open Graph), `sitemap.xml` (아래 "검색·공유", 0032) | (3)-필수2 | 최성원(`posts.slug`는 0002 칸 그대로, 트리거만 더함) | 0-2, 1-3, 8-0 |
 | 스키마·인덱스 최적화, 캐싱, **개선 전후 응답 시간 비교**(PR 검증 절에 표) | (3)-필수1 | 최성원 | 0-2 |
 
 - 선택 항목(예약 발행·수정 이력, 관리자 페이지 API, Lighthouse 보고)은 필수를 끝낸 뒤 합니다.
@@ -582,6 +582,20 @@ import type { DraftSaved } from "@api/posts";
 | --- | --- |
 | `GET /api/home/hot-topics` | 최근 30일 공개 글이 많은 글 주제 5개까지(많은 순), 주제마다 글 3개(사진 있는 글 먼저, 그다음 최신) |
 | `GET /api/home/monthly-blogs?month=YYYY-MM` | 그 달(한국 시각, 없으면 이번 달)에 공개 글을 많이 쓴 블로그 8개까지. 블로그 이름·소개·공개 글 수·그 달 글 수·사진 있는 최신 공개 글 3장. 모양이 다르면 400 |
+
+### 검색·공유: 슬러그 · 메타 태그 · sitemap (`src/routes/seo.ts`, `seo-schema.ts`, 최성원)
+
+명세 (3)-필수2. 타입은 `/api/seo.ts`, 슬러그는 `0032_posts_slug.sql`(표 모양은 그대로, `posts.slug`·`posts_slug`는 0002).
+
+- **슬러그:** 처음 발행할 때 트리거가 정한다. 제목(소문자, 띄어쓰기·`_`는 `-`, 주소에 못 쓰는 기호는 뺌, 50자까지) + `-` + 글 id 앞 8자. 예) `첫-여행-후기-3f9a2c1b`. id가 붙어서 제목이 같아도 겹치지 않는다. 발행 API와 예약 발행 5분 작업(#318) 두 길 모두 트리거로 붙고, 이미 발행한 글은 0032가 채운다. **제목을 고쳐도 바꾸지 않는다**(퍼진 주소가 깨지지 않게).
+- 글 주소는 `/blog/p/<id>`와 `/blog/p/<슬러그>` 둘 다 열린다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/post-slug/:key` | id 또는 슬러그 → `{ id, slug }`. 슬러그로 물으면 발행한 글이면 id를 준다(글 읽기 권한은 그대로 `GET /api/posts/:id`). id로 물으면 슬러그(제목이 들어 있음)는 공개 글이거나 내 글일 때만, 아니면 `null`. 없거나 지운 글 404 |
+| `GET /blog/p/:key` (화면 주소) | Worker가 먼저 받아(`/wrangler.jsonc` `run_worker_first`) 화면 `index.html`에 그 글의 `<title>`·`description`·`canonical`(슬러그 주소)·Open Graph(`og:title`·`og:description`·`og:url`·`og:image`=대표 사진)·`twitter:card`를 넣는다. **누구나 보는 글만**(공개·보호 아님·잠기지 않음). 아니면 `index.html` 그대로 |
+| `GET /sitemap.xml` | 첫 화면 + 누구나 보는 글 최신 5000개(슬러그 주소, `lastmod`=고친 때). 1시간 캐시 |
+| `GET /robots.txt` | `/api/`·`/blog/me`만 막고 sitemap 주소 |
 
 ### 방명록 (`src/routes/guestbook.ts`, `guestbook-schema.ts`, 최성원)
 
