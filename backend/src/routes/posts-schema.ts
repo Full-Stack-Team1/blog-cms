@@ -44,6 +44,7 @@ export interface DraftRow {
   id: string;
   title: string;
   updated_at: string;
+  publish_at: string | null;
 }
 
 /** Rows are fetched one past the page; that extra row only tells whether there is a next page. */
@@ -51,7 +52,7 @@ export function toDraftPage(rows: DraftRow[]): { items: DraftListItem[]; nextCur
   const page = rows.slice(0, DRAFT_PAGE_SIZE);
   const last = page[page.length - 1];
   return {
-    items: page.map((row) => ({ id: row.id, title: row.title, savedAt: row.updated_at })),
+    items: page.map((row) => ({ id: row.id, title: row.title, savedAt: row.updated_at, publishAt: row.publish_at })),
     nextCursor: rows.length > DRAFT_PAGE_SIZE && last ? encodeCursor({ at: last.updated_at, id: last.id }) : null,
   };
 }
@@ -214,15 +215,33 @@ function withCover<T extends { doc: TipTapDoc; coverPhotoId: string | null }>(bo
 /** PATCH /api/posts/:id body. */
 export const PostEditBody = z.strictObject(editShape).transform((body, ctx) => passwordFits(withCover(body, ctx), ctx, false));
 
-/** POST /api/posts/:id/publish body. A date in publishAt is refused (scheduled publishing waits, 팀장님 2026-12-07). */
+/** POST /api/posts/:id/publish body. publishAt schedules it (#318; the time window is checked by scheduleAt). */
 export const PublishBody = z
   .strictObject({
     ...editShape,
-    publishAt: z.null({ error: "예약 발행은 아직 지원하지 않습니다." }).optional(),
+    publishAt: z.iso.datetime({ offset: true, error: "예약 시각을 날짜와 시각(ISO 8601)으로 보내 주세요." }).nullable().default(null),
   })
-  .transform(({ publishAt: _publishAt, ...body }, ctx) => passwordFits(withCover(body, ctx), ctx, true));
+  .transform(({ publishAt, ...body }, ctx) => ({ ...passwordFits(withCover(body, ctx), ctx, true), publishAt }));
 
 export type PostFields = z.infer<typeof PostEditBody>;
+
+// ---- 예약 발행 (#318) ----
+
+/** A schedule is from SCHEDULE_MIN_MS to SCHEDULE_MAX_MS ahead (the job runs every 5 minutes). */
+export const SCHEDULE_MIN_MS = 5 * 60 * 1000;
+export const SCHEDULE_MAX_MS = 365 * 24 * 60 * 60 * 1000;
+const scheduleOutOfRange = () => new ApiError(400, "VALIDATION_FAILED", "예약 시각은 5분 뒤부터 1년 안으로 정해 주세요.");
+export const scheduleNotFound = () => new ApiError(404, "NOT_FOUND", "예약된 글을 찾을 수 없어요.");
+
+/**
+ * The stored form of a publishAt: UTC with milliseconds (the same text as now.toISOString(), so the job compares it as
+ * text), or the 400 when it is not 5 minutes to 1 year after now.
+ */
+export function scheduleAt(publishAt: string, now: number): string {
+  const at = Date.parse(publishAt);
+  if (!Number.isFinite(at) || at < now + SCHEDULE_MIN_MS || at > now + SCHEDULE_MAX_MS) throw scheduleOutOfRange();
+  return new Date(at).toISOString();
+}
 
 /** DELETE /api/posts body. The same id twice counts once. */
 export const DeletePostsBody = z.strictObject({
@@ -419,7 +438,9 @@ export interface ManagePostsQuery {
 /** GET /api/manage/posts?state=&category=&page=&sort=&field=&q= */
 export function parseManagePostsQuery(query: Record<string, unknown>): ManagePostsQuery {
   const state = oneValue(query.state, "상태(state)") ?? "all";
-  if (state !== "all" && !isVisibility(state)) throw invalid("상태(state)는 all·public·neighbor·mutual·private·protected로 보내 주세요.");
+  if (state !== "all" && state !== "scheduled" && !isVisibility(state)) {
+    throw invalid("상태(state)는 all·public·neighbor·mutual·private·protected·scheduled로 보내 주세요.");
+  }
   const pageText = oneValue(query.page, "페이지(page)") ?? "1";
   if (!/^[1-9]\d{0,5}$/.test(pageText)) throw invalid("페이지(page)는 1 이상의 숫자로 보내 주세요.");
   const field = oneValue(query.field, "검색 칸(field)") ?? "title";
@@ -495,10 +516,12 @@ export function toBlogPostPage(rows: PostListRow[], viewer: string | null): { it
 }
 
 export function toManageItem(
-  row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at" | "admin_locked" | "is_protected">,
+  row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at" | "admin_locked" | "is_protected"> & {
+    publish_at?: string | null;
+  },
 ): ManagePostItem {
   return {
-    id: row.id, title: row.title, categoryId: row.category_id, publishedAt: row.published_at,
+    id: row.id, title: row.title, categoryId: row.category_id, publishedAt: row.published_at, publishAt: row.publish_at ?? null,
     visibility: row.is_protected === 1 ? "protected" : row.visibility,
     adminLocked: row.admin_locked === 1,
   };
