@@ -63,7 +63,7 @@ describe("내려받기 헤더 Content-Disposition", () => {
 });
 
 describe("내려받기 권한 (사진과 다르게 안 쓰인 파일은 주인만)", () => {
-  const use = (over: Partial<FileUse> = {}): FileUse => ({ owner_id: "A", bound: 0, public_post: 0, ...over });
+  const use = (over: Partial<FileUse> = {}): FileUse => ({ owner_id: "A", bound: 0, public_post: 0, reader_post: 0, ...over });
 
   it("아직 어느 글에도 안 쓰인 파일은 주인만", () => {
     expect(downloadAccess(use(), "A")).toBe("owner");
@@ -73,6 +73,12 @@ describe("내려받기 권한 (사진과 다르게 안 쓰인 파일은 주인�
 
   it("공개 발행 글에 쓰인 파일은 누구나", () => {
     for (const viewer of [null, "A", "B"]) expect(downloadAccess(use({ bound: 1, public_post: 1 }), viewer)).toBe("everyone");
+  });
+
+  it("이웃·서로이웃 글에 쓰인 파일은 그 글을 읽을 수 있는 사람만(#245)", () => {
+    expect(downloadAccess(use({ bound: 1, reader_post: 1 }), "B")).toBe("reader");
+    expect(downloadAccess(use({ bound: 1 }), "B")).toBe("hidden");
+    expect(downloadAccess(use({ reader_post: 1 }), "B")).toBe("hidden");
   });
 
   it("비공개·임시저장·휴지통 글에만 쓰인 파일은 주인만", () => {

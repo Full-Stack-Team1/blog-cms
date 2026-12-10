@@ -4,7 +4,7 @@ import { decodeCursor } from "../src/http/cursor";
 import { ApiError } from "../src/http/errors";
 import { parseInput } from "../src/http/validate";
 import {
-  GROUP_NAME_MAX, GroupBody, PAGE_SIZE, parseDirection, parseUserId, refuseUntilUsers, toPage, type NeighborRow,
+  GROUP_NAME_MAX, GroupBody, GroupMoveBody, PAGE_SIZE, parseDirection, parseGroupId, parseUserId, refuseUntilUsers, toPage, type NeighborRow,
 } from "../src/routes/neighbors-schema";
 
 const statusOf = (fn: () => unknown) => {
@@ -88,3 +88,19 @@ describe("그룹 이름 문구 (리뷰 #55 의견 2)", () => {
   });
 });
 
+
+describe("그룹 이동·그룹 id", () => {
+  it("groupId는 id 글자 또는 null, 다른 칸·빈 값은 거절", () => {
+    expect(GroupMoveBody.parse({ groupId: "0b6f0c1e-1234-4abc-9def-000000000000" })).toEqual({ groupId: "0b6f0c1e-1234-4abc-9def-000000000000" });
+    expect(GroupMoveBody.parse({ groupId: null })).toEqual({ groupId: null });
+    expect(GroupMoveBody.safeParse({}).success).toBe(false);
+    expect(GroupMoveBody.safeParse({ groupId: "" }).success).toBe(false);
+    expect(GroupMoveBody.safeParse({ groupId: "a b" }).success).toBe(false);
+    expect(GroupMoveBody.safeParse({ groupId: null, name: "x" }).success).toBe(false);
+  });
+  it("주소의 그룹 id", () => {
+    expect(parseGroupId("abc-123")).toBe("abc-123");
+    expect(statusOf(() => parseGroupId("../x"))).toBe(400);
+    expect(statusOf(() => parseGroupId(""))).toBe(400);
+  });
+});
