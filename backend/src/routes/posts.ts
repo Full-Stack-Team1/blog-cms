@@ -22,6 +22,7 @@ import {
   bodyMedia,
   fileGone,
   photoGone,
+  postLocked,
   draftNotFound,
   parseDraftSort,
   parsePostId,
@@ -33,6 +34,16 @@ import {
   type PostFields,
   type PostRow,
   canRead,
+  neighborColumns,
+  readableSql,
+  readableValues,
+  listedSql,
+  passwordNeeded,
+  storedVisibility,
+  toProtectedPreview,
+  UnlockBody,
+  fitsBcrypt,
+  wrongPassword,
   BulkPostsBody,
   EXCERPT_LENGTH,
   POST_PAGE_SIZE,
@@ -44,6 +55,7 @@ import {
   type PostListRow,
 } from "./posts-schema";
 import { MEDIA_OK, mediaNotMine, mediaValues, replaceMediaWrites, type BodyMedia } from "./media";
+import { checkPassword, hashPassword } from "./auth-password";
 import { replaceTagWrites } from "./tags";
 import { parseBlogUserId } from "./tags-schema";
 
@@ -157,29 +169,43 @@ const CATEGORY_OK = "(? IS NULL OR EXISTS (SELECT 1 FROM categories WHERE id = ?
 
 /** The columns publishing and editing set, in the order of fieldValues. */
 const FIELD_SET = `title = ?, content = ?, plain_text = ?, visibility = ?, category_id = ?, topic = ?,
-  allow_comment = ?, allow_like = ?, allow_search = ?, allow_share = ?, allow_external = ?, is_notice = ?, cover_photo_id = ?`;
+  allow_comment = ?, allow_like = ?, allow_search = ?, allow_share = ?, allow_external = ?, is_notice = ?, cover_photo_id = ?,
+  password_hash = CASE WHEN ? = 1 THEN password_hash ELSE ? END`;
 
 const flag = (on: boolean) => (on ? 1 : 0);
+/** 보호 without a new password keeps the old hash (editing, #254); any other visibility clears it. */
+const keepsPassword = (body: PostFields) => body.visibility === "protected" && body.password === undefined;
+
 function fieldValues(body: PostFields): (string | number | null)[] {
   const { options: o } = body;
   return [
-    body.title, JSON.stringify(body.doc), plainText(body.doc), body.visibility, body.categoryId, body.topic,
+    body.title, JSON.stringify(body.doc), plainText(body.doc), storedVisibility(body.visibility), body.categoryId, body.topic,
     flag(o.comment), flag(o.like), flag(o.search), flag(o.share), flag(o.external), flag(body.isNotice), body.coverPhotoId,
+    flag(keepsPassword(body)), body.password === undefined ? null : hashPassword(body.password),
   ];
 }
 
 /**
- * Why the last write of publishing or editing changed nothing: not my post in that state (404), another save came
- * first (409 with the revision to reload), the category is not mine any more (400) or a photo or file is not mine (400, #136·#149).
+ * Why the last write of publishing or editing changed nothing, in this order: not my post in that state (404), another
+ * save came first (409 with the revision to reload — the reloaded editor then sees adminLocked), an admin locked it and
+ * this save opens it to others — public, neighbor, mutual or protected (403, #190·#245·#254), it stays 보호 without a password
+ * but had none (400, #254), the category is not mine any more (400) or a photo or file is not mine (400, #136·#149).
  */
 async function whySaveFailed(
   id: string, me: string, status: "DRAFT" | "PUBLISHED", expected: number, categoryId: string | null, media: BodyMedia,
+  opens = false,
+  keepPassword = false,
 ): Promise<ApiError> {
-  const row = await env.DB.prepare("SELECT revision FROM posts WHERE id = ? AND author_id = ? AND status = ? AND deleted_at IS NULL")
+  const row = await env.DB.prepare(
+    `SELECT revision, admin_locked, password_hash IS NOT NULL AS has_password FROM posts
+      WHERE id = ? AND author_id = ? AND status = ? AND deleted_at IS NULL`,
+  )
     .bind(id, me, status)
-    .first<{ revision: number }>();
+    .first<{ revision: number; admin_locked: number; has_password: number }>();
   if (!row) return postNotFound();
   if (row.revision !== expected) return revisionConflict(row.revision);
+  if (opens && row.admin_locked === 1) return postLocked();
+  if (keepPassword && row.has_password !== 1) return passwordNeeded();
   if (categoryId !== null) {
     const mine = await env.DB.prepare("SELECT 1 FROM categories WHERE id = ? AND user_id = ?").bind(categoryId, me).first();
     if (!mine) return categoryGone();
@@ -213,6 +239,9 @@ postsRouter.post("/:id/publish", idempotent, async (req, res) => {
  * Registered before PATCH /:id so "bulk" is never read as a post id. One UPDATE holds both checks — every id is one of
  * my published posts (else nothing changes, 404, like DELETE /api/posts) and the category is mine — so its 0 rows undo
  * the batch. Each changed post's revision goes up, so an editor still holding the old one gets 409 on save.
+ * Opening posts to others (public, neighbor or mutual) while one of them is admin-locked changes nothing either (403,
+ * #190·#245); a category-only change is fine. Changing the visibility drops a 보호 password (#254); bulk cannot make 보호. A category-only change sends visibility as NULL: coalesce turns it into
+ * 'private', else NULL <> 'private' would be NULL and turn the whole condition NULL when a locked post is among the ids.
  */
 postsRouter.patch("/bulk", idempotent, async (req, res) => {
   const me = requireUser(res);
@@ -223,20 +252,29 @@ postsRouter.patch("/bulk", idempotent, async (req, res) => {
   const categoryId = body.categoryId ?? null;
   const change = env.DB.prepare(
     `UPDATE posts SET visibility = coalesce(?, visibility), category_id = CASE WHEN ? THEN ? ELSE category_id END,
-        revision = revision + 1, updated_at = ?
-      WHERE ${mine} AND (SELECT count(*) FROM posts WHERE ${mine}) = ? AND ${CATEGORY_OK}`,
+        password_hash = CASE WHEN ? IS NULL THEN password_hash END, revision = revision + 1, updated_at = ?
+      WHERE ${mine} AND (SELECT count(*) FROM posts WHERE ${mine}) = ? AND ${CATEGORY_OK}
+        AND NOT (coalesce(?, 'private') <> 'private' AND EXISTS (SELECT 1 FROM posts WHERE ${mine} AND admin_locked = 1))`,
   ).bind(
-    body.visibility ?? null, setCategory ? 1 : 0, categoryId, new Date().toISOString(),
-    me, list, me, list, body.ids.length, categoryId, categoryId, me,
+    body.visibility ?? null, setCategory ? 1 : 0, categoryId, body.visibility ?? null, new Date().toISOString(),
+    me, list, me, list, body.ids.length, categoryId, categoryId, me, body.visibility ?? null, me, list,
   );
   const data: BulkPostsResult = { count: body.ids.length };
   if (await saveOnce(res, [change], data)) return;
   const row = await env.DB.prepare(`SELECT count(*) AS n FROM posts WHERE ${mine}`).bind(me, list).first<{ n: number }>();
   if ((row?.n ?? 0) !== body.ids.length) throw postNotFound();
+  if (body.visibility !== undefined && body.visibility !== "private") {
+    const locked = await env.DB.prepare(`SELECT 1 FROM posts WHERE ${mine} AND admin_locked = 1`).bind(me, list).first();
+    if (locked) throw postLocked();
+  }
   throw categoryGone();
 });
 
-/** 발행한 글 고치기 (8-4 [수정하기]): the whole post is replaced; published_at stays. */
+/**
+ * 발행한 글 고치기 (8-4 [수정하기]): the whole post is replaced; published_at stays. An admin-locked post (#190) can be
+ * edited while it stays private, but not opened to others — public, neighbor, mutual or protected (403, #245·#254): that
+ * check is in the same last UPDATE. 보호 (#254) without a password keeps the old one; a post that had none gets 400.
+ */
 postsRouter.patch("/:id", idempotent, async (req, res) => {
   const me = requireUser(res);
   const id = parsePostId(String(req.params.id), postNotFound);
@@ -245,20 +283,26 @@ postsRouter.patch("/:id", idempotent, async (req, res) => {
   const media = bodyMedia(body.doc);
   const edit = env.DB.prepare(
     `UPDATE posts SET ${FIELD_SET}, revision = revision + 1, updated_at = ?
-      WHERE ${MY_POST} AND revision = ? AND ${CATEGORY_OK} AND ${MEDIA_OK}`,
-  ).bind(...fieldValues(body), new Date().toISOString(), id, me, revision, body.categoryId, body.categoryId, me, ...mediaValues(me, media));
+      WHERE ${MY_POST} AND revision = ? AND ${CATEGORY_OK} AND ${MEDIA_OK} AND NOT (admin_locked = 1 AND ? <> 'private')
+        AND NOT (? = 1 AND password_hash IS NULL)`,
+  ).bind(
+    ...fieldValues(body), new Date().toISOString(), id, me, revision, body.categoryId, body.categoryId, me, ...mediaValues(me, media),
+    body.visibility, flag(keepsPassword(body)),
+  );
   const saved: PostSaved = { id, url: postUrl(id) };
   const writes = [...replaceMediaWrites(id, media), ...replaceTagWrites(id, body.tags), edit];
   if (await saveOnce(res, writes, saved, { revision: revision + 1 })) return;
-  throw await whySaveFailed(id, me, "PUBLISHED", revision, body.categoryId, media);
+  throw await whySaveFailed(id, me, "PUBLISHED", revision, body.categoryId, media, body.visibility !== "private", keepsPassword(body));
 });
 
 const POST_COLUMNS = `id, author_id, title, content, category_id, topic, visibility, allow_comment, allow_like, allow_search,
-  allow_share, allow_external, is_notice, cover_photo_id, published_at, updated_at, revision`;
+  allow_share, allow_external, is_notice, cover_photo_id, published_at, updated_at, revision, admin_locked,
+  password_hash IS NOT NULL AS is_protected`;
 
 /**
- * 글 읽기 (8-1·8-4). Anyone sees a public post; a private one only its author, and everybody else gets 404 as if it
- * did not exist. ?for=edit is the author's own post with its revision, to fill the editor (8-4 [수정하기]).
+ * 글 읽기 (8-1·8-4). Who sees it is canRead: public → anyone, neighbor·mutual → the author's neighbours (#245),
+ * private → the author; everybody else gets 404 as if it did not exist. Someone else on a 보호 post (#254) gets its
+ * title only (toProtectedPreview) until POST /:id/unlock. ?for=edit is the author's own post with its revision, to fill the editor (8-4 [수정하기]).
  */
 postsRouter.get("/:id", async (req, res) => {
   const forEdit = req.query.for === "edit";
@@ -266,13 +310,45 @@ postsRouter.get("/:id", async (req, res) => {
   const me = forEdit ? requireUser(res) : optionalUser(res);
   const id = parsePostId(String(req.params.id), postNotFound);
   const [post, tags] = await env.DB.batch([
-    env.DB.prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL`).bind(id),
+    env.DB.prepare(
+      `SELECT ${POST_COLUMNS}, ${neighborColumns("posts")} FROM posts WHERE id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL`,
+    ).bind(me, me, id),
     env.DB.prepare("SELECT tag FROM post_tags WHERE post_id = ? ORDER BY rowid").bind(id),
   ]);
   const row = (post?.results as (PostRow & { revision: number })[] | undefined)?.[0];
+  if (row && !forEdit && !canRead(row, me, false) && row.is_protected === 1 && row.admin_locked === 0) {
+    return ok(res, toProtectedPreview(row));
+  }
   if (!row || !canRead(row, me, forEdit)) throw postNotFound();
-  const data: Post = toPost(row, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag));
+  const data: Post = toPost(row, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag), forEdit);
   ok(res, data, forEdit ? { revision: row.revision } : {});
+});
+
+/**
+ * 보호 글 잠금 풀기 (#254, 8-1): the right password answers the whole post, a wrong one 403. Sign-in needed so each
+ * user gets 10 tries a minute (UNLOCK_RATE_LIMITER in /wrangler.jsonc), counted before anything is read. Not a 보호
+ * post (or admin-locked, deleted, missing) is 404. Nothing is remembered: opening the post again asks again.
+ */
+postsRouter.post("/:id/unlock", async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id), postNotFound);
+  const { password } = parseInput(UnlockBody, req.body);
+  const { success } = await env.UNLOCK_RATE_LIMITER.limit({ key: `unlock:${me}` });
+  if (!success) throw new ApiError(429, "TOO_MANY_REQUESTS", "비밀번호를 너무 많이 시도했어요. 1분 후 다시 시도해 주세요.");
+  const [post, tags] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT ${POST_COLUMNS}, password_hash FROM posts
+        WHERE id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND visibility = 'private' AND password_hash IS NOT NULL AND admin_locked = 0`,
+    ).bind(id),
+    env.DB.prepare("SELECT tag FROM post_tags WHERE post_id = ? ORDER BY rowid").bind(id),
+  ]);
+  const row = (post?.results as (PostRow & { password_hash: string })[] | undefined)?.[0];
+  if (!row) throw postNotFound();
+  // Over 72 bytes can never be a saved password, and bcrypt would compare only its first 72 bytes: wrong (#254).
+  if (!fitsBcrypt(password) || !checkPassword(password, row.password_hash)) throw wrongPassword();
+  const { password_hash: _hash, ...rest } = row;
+  const data: Post = toPost(rest, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag));
+  ok(res, data);
 });
 
 /**
@@ -296,7 +372,8 @@ postsRouter.delete("/", idempotent, async (req, res) => {
 // ---- 블로그 글 목록·글 관리 목록 (#76) ----
 
 /** excerpt is cut in SQL: substr counts characters (an emoji is not split in half) and the full body is not read. */
-const LIST_COLUMNS = `p.id, p.title, substr(p.plain_text, 1, ${EXCERPT_LENGTH}) AS excerpt, p.category_id, p.cover_photo_id, p.is_notice, p.visibility, p.published_at`;
+const LIST_COLUMNS = `p.id, p.title, substr(p.plain_text, 1, ${EXCERPT_LENGTH}) AS excerpt, p.category_id, p.cover_photo_id, p.is_notice,
+  p.visibility, p.published_at, p.admin_locked, p.author_id, p.password_hash IS NOT NULL AS is_protected`;
 /** A chosen category: itself and, when it is a top-level one, its sub categories (the category window groups them so). */
 const IN_CATEGORY = "p.category_id IN (SELECT id FROM categories WHERE user_id = ? AND (id = ? OR parent_id = ?))";
 
@@ -305,15 +382,15 @@ export const blogPostsRouter = Router({ mergeParams: true });
 
 /**
  * 블로그 글 목록 (8-5): published, not deleted posts, newest (latest) or oldest publish first, POST_PAGE_SIZE per page.
- * The owner sees every post; others see public ones only (8-1). No sign-in needed.
+ * The owner sees every post; others see the ones canRead allows (8-1, #245: public, and neighbour ones by the rule) and
+ * the titles of 보호 posts (#254, not when filtering by tag: a tag can tell what is inside). No sign-in needed.
  */
 blogPostsRouter.get("/", async (req, res) => {
   const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
   const viewer = optionalUser(res);
   const query = parseBlogPostsQuery(req.query);
-  const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL"];
-  const values: (string | number)[] = [userId];
-  if (viewer !== userId) where.push("p.visibility = 'public'");
+  const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL", query.tag === undefined ? listedSql("p") : readableSql("p")];
+  const values: (string | number | null)[] = [userId, ...readableValues(viewer)];
   if (query.category !== undefined) {
     where.push(IN_CATEGORY);
     values.push(userId, query.category, query.category);
@@ -332,7 +409,7 @@ blogPostsRouter.get("/", async (req, res) => {
   )
     .bind(...values, POST_PAGE_SIZE + 1)
     .all<PostListRow>();
-  const { items, nextCursor } = toBlogPostPage(results);
+  const { items, nextCursor } = toBlogPostPage(results, viewer);
   ok(res, items, { nextCursor });
 });
 
@@ -348,7 +425,10 @@ managePostsRouter.get("/", async (req, res) => {
   const query = parseManagePostsQuery(req.query);
   const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL"];
   const values: (string | number)[] = [me];
-  if (query.state !== "all") {
+  // 보호 is a private row with a password (#254): state=protected and state=private split the private rows by it.
+  if (query.state === "protected") where.push("p.visibility = 'private' AND p.password_hash IS NOT NULL");
+  else if (query.state === "private") where.push("p.visibility = 'private' AND p.password_hash IS NULL");
+  else if (query.state !== "all") {
     where.push("p.visibility = ?");
     values.push(query.state);
   }

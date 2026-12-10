@@ -256,9 +256,15 @@ describe("설정", () => {
     expect(screen.getByRole("heading", { name: "홈편집" })).toBeTruthy();
   });
 
-  it("블로그 초기화는 쓴 글과 올린 사진 · 동영상을 모두 지운다고 알리고, 확인을 받은 뒤에만 진행한다", () => {
+  it("블로그 초기화는 쓴 글과 올린 사진 · 동영상을 모두 지운다고 알리고, 확인 문구를 입력하고 확인을 받은 뒤에만 진행한다", () => {
     render(<BlogApp slug={["me", "settings", "reset"]} category={null} />);
     expect(screen.getByText(/작성한 글과 업로드한 사진 · 동영상을 모두 지우고/)).toBeTruthy();
+    const button = screen.getByRole("button", { name: "블로그 초기화" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByRole("textbox", { name: "확인 문구" }), { target: { value: "초기화" } });
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByRole("textbox", { name: "확인 문구" }), { target: { value: "블로그 초기화" } });
+    expect(button.disabled).toBe(false);
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     fireEvent.click(screen.getByRole("button", { name: "블로그 초기화" }));
     expect(screen.queryByRole("status")).toBeNull();

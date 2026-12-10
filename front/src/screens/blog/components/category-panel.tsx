@@ -1,5 +1,5 @@
 // Categories (photo mine 3·7): X, "카테고리", ⚙, all posts n, posts per category, and an N mark if a post is under a day old.
-// On someone else's blog only public posts count. Both ☰ and "게시판 ⌄" open this panel.
+// On someone else's blog only public posts count. Both ☰ and "게시판 ⌄" open this panel. The blog's tags (server) follow below.
 import { Link } from "react-router-dom";
 import { useEffect } from "react";
 import { Settings, X } from "lucide-react";
@@ -8,6 +8,7 @@ import { CATEGORIES, ME } from "@/dummy/blog";
 import { blogPosts } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx } from "@/contexts/blog-context";
+import { TagList, useBlogTags } from "@/components/blog/tag-list";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -20,6 +21,7 @@ export function CategoryPanel({ owner, current }: { owner: string; current: stri
     return () => window.removeEventListener("keydown", onKey);
   }, [b]);
   const all = blogPosts(owner, ME);
+  const tags = useBlogTags(owner, all.length);
   const isNew = (cat: string) => all.some((p) => p.category === cat && Date.now() - new Date(p.at).getTime() < DAY_MS);
   return (
     <div className="bl-dim is-panel" onClick={close}>
@@ -42,6 +44,12 @@ export function CategoryPanel({ owner, current }: { owner: string; current: stri
             </li>
           ))}
         </ul>
+        {tags.length > 0 && (
+          <>
+            <h3 className="bl-panel-sub">태그</h3>
+            <TagList owner={owner} tags={tags} current={null} className="bl-panel-tags" onPick={close} />
+          </>
+        )}
       </section>
     </div>
   );

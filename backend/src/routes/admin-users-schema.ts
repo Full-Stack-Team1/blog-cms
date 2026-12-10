@@ -1,0 +1,77 @@
+// 관리자 회원 목록·역할 바꾸기 입력 검사와 응답 모양 (명세 (2)-선택1 관리자 페이지, button_action.md 8-3, #252).
+// No Workers imports, so it is unit-tested.
+import { z } from "zod";
+import type { AdminUser, AdminUserPage, UserRole } from "@api/users";
+import { ApiError } from "../http/errors";
+import { SEARCH_MAX } from "./posts-schema";
+
+/** Members on one page of GET /api/admin/users. */
+export const ADMIN_USERS_PAGE_SIZE = 20;
+
+const invalid = (message: string) => new ApiError(400, "VALIDATION_FAILED", message);
+
+export const userNotFound = () => new ApiError(404, "NOT_FOUND", "회원을 찾을 수 없어요.");
+export const cannotDemoteSelf = () => new ApiError(400, "VALIDATION_FAILED", "내 관리자 권한은 내가 해제할 수 없어요.");
+export const lastAdmin = () => new ApiError(409, "CONFLICT", "관리자가 한 명뿐이라 해제할 수 없어요.");
+
+/** One query value. Express gives an array for ?q=a&q=b, which this list does not take. */
+function oneValue(value: unknown, name: string): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") throw invalid(`${name}는 한 번만 보내 주세요.`);
+  return value;
+}
+
+export interface AdminUsersQuery {
+  /** Trimmed; undefined when empty (every member). */
+  q: string | undefined;
+  page: number;
+}
+
+/** GET /api/admin/users?q=&page= — the same q limit and page rule as 글 관리 (GET /api/manage/posts). */
+export function parseAdminUsersQuery(query: Record<string, unknown>): AdminUsersQuery {
+  const pageText = oneValue(query.page, "페이지(page)") ?? "1";
+  if (!/^[1-9]\d{0,5}$/.test(pageText)) throw invalid("페이지(page)는 1 이상의 숫자로 보내 주세요.");
+  const q = oneValue(query.q, "검색어(q)")?.trim();
+  if (q !== undefined && q.length > SEARCH_MAX) throw invalid(`검색어는 ${SEARCH_MAX}자까지 쓸 수 있어요.`);
+  return { q: q === undefined || q === "" ? undefined : q, page: Number(pageText) };
+}
+
+/** A member id in the address: the [A-Za-z0-9_-]{1,64} shape users.id has (0010). */
+export function parseAdminUserId(value: string): string {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(value)) throw invalid("회원 id가 올바르지 않습니다.");
+  return value;
+}
+
+export const ROLES = ["user", "admin"] as const satisfies readonly UserRole[];
+
+/** PATCH /api/admin/users/:id body. */
+export const PatchAdminUserBody = z.strictObject({
+  role: z.enum(ROLES, { message: "역할(role)은 user 또는 admin으로 보내 주세요." }),
+});
+
+/** The users columns this API reads. */
+export const ADMIN_USER_COLUMNS = "id, login_id, nickname, email, role, created_at";
+
+export interface AdminUserRow {
+  id: string;
+  login_id: string | null;
+  nickname: string | null;
+  email: string;
+  role: UserRole;
+  created_at: string;
+}
+
+export function toAdminUser(row: AdminUserRow): AdminUser {
+  return {
+    id: row.id,
+    loginId: row.login_id,
+    nickname: row.nickname,
+    email: row.email,
+    role: row.role,
+    createdAt: row.created_at,
+  };
+}
+
+export function toAdminUserPage(rows: AdminUserRow[], total: number, page: number): AdminUserPage {
+  return { items: rows.map(toAdminUser), total, page, pageSize: ADMIN_USERS_PAGE_SIZE };
+}

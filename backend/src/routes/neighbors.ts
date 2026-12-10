@@ -3,13 +3,14 @@
 // Writes need Idempotency-Key; a link has no revision, so no If-Match.
 import { Router } from "express";
 import { env } from "cloudflare:workers";
-import type { NeighborAdded, NeighborPage, NeighborRequest } from "@api/neighbors";
+import type { NeighborAdded, NeighborGroupMove, NeighborPage, NeighborRequest } from "@api/neighbors";
 import { requireUser } from "../http/auth";
 import { cursorParam } from "../http/cursor";
 import { ApiError } from "../http/errors";
 import { idempotent, saveOnce } from "../http/idempotency";
 import { ok } from "../http/response";
-import { PAGE_SIZE, REQUESTS_MAX, parseDirection, parseUserId, refuseUntilUsers, toPage, type NeighborRow } from "./neighbors-schema";
+import { parseInput } from "../http/validate";
+import { GroupMoveBody, PAGE_SIZE, REQUESTS_MAX, parseDirection, parseUserId, refuseUntilUsers, toPage, type NeighborRow } from "./neighbors-schema";
 
 export const neighborsRouter = Router();
 
@@ -55,9 +56,30 @@ neighborsRouter.post("/:userId", idempotent, async (req, res) => {
   const target = parseUserId(String(req.params.userId));
   if (target === me) throw new ApiError(400, "VALIDATION_FAILED", "자기 자신은 이웃으로 추가할 수 없습니다.");
   const reverse = await env.DB.prepare("SELECT 1 AS x FROM neighbors WHERE user_id = ? AND target_id = ?").bind(target, me).first();
+  // 알림 (8-9 "님이 나를 이웃으로 추가했어요"): only when the link is new, so it runs before the INSERT that makes it.
+  const notify = env.DB.prepare(
+    `INSERT INTO notifications (id, user_id, kind, actor_id) SELECT ?, ?, 'neighbor', ?
+      WHERE NOT EXISTS (SELECT 1 FROM neighbors WHERE user_id = ? AND target_id = ?)`,
+  ).bind(crypto.randomUUID(), target, me, me, target);
   const write = env.DB.prepare("INSERT INTO neighbors (user_id, target_id) VALUES (?, ?) ON CONFLICT DO NOTHING").bind(me, target);
   const data: NeighborAdded = { userId: target, mutual: reverse !== null };
-  if (!(await saveOnce(res, [write], data, { status: 201 }))) throw new ApiError(409, "CONFLICT", "이미 이웃입니다.");
+  if (!(await saveOnce(res, [notify, write], data, { status: 201 }))) throw new ApiError(409, "CONFLICT", "이미 이웃입니다.");
+});
+
+/** ⋮ 그룹 이동: put a neighbor I added into one of my groups, or out of any group (groupId null). */
+neighborsRouter.patch("/:userId", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const target = parseUserId(String(req.params.userId));
+  const { groupId } = parseInput(GroupMoveBody, req.body);
+  const write = env.DB.prepare(
+    `UPDATE neighbors SET group_id = ? WHERE user_id = ? AND target_id = ?
+        AND (? IS NULL OR EXISTS (SELECT 1 FROM neighbor_groups g WHERE g.id = ? AND g.user_id = ?))`,
+  ).bind(groupId, me, target, groupId, groupId, me);
+  const data: NeighborGroupMove = { groupId };
+  if (await saveOnce(res, [write], data)) return;
+  const linked = await env.DB.prepare("SELECT 1 AS x FROM neighbors WHERE user_id = ? AND target_id = ?").bind(me, target).first();
+  if (!linked) throw new ApiError(404, "NOT_FOUND", "이웃이 아닙니다.");
+  throw new ApiError(404, "NOT_FOUND", "그룹을 찾을 수 없습니다.");
 });
 
 /** 이웃 끊기. */

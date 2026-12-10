@@ -6,6 +6,7 @@ import { env } from "cloudflare:workers";
 import type { TagCount, TagSort } from "@api/posts";
 import { optionalUser, requireUser } from "../http/auth";
 import { ok } from "../http/response";
+import { readableSql, readableValues } from "./posts-schema";
 import { TAG_LIST_MAX, parseBlogUserId, parseTagSort } from "./tags-schema";
 
 /**
@@ -23,16 +24,16 @@ export function replaceTagWrites(postId: string, tags: string[]): D1PreparedStat
   ];
 }
 
-/** Tags of one blog with their post counts. `publicOnly` is for someone else's blog. */
-async function tagCounts(authorId: string, publicOnly: boolean, sort: TagSort): Promise<TagCount[]> {
+/** Tags of one blog with their post counts, over the posts the viewer may read (canRead, 8-1·#245; the owner reads all). */
+async function tagCounts(authorId: string, viewer: string | null, sort: TagSort): Promise<TagCount[]> {
   const order = sort === "popular" ? "count DESC, t.tag ASC" : "t.tag ASC";
   const { results } = await env.DB.prepare(
     `SELECT t.tag AS tag, count(*) AS count
        FROM post_tags t JOIN posts p ON p.id = t.post_id
-      WHERE p.author_id = ? AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL ${publicOnly ? "AND p.visibility = 'public'" : ""}
+      WHERE p.author_id = ? AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL AND ${readableSql("p")}
       GROUP BY t.tag ORDER BY ${order} LIMIT ?`,
   )
-    .bind(authorId, TAG_LIST_MAX)
+    .bind(authorId, ...readableValues(viewer), TAG_LIST_MAX)
     .all<TagCount>();
   return results;
 }
@@ -42,15 +43,15 @@ export const tagsRouter = Router();
 /** 내 블로그 태그 (발행 창 추천, 글 관리 태그 검색). */
 tagsRouter.get("/", async (req, res) => {
   const me = requireUser(res);
-  ok(res, await tagCounts(me, false, parseTagSort(req.query.sort)));
+  ok(res, await tagCounts(me, me, parseTagSort(req.query.sort)));
 });
 
 /** Mounted at /api/blogs/:userId/tags, so the router needs the parent's :userId. */
 export const blogTagsRouter = Router({ mergeParams: true });
 
-/** 블로그 사이드바 태그 모듈. The owner sees every published post's tags; others see public posts' tags only. */
+/** 블로그 사이드바 태그 모듈. The owner sees every published post's tags; others the tags of posts they may read (#245). */
 blogTagsRouter.get("/", async (req, res) => {
   const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
   const viewer = optionalUser(res);
-  ok(res, await tagCounts(userId, viewer !== userId, parseTagSort(req.query.sort)));
+  ok(res, await tagCounts(userId, viewer, parseTagSort(req.query.sort)));
 });
