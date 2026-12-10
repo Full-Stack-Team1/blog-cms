@@ -899,3 +899,26 @@ export async function restoreRevision(postId: string, revision: number): Promise
   await loadPost(postId);
   return null;
 }
+
+// ---- 공지·페이지·서식 관리 (#317, 8-13): GET/DELETE /api/manage/notices|pages|templates ----
+
+export type ManageKind = "notice" | "page" | "template";
+const MANAGE_KIND_PATH: Record<ManageKind, string> = { notice: "notices", page: "pages", template: "templates" };
+export type ManageKindRow = { id: string; title: string; at: string };
+export type ManageKindPage = { items: ManageKindRow[]; total: number; page: number; pageSize: number };
+
+/** One page (20) of my notices, pages (newest publish first) or templates (newest save first); q searches titles. */
+export async function loadManageKind(kind: ManageKind, page: number, q: string): Promise<ManageKindPage | { error: string }> {
+  const params = new URLSearchParams({ page: String(page) });
+  if (q.trim()) params.set("q", q.trim());
+  type Item = { id: string; title: string; publishedAt?: string | null; savedAt?: string };
+  const r = await api<{ items: Item[]; total: number; page: number; pageSize: number }>("GET", `/api/manage/${MANAGE_KIND_PATH[kind]}?${params}`);
+  if (!r.ok) return { error: r.error ?? "목록을 불러오지 못했어요." };
+  return { ...r.data, items: r.data.items.map((i) => ({ id: i.id, title: i.title, at: i.publishedAt ?? i.savedAt ?? "" })) };
+}
+
+/** Notices and pages go to the trash, templates are deleted for good. null when done, else the server's sentence. */
+export async function deleteManageKind(kind: ManageKind, ids: string[]): Promise<string | null> {
+  const r = await api("DELETE", `/api/manage/${MANAGE_KIND_PATH[kind]}`, { ids });
+  return r.ok ? null : r.error ?? "지우지 못했어요.";
+}
