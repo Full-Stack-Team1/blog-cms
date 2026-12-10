@@ -28,6 +28,7 @@ import { mediaRouter } from "./routes/media";
 // [자리] editor
 import { placesRouter } from "./routes/places";
 // [자리] seo
+import { postSlugRouter } from "./routes/seo";
 // [자리] perf
 // [자리] feed
 import { feedRouter, usersRouter } from "./routes/feed";
@@ -91,6 +92,7 @@ app.use("/api/media", mediaRouter);
 // [자리] editor
 app.use("/api/places", placesRouter);
 // [자리] seo
+app.use("/api/post-slug", postSlugRouter);
 // [자리] perf
 // [자리] feed
 app.use("/api/feed", feedRouter);

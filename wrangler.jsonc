@@ -12,7 +12,8 @@
     "directory": "./front/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    // /blog/p/* (글 페이지 메타 태그)·/sitemap.xml·/robots.txt도 Worker가 먼저 받는다(backend/src/routes/seo.ts).
+    "run_worker_first": ["/api/*", "/blog/p/*", "/sitemap.xml", "/robots.txt"]
   },
 
   // DB: Cloudflare D1. 로컬 개발은 wrangler가 만드는 로컬 D1(.wrangler/)을 쓴다.
