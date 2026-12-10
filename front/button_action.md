@@ -625,6 +625,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `GET /api/posts/:id?for=edit` → 같은 `data` + `revision`. 작성자만(아니면 404), 로그인 필요. `data`에 `adminLocked`(관리자 잠금, #190)도 담는다 — `true`면 발행 창의 "공개"를 막는다.
   - `PATCH /api/posts/:id`(`If-Match`, `Idempotency-Key`) → 본문은 발행과 같은 값 전체(`title`·`doc`·`categoryId`·`topic`·`visibility`·`options`·`tags`·`isNotice`·`coverPhotoId`). 200 `{ data: { id, url }, revision }`. `published_at`은 그대로 둔다.
   - **관리자 잠금(#190, 정민성 2026-12-09):** 신고 조치로 관리자가 비공개로 바꾼 글은 `posts.admin_locked = 1`이다. 작성자가 고치기에서 `visibility`를 `private` 말고 다른 값(`public`·`neighbor`·`mutual`·`protected`, #245·#254)으로 보내면 403 `FORBIDDEN` "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(글 그대로). 비공개인 채로 내용 고치기·카테고리 바꾸기·휴지통 보내기는 된다. 실패 원인은 404(내 글 아님) → 409(옛 revision) → 403(잠금) → 400(카테고리) → 400(사진·파일) 순서로 답한다(옛 revision이면 다시 불러온 화면이 `adminLocked`를 보고 공개를 막는다). 잠금 켜기는 신고 조치, 풀기는 관리자 화면 작업 때.
+  - **수정 이력(#332, 정민성 2026-12-10, 명세 (1)-선택2):** 발행한 글 고치기(`PATCH /api/posts/:id`)가 성공할 때마다 고치기 전 제목·본문을 한 판으로 남긴다(글마다 최근 50판, 일괄 변경·예약·임시저장은 남기지 않음). 작성자만(남이면 404, 비로그인 401): `GET /api/posts/:id/revisions` → `[{ revision, title, createdAt }]` 최신순, `GET /api/posts/:id/revisions/:rev` → `{ revision, title, doc, createdAt }`, `POST /api/posts/:id/revisions/:rev/restore`(`If-Match` = 글 revision, `Idempotency-Key`) → 그 판의 제목·본문으로 바꾸고 바꾸기 전 판도 남긴다. 대표 사진은 그 판의 사진 중에서(지금 대표가 그 판에 있으면 그대로, 아니면 그 판의 첫 사진, 없으면 없음), 나머지 칸 그대로. 블로그 초기화는 이력·발행 기본값도 지운다. 없는 판 404 "수정 이력을 찾을 수 없어요.", 옛 revision 409. 이전 판에만 있던 사진은 정리 작업(#201)이 지웠을 수 있어 되돌리기가 400 "사진을 찾을 수 없어요."일 수 있다.
   - `DELETE /api/posts { ids }`(`Idempotency-Key`, 1~100개) → 200 `{ data: null }`. `deleted_at`에 지운 시각을 넣는다(휴지통). 하나라도 남의 글·없는 글·이미 지운 글이면 아무것도 지우지 않고 404.
 - **⋯ 메뉴 (2026-11-25 추가, 2026-12-09: 내 글에도 ⋯가 보임 — 글 보기와 내 블로그 카드):**
 
@@ -813,7 +814,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **[변경 ⌄]:** 상태 변경(공개 · 비공개 · 보호 · 삭제), 카테고리 변경(카테고리 없음 · 각 카테고리). → `PATCH /api/posts/bulk { ids, visibility? , category? }`, 삭제는 `DELETE /api/posts { ids }`.
   - (#76, 정민성 2026-12-07) 본문은 `{ ids, visibility?, categoryId? }`(카테고리 이름은 #75 발행 본문과 같은 `categoryId`, `null`이면 카테고리 없음). `ids` 1~100개, `visibility`·`categoryId` 중 하나 이상. `Idempotency-Key` 필요, 성공 200 `{ data: { count } }`.
   - `visibility`는 `public`·`neighbor`·`mutual`·`private`(#245). 보호는 글마다 비밀번호가 필요해서 400 "보호 글은 일괄 변경으로 바꿀 수 없어요. 글마다 비밀번호를 정해 주세요."(#254). 보호 글의 공개 범위를 일괄로 바꾸면 비밀번호도 지워진다.
-  - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
+  - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글, 그리고 #317의 페이지·서식) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
   - 줄의 [공개 ⇕](그 글 상태만 변경)도 같은 API에 `ids: [id]`로 보낸다(`PATCH /api/posts/:id`는 #75에서 글 전체 고치기라 쓰지 않는다).
   - (#190·#245) `visibility`가 `private`가 아닌데(`public`·`neighbor`·`mutual`) ids 중 하나라도 관리자 잠금 글이면 아무것도 바꾸지 않고 403 "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(404 다음, 카테고리 400 앞). 공개 범위를 안 바꾸는(카테고리만) 일괄 변경은 잠긴 글도 된다.
 - **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별 / 정렬(최신순 · 오래된순). 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=&sort=`. 정렬 `sort`는 과제 명세 필수라 [보기 ⌄] 맨 아래에 "정렬"을 더했다.
@@ -831,6 +832,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - 비어 있으면 "아직 등록된 ○○가(이) 없습니다." + [새 ○○ 쓰기]. 머리 [○○ 쓰기 ✎] → `/blog/write?type=`.
 - [변경 ⌄](서식은 [삭제 ⌄]) → 체크한 것 삭제. [검색] → 제목.
 - API: `GET/DELETE /api/manage/{pages|notices|templates}`.
+  - (#317, 정민성 2026-12-10) **글 종류 `kind`**(`post`·`page`·`template`, `0008`의 `posts.kind`)는 처음 임시저장 `POST /api/posts/drafts { title, doc, kind? }`(없으면 `post`) 때 정하고 바꾸지 않는다(임시저장 고치기·발행·고치기에 `kind`를 보내면 400). 글쓰기 `?type=notice`는 종류가 아니라 `kind: "post"` + 발행 창 `isNotice: true`.
+  - **페이지:** 글처럼 발행하고 읽기 규칙·주소(`/blog/p/:id`)도 같다. 블로그 글 목록·태그·카테고리 글 수·글 관리·피드·홈·검색에는 나오지 않는다. 카테고리·태그·공지를 보내면 400 "페이지에는 카테고리·태그·공지를 넣지 않아요."
+  - **서식:** 발행하지 않는다(400 "서식은 발행하지 않아요."). 임시저장으로만 저장, 50개까지(넘으면 400 "서식은 50개까지 저장할 수 있어요."). 임시저장 목록·개수에는 안 나오고(`post`·`page`만, 줄에 `kind`), `GET /api/posts/drafts/:id`로 불러와 화면이 새 임시저장 글에 복사한다.
+  - **목록:** `?page=`(20개씩)·`?q=`(제목, 100자, `instr`) → 공지·페이지는 글 관리와 같은 `{ items, total, page, pageSize }`(최신 발행순), 서식은 `items: [{ id, title, savedAt }]`(최근 저장순). 공지 = `kind='post'` + `is_notice=1`.
+  - **지우기** `DELETE { ids }`(1~100개): 공지·페이지는 휴지통(`DELETE /api/posts`와 같음), 서식은 바로 지움(사진 묶음도). 하나라도 대상이 아니면 아무것도 안 바뀌고 404.
 
 **카테고리 관리** (`category`)
 - **미정(2026-11-25):** 줄의 [관리](주제 연결 · 공개 설정)는 화면도 API도 아직 없다. 티스토리 실측이 필요하고, 정해지면 `PUT /api/categories`에 칸을 더한다.

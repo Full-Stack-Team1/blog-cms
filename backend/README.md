@@ -298,6 +298,16 @@ import type { DraftSaved } from "@api/posts";
 - `GET /api/posts/:id?for=edit`와 글 관리 목록 줄에 `adminLocked`. 남이 보는 글 읽기·블로그 목록에는 없습니다.
 - 잠금 켜기는 신고 조치(`reports.ts`, 팀장님), 풀기는 관리자 화면 작업 때입니다.
 
+### 수정 이력 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #332)
+
+명세 (1)-선택2. 표는 `migrations/0009_post_revisions_publish_defaults.sql`의 `post_revisions`(기본 키 `(post_id, revision)`). 같은 파일의 `user_publish_defaults`는 발행 기본값 PR이 씁니다(정민성 마지막 번호에 묶음, 팀장님 결정).
+
+- **남기기:** 고치기(`PATCH /:id`)와 되돌리기의 batch에서 마지막 `UPDATE posts` **앞에** `keepRevisionWrites`(지금 제목·본문을 지금 revision으로 `INSERT … SELECT`, 50판 넘는 오래된 판 `DELETE`)를 둡니다. 고치기가 0줄이면 `saveOnce`가 이력 쓰기까지 되돌립니다. 일괄 변경·예약 발행·임시저장은 남기지 않습니다.
+- **보기:** `GET /:id/revisions`(본문 없이 최신순), `GET /:id/revisions/:rev`. 로그인 필요(401), 작성자의 발행 글이 아니면(남·휴지통·없는 글) 404 — 글 읽기와 같이 있다는 것도 알리지 않습니다.
+- **되돌리기:** `POST /:id/revisions/:rev/restore`(`If-Match`). 그 판의 제목·본문·`plain_text`와 사진 묶음(`post_media`)을 바꾸고, 대표 사진도 그 판의 사진 중에서 맞추며(`withCover`와 같은 규칙, #335 리뷰), 사진·파일 확인(`MEDIA_OK`)은 고치기와 같습니다. 실패 원인은 `whySaveFailed`(404 → 409 → 400 사진·파일).
+- 블로그 초기화(`blog-reset-schema.ts`)는 `post_revisions`(글보다 먼저)와 `user_publish_defaults`도 지웁니다.
+- 이전 판의 사진은 묶지 않습니다(지금 본문만 `post_media`). 정리 작업(#201)이 지운 사진이 든 판으로 되돌리면 400입니다(범위 밖).
+
 ### 예약 발행 (`src/routes/posts.ts`, `src/scheduled-publish.ts`, 정민성 — #318)
 
 명세 (1)-선택2. 마이그레이션 없음(`posts.publish_at`은 `0002`).
@@ -329,6 +339,15 @@ import type { DraftSaved } from "@api/posts";
 - **횟수:** `/wrangler.jsonc` `ratelimits`의 `LINK_PREVIEW_RATE_LIMITER`(키 `link-preview:<사용자 id>`, 1분 20번, 넘으면 429).
 - **본문:** `post-document.ts`에 `oglink` 노드(`url` 필수·`title`·`description`·`image`·`siteName`·`align`, 안에 내용 없음). 저장 때 모양만 보고 다시 가져오지 않으며, 제목·설명은 `plain_text`(검색)에 들어갑니다.
 - 한계: DoH 조회와 실제 접속 사이에 DNS 답이 바뀌는 경우(DNS rebinding)는 막지 못합니다. Cloudflare Workers의 `fetch`는 사설망에 닿지 않아 실제 위험은 작습니다.
+
+### 글 종류·공지·페이지·서식 관리 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #317)
+
+`posts.kind`(`post`·`page`·`template`, #255의 `0008`)를 씁니다. 마이그레이션 없음.
+
+- **종류는 처음 임시저장 때 한 번:** `POST /api/posts/drafts`의 `kind`(기본 `post`, `DraftCreateBody`). 이후 본문(`PostDocument`·`PublishBody`·`PostEditBody`)은 `kind`를 받지 않아 바뀌지 않으므로, 발행·고치기는 `refuseByKind`가 먼저 읽어 서식 발행(400)·페이지의 카테고리·태그·공지(400)를 막습니다.
+- **`post`만 나오는 곳:** 블로그 글 목록, 글 관리, 태그·카테고리 글 수, 피드(`feed.ts`)·홈(`home.ts`)·검색(`search.ts`)·통계(`stats.ts`의 인기 글·최근 글, 팀장님 파일에 — 팀장님 확인 2026-12-10, `p.kind = 'post'` 한 줄씩). 임시저장 목록·개수는 `template`만 뺍니다. 공감·책갈피·댓글·글 읽기는 페이지에도 됩니다.
+- **서식:** 임시저장(`DRAFT`)으로만, `TEMPLATES_MAX`(50)는 INSERT 조건 안에서 셉니다.
+- **관리 API:** `/api/manage/notices`·`/pages`·`/templates`(`[자리] post`에 `app.use` 세 줄). `GET ?page=&q=`(`parseManageListQuery`, 제목 `instr`), `DELETE { ids }`는 공지·페이지 휴지통(`trashManaged`), 서식 영구 삭제(`post_media` 함께) — 모두 "전부 아니면 전부 안 함" 404.
 
 ### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
 
