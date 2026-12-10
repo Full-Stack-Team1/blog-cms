@@ -10,12 +10,13 @@ import { blogPosts, canRead, dotDateTime, fileSize } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
-import { isServerId, loadComments, loadPost, postIdOfSlug, recordRead, useServerData } from "@/utils/server-data";
+import { isServerId, loadComments, loadPost, postIdOfSlug, PROTECTED, recordRead, useServerData } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
 import { RichDocView } from "@/components/blog/rich-doc-view";
+import { ProtectedGate } from "./components/protected-gate";
 
 /**
  * /blog/p/<id or slug> (#353). An id opens at once; on the server a slug (sitemap.xml, shared links) is first turned
@@ -73,6 +74,9 @@ function PostView({ id }: { id: string }) {
   }, [phone, id, visit, hash]);
 
   if (loading && !post) return <p className="bl-empty is-page">불러오는 중이에요…</p>;
+  // 보호 글 of someone else (#254): its title and a password box until it is opened.
+  const locked = PROTECTED.get(id);
+  if (locked && !post) return <ProtectedGate id={id} title={locked.title} publishedAt={locked.publishedAt} />;
   if (!canRead(post, ME)) return <p className="bl-empty is-page">글이 없거나 비공개 글이에요.</p>;
   const others = blogPosts(post.userId, ME, post.category).filter((p) => p.id !== post.id);
   // Pictures go between paragraphs: one after each paragraph until they run out, the rest at the end.

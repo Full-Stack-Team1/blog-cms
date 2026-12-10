@@ -629,6 +629,7 @@
   --bs-control-w: 416px;
   --bs-input-h: 48px;
   --bs-confirm-w: 360px; /* 블로그 초기화 확인 문구 칸 */
+  --bl-protected-w: 360px; /* 보호 글 비밀번호 칸 */
   --bs-textarea-h: 160px;
   --bs-button-h: 40px;
   --bs-save-w: 120px;

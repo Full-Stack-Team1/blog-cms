@@ -762,3 +762,10 @@
 .pl-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pe-s6); }
 .pl-step-head small, .pl-step-sub { color: var(--pe-muted); }
 .pl-line-chip { display: inline-block; margin-right: var(--pe-s4); padding: 0 var(--pe-s6); border-radius: var(--pe-radius-xs); background: var(--line-bg, var(--pe-green)); color: var(--line-ink, var(--pe-on-primary)); font-size: var(--bl-fs-meta); }
+
+/* 보호 글 (#254): title, then a lock, one line and the password box in the middle of the page. */
+.bl-protected-form { display: grid; justify-items: center; gap: var(--pe-s12); padding: var(--pe-s40) var(--bl-side); color: var(--pe-muted); text-align: center; }
+.bl-protected-form > p { margin: 0; font-size: var(--bl-fs-body); }
+.bl .bl-comment-form.is-protected { width: min(100%, var(--bl-protected-w)); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-sm); padding: var(--pe-s6) var(--pe-s6) var(--pe-s6) var(--pe-s12); }
+.bl .bl-comment-form.is-protected input { flex: 1; min-width: 0; font-size: var(--bl-fs-body); }
+.bl-protected-error { margin: 0; color: var(--pe-error); font-size: var(--bl-fs-body); }
