@@ -756,10 +756,17 @@ export async function loadTags(owner: string, sort: "popular" | "name"): Promise
   return r.ok ? r.data : [];
 }
 
-/** The posts of one blog with this tag (GET /api/blogs/:id/posts?tag=), put into the lists; null when it failed. */
-export async function loadTagPosts(owner: string, tag: string): Promise<string[] | null> {
+/** 블로그 글 목록 정렬(과제 명세 (1)-필수1, 8-5): 최신순(기본)·오래된순, 발행 시각 기준. */
+export type BlogPostSort = "latest" | "oldest";
+/**
+ * One blog's post ids in the server's order (GET /api/blogs/:id/posts?tag=&sort=), with the posts put into the lists;
+ * null when it failed. Reads up to LIST_PAGES pages like the other blog lists.
+ */
+export async function loadBlogPostOrder(owner: string, query: { tag: string | null; sort: BlogPostSort }): Promise<string[] | null> {
   if (!me) return null;
-  const r = await blogList(serverUser(owner), `tag=${encodeURIComponent(tag)}`);
+  const params = new URLSearchParams({ sort: query.sort });
+  if (query.tag) params.set("tag", query.tag);
+  const r = await blogList(serverUser(owner), params.toString());
   if (!r.ok) return null;
   for (const item of [...r.data].reverse()) {
     if (!POSTS.some((p) => p.id === item.id)) putListPost(item.id, owner, item.title, item.excerpt, item.visibility, item.publishedAt);
