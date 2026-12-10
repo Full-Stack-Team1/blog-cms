@@ -233,7 +233,7 @@ export async function addComment(postId: string, text: string, parentId: string 
 
 /** 발행: a draft first (POST /api/posts/drafts), then publish it. Returns the new post id, or the server's sentence. */
 /** What 발행 and 수정 발행 send besides the title and body (PostEditBody in /api/posts.ts). */
-export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null };
+export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; coverPhotoId?: string | null; password?: string };
 export async function publishPost(title: string, doc: Node, fields: PublishFields, saved: { id: string; revision: number } | null = null): Promise<{ id: string } | { error: string }> {
   // A draft saved with [저장] is published itself; otherwise one is made now.
   let draft = saved;
@@ -736,9 +736,10 @@ export async function saveTheme(dark: boolean): Promise<void> {
 // ---- 글쓰기: 사진 올리기·수정하기 ----
 
 /** One multipart upload (field "file", Idempotency-Key): the 201 data or the server's sentence. */
-async function upload<T>(path: string, file: File, failed: string): Promise<T | { error: string }> {
+async function upload<T>(path: string, file: File, failed: string, fields: Record<string, string> = {}): Promise<T | { error: string }> {
   const form = new FormData();
   form.append("file", file);
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
   try {
     const res = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "Idempotency-Key": crypto.randomUUID() }, body: form });
     const json = (await res.json().catch(() => null)) as { data?: T; error?: string } | null;
@@ -750,13 +751,15 @@ async function upload<T>(path: string, file: File, failed: string): Promise<T | 
 
 /** 사진 올리기 (POST /api/media/images). Returns the photo id or the server's sentence. */
 export const uploadPhoto = (file: File) => upload<{ id: string }>("/api/media/images", file, "사진을 올리지 못했어요.");
+/** 사진 편집 저장 (3-2, #347): the edited picture as a new photo, remembering the photo it was made from. */
+export const uploadEditedPhoto = (file: File, editedFrom: string) => upload<{ id: string }>("/api/media/images", file, "편집한 사진을 저장하지 못했어요.", { editedFrom });
 /** 파일 첨부 (POST /api/media/files, 3-5). Returns the file's id, name and size or the server's sentence. */
 export const uploadFile = (file: File) => upload<{ id: string; fileName: string; bytes: number }>("/api/media/files", file, "파일을 올리지 못했어요.");
 
-export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; revision: number; adminLocked: boolean };
+export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; revision: number; adminLocked: boolean; coverPhotoId?: string | null };
 /** 수정하기: my post as the editor needs it (GET /api/posts/:id?for=edit, with its revision). */
 export async function loadForEdit(id: string): Promise<EditablePost | null> {
-  const r = await api<{ title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; adminLocked?: boolean }>("GET", `/api/posts/${encodeURIComponent(id)}?for=edit`);
+  const r = await api<{ title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; adminLocked?: boolean; coverPhotoId?: string | null }>("GET", `/api/posts/${encodeURIComponent(id)}?for=edit`);
   if (!r.ok) return null;
   return { ...r.data, adminLocked: r.data.adminLocked === true, revision: r.revision ?? 1 };
 }
@@ -780,8 +783,8 @@ export async function changePosts(ids: string[], change: { visibility?: "public"
 
 // ---- 글 관리 목록 (GET /api/manage/posts, 8-13) ----
 
-export type ManageQuery = { state: "all" | "public" | "private"; category?: string; field: "title" | "content" | "tag"; q: string; sort: "latest" | "oldest"; page: number };
-export type ManageRow = { id: string; title: string; categoryId: string | null; visibility: "public" | "private"; publishedAt: string; adminLocked: boolean };
+export type ManageQuery = { state: "all" | "public" | "private" | "protected"; category?: string; field: "title" | "content" | "tag"; q: string; sort: "latest" | "oldest"; page: number };
+export type ManageRow = { id: string; title: string; categoryId: string | null; visibility: "public" | "private" | "protected" | "neighbor" | "mutual"; publishedAt: string; adminLocked: boolean };
 export type ManagePage = { items: ManageRow[]; total: number; page: number; pageSize: number };
 /** My category's name for a manage row; "" when the post has none (the screen shows "카테고리 없음"). */
 export const categoryLabel = (id: string | null) => (id ? categoryNames.get(id) ?? "" : "");
@@ -960,4 +963,14 @@ export async function loadMyPostComments(cursor: string | null): Promise<{ items
     items: r.data.map((c) => { knowUser(c.userId, c.nickname); return { id: c.id, postId: c.postId, postTitle: c.postTitle, userId: screenUser(c.userId), text: c.text, at: c.at }; }),
     nextCursor: r.nextCursor ?? null,
   };
+}
+
+// ---- 링크 카드 (POST /api/link-preview, #342, 2-7) ----
+
+export type LinkPreviewData = { title: string | null; description: string | null; image: string | null; siteName: string | null };
+/** The card the server read for an address, or null when it could not (blocked, timeout, not HTML) or the call failed. */
+export async function loadLinkPreview(url: string): Promise<LinkPreviewData | null> {
+  const r = await api<LinkPreviewData | { status: "unavailable" }>("POST", "/api/link-preview", { url });
+  if (!r.ok || "status" in r.data) return null;
+  return r.data;
 }

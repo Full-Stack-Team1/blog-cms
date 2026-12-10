@@ -9,7 +9,9 @@ export type ViewMode = "pc" | "mobile" | "tablet";
 /** The 발행 window's 댓글·공감·검색·공유·외부 공유 checks (PostOptions in /api/posts.ts). */
 export type PublishOptions = { comment: boolean; like: boolean; search: boolean; share: boolean; external: boolean };
 export const DEFAULT_OPTIONS: PublishOptions = { comment: true, like: true, search: true, share: true, external: true };
-export type Published = { category: string; topic: string; visibility: string; tags: string[]; options: PublishOptions; at: Date };
+export type Published = { category: string; topic: string; visibility: string; tags: string[]; options: PublishOptions; at: Date; password?: string };
+/** 보호 글 비밀번호 (#254): 4–30 characters, spaces count. */
+export const PROTECTED_PASSWORD = { min: 4, max: 30 } as const;
 /** Splits "#여행 #제주, 맛집" into ["여행", "제주", "맛집"] at spaces, commas and #; at most 30, like the measured tag box. */
 export const TAG_MAX = 30;
 export const parseTags = (raw: string) => [...new Set(raw.split(/[\s,#]+/).map((t) => t.trim()).filter(Boolean))].slice(0, TAG_MAX);
@@ -59,6 +61,8 @@ export function usePostEditor() {
   /** Time of the last change in this tab; the real autosave is the team's job (button_action.md 1-1). */
   const [changedAt, setChangedAt] = useState<Date | null>(null);
   const [published, setPublished] = useState<Published | null>(null);
+  // 대표 사진 (3-1): the image block picked with [대표]; null = the first photo (the server's default too).
+  const [cover, setCover] = useState<string | null>(null);
 
   const touch = () => setChangedAt(new Date());
   const current = blocks.find((b) => b.id === selected) ?? null;
@@ -137,12 +141,12 @@ export function usePostEditor() {
     title, setTitle: (t: string) => { setTitle(t); touch(); }, blocks, selected, setSelected, current, selectedType,
     menu, setMenu, toggleMenu, popup, setPopup, view, nextView,
     marks, setMarks, style, setStyle, titleLook, notice, say, changedAt,
-    insert, update, remove, move, runTool, addImages, replaceImage, addFile,
+    insert, update, remove, move, runTool, addImages, replaceImage, addFile, cover, setCover,
     /** [저장] and 임시저장 글 → 불러오기; the server version is in screens/post-editor (utils/drafts.ts). */
     saveDraft: () => say("저장은 서버에 연결된 화면에서 돼요 (button_action.md 1-2)"),
     openDraft: (_id: string) => {},
     /** 수정하기: the saved post's title and blocks replace the empty editor. */
-    load: (t: string, list: Block[]) => { setTitle(t); setBlocks(list.length ? list : [newBlock("text")]); },
+    load: (t: string, list: Block[], coverId: string | null = null) => { setTitle(t); setBlocks(list.length ? list : [newBlock("text")]); setCover(coverId); },
     published, publish: (p: Omit<Published, "at">) => { setPopup(null); setMenu(null); setSelected(null); setPublished({ ...p, at: new Date() }); }, editAgain: () => setPublished(null),
   };
 }

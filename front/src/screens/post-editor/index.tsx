@@ -3,7 +3,7 @@
 // What to connect next: button_action.md.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { isImageFile, NEW_POST_START, NO_CATEGORY, NO_TOPIC, NOT_IMAGE, tagsText, usePostEditor, type PublishOptions, type PublishStart, type Published } from "@/hooks/use-post-editor";
+import { isImageFile, NEW_POST_START, NO_CATEGORY, NO_TOPIC, NOT_IMAGE, tagsText, usePostEditor, type PublishOptions, type PublishStart, type Published, PROTECTED_PASSWORD } from "@/hooks/use-post-editor";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { currentDraft, draftPublished, forgetDraft, loadDrafts, openDraft, saveDraft } from "@/utils/drafts";
@@ -32,8 +32,8 @@ export { toDoc } from "@/utils/editor-doc";
 
 /** Shown for an edited post's category before my category list has loaded; 발행 then keeps the post's own category. */
 const KEPT_CATEGORY = "기존 카테고리";
-/** 공개 설정 values the server takes now. 이웃·서로이웃 wait for #245 (feat/backend-post); until then they are saved private. */
-const SENT_VISIBILITY: readonly string[] = ["public", "private"];
+/** 공개 설정 values the server takes (#245 이웃·서로이웃, #254 보호). */
+const SENT_VISIBILITY: readonly string[] = ["public", "neighbor", "mutual", "private", "protected"];
 /** 주제: the picked name, or null when none is picked (탐색 narrows search by it). */
 const sentTopic = (topic: string) => (topic === NO_TOPIC ? null : topic);
 /** How long a "not connected yet" notice stays. */
@@ -68,7 +68,8 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       editing.current = post;
       setEditStart({ visibility: post.visibility, tags: tagsText(post.tags), categoryId: post.categoryId, options: post.options, topic: post.topic });
       setKept(null);
-      load(post.title, toBlocks(post.doc));
+      const blocks = toBlocks(post.doc);
+      load(post.title, blocks, blocks.find((b) => b.type === "image" && post.coverPhotoId && b.src === `/api/media/${post.coverPhotoId}`)?.id ?? null);
       if (post.adminLocked) tell("관리자가 비공개로 바꾼 글이에요. 비공개로만 저장할 수 있어요.");
     });
     return () => { live = false; };
@@ -124,22 +125,32 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
     publish: (p: Omit<Published, "at">) => {
       const title = editor.title.trim();
       if (!title) { editor.say("제목을 입력해 주세요."); return; }
-      // 전체·비공개 go as they are; anything else is kept private (see SENT_VISIBILITY).
+      // A value the server does not know is kept private (see SENT_VISIBILITY).
       const visibility = SENT_VISIBILITY.includes(p.visibility) ? p.visibility : "private";
       const doc = toDoc(editor.blocks);
       const saved = editing.current;
+      // 대표 사진: the picked uploaded photo; null lets the server take the first photo.
+      const coverBlock = editor.blocks.find((b) => b.id === editor.cover && b.type === "image" && b.src.startsWith("/api/media/"));
+      const coverPhotoId = coverBlock ? coverBlock.src.slice("/api/media/".length) : null;
+      // 보호: a new password is needed unless the post was already protected (then an empty box keeps the old one).
+      const keepsPassword = Boolean(editId && saved && saved.visibility === "protected");
+      const password = visibility === "protected" ? (p.password ?? "") : "";
+      if (visibility === "protected" && !(keepsPassword && !password) && ([...password].length < PROTECTED_PASSWORD.min || [...password].length > PROTECTED_PASSWORD.max)) {
+        editor.say(`보호 글 비밀번호는 ${PROTECTED_PASSWORD.min}~${PROTECTED_PASSWORD.max}자로 입력해 주세요.`); return;
+      }
+      const secret = visibility === "protected" && password ? { password } : {};
       // An edited post whose category was left as it started keeps its own id, whatever name the window showed.
       const categoryId = editId && saved && p.category === publishStart.category ? saved.categoryId : categoryIdOf(p.category);
       if (editId && saved) {
         editor.say("고친 글을 저장하는 중이에요…");
-        void updatePost(editId, saved.revision, title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic) }).then((err) => {
+        void updatePost(editId, saved.revision, title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic), coverPhotoId, ...secret }).then((err) => {
           if (err) { editor.say(err); return; }
           navigate(blogHref.post(editId), { replace: true });
         });
         return;
       }
       editor.say("발행하는 중이에요…");
-      void publishPost(title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic) }, currentDraft()).then((r) => {
+      void publishPost(title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic), coverPhotoId, ...secret }, currentDraft()).then((r) => {
         if ("error" in r) { editor.say(r.error); return; }
         void draftPublished();
         navigate(blogHref.post(r.id), { replace: true });
