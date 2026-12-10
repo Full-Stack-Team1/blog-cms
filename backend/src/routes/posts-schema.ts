@@ -63,9 +63,9 @@ export const postNotFound = () => new ApiError(404, "NOT_FOUND", "글을 찾을 
 export const photoGone = () => new ApiError(400, "VALIDATION_FAILED", "사진을 찾을 수 없어요. 다시 올려 주세요.");
 /** A body file:<id> is not a file I uploaded (#149); same kind of 400 as photoGone. */
 export const fileGone = () => new ApiError(400, "VALIDATION_FAILED", "파일을 찾을 수 없어요. 다시 올려 주세요.");
-/** The chosen category is not one of mine (never was, or was deleted after the check). */
 /** An admin made this post private (#190); the author cannot make it public again. */
 export const postLocked = () => new ApiError(403, "FORBIDDEN", "관리자가 비공개로 바꾼 글이라 공개할 수 없어요.");
+/** The chosen category is not one of mine (never was, or was deleted after the check). */
 export const categoryGone = () => new ApiError(400, "VALIDATION_FAILED", "카테고리를 찾을 수 없어요. 카테고리를 다시 골라 주세요.");
 
 /** Posts one DELETE /api/posts may move to the trash. */
@@ -438,11 +438,6 @@ export function parseManagePostsQuery(query: Record<string, unknown>): ManagePos
   };
 }
 
-/** A search typed into LIKE: % and _ are letters here, not wildcards. Use with ESCAPE '\'. */
-export function likePattern(text: string): string {
-  return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-}
-
 /** PATCH /api/posts/bulk body. The same id twice counts once. */
 export const BulkPostsBody = z
   .strictObject({
@@ -474,7 +469,6 @@ export interface PostListRow {
   is_protected: number;
 }
 
-/** Rows are fetched one past the page; that extra row only tells whether there is a next page. */
 /**
  * Rows are fetched one past the page; that extra row only tells whether there is a next page. Someone else sees a
  * protected post's title only: no excerpt and no cover photo (#254).
