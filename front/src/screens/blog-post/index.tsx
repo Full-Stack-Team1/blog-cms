@@ -10,14 +10,32 @@ import { blogPosts, canRead, dotDateTime, fileSize } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
-import { isServerId, loadComments, loadPost, recordRead, useServerData } from "@/utils/server-data";
+import { isServerId, loadComments, loadPost, postIdOfSlug, recordRead, useServerData } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
 import { RichDocView } from "@/components/blog/rich-doc-view";
 
-export function BlogPostPage({ id }: { id: string }) {
+/**
+ * /blog/p/<id or slug> (#353). An id opens at once; on the server a slug (sitemap.xml, shared links) is first turned
+ * into its post id, and the address keeps the slug. A slug no post has shows the same "no post" line as a missing id.
+ */
+export function BlogPostPage({ id: key }: { id: string }) {
+  const direct = isServerId(key) || usesLocalAuth();
+  const [found, setFound] = useState<{ key: string; id: string | null } | null>(null);
+  useEffect(() => {
+    if (direct) return;
+    let live = true;
+    postIdOfSlug(key).then((id) => { if (live) setFound({ key, id }); });
+    return () => { live = false; };
+  }, [key, direct]);
+  if (direct) return <PostView id={key} />;
+  if (found?.key !== key) return <p className="bl-empty is-page">불러오는 중이에요…</p>;
+  return <PostView id={found.id ?? key} />;
+}
+
+function PostView({ id }: { id: string }) {
   const { phone } = useBlogCtx();
   const goBack = useGoBack(blogHref.feed);
   useServerData();

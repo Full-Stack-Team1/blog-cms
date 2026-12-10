@@ -137,6 +137,15 @@ export async function loadMyPosts(): Promise<void> {
   changed();
 }
 
+/**
+ * The post id behind a /blog/p/<slug> address (GET /api/post-slug/:key, #353). sitemap.xml and the shared links use the
+ * slug (title + the first 8 characters of the id); null when no published post has it.
+ */
+export async function postIdOfSlug(key: string): Promise<string | null> {
+  const r = await api<{ id: string; slug: string | null }>("GET", `/api/post-slug/${encodeURIComponent(key)}`);
+  return r.ok ? r.data.id : null;
+}
+
 /** One post with its whole text (GET /api/posts/:id). false when it is missing or not readable. */
 export async function loadPost(id: string): Promise<boolean> {
   const r = await api<ServerPost>("GET", `/api/posts/${encodeURIComponent(id)}`);
