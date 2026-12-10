@@ -180,7 +180,7 @@ import type { DraftSaved } from "@api/posts";
 - 없는 아이디·이메일도 가짜 해시로 bcrypt 비교를 한 번 해서, 응답 시간으로 가입 여부가 드러나지 않게 합니다.
 - bcrypt cost는 `src/routes/auth-password.ts`의 `BCRYPT_COST` 하나로 정합니다. 지금은 **7**입니다(Workers 무료 요금제가 요청 1번에 CPU 10ms까지라서. 권장값 10보다 낮고, 유료로 바꾸면 10으로 올림, #78). 로그인에 성공했을 때 저장된 해시의 cost가 이보다 낮으면 새 cost로 다시 저장하므로, cost를 올리면 기존 사용자도 다음 로그인 때 따라 올라갑니다. 올릴 때는 `DUMMY_HASH`도 같은 cost로 다시 만듭니다(테스트가 확인).
 - 로그인 전이라 `Idempotency-Key`는 받지 않습니다. 같은 가입이 두 번 저장되는 것은 `users.email`·`users.login_id`의 UNIQUE가 막습니다.
-- **로그인 미들웨어(`readLogin`)**: 모든 `/api` 요청에서 쿠키의 JWT 서명·만료를 확인해, 맞으면 `res.locals.userId`(문자열 id)와 `res.locals.role`을 넣습니다. 없거나 틀리면 아무것도 넣지 않고 지나가고, 로그인이 필요한 API가 `requireUser`로 401을 냅니다.
+- **로그인 미들웨어(`readLogin`)**: 모든 `/api` 요청에서 쿠키의 JWT 서명·만료를 확인해, 맞으면 `res.locals.userId`(문자열 id)만 넣습니다. JWT 안의 역할은 쓰지 않습니다(만료까지 옛 값일 수 있어서, 역할은 `requireAdmin`·`GET /api/me`가 `users` 표에서 읽음, #252). 없거나 틀리면 아무것도 넣지 않고 지나가고, 로그인이 필요한 API가 `requireUser`로 401을 냅니다.
 - JWT는 7일 뒤 끝나고 갱신하지 않습니다(다시 로그인). 서명 키는 `JWT_SECRET`(32자 이상)이고 로컬은 맨 위 `/.dev.vars`, 운영은 `wrangler secret put JWT_SECRET`으로 넣습니다. 키 이름은 `/.dev.vars.example`에 있습니다.
 - `JWT_SECRET`이 없거나 32자보다 짧으면: 로그인 미들웨어는 쿠키를 무시하고 비로그인으로 지나갑니다(다른 API가 500이 되지 않게, 서버 기록에 경고 한 줄). 회원가입·로그인은 JWT를 만들 수 없어 500입니다.
 - **내 정보의 역할(`role`)은 JWT가 아니라 `users` 표에서 매번 다시 읽습니다.** JWT 안의 역할은 만료(7일)까지 옛 값일 수 있어서, 관리자가 역할을 바꾸면 다시 로그인하지 않아도 `GET /api/me`에 바로 보입니다. JWT는 맞는데 사용자 행이 없으면(지워진 계정) 401로 답하고 쿠키도 지웁니다.
@@ -195,6 +195,23 @@ import type { DraftSaved } from "@api/posts";
   - **같은 이메일 계정에 자동으로 붙이지 않는다.** 그 이메일로 가입한 계정이 이미 있으면 `/login?error=exists`로 보내고 이메일·비밀번호로 로그인하게 한다. 회원가입이 이메일을 확인하지 않아서, 남이 내 이메일로 먼저 가입해 두면 자동 연결 때 그 사람이 비밀번호로 같은 계정에 들어올 수 있기 때문이다.
   - 실패는 JSON 대신 `/login?error=denied`(사용자가 취소)·`/login?error=exists`(같은 이메일 계정 있음)·`/login?error=failed`(그 밖)로 302. 화면 문구는 `front/src/utils/login.ts` `LOGIN_ERRORS`.
   - 설정: `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`을 운영은 `wrangler secret put`, 로컬은 `/.dev.vars`에 넣는다. 없으면 시작 주소가 `/login?error=failed`로 보낸다. Google Cloud 콘솔 OAuth 클라이언트의 "승인된 리디렉션 URI"에 `https://<운영 주소>/api/auth/google/callback`과 `http://127.0.0.1:8794/api/auth/google/callback`(로컬)을 넣는다.
+
+### 관리자 회원 목록·역할 바꾸기 (`src/routes/admin-users.ts`, 박세웅)
+
+명세 (2)-선택1 관리자 페이지, `button_action.md` 8-3 "관리자 페이지", #252. 둘 다 관리자만 됩니다(`requireAdmin`: 비로그인 401, `admin`이 아니면 403 "관리자만 할 수 있어요.").
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/admin/users?q=&page=` | — | 200 `{ items, total, page, pageSize }`(`AdminUserPage`). 가입 최신순 20개씩, 줄은 `{ id, loginId, nickname, email, role, createdAt }` |
+| `PATCH /api/admin/users/:id` | `{ role }` (`"user"`·`"admin"`) | 200 바뀐 회원 한 줄(`AdminUser`). `Idempotency-Key` 필요(없으면 428) |
+
+- `q`: 아이디·닉네임·이메일 중 하나라도 들어 있으면 나옵니다(부분 일치, 대소문자 무시). 앞뒤 공백을 지우고, 비면 전체입니다. 100자까지(글 관리 검색과 같음, 넘으면 400). `%`·`_`는 글자 그대로 찾습니다.
+- `page`: 1부터(0·글자·여러 개는 400). 마지막 쪽을 넘으면 빈 `items`와 그대로의 `total`입니다.
+- 아이디·닉네임이 없는 옛 계정은 `loginId`·`nickname`이 `null`입니다.
+- 역할 바꾸기: 이미 그 역할이면 바꾸지 않고 200 그대로. **자기 자신을 `user`로 → 400** "내 관리자 권한은 내가 해제할 수 없어요." **마지막 관리자 → 409** "관리자가 한 명뿐이라 해제할 수 없어요."(관리자 수를 같은 `UPDATE` 안에서 세서, 관리자 둘이 동시에 서로를 해제해도 0명이 되지 않음). 없는 회원 404 "회원을 찾을 수 없어요.", 망가진 id·모르는 `role`·모르는 칸 400.
+- `If-Match`는 받지 않습니다(`users`에 revision이 없고, 같은 값을 두 번 보내도 결과가 같음). 바꾼 기록은 남기지 않습니다.
+- 바꾼 역할은 **다시 로그인하지 않아도 바로** 반영됩니다. 권한은 요청마다 `users` 표에서 읽기 때문입니다(`requireAdmin`, `GET /api/me`).
+- 표는 새로 만들지 않습니다(`users.role`, 0010). 타입은 `/api/users.ts`의 `AdminUser`·`AdminUserPage`·`PatchAdminUserBody`입니다.
 
 <!-- [자리] comment (댓글 — 박세웅) -->
 
@@ -530,10 +547,10 @@ import type { DraftSaved } from "@api/posts";
 | 댓글·답글(`parentId`) 작성·삭제(작성자·글 주인·관리자), 댓글 신고 | (2)-필수2 | 박세웅 | 완료 | 8-3 |
 | 글 CRUD, 목록 페이지 나누기·**정렬 `sort`** | (1)-필수1 | 정민성 | 완료 | 8-5, 8-13 |
 | **TipTap JSON** 본문 저장·검증·렌더링용 응답, 카테고리·태그 연결 | (1)-필수2 | 정민성 | 완료 | 0-1, 1-3 |
-| **슬러그** 글 주소, 메타 태그(title·description·Open Graph), `sitemap.xml` | (3)-필수2 | 최성원(`posts.slug`는 정민성과 협의) | 남음 — 2026-12-09 팀장 결정으로 뒤로 미룸(빼는 것 아님) | 0-2, 1-3, 8-0 |
-| 스키마·인덱스 최적화, 캐싱, **개선 전후 응답 시간 비교**(PR 검증 절에 표) | (3)-필수1 | 최성원 | 일부 — 글 목록 인덱스(`0024_posts_list_indexes.sql`)만. 캐싱·전후 비교는 남음(뒤로 미룸) | 0-2 |
+| **슬러그** 글 주소, 메타 태그(title·description·Open Graph), `sitemap.xml` (아래 "검색·공유", 0032) | (3)-필수2 | 최성원(`posts.slug`는 0002 칸 그대로, 트리거만 더함) | 완료(#339, 화면 #354) | 0-2, 1-3, 8-0 |
+| 스키마·인덱스 최적화, 캐싱, **개선 전후 응답 시간 비교**(PR 검증 절에 표) | (3)-필수1 | 최성원 | 완료 — 글 목록 인덱스(0024)·공개 글 인덱스(0031)·첫 화면 60초 캐싱, 전후 비교는 #334 | 0-2 |
 
-- 선택 항목: 예약 발행(이슈 #318)·공지·페이지·서식(이슈 #317)은 정민성이 진행 중이고, 수정 이력은 남음. 관리자 신고 처리 API(`/api/admin/reports`)는 완료, 사용자 목록·역할 변경 API(`/api/admin/users`)는 아직 `main`에 없음(박세웅). Lighthouse 보고는 (3)과 함께 뒤로 미룸.
+- 선택 항목: 예약 발행(이슈 #318)·공지·페이지·서식(이슈 #317)은 정민성이 진행 중이고, 수정 이력은 남음. 관리자 신고 처리 API(`/api/admin/reports`)와 사용자 목록·역할 변경 API(`/api/admin/users`, #258·#331)는 완료. Lighthouse 보고는 (3)과 함께 뒤로 미룸.
 
 ## 바인딩
 
@@ -584,6 +601,24 @@ import type { DraftSaved } from "@api/posts";
 | --- | --- |
 | `GET /api/home/hot-topics` | 최근 30일 공개 글이 많은 글 주제 5개까지(많은 순), 주제마다 글 3개(사진 있는 글 먼저, 그다음 최신) |
 | `GET /api/home/monthly-blogs?month=YYYY-MM` | 그 달(한국 시각, 없으면 이번 달)에 공개 글을 많이 쓴 블로그 8개까지. 블로그 이름·소개·공개 글 수·그 달 글 수·사진 있는 최신 공개 글 3장. 모양이 다르면 400 |
+
+- **캐싱(명세 (3)-필수1):** 두 목록은 누가 보든 같아서 60초 동안 Worker 메모리에 두고 다시 쓴다(`HOME_CACHE_SECONDS`, `src/http/memo.ts`, 같은 요청이 몰리면 D1을 한 번만 읽음). 새 글은 첫 화면 목록에 최대 60초 늦게 나온다. **비공개·삭제·신고 잠금은 바로 빠진다:** 답하기 전에 캐시의 글을 id로 다시 확인한다(기본 키 한 번). 그래서 브라우저 캐시(`Cache-Control`)는 쓰지 않는다. Cache API(`caches.default`)는 `*.workers.dev`에서 동작하지 않아 쓰지 않는다.
+- **인덱스(`0031_posts_public_published_index.sql`):** 공개 글만 담은 부분 인덱스 `posts_public_published (published_at, id)`로 새 글(`GET /api/feed`)·핫토픽·이달의 블로그가 표 전체 대신 필요한 범위만 읽는다. 쿼리 WHERE에 `status = 'PUBLISHED' AND visibility = 'public' AND deleted_at IS NULL`이 글자 그대로 있어야 쓰인다. 한 블로그의 공개 글을 세는 쿼리는 `+p.visibility`로 0024 블로그 인덱스를 쓰게 한다. 같은 파일의 `posts_scheduled_publish`는 예약 발행(#318) 5분 작업용.
+- 로컬 글 3만 개 기준 중앙값: 새 글 34 → 12ms, 핫토픽 58 → 11ms(캐시 + 다시 확인), 이달의 블로그 51 → 19ms(인덱스) → 10ms(캐시 + 다시 확인). 측정 방법은 #333 PR 검증 절.
+
+### 검색·공유: 슬러그 · 메타 태그 · sitemap (`src/routes/seo.ts`, `seo-schema.ts`, 최성원)
+
+명세 (3)-필수2. 타입은 `/api/seo.ts`, 슬러그는 `0032_posts_slug.sql`(표 모양은 그대로, `posts.slug`·`posts_slug`는 0002).
+
+- **슬러그:** 처음 발행할 때 트리거가 정한다. 제목(소문자, 띄어쓰기·`_`는 `-`, 줄바꿈·탭도 `-`, 주소에 못 쓰는 기호는 뺌, 50자까지) + `-` + 글 id 앞 8자. 예) `첫-여행-후기-3f9a2c1b`. id가 붙어서 제목이 같아도 겹치지 않는다. 발행 API와 예약 발행 5분 작업(#318) 두 길 모두 트리거로 붙고, 이미 발행한 글은 0032가 채운다. **제목을 고쳐도 바꾸지 않는다**(퍼진 주소가 깨지지 않게). 그래서 제목에서 지운 말도 주소에는 남는다.
+- 글 주소는 `/blog/p/<id>`와 `/blog/p/<슬러그>` 둘 다 열린다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/post-slug/:key` | id 또는 슬러그 → `{ id, slug }`. 슬러그로 물으면 발행한 글이면 id를 준다(글 읽기 권한은 그대로 `GET /api/posts/:id`). id로 물으면 슬러그(제목이 들어 있음)는 공개 글이거나 내 글일 때만, 아니면 `null`. 없거나 지운 글 404 |
+| `GET /blog/p/:key` (화면 주소) | Worker가 먼저 받아(`/wrangler.jsonc` `run_worker_first`) 화면 `index.html`에 그 글의 `<title>`·`description`·`canonical`(슬러그 주소)·Open Graph(`og:title`·`og:description`·`og:url`·`og:image`=대표 사진)·`twitter:card`를 넣는다. **누구나 보는 글만**(공개·보호 아님·잠기지 않음). 아니면 `index.html` 그대로. '검색 허용'을 끈 글은 미리보기 태그는 넣되 `<meta name="robots" content="noindex" />`를 더한다 |
+| `GET /sitemap.xml` | 첫 화면 + 누구나 보는 글 중 '검색 허용'인 글 최신 5000개(슬러그 주소, `lastmod`=고친 때). 1시간 캐시 |
+| `GET /robots.txt` | `/api/`·`/blog/me`만 막고 sitemap 주소 |
 
 ### 방명록 (`src/routes/guestbook.ts`, `guestbook-schema.ts`, 최성원)
 

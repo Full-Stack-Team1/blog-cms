@@ -1,5 +1,6 @@
 // 로그인 미들웨어 (공동작업규칙 4절 "인증·권한 확인", button_action.md 0절 "로그인").
-// Reads the JWT cookie; when it is valid, puts the user id in res.locals.userId (and the role in res.locals.role).
+// Reads the JWT cookie; when it is valid, puts the user id in res.locals.userId.
+// The role inside the JWT is not used: it may be up to 7 days old, so permissions read users.role (requireAdmin, #252).
 // When it is missing or wrong, it puts nothing and lets the request go on: APIs that need a user answer 401 through
 // requireUser (http/auth.ts). Ids and roles in the request body or address are never used to decide who is asking.
 import type { RequestHandler } from "express";
@@ -30,7 +31,6 @@ export const readLogin: RequestHandler = async (req, res, next) => {
   const user = await sessionFromCookie(req.get("cookie"), secret);
   if (user) {
     res.locals.userId = user.userId;
-    res.locals.role = user.role;
   }
   next();
 };

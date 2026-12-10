@@ -41,6 +41,22 @@ export interface HotRow {
 }
 
 /** Rows already in topic order then card order → topics with their cards. */
+/** The posts a cached 핫토픽 shows, to check before answering that they are still public (home.ts stillOpen). */
+export const hotTopicPostIds = (topics: HotTopic[]) => topics.flatMap((t) => t.posts.map((p) => p.id));
+
+/** 핫토픽 without the posts that are no longer public (made private, deleted, locked); a topic left with none goes. */
+export function keepOpenHotTopics(topics: HotTopic[], open: ReadonlySet<string>): HotTopic[] {
+  return topics.map((t) => ({ ...t, posts: t.posts.filter((p) => open.has(p.id)) })).filter((t) => t.posts.length > 0);
+}
+
+/** The posts whose photos a cached 이달의 블로그 shows. */
+export const monthlyPostIds = (blogs: MonthlyBlog[]) => blogs.flatMap((b) => b.photos.map((p) => p.postId));
+
+/** 이달의 블로그 without the photos of posts that are no longer public. The counts stay as cached. */
+export function keepOpenMonthly(blogs: MonthlyBlog[], open: ReadonlySet<string>): MonthlyBlog[] {
+  return blogs.map((b) => ({ ...b, photos: b.photos.filter((p) => open.has(p.postId)) }));
+}
+
 export function toHotTopics(rows: HotRow[]): HotTopic[] {
   const out: HotTopic[] = [];
   for (const r of rows) {

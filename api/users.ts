@@ -53,6 +53,38 @@ export interface Me {
   theme: Theme;
 }
 
+/**
+ * One member in 관리자 페이지 (GET /api/admin/users, PATCH /api/admin/users/:id → data, #252).
+ * `loginId`·`nickname` are null only for accounts made before they existed (or by Google sign-in later).
+ */
+export interface AdminUser {
+  id: string;
+  loginId: string | null;
+  nickname: string | null;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+/**
+ * GET /api/admin/users?q=&page= → data: newest sign-up first, `pageSize` (20) a page, pages from 1. `total` counts every
+ * match; a page past the last one has empty `items`. `q` matches 아이디·닉네임·이메일 in part (100자까지).
+ */
+export interface AdminUserPage {
+  items: AdminUser[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/**
+ * PATCH /api/admin/users/:id body (Idempotency-Key needed, no If-Match). The new role counts from the next request,
+ * without signing in again. 400 taking admin from oneself, 409 taking it from the last admin, 404 no such member.
+ */
+export interface PatchAdminUserBody {
+  role: UserRole;
+}
+
 /** PATCH /api/me body. No Idempotency-Key or If-Match: saving the same theme twice ends the same, and the last click wins. */
 export interface PatchMeBody {
   theme: Theme;
