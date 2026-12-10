@@ -11,6 +11,7 @@ import { healthRouter } from "./routes/health";
 import { authRouter } from "./routes/auth";
 import { meRouter, sessionRouter } from "./routes/auth-me";
 import { readLogin } from "./routes/auth-session";
+import { adminUsersRouter } from "./routes/admin-users";
 // [자리] comment
 import { commentsRouter, postCommentsRouter } from "./routes/comments";
 // [자리] profile
@@ -66,6 +67,7 @@ app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/me", meRouter);
 app.use("/api/session", sessionRouter);
+app.use("/api/admin/users", adminUsersRouter);
 // [자리] comment
 app.use("/api/posts/:postId/comments", postCommentsRouter);
 app.use("/api/comments", commentsRouter);
