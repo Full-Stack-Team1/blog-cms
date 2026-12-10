@@ -12,6 +12,7 @@ import {
   canEditComment,
   commentNotifyTargets,
   parseCommentId,
+  replyNotifyWriter,
   replyRoot,
   toComment,
   toCommentPage,
@@ -121,6 +122,29 @@ describe("댓글 알림 받는 사람", () => {
     expect(commentNotifyTargets("b", "owner", "b")).toEqual(["owner"]);
     expect(commentNotifyTargets("owner", "owner", "b")).toEqual(["b"]);
     expect(commentNotifyTargets("c", "owner", "owner")).toEqual(["owner"]);
+  });
+});
+
+describe("답글 알림: 답한 댓글의 작성자가 글을 읽을 수 있을 때만 (#322)", () => {
+  const parent = (user_id: string, viewer_follows = 0, author_follows = 0) => ({ id: "c1", parent_id: null, user_id, viewer_follows, author_follows });
+  const post = (visibility: "public" | "neighbor" | "mutual" | "private" | "protected") => ({ author_id: "owner", visibility });
+
+  it("공개 글은 누구에게나, 글 주인은 어떤 글이든", () => {
+    expect(replyNotifyWriter(parent("b"), post("public"))).toBe("b");
+    expect(replyNotifyWriter(parent("owner"), post("private"))).toBe("owner");
+    expect(replyNotifyWriter(parent("owner"), post("protected"))).toBe("owner");
+  });
+
+  it("비공개·보호 글로 바뀌면 글 주인 아닌 작성자에게는 알리지 않음", () => {
+    expect(replyNotifyWriter(parent("b", 1, 1), post("private"))).toBeNull();
+    expect(replyNotifyWriter(parent("b", 1, 1), post("protected"))).toBeNull();
+  });
+
+  it("이웃공개는 작성자가 글 주인을 이웃으로 둘 때만, 서로이웃공개는 서로일 때만", () => {
+    expect(replyNotifyWriter(parent("b", 1, 0), post("neighbor"))).toBe("b");
+    expect(replyNotifyWriter(parent("b", 0, 1), post("neighbor"))).toBeNull();
+    expect(replyNotifyWriter(parent("b", 1, 1), post("mutual"))).toBe("b");
+    expect(replyNotifyWriter(parent("b", 1, 0), post("mutual"))).toBeNull();
   });
 });
 

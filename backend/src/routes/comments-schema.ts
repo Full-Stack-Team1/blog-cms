@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { Comment, CommentThread, MyPostComment } from "@api/comments";
 import { encodeCursor } from "../http/cursor";
 import { ApiError } from "../http/errors";
+import { canRead, type NeighborFlags } from "./posts-schema";
+import type { PostVisibility } from "@api/posts";
 
 /** First comments per page; each comes with all its replies. */
 export const COMMENT_PAGE_SIZE = 50;
@@ -56,6 +58,26 @@ export function replyRoot(parent: { id: string; parent_id: string | null }): str
  */
 export function commentNotifyTargets(me: string, postOwner: string, parentWriter: string | null): string[] {
   return [...new Set([postOwner, parentWriter])].filter((id): id is string => id !== null && id !== me);
+}
+
+/**
+ * The comment [답글] was pressed on, with its writer's neighbour columns toward the post's writer (#322):
+ * `viewer_follows` = the writer added the post's writer, `author_follows` = the post's writer added them back.
+ */
+export interface ParentRow extends NeighborFlags {
+  id: string;
+  parent_id: string | null;
+  user_id: string;
+}
+
+/**
+ * The answered comment's writer gets the reply notification only while they can still read the post (#322): a post
+ * made private, or a neighbour post after they removed the neighbour, would open as 404. Null when nobody is told.
+ */
+export function replyNotifyWriter(parent: ParentRow, post: { author_id: string; visibility: PostVisibility }): string | null {
+  return canRead({ ...post, viewer_follows: parent.viewer_follows, author_follows: parent.author_follows }, parent.user_id, false)
+    ? parent.user_id
+    : null;
 }
 
 /** The person looking at the comments. `isAdmin` comes from the users table, read once per request. */
