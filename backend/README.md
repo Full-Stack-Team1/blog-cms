@@ -298,6 +298,15 @@ import type { DraftSaved } from "@api/posts";
 - `GET /api/posts/:id?for=edit`와 글 관리 목록 줄에 `adminLocked`. 남이 보는 글 읽기·블로그 목록에는 없습니다.
 - 잠금 켜기는 신고 조치(`reports.ts`, 팀장님), 풀기는 관리자 화면 작업 때입니다.
 
+### 수정 이력 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #332)
+
+명세 (1)-선택2. 표는 `migrations/0009_post_revisions_publish_defaults.sql`의 `post_revisions`(기본 키 `(post_id, revision)`). 같은 파일의 `user_publish_defaults`는 발행 기본값 PR이 씁니다(정민성 마지막 번호에 묶음, 팀장님 결정).
+
+- **남기기:** 고치기(`PATCH /:id`)와 되돌리기의 batch에서 마지막 `UPDATE posts` **앞에** `keepRevisionWrites`(지금 제목·본문을 지금 revision으로 `INSERT … SELECT`, 50판 넘는 오래된 판 `DELETE`)를 둡니다. 고치기가 0줄이면 `saveOnce`가 이력 쓰기까지 되돌립니다. 일괄 변경·예약 발행·임시저장은 남기지 않습니다.
+- **보기:** `GET /:id/revisions`(본문 없이 최신순), `GET /:id/revisions/:rev`. 작성자의 발행 글이 아니면(남·휴지통·없는 글) 404 — 글 읽기와 같이 있다는 것도 알리지 않습니다.
+- **되돌리기:** `POST /:id/revisions/:rev/restore`(`If-Match`). 그 판의 제목·본문·`plain_text`와 사진 묶음(`post_media`)을 바꾸고, 사진·파일 확인(`MEDIA_OK`)은 고치기와 같습니다. 실패 원인은 `whySaveFailed`(404 → 409 → 400 사진·파일).
+- 이전 판의 사진은 묶지 않습니다(지금 본문만 `post_media`). 정리 작업(#201)이 지운 사진이 든 판으로 되돌리면 400입니다(범위 밖).
+
 ### 보호 글 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #254)
 
 글마다 비밀번호를 거는 티스토리식 보호 글입니다. 표는 `migrations/0008_posts_password_kind_media_unused.sql`(`ADD COLUMN`만 — `posts`를 다시 만들면 `post_tags`가 `ON DELETE CASCADE`로 지워짐). 0008에는 3번 작업의 `posts.kind`와 #201의 `media.unused_since`도 같이 있습니다(정민성 번호대를 한 파일에 묶음, 팀장님 결정).
