@@ -27,6 +27,12 @@ import {
   postNotFound,
   postUrl,
   toPost,
+  DraftCreateBody,
+  TEMPLATES_MAX,
+  pageRefusal,
+  parseManageListQuery,
+  templatesFull,
+  toTemplateItem,
   PASSWORD_MAX,
   fitsBcrypt,
   UnlockBody,
@@ -453,5 +459,52 @@ describe("보호 글 응답 모양(#254)", () => {
     const preview = toProtectedPreview({ id: "p1", author_id: "me", title: "보호", published_at: "x" });
     expect(preview).toEqual({ id: "p1", authorId: "me", title: "보호", visibility: "protected", protected: true, publishedAt: "x" });
     expect(preview).not.toHaveProperty("doc");
+  });
+});
+
+// ---- #317 글 종류·공지·페이지·서식 관리 ----
+
+describe("글 종류(kind) 입력(#317)", () => {
+  const draft = { title: "t", doc: base.doc };
+  it("처음 임시저장: 없으면 post, post·page·template 받음", () => {
+    expect(parseInput(DraftCreateBody, draft).kind).toBe("post");
+    for (const kind of ["post", "page", "template"]) expect(parseInput(DraftCreateBody, { ...draft, kind }).kind).toBe(kind);
+  });
+  it("모르는 종류·글자 아님은 400", () => {
+    expect(messagesOf(DraftCreateBody, { ...draft, kind: "notice" })).toEqual(["글 종류(kind)는 post·page·template 중 하나로 보내 주세요."]);
+    expect(messagesOf(DraftCreateBody, { ...draft, kind: 1 })).toEqual(["글 종류(kind)는 post·page·template 중 하나로 보내 주세요."]);
+    expect(messagesOf(DraftCreateBody, { ...draft, extra: 1 }).length).toBe(1);
+  });
+  it("발행·고치기에는 kind를 보낼 수 없음(종류는 안 바뀜)", () => {
+    expect(messagesOf(PublishBody, { ...base, kind: "page" }).length).toBe(1);
+    expect(messagesOf(PostEditBody, { ...base, kind: "post" }).length).toBe(1);
+  });
+  it("페이지에는 카테고리·태그·공지를 넣지 않음", () => {
+    const plain = { categoryId: null, tags: [], isNotice: false };
+    expect(pageRefusal(plain)).toBe(false);
+    expect(pageRefusal({ ...plain, categoryId: "c1" })).toBe(true);
+    expect(pageRefusal({ ...plain, tags: ["a"] })).toBe(true);
+    expect(pageRefusal({ ...plain, isNotice: true })).toBe(true);
+  });
+  it("서식 한도 문구", () => {
+    expect(templatesFull().message).toBe(`서식은 ${TEMPLATES_MAX}개까지 저장할 수 있어요.`);
+    expect(TEMPLATES_MAX).toBe(50);
+  });
+});
+
+describe("공지·페이지·서식 관리 목록 입력(#317)", () => {
+  it("기본 1쪽, 검색어 앞뒤 공백 지움, 빈 검색어는 없음", () => {
+    expect(parseManageListQuery({})).toEqual({ page: 1, q: undefined });
+    expect(parseManageListQuery({ page: "2", q: "  봄  " })).toEqual({ page: 2, q: "봄" });
+    expect(parseManageListQuery({ q: "   " }).q).toBeUndefined();
+  });
+  it("0쪽·문자·101자·같은 칸 두 번은 400", () => {
+    for (const page of ["0", "abc", "1.5"]) expect(errorOf(() => parseManageListQuery({ page }))).toBe("페이지(page)는 1 이상의 숫자로 보내 주세요.");
+    expect(errorOf(() => parseManageListQuery({ q: "가".repeat(101) }))).toBe("검색어는 100자까지 쓸 수 있어요.");
+    expect(parseManageListQuery({ q: "가".repeat(100) }).q).toHaveLength(100);
+    expect(errorOf(() => parseManageListQuery({ page: ["1", "2"] }))).not.toBe("");
+  });
+  it("서식 줄 모양", () => {
+    expect(toTemplateItem({ id: "t1", title: "서식", updated_at: "x" })).toEqual({ id: "t1", title: "서식", savedAt: "x" });
   });
 });

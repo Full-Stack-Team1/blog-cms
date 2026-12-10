@@ -16,7 +16,9 @@ import { commentsRouter, postCommentsRouter } from "./routes/comments";
 // [자리] profile
 import { blogProfileRouter, myBlogProfileRouter } from "./routes/blog-profile";
 // [자리] post
-import { blogPostsRouter, managePostsRouter, postsRouter } from "./routes/posts";
+import {
+  blogPostsRouter, manageNoticesRouter, managePagesRouter, managePostsRouter, manageTemplatesRouter, postsRouter,
+} from "./routes/posts";
 import { blogTagsRouter, tagsRouter } from "./routes/tags";
 // [자리] category
 import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
@@ -77,6 +79,9 @@ app.use("/api/tags", tagsRouter);
 app.use("/api/blogs/:userId/tags", blogTagsRouter);
 app.use("/api/blogs/:userId/posts", blogPostsRouter);
 app.use("/api/manage/posts", managePostsRouter);
+app.use("/api/manage/notices", manageNoticesRouter);
+app.use("/api/manage/pages", managePagesRouter);
+app.use("/api/manage/templates", manageTemplatesRouter);
 // [자리] category
 app.use("/api/categories", categoriesRouter);
 app.use("/api/blogs/:userId/categories", blogCategoriesRouter);

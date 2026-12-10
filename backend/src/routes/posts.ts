@@ -2,9 +2,9 @@
 // Publishing turns the same row into status='PUBLISHED' (1-3, #75); reading, editing and deleting a published post are 8-1·8-4.
 // Writes need Idempotency-Key; changing a draft or a post also needs If-Match (its revision). Only the author sees a draft,
 // and someone else's draft answers 404 like a missing one (0절 권한). A private post is the author's only (8-1).
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { env } from "cloudflare:workers";
-import type { BulkPostsResult, Draft, DraftCount, DraftSaved, ManagePostPage, Post, PostSaved } from "@api/posts";
+import type { BulkPostsResult, Draft, DraftCount, DraftSaved, ManagePostPage, ManageTemplatePage, Post, PostSaved } from "@api/posts";
 import { optionalUser, requireUser } from "../http/auth";
 import { cursorParam } from "../http/cursor";
 import { idempotent, saveOnce } from "../http/idempotency";
@@ -28,6 +28,15 @@ import {
   parsePostId,
   postNotFound,
   postUrl,
+  DraftCreateBody,
+  TEMPLATES_MAX,
+  pageFieldsRefused,
+  pageRefusal,
+  parseManageListQuery,
+  templateNotPublished,
+  templatesFull,
+  toTemplateItem,
+  type TemplateRow,
   toDraftPage,
   toPost,
   type DraftRow,
@@ -65,20 +74,31 @@ export const postsRouter = Router();
 const MY_DRAFT = "id = ? AND author_id = ? AND status = 'DRAFT' AND deleted_at IS NULL";
 
 /**
- * 처음 저장: makes the draft row, revision 1. Its photos and files go into post_media now (#136, #149), so the clean-up job never
+ * 처음 저장: makes the draft row, revision 1, with its kind (#317: post, page or template, never changed later; at most
+ * TEMPLATES_MAX templates, checked in the INSERT). Its photos and files go into post_media now (#136, #149), so the clean-up job never
  * deletes a photo a long-kept draft still uses; a photo or file that is not mine makes the INSERT add nothing (400).
  */
 postsRouter.post("/drafts", idempotent, async (req, res) => {
   const me = requireUser(res);
-  const { title, doc } = parseInput(PostDocument, req.body);
+  const { title, doc, kind } = parseInput(DraftCreateBody, req.body);
   const media = bodyMedia(doc);
   const saved: DraftSaved = { id: crypto.randomUUID(), savedAt: new Date().toISOString() };
   const write = env.DB.prepare(
-    `INSERT INTO posts (id, author_id, title, content, plain_text, status, created_at, updated_at)
-     SELECT ?, ?, ?, ?, ?, 'DRAFT', ?, ? WHERE ${MEDIA_OK}`,
-  ).bind(saved.id, me, title, JSON.stringify(doc), plainText(doc), saved.savedAt, saved.savedAt, ...mediaValues(me, media));
+    `INSERT INTO posts (id, author_id, title, content, plain_text, status, kind, created_at, updated_at)
+     SELECT ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ? WHERE ${MEDIA_OK}
+       AND (? <> 'template' OR (SELECT count(*) FROM posts WHERE author_id = ? AND kind = 'template' AND deleted_at IS NULL) < ?)`,
+  ).bind(
+    saved.id, me, title, JSON.stringify(doc), plainText(doc), kind, saved.savedAt, saved.savedAt, ...mediaValues(me, media),
+    kind, me, TEMPLATES_MAX,
+  );
   if (await saveOnce(res, [...replaceMediaWrites(saved.id, media), write], saved, { status: 201, revision: 1 })) return;
-  // The INSERT added nothing only when a photo or file is not mine; say which (#152 review).
+  // The INSERT added nothing when the templates are full, or a photo or file is not mine; say which (#152 review).
+  if (kind === "template") {
+    const row = await env.DB.prepare("SELECT count(*) AS n FROM posts WHERE author_id = ? AND kind = 'template' AND deleted_at IS NULL")
+      .bind(me)
+      .first<{ n: number }>();
+    if ((row?.n ?? 0) >= TEMPLATES_MAX) throw templatesFull();
+  }
   throw (await mediaNotMine(me, media)) === "file" ? fileGone() : photoGone();
 });
 
@@ -104,17 +124,19 @@ postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
   throw revisionConflict(row.revision);
 });
 
-/** 저장 개수 (1-2). */
+/** 저장 개수 (1-2): posts and pages; templates are counted in 서식 관리 (#317). */
 postsRouter.get("/drafts/count", async (_req, res) => {
   const me = requireUser(res);
-  const row = await env.DB.prepare("SELECT count(*) AS n FROM posts WHERE author_id = ? AND status = 'DRAFT' AND deleted_at IS NULL")
+  const row = await env.DB.prepare(
+    "SELECT count(*) AS n FROM posts WHERE author_id = ? AND status = 'DRAFT' AND deleted_at IS NULL AND kind <> 'template'",
+  )
     .bind(me)
     .first<{ n: number }>();
   const data: DraftCount = { count: row?.n ?? 0 };
   ok(res, data);
 });
 
-/** 임시저장 글 목록 (1-4): newest (latest) or oldest save first, DRAFT_PAGE_SIZE per page. */
+/** 임시저장 글 목록 (1-4): newest (latest) or oldest save first, DRAFT_PAGE_SIZE per page. Posts and pages, not templates (#317). */
 postsRouter.get("/drafts", async (req, res) => {
   const me = requireUser(res);
   const sort = parseDraftSort(req.query.sort);
@@ -122,8 +144,8 @@ postsRouter.get("/drafts", async (req, res) => {
   const [cmp, dir] = sort === "latest" ? ["<", "DESC"] : [">", "ASC"];
   const after = cursor ? `AND (updated_at, id) ${cmp} (?, ?)` : "";
   const { results } = await env.DB.prepare(
-    `SELECT id, title, updated_at FROM posts
-      WHERE author_id = ? AND status = 'DRAFT' AND deleted_at IS NULL ${after}
+    `SELECT id, title, updated_at, kind FROM posts
+      WHERE author_id = ? AND status = 'DRAFT' AND deleted_at IS NULL AND kind <> 'template' ${after}
       ORDER BY updated_at ${dir}, id ${dir} LIMIT ?`,
   )
     .bind(...(cursor ? [me, cursor.at, cursor.id] : [me]), DRAFT_PAGE_SIZE + 1)
@@ -136,11 +158,11 @@ postsRouter.get("/drafts", async (req, res) => {
 postsRouter.get("/drafts/:id", async (req, res) => {
   const me = requireUser(res);
   const id = parsePostId(String(req.params.id));
-  const row = await env.DB.prepare(`SELECT title, content, updated_at, revision FROM posts WHERE ${MY_DRAFT}`)
+  const row = await env.DB.prepare(`SELECT title, content, updated_at, revision, kind FROM posts WHERE ${MY_DRAFT}`)
     .bind(id, me)
-    .first<{ title: string; content: string; updated_at: string; revision: number }>();
+    .first<{ title: string; content: string; updated_at: string; revision: number; kind: Draft["kind"] }>();
   if (!row) throw draftNotFound();
-  const data: Draft = { id, title: row.title, doc: JSON.parse(row.content) as Draft["doc"], savedAt: row.updated_at };
+  const data: Draft = { id, title: row.title, doc: JSON.parse(row.content) as Draft["doc"], savedAt: row.updated_at, kind: row.kind };
   ok(res, data, { revision: row.revision });
 });
 
@@ -215,12 +237,26 @@ async function whySaveFailed(
   return revisionConflict(row.revision);
 }
 
+/**
+ * The kind rules of publishing and editing (#317): a template is never published, a page takes no category, tags or
+ * 공지. The kind never changes after the first save, so reading it first leaves no gap. A missing row is left to the
+ * save, which answers 404 as before.
+ */
+async function refuseByKind(id: string, me: string, body: PostFields, publishing = true): Promise<void> {
+  const row = await env.DB.prepare("SELECT kind FROM posts WHERE id = ? AND author_id = ? AND deleted_at IS NULL")
+    .bind(id, me)
+    .first<{ kind: string }>();
+  if (publishing && row?.kind === "template") throw templateNotPublished();
+  if (row?.kind === "page" && pageRefusal(body)) throw pageFieldsRefused();
+}
+
 /** 발행 (1-3): a draft of mine becomes a published post, with its tags, in one batch. */
 postsRouter.post("/:id/publish", idempotent, async (req, res) => {
   const me = requireUser(res);
   const id = parsePostId(String(req.params.id), postNotFound);
   const revision = parseIfMatch(req.get("If-Match"));
   const body = parseInput(PublishBody, req.body);
+  await refuseByKind(id, me, body);
   const media = bodyMedia(body.doc);
   // YYYY-MM-DDTHH:MM:SS.sssZ, the same text as strftime('%Y-%m-%dT%H:%M:%fZ'); hasNew of the category list compares it as text.
   const now = new Date().toISOString();
@@ -280,6 +316,7 @@ postsRouter.patch("/:id", idempotent, async (req, res) => {
   const id = parsePostId(String(req.params.id), postNotFound);
   const revision = parseIfMatch(req.get("If-Match"));
   const body = parseInput(PostEditBody, req.body);
+  await refuseByKind(id, me, body, false);
   const media = bodyMedia(body.doc);
   const edit = env.DB.prepare(
     `UPDATE posts SET ${FIELD_SET}, revision = revision + 1, updated_at = ?
@@ -389,7 +426,10 @@ blogPostsRouter.get("/", async (req, res) => {
   const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
   const viewer = optionalUser(res);
   const query = parseBlogPostsQuery(req.query);
-  const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL", query.tag === undefined ? listedSql("p") : readableSql("p")];
+  const where = [
+    "p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL", "p.kind = 'post'",
+    query.tag === undefined ? listedSql("p") : readableSql("p"),
+  ];
   const values: (string | number | null)[] = [userId, ...readableValues(viewer)];
   if (query.category !== undefined) {
     where.push(IN_CATEGORY);
@@ -423,7 +463,7 @@ export const managePostsRouter = Router();
 managePostsRouter.get("/", async (req, res) => {
   const me = requireUser(res);
   const query = parseManagePostsQuery(req.query);
-  const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL"];
+  const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL", "p.kind = 'post'"];
   const values: (string | number)[] = [me];
   // 보호 is a private row with a password (#254): state=protected and state=private split the private rows by it.
   if (query.state === "protected") where.push("p.visibility = 'private' AND p.password_hash IS NOT NULL");
@@ -457,4 +497,111 @@ managePostsRouter.get("/", async (req, res) => {
     pageSize: POST_PAGE_SIZE,
   };
   ok(res, data);
+});
+
+// ---- 공지·페이지·서식 관리 (8-13, #317) ----
+
+/** Published posts of mine matching `which` (no binds), title search, newest publish first: the 글 관리 page shape. */
+async function managedPosts(me: string, which: string, query: { page: number; q: string | undefined }): Promise<ManagePostPage> {
+  const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL", which];
+  const values: (string | number)[] = [me];
+  if (query.q !== undefined) {
+    // instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes (#272).
+    where.push("instr(lower(p.title), lower(?)) > 0");
+    values.push(query.q);
+  }
+  const filter = where.join(" AND ");
+  const [count, page] = await env.DB.batch([
+    env.DB.prepare(`SELECT count(*) AS n FROM posts p WHERE ${filter}`).bind(...values),
+    env.DB.prepare(`SELECT ${LIST_COLUMNS} FROM posts p WHERE ${filter} ORDER BY p.published_at DESC, p.id DESC LIMIT ? OFFSET ?`)
+      .bind(...values, POST_PAGE_SIZE, (query.page - 1) * POST_PAGE_SIZE),
+  ]);
+  return {
+    items: ((page?.results ?? []) as PostListRow[]).map(toManageItem),
+    total: ((count?.results ?? []) as { n: number }[])[0]?.n ?? 0,
+    page: query.page,
+    pageSize: POST_PAGE_SIZE,
+  };
+}
+
+/**
+ * Moves my published posts matching `which` to the trash, all or none (404), like DELETE /api/posts: the count check is
+ * in the one UPDATE, so its 0 rows undo the batch.
+ */
+async function trashManaged(res: Response, me: string, ids: string[], which: string): Promise<void> {
+  const list = JSON.stringify(ids);
+  const mine = `author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND ${which} AND id IN (SELECT value FROM json_each(?))`;
+  const now = new Date().toISOString();
+  const trash = env.DB.prepare(
+    `UPDATE posts SET deleted_at = ?, updated_at = ? WHERE ${mine} AND (SELECT count(*) FROM posts WHERE ${mine}) = ?`,
+  ).bind(now, now, me, list, me, list, ids.length);
+  if (!(await saveOnce(res, [trash], null))) throw postNotFound();
+}
+
+const NOTICE = "p.kind = 'post' AND p.is_notice = 1";
+const PAGE = "p.kind = 'page'";
+
+/** Mounted at /api/manage/notices: 공지 관리. A notice is a post with isNotice, not a kind. */
+export const manageNoticesRouter = Router();
+manageNoticesRouter.get("/", async (req, res) => {
+  const me = requireUser(res);
+  ok(res, await managedPosts(me, NOTICE, parseManageListQuery(req.query)));
+});
+manageNoticesRouter.delete("/", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const { ids } = parseInput(DeletePostsBody, req.body);
+  await trashManaged(res, me, ids, NOTICE.replaceAll("p.", ""));
+});
+
+/** Mounted at /api/manage/pages: 페이지 관리. */
+export const managePagesRouter = Router();
+managePagesRouter.get("/", async (req, res) => {
+  const me = requireUser(res);
+  ok(res, await managedPosts(me, PAGE, parseManageListQuery(req.query)));
+});
+managePagesRouter.delete("/", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const { ids } = parseInput(DeletePostsBody, req.body);
+  await trashManaged(res, me, ids, PAGE.replaceAll("p.", ""));
+});
+
+/** Mounted at /api/manage/templates: 서식 관리. Templates are drafts that are never published; newest save first. */
+export const manageTemplatesRouter = Router();
+manageTemplatesRouter.get("/", async (req, res) => {
+  const me = requireUser(res);
+  const query = parseManageListQuery(req.query);
+  const where = ["author_id = ?", "status = 'DRAFT'", "deleted_at IS NULL", "kind = 'template'"];
+  const values: (string | number)[] = [me];
+  if (query.q !== undefined) {
+    where.push("instr(lower(title), lower(?)) > 0");
+    values.push(query.q);
+  }
+  const filter = where.join(" AND ");
+  const [count, page] = await env.DB.batch([
+    env.DB.prepare(`SELECT count(*) AS n FROM posts WHERE ${filter}`).bind(...values),
+    env.DB.prepare(`SELECT id, title, updated_at FROM posts WHERE ${filter} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`)
+      .bind(...values, POST_PAGE_SIZE, (query.page - 1) * POST_PAGE_SIZE),
+  ]);
+  const data: ManageTemplatePage = {
+    items: ((page?.results ?? []) as TemplateRow[]).map(toTemplateItem),
+    total: ((count?.results ?? []) as { n: number }[])[0]?.n ?? 0,
+    page: query.page,
+    pageSize: POST_PAGE_SIZE,
+  };
+  ok(res, data);
+});
+
+/**
+ * Templates are deleted for good, like a draft (DELETE /drafts/:id), with their post_media rows; all or none (404).
+ * The count check is in the last DELETE, so its 0 rows undo the post_media deletes too.
+ */
+manageTemplatesRouter.delete("/", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const { ids } = parseInput(DeletePostsBody, req.body);
+  const list = JSON.stringify(ids);
+  const mine = "author_id = ? AND status = 'DRAFT' AND deleted_at IS NULL AND kind = 'template' AND id IN (SELECT value FROM json_each(?))";
+  const unbind = env.DB.prepare(`DELETE FROM post_media WHERE post_id IN (SELECT id FROM posts WHERE ${mine})`).bind(me, list);
+  const remove = env.DB.prepare(`DELETE FROM posts WHERE ${mine} AND (SELECT count(*) FROM posts WHERE ${mine}) = ?`)
+    .bind(me, list, me, list, ids.length);
+  if (!(await saveOnce(res, [unbind, remove], null))) throw postNotFound();
 });
