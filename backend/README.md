@@ -298,6 +298,13 @@ import type { DraftSaved } from "@api/posts";
 - `GET /api/posts/:id?for=edit`와 글 관리 목록 줄에 `adminLocked`. 남이 보는 글 읽기·블로그 목록에는 없습니다.
 - 잠금 켜기는 신고 조치(`reports.ts`, 팀장님), 풀기는 관리자 화면 작업 때입니다.
 
+### 발행 기본값 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #341)
+
+1-3 "이 설정을 기본값으로 유지". 표는 `0009`의 `user_publish_defaults`(#335에서 만듦). 마이그레이션 없음.
+
+- **저장:** 발행(`POST /:id/publish`, 예약 포함)에 `keepDefault: true`면 `keepDefaultWrites`가 batch의 마지막 `UPDATE` **앞에서** 카테고리·주제·공개 범위·옵션을 사용자당 한 줄로 덮어씁니다(`ON CONFLICT DO UPDATE`). 발행이 실패하면 함께 되돌아갑니다. 보호는 기본값으로 두지 않아 공개 범위만 이전 값(처음이면 `public`)을 씁니다. 글(`kind = 'post'`)만 저장합니다.
+- **읽기:** `GET /api/posts/publish-defaults`(`GET /:id`보다 먼저 등록). 저장한 적이 없으면 공개 범위는 블로그 설정 `contents.defaultState`(`visibilityOfDefaultState`), 지워진 카테고리는 `null`(`toPublishDefaults`).
+
 ### 수정 이력 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #332)
 
 명세 (1)-선택2. 표는 `migrations/0009_post_revisions_publish_defaults.sql`의 `post_revisions`(기본 키 `(post_id, revision)`). 같은 파일의 `user_publish_defaults`는 발행 기본값 PR이 씁니다(정민성 마지막 번호에 묶음, 팀장님 결정).

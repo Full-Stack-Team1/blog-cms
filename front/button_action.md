@@ -253,10 +253,11 @@ CREATE TABLE idempotency_keys (
   - `publishAt`(예약 발행, 명세 (1)-선택2, #318 정민성 2026-12-10): 없거나 `null`이면 바로 발행. ISO 8601 시각(예 `2026-12-20T18:00:00+09:00`)이면 **예약**: 글은 `DRAFT` 그대로 모든 칸(제목·본문·카테고리·태그·공개 범위·옵션·대표 사진·보호 비밀번호)을 저장하고 `publish_at`에 UTC로 적는다. 응답 `{ id, url, publishAt }`. 지금보다 5분 뒤 ~ 1년 안만(아니면 400 "예약 시각은 5분 뒤부터 1년 안으로 정해 주세요.", 형식이 아니면 400 "예약 시각을 날짜와 시각(ISO 8601)으로 보내 주세요.").
   - 예약 작업(5분마다)이 시간이 된 글을 발행한다: `published_at` = 예약 시각, 그 사이 카테고리가 지워졌으면 카테고리 없이. 최대 5분 늦게 보인다. 서식은 예약·발행하지 않는다.
   - 바꾸기: 아직 임시저장이므로 같은 `POST /:id/publish`를 다시(새 시각, 또는 `null`이면 바로 발행). 취소: `DELETE /api/posts/:id/schedule`(`If-Match`·`Idempotency-Key`) → 임시저장 글로 남음, 예약이 없으면 404 "예약된 글을 찾을 수 없어요.". 임시저장 목록·불러오기와 글 관리 `state=scheduled`(예약 시각 빠른 순)에 `publishAt`.
-  - `keepDefault`: 받기만 하고 저장하지 않는다(`publish-defaults`는 필수를 끝낸 뒤).
+  - `keepDefault`(#341, 정민성 2026-12-10): `true`면 그 발행(예약 포함)이 **성공할 때만** 카테고리·주제·공개 범위·옵션을 `user_publish_defaults`(0009)에 덮어쓴다. 보호는 기본값으로 두지 않는다(공개 범위만 이전 값 유지, 처음이면 `public`). 페이지는 저장하지 않는다. `false`·생략은 그대로. 고치기(`PATCH /:id`)에서는 무시.
   - `published_at`은 `YYYY-MM-DDTHH:MM:SS.sssZ`(밀리초·`Z`까지)로 넣는다. 블로그 카테고리 목록의 `hasNew`(8-5)가 이 글자를 그대로 비교한다.
   - 임시저장 글만 발행한다. 이미 발행한 글·남의 글·없는 글은 404, revision이 다르면 409(`latestRevision`).
 - **"이 설정을 기본값으로 유지":** `user_publish_defaults` 표(사용자당 한 줄)에 저장하고, 다음에 창을 열 때 `GET /api/posts/publish-defaults`로 채운다.
+  - (#341) `GET /api/posts/publish-defaults`(로그인 필요) → `{ data: { categoryId, visibility, options, topic } }`. 저장한 적이 없으면 공개 범위는 콘텐츠 설정 "기본 글 상태"(공개 → `public`, 비공개 → `private`, 보호 → `protected`), 카테고리·주제 없음, 옵션 전부 켬. 저장한 카테고리가 그 뒤 지워졌으면 `categoryId: null`. 블로그 초기화는 기본값도 지운다.
 - **수정 이력(명세 선택):** 발행한 글을 고칠 때마다 이전 내용을 `post_revisions`(0-2)에 남긴다. 필수를 끝낸 뒤 한다(정민성).
 - **카테고리 목록:** `GET /api/categories`(본인 것만). 지금 화면은 "게시판" 하나만 고정으로 보여 준다.
 - **태그(#74, 명세 (1)-필수2):**

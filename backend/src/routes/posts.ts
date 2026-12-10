@@ -4,7 +4,7 @@
 // and someone else's draft answers 404 like a missing one (0절 권한). A private post is the author's only (8-1).
 import { Router, type Response } from "express";
 import { env } from "cloudflare:workers";
-import type { BulkPostsResult, Draft, DraftCount, DraftSaved, ManagePostPage, ManageTemplatePage, Post, PostSaved } from "@api/posts";
+import type { BulkPostsResult, Draft, DraftCount, DraftSaved, ManagePostPage, ManageTemplatePage, Post, PostSaved, PublishDefaults } from "@api/posts";
 import { optionalUser, requireUser } from "../http/auth";
 import { cursorParam } from "../http/cursor";
 import { idempotent, saveOnce } from "../http/idempotency";
@@ -28,6 +28,8 @@ import {
   parsePostId,
   postNotFound,
   postUrl,
+  toPublishDefaults,
+  type PublishDefaultsRow,
   DraftCreateBody,
   TEMPLATES_MAX,
   pageFieldsRefused,
@@ -74,6 +76,7 @@ import { MEDIA_OK, mediaNotMine, mediaValues, replaceMediaWrites, type BodyMedia
 import { checkPassword, hashPassword } from "./auth-password";
 import { replaceTagWrites } from "./tags";
 import { parseBlogUserId } from "./tags-schema";
+import { withDefaults, type SavedSettings } from "./blog-settings-schema";
 
 export const postsRouter = Router();
 
@@ -299,7 +302,7 @@ postsRouter.post("/:id/publish", idempotent, async (req, res) => {
           WHERE ${MY_DRAFT} AND revision = ? AND ${CATEGORY_OK} AND ${MEDIA_OK}`,
   ).bind(...fieldValues(body), publishAt ?? now, now, id, me, revision, body.categoryId, body.categoryId, me, ...mediaValues(me, media));
   const saved: PostSaved = { id, url: postUrl(id), publishAt };
-  const writes = [...replaceMediaWrites(id, media), ...replaceTagWrites(id, body.tags), publish];
+  const writes = [...replaceMediaWrites(id, media), ...replaceTagWrites(id, body.tags), ...keepDefaultWrites(id, me, body), publish];
   if (await saveOnce(res, writes, saved, { revision: revision + 1 })) return;
   throw await whySaveFailed(id, me, "DRAFT", revision, body.categoryId, media);
 });
@@ -456,6 +459,48 @@ postsRouter.post("/:id/revisions/:rev/restore", idempotent, async (req, res) => 
 const POST_COLUMNS = `id, author_id, title, content, category_id, topic, visibility, allow_comment, allow_like, allow_search,
   allow_share, allow_external, is_notice, cover_photo_id, published_at, updated_at, revision, admin_locked,
   password_hash IS NOT NULL AS is_protected`;
+
+// ---- 발행 기본값 (#341, 1-3 "이 설정을 기본값으로 유지") ----
+
+/**
+ * keepDefault: true saves this publish's category, topic, visibility and options as my defaults, one row per user, in the
+ * publish batch before its last UPDATE (a publish that fails saves nothing). 보호 keeps the saved visibility (public when
+ * none): a password is per post. Only a post (kind post) saves: a page has no category or tags (#317).
+ */
+function keepDefaultWrites(id: string, me: string, body: PostFields): D1PreparedStatement[] {
+  if (body.keepDefault !== true) return [];
+  const visibility = body.visibility === "protected" ? null : body.visibility;
+  return [
+    env.DB.prepare(
+      `INSERT INTO user_publish_defaults (user_id, category_id, topic, visibility, options, updated_at)
+       SELECT ?, ?, ?, coalesce(?, (SELECT visibility FROM user_publish_defaults WHERE user_id = ?), 'public'), ?, ?
+        WHERE EXISTS (SELECT 1 FROM posts WHERE id = ? AND author_id = ? AND kind = 'post')
+       ON CONFLICT (user_id) DO UPDATE SET category_id = excluded.category_id, topic = excluded.topic,
+         visibility = excluded.visibility, options = excluded.options, updated_at = excluded.updated_at`,
+    ).bind(me, body.categoryId, body.topic, visibility, me, JSON.stringify(body.options), new Date().toISOString(), id, me),
+  ];
+}
+
+/**
+ * 발행 창을 열 때의 기본값. Registered before GET /:id so "publish-defaults" is never read as a post id. A category
+ * deleted since it was saved comes back as null; never saved, visibility follows 콘텐츠 설정 "기본 글 상태".
+ */
+postsRouter.get("/publish-defaults", async (_req, res) => {
+  const me = requireUser(res);
+  const [saved, settings] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT d.category_id, d.topic, d.visibility, d.options,
+              EXISTS (SELECT 1 FROM categories c WHERE c.id = d.category_id AND c.user_id = d.user_id) AS category_ok
+         FROM user_publish_defaults d WHERE d.user_id = ?`,
+    ).bind(me),
+    env.DB.prepare("SELECT settings FROM blog_settings WHERE user_id = ?").bind(me),
+  ]);
+  const row = ((saved?.results ?? []) as PublishDefaultsRow[])[0] ?? null;
+  const blog = ((settings?.results ?? []) as { settings: string }[])[0];
+  const contents = withDefaults(blog ? (JSON.parse(blog.settings) as SavedSettings) : null).contents;
+  const data: PublishDefaults = toPublishDefaults(row, contents.defaultState);
+  ok(res, data);
+});
 
 /**
  * 글 읽기 (8-1·8-4). Who sees it is canRead: public → anyone, neighbor·mutual → the author's neighbours (#245),

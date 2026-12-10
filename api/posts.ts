@@ -120,6 +120,19 @@ export interface PostOptions {
   external: boolean;
 }
 
+/**
+ * GET /api/posts/publish-defaults → data (#341, 1-3 "이 설정을 기본값으로 유지"): what the publish dialog starts with.
+ * Saved by publishing with keepDefault: true. Never saved: visibility follows 콘텐츠 설정 "기본 글 상태" (공개 → public,
+ * 비공개 → private, 보호 → protected), the rest is no category, no topic, every option on. A saved category that was
+ * deleted since comes back as null. 보호 is never saved as a default (a password is per post).
+ */
+export interface PublishDefaults {
+  categoryId: string | null;
+  visibility: PostVisibility;
+  options: PostOptions;
+  topic: string | null;
+}
+
 /** PATCH /api/posts/:id body: the whole post as the editor and the publish dialog hold it. */
 export interface PostEditBody extends PostDocumentBody {
   /** One of my categories, or null for none. */
@@ -132,7 +145,7 @@ export interface PostEditBody extends PostDocumentBody {
   isNotice?: boolean;
   /** The <id> of one photo:<id> in doc. null: the first photo of doc, or none. */
   coverPhotoId?: string | null;
-  /** "이 설정을 기본값으로 유지". Accepted but not stored yet. */
+  /** "이 설정을 기본값으로 유지" (#341): publishing (or scheduling) a post with true saves this publish's category, topic, visibility (not 보호) and options as the defaults. Ignored by PATCH /:id. */
   keepDefault?: boolean;
   /**
    * 보호 글 비밀번호 (#254), only with visibility "protected": 4–30 characters, spaces count. Publishing a protected post
