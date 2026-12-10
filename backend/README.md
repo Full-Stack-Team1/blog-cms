@@ -180,7 +180,7 @@ import type { DraftSaved } from "@api/posts";
 - 없는 아이디·이메일도 가짜 해시로 bcrypt 비교를 한 번 해서, 응답 시간으로 가입 여부가 드러나지 않게 합니다.
 - bcrypt cost는 `src/routes/auth-password.ts`의 `BCRYPT_COST` 하나로 정합니다. 지금은 **7**입니다(Workers 무료 요금제가 요청 1번에 CPU 10ms까지라서. 권장값 10보다 낮고, 유료로 바꾸면 10으로 올림, #78). 로그인에 성공했을 때 저장된 해시의 cost가 이보다 낮으면 새 cost로 다시 저장하므로, cost를 올리면 기존 사용자도 다음 로그인 때 따라 올라갑니다. 올릴 때는 `DUMMY_HASH`도 같은 cost로 다시 만듭니다(테스트가 확인).
 - 로그인 전이라 `Idempotency-Key`는 받지 않습니다. 같은 가입이 두 번 저장되는 것은 `users.email`·`users.login_id`의 UNIQUE가 막습니다.
-- **로그인 미들웨어(`readLogin`)**: 모든 `/api` 요청에서 쿠키의 JWT 서명·만료를 확인해, 맞으면 `res.locals.userId`(문자열 id)와 `res.locals.role`을 넣습니다. 없거나 틀리면 아무것도 넣지 않고 지나가고, 로그인이 필요한 API가 `requireUser`로 401을 냅니다.
+- **로그인 미들웨어(`readLogin`)**: 모든 `/api` 요청에서 쿠키의 JWT 서명·만료를 확인해, 맞으면 `res.locals.userId`(문자열 id)만 넣습니다. JWT 안의 역할은 쓰지 않습니다(만료까지 옛 값일 수 있어서, 역할은 `requireAdmin`·`GET /api/me`가 `users` 표에서 읽음, #252). 없거나 틀리면 아무것도 넣지 않고 지나가고, 로그인이 필요한 API가 `requireUser`로 401을 냅니다.
 - JWT는 7일 뒤 끝나고 갱신하지 않습니다(다시 로그인). 서명 키는 `JWT_SECRET`(32자 이상)이고 로컬은 맨 위 `/.dev.vars`, 운영은 `wrangler secret put JWT_SECRET`으로 넣습니다. 키 이름은 `/.dev.vars.example`에 있습니다.
 - `JWT_SECRET`이 없거나 32자보다 짧으면: 로그인 미들웨어는 쿠키를 무시하고 비로그인으로 지나갑니다(다른 API가 500이 되지 않게, 서버 기록에 경고 한 줄). 회원가입·로그인은 JWT를 만들 수 없어 500입니다.
 - **내 정보의 역할(`role`)은 JWT가 아니라 `users` 표에서 매번 다시 읽습니다.** JWT 안의 역할은 만료(7일)까지 옛 값일 수 있어서, 관리자가 역할을 바꾸면 다시 로그인하지 않아도 `GET /api/me`에 바로 보입니다. JWT는 맞는데 사용자 행이 없으면(지워진 계정) 401로 답하고 쿠키도 지웁니다.
@@ -195,6 +195,23 @@ import type { DraftSaved } from "@api/posts";
   - **같은 이메일 계정에 자동으로 붙이지 않는다.** 그 이메일로 가입한 계정이 이미 있으면 `/login?error=exists`로 보내고 이메일·비밀번호로 로그인하게 한다. 회원가입이 이메일을 확인하지 않아서, 남이 내 이메일로 먼저 가입해 두면 자동 연결 때 그 사람이 비밀번호로 같은 계정에 들어올 수 있기 때문이다.
   - 실패는 JSON 대신 `/login?error=denied`(사용자가 취소)·`/login?error=exists`(같은 이메일 계정 있음)·`/login?error=failed`(그 밖)로 302. 화면 문구는 `front/src/utils/login.ts` `LOGIN_ERRORS`.
   - 설정: `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`을 운영은 `wrangler secret put`, 로컬은 `/.dev.vars`에 넣는다. 없으면 시작 주소가 `/login?error=failed`로 보낸다. Google Cloud 콘솔 OAuth 클라이언트의 "승인된 리디렉션 URI"에 `https://<운영 주소>/api/auth/google/callback`과 `http://127.0.0.1:8794/api/auth/google/callback`(로컬)을 넣는다.
+
+### 관리자 회원 목록·역할 바꾸기 (`src/routes/admin-users.ts`, 박세웅)
+
+명세 (2)-선택1 관리자 페이지, `button_action.md` 8-3 "관리자 페이지", #252. 둘 다 관리자만 됩니다(`requireAdmin`: 비로그인 401, `admin`이 아니면 403 "관리자만 할 수 있어요.").
+
+| API | 본문 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/admin/users?q=&page=` | — | 200 `{ items, total, page, pageSize }`(`AdminUserPage`). 가입 최신순 20개씩, 줄은 `{ id, loginId, nickname, email, role, createdAt }` |
+| `PATCH /api/admin/users/:id` | `{ role }` (`"user"`·`"admin"`) | 200 바뀐 회원 한 줄(`AdminUser`). `Idempotency-Key` 필요(없으면 428) |
+
+- `q`: 아이디·닉네임·이메일 중 하나라도 들어 있으면 나옵니다(부분 일치, 대소문자 무시). 앞뒤 공백을 지우고, 비면 전체입니다. 100자까지(글 관리 검색과 같음, 넘으면 400). `%`·`_`는 글자 그대로 찾습니다.
+- `page`: 1부터(0·글자·여러 개는 400). 마지막 쪽을 넘으면 빈 `items`와 그대로의 `total`입니다.
+- 아이디·닉네임이 없는 옛 계정은 `loginId`·`nickname`이 `null`입니다.
+- 역할 바꾸기: 이미 그 역할이면 바꾸지 않고 200 그대로. **자기 자신을 `user`로 → 400** "내 관리자 권한은 내가 해제할 수 없어요." **마지막 관리자 → 409** "관리자가 한 명뿐이라 해제할 수 없어요."(관리자 수를 같은 `UPDATE` 안에서 세서, 관리자 둘이 동시에 서로를 해제해도 0명이 되지 않음). 없는 회원 404 "회원을 찾을 수 없어요.", 망가진 id·모르는 `role`·모르는 칸 400.
+- `If-Match`는 받지 않습니다(`users`에 revision이 없고, 같은 값을 두 번 보내도 결과가 같음). 바꾼 기록은 남기지 않습니다.
+- 바꾼 역할은 **다시 로그인하지 않아도 바로** 반영됩니다. 권한은 요청마다 `users` 표에서 읽기 때문입니다(`requireAdmin`, `GET /api/me`).
+- 표는 새로 만들지 않습니다(`users.role`, 0010). 타입은 `/api/users.ts`의 `AdminUser`·`AdminUserPage`·`PatchAdminUserBody`입니다.
 
 <!-- [자리] comment (댓글 — 박세웅) -->
 
