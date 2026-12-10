@@ -583,6 +583,10 @@ import type { DraftSaved } from "@api/posts";
 | `GET /api/home/hot-topics` | 최근 30일 공개 글이 많은 글 주제 5개까지(많은 순), 주제마다 글 3개(사진 있는 글 먼저, 그다음 최신) |
 | `GET /api/home/monthly-blogs?month=YYYY-MM` | 그 달(한국 시각, 없으면 이번 달)에 공개 글을 많이 쓴 블로그 8개까지. 블로그 이름·소개·공개 글 수·그 달 글 수·사진 있는 최신 공개 글 3장. 모양이 다르면 400 |
 
+- **캐싱(명세 (3)-필수1):** 두 목록은 누가 보든 같아서 60초 동안 다시 쓴다(`HOME_CACHE_SECONDS`). Worker 메모리(`src/http/memo.ts`, 같은 요청이 몰리면 D1을 한 번만 읽음)와 브라우저(`Cache-Control: public, max-age=60`). 새 글은 첫 화면 목록에 최대 60초 늦게 나온다. Cache API(`caches.default`)는 `*.workers.dev`에서 동작하지 않아 쓰지 않는다.
+- **인덱스(`0031_posts_public_published_index.sql`):** 공개 글만 담은 부분 인덱스 `posts_public_published (published_at, id)`로 새 글(`GET /api/feed`)·핫토픽·이달의 블로그가 표 전체 대신 필요한 범위만 읽는다. 쿼리 WHERE에 `status = 'PUBLISHED' AND visibility = 'public' AND deleted_at IS NULL`이 글자 그대로 있어야 쓰인다. 한 블로그의 공개 글을 세는 쿼리는 `+p.visibility`로 0024 블로그 인덱스를 쓰게 한다. 같은 파일의 `posts_scheduled_publish`는 예약 발행(#318) 5분 작업용.
+- 로컬 글 3만 개 기준 중앙값: 새 글 34 → 12ms, 핫토픽 58 → 10ms(캐시), 이달의 블로그 51 → 19ms(인덱스) → 10ms(캐시). 측정 방법은 #333 PR 검증 절.
+
 ### 방명록 (`src/routes/guestbook.ts`, `guestbook-schema.ts`, 최성원)
 
 타입은 `/api/guestbook.ts`, 표는 `0029_guestbook.sql`.
