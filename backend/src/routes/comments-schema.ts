@@ -1,8 +1,11 @@
 // 댓글 입력 검사·권한 판단·목록 모양 (#140). Kept free of Workers imports so they can be unit-tested.
 import { z } from "zod";
-import type { Comment, CommentThread } from "@api/comments";
+import type { Comment, CommentThread, MyPostComment } from "@api/comments";
 import { encodeCursor } from "../http/cursor";
 import { ApiError } from "../http/errors";
+import { canRead, type NeighborFlags } from "./posts-schema";
+import type { PostVisibility } from "@api/posts";
+import type { CommentAudience } from "@api/blog-settings";
 
 /** First comments per page; each comes with all its replies. */
 export const COMMENT_PAGE_SIZE = 50;
@@ -15,6 +18,23 @@ export const commentNotFound = () => new ApiError(404, "NOT_FOUND", "댓글을 �
 export const parentNotFound = () => new ApiError(400, "VALIDATION_FAILED", "답글을 달 댓글을 찾을 수 없어요.");
 export const commentsClosed = () => new ApiError(403, "FORBIDDEN", "댓글을 허용하지 않은 글이에요.");
 export const notMyComment = () => new ApiError(403, "FORBIDDEN", "내가 쓴 댓글만 고칠 수 있어요.");
+export const commentAudienceDenied = () => new ApiError(403, "FORBIDDEN", "블로그 주인이 댓글 쓰기를 허용한 사람만 쓸 수 있어요.");
+
+/**
+ * 댓글 쓰기 권한 (8-15, #329): the post owner's commentAudience against how the writer and the owner follow each other
+ * (the same neighbour columns as canRead, the writer as viewer). The owner can always write; admins get no exception.
+ */
+export function canWriteComment(
+  audience: CommentAudience,
+  writer: string,
+  post: { author_id: string } & NeighborFlags,
+): boolean {
+  if (writer === post.author_id) return true;
+  if (audience === "public") return true;
+  if (audience === "neighbor") return post.viewer_follows === 1;
+  if (audience === "mutual") return post.viewer_follows === 1 && post.author_follows === 1;
+  return false;
+}
 
 /**
  * A comment id from the path. Anything that cannot be an id is the same 404 as a missing comment.
@@ -56,6 +76,26 @@ export function replyRoot(parent: { id: string; parent_id: string | null }): str
  */
 export function commentNotifyTargets(me: string, postOwner: string, parentWriter: string | null): string[] {
   return [...new Set([postOwner, parentWriter])].filter((id): id is string => id !== null && id !== me);
+}
+
+/**
+ * The comment [답글] was pressed on, with its writer's neighbour columns toward the post's writer (#322):
+ * `viewer_follows` = the writer added the post's writer, `author_follows` = the post's writer added them back.
+ */
+export interface ParentRow extends NeighborFlags {
+  id: string;
+  parent_id: string | null;
+  user_id: string;
+}
+
+/**
+ * The answered comment's writer gets the reply notification only while they can still read the post (#322): a post
+ * made private, or a neighbour post after they removed the neighbour, would open as 404. Null when nobody is told.
+ */
+export function replyNotifyWriter(parent: ParentRow, post: { author_id: string; visibility: PostVisibility }): string | null {
+  return canRead({ ...post, viewer_follows: parent.viewer_follows, author_follows: parent.author_follows }, parent.user_id, false)
+    ? parent.user_id
+    : null;
 }
 
 /** The person looking at the comments. `isAdmin` comes from the users table, read once per request. */
@@ -134,5 +174,36 @@ export function toCommentPage(
     .filter((thread) => !thread.deleted || thread.replies.length > 0);
   const last = page.at(-1);
   const nextCursor = tops.length > COMMENT_PAGE_SIZE && last ? encodeCursor({ at: last.created_at, id: last.id }) : null;
+  return { items, nextCursor };
+}
+
+/** 댓글 모음 (#263, 8-5): rows per page. */
+export const MY_COMMENTS_PAGE_SIZE = 20;
+
+/** A comment on one of my posts, with its writer's nickname and the post's title. */
+export interface MyCommentRow {
+  id: string;
+  post_id: string;
+  user_id: string;
+  text: string;
+  created_at: string;
+  nickname: string | null;
+  post_title: string;
+}
+
+/** Rows newest first, fetched one past the page (that extra row only tells whether there is a next page). */
+export function toMyComments(rows: MyCommentRow[]): { items: MyPostComment[]; nextCursor: string | null } {
+  const page = rows.slice(0, MY_COMMENTS_PAGE_SIZE);
+  const items = page.map((row) => ({
+    id: row.id,
+    postId: row.post_id,
+    postTitle: row.post_title,
+    userId: row.user_id,
+    nickname: row.nickname,
+    text: row.text,
+    at: row.created_at,
+  }));
+  const last = page.at(-1);
+  const nextCursor = rows.length > MY_COMMENTS_PAGE_SIZE && last ? encodeCursor({ at: last.created_at, id: last.id }) : null;
   return { items, nextCursor };
 }

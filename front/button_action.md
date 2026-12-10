@@ -590,7 +590,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **창:** "댓글 n" · [글보기] · 목록 · 답글은 회색 들여쓰기 · ↑ 첫 댓글로 이동 · 입력 + [등록](빈 칸이면 비활성).
 - **API:**
   - `GET /api/posts/:id/comments`
-  - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지). 글 주인과(답글이면 답한 댓글의 작성자도) 🔔 알림 "님이 댓글을 남겼어요."를 받는다. 내가 쓴 것은 나에게 알리지 않는다
+  - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지). 글 주인과(답글이면 답한 댓글의 작성자도) 🔔 알림 "님이 댓글을 남겼어요."를 받는다. 내가 쓴 것은 나에게 알리지 않는다. 답한 댓글의 작성자가 그 글을 이제 읽을 수 없으면(비공개로 바뀜, 이웃을 끊은 이웃공개 글 등) 알리지 않는다(#322)
   - `POST/DELETE /api/comments/:id/like` → `{ liked, likeCount }`(#261, `Idempotency-Key` 필요). 화면의 ♡(공감 n)가 이 주소를 부르고, 응답의 `liked`·`likeCount`로 버튼을 다시 그린다. 이미 누른 것을 또 누르거나 안 누른 것을 취소해도 200 그대로. 목록의 댓글·답글마다 `likeCount`·`liked`가 온다(비로그인 `liked: false`, "삭제된 댓글이에요." 줄은 0). 지운 댓글·읽을 수 없는 글의 댓글은 404 "댓글을 찾을 수 없어요."
   - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
   - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
@@ -658,7 +658,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `excerpt`: 카드 보기의 "내용 3줄"용 `plain_text` 앞 150자.
   - 화면(#235): 내 블로그·남의 블로그·태그 목록은 `nextCursor`를 따라 10쪽(200개)까지 읽는다. 전에는 첫 20개만 읽어 21번째 글부터 보이지 않았다.
 - **댓글 모음** (`/blog/me/comments`, 내 블로그 커버의 💬, 2026-11-25 추가): 내 글에 달린 댓글을 최신순으로, 줄을 누르면 그 글의 댓글로 간다.
-  - API: `GET /api/me/comments?cursor=` → `{ data: [{ id, postId, postTitle, userId, text, at }], nextCursor }` 20개씩. 본인만(비로그인 401). 지운 댓글·지운 글은 빠진다.
+  - API: `GET /api/me/comments?cursor=` → `{ data: [{ id, postId, postTitle, userId, nickname, text, at }], nextCursor }` 20개씩. 본인만(비로그인 401). 지운 댓글·지운 글은 빠진다.
+  - (#263) 내가 쓴 발행 글(휴지통 제외, 비공개·이웃공개·보호 글 포함)에 **남이 단** 댓글과 답글을 쓴 시각 최신순으로 준다. 내가 단 댓글·답글은 빠진다. `nickname`은 쓴 사람 닉네임(없으면 `null`), `at`은 쓴 시각, `text`는 댓글 전체(화면이 줄임). 다음 장은 `nextCursor`를 `cursor`로 보내고, 망가진 `cursor`는 400 "다음 페이지 위치(cursor)가 올바르지 않습니다."
   - 담당: 박세웅(댓글)
 
 ### 8-6. 홈편집
@@ -853,7 +854,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - [보기 ⌄]: 모든 댓글 보기 · 댓글 · 답글(고정·응원은 그런 기능이 없어 뺐다, #266). [댓글 휴지통 >] ↔ [댓글 관리 >].
 - [변경 ⌄]: 관리 화면은 "휴지통으로 이동", 휴지통은 "복구" · "영구 삭제". 줄의 [삭제]/[복구]도 같다.
 - 실측한 블로그에 댓글이 없어 **줄 모양(작성자 · 내용 · 글 제목 · 날짜)과 변경 항목은 우리가 정했다.**
-- API(댓글): `GET /api/manage/comments?kind=comment&trash=&view=&q=`, `POST /api/manage/comments/trash { ids }`, `POST …/restore`, `DELETE …/comments { ids }`.
+- API(댓글, #266): `GET /api/manage/comments?trash=&view=&q=&page=` → `{ items, total, page, pageSize }` 20개씩 최신순. `trash=true`면 휴지통, `view`는 `all`·`comment`·`reply`, `q`는 내용 검색(100자). 줄 `{ id, postId, postTitle, parentId, userId, nickname, text, at, deletedAt, replyCount }`. 내 글(발행, 휴지통 제외)의 댓글·답글이고 내가 단 것도 나온다. 휴지통에는 **내가 지운 것만** 나온다(작성자가 지운 것·관리자가 신고 조치로 지운 것은 안 나옴).
+  - [변경] → `POST /api/manage/comments/trash { ids }` · `POST …/restore { ids }` · `DELETE /api/manage/comments { ids }`(영구 삭제, 1~100개). 하나라도 대상이 아니면 아무것도 안 바뀌고 404 "댓글을 찾을 수 없어요." 영구 삭제는 첫 댓글이면 그 밑 답글도 함께 지운다 → 확인 창에 "답글 n개도 함께 지워져요"(`replyCount`). 처리 전 신고가 있으면 409 "신고 처리 중인 댓글은 영구 삭제할 수 없어요." 문구 그대로.
 - 방명록 관리 · 휴지통(2026-12-09 연결): `GET /api/manage/guestbook?trash=1&q=`, [변경] 휴지통으로 이동 · 복구 · 영구 삭제 → `POST /api/manage/guestbook/trash|restore { ids }`, `DELETE /api/manage/guestbook { ids }`(휴지통 것만, 확인 창). [더 보기]로 20개씩.
 
 **방명록** (`/blog/me/guestbook`, `/blog/u/:id/guestbook`; 넓은 화면은 사이드바 "방명록", 휴대폰은 블로그 홈 "방명록")
@@ -866,6 +868,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **하나로 합친 저장 위치(2026-11-25 정리):** 8-15의 댓글·안부글 권한과 차단 설정도 이 두 곳에 저장한다.
   - `comments` = `{ login, guestbook, guestbookWho, spamToTrash, commentAudience, guestAudience }`. `login`(로그인한 사용자만 · 비로그인 사용자도)은 이 화면, `commentAudience`·`guestAudience`(전체공개 · 이웃 · 서로이웃 · 사용 안 함)는 8-15 화면이 바꾼다. 댓글을 쓰려면 두 조건을 모두 통과해야 한다.
   - 8-15 차단 설정의 "스팸 차단"은 `comments.spamToTrash`, "차단할 단어"는 스팸 필터 `body[]`, "차단할 사용자"는 스팸 필터 `name[]`과 같은 값이다.
+  - **서버 칸(#329 ①, 박세웅 2026-12-10):** `GET/PATCH /api/blog/settings`의 `comments` = `{ spamToTrash: boolean, commentAudience: "public" | "neighbor" | "mutual" | "none" }`, 처음 값 `{ spamToTrash: true, commentAudience: "public" }`. 화면 글자(8-13 "사용합니다."·"사용하지 않습니다.", 8-15 "사용"·"사용 안 함", 전체공개·이웃·서로이웃·사용 안 함) 대신 이 값으로 저장하고 화면이 글자로 바꾼다. `login` 칸은 뺀다(로그인해야 댓글을 쓸 수 있음, 팀장 2026-12-10). 방명록 칸(`guestbook`·`guestbookWho`·`guestAudience`)은 최성원이 같은 `comments` 안에 더한다.
+  - **댓글 쓰기 권한 `commentAudience`:** 댓글·답글을 쓸 때 글 주인과 쓰는 사람의 이웃 관계로 본다. `public` 로그인한 누구나, `neighbor` 쓰는 사람이 글 주인을 이웃으로 추가했을 때, `mutual` 서로 추가했을 때, `none` 아무도. 글 주인 자신은 늘 쓸 수 있고 관리자라고 따로 허용하지 않는다. 아니면 403 "블로그 주인이 댓글 쓰기를 허용한 사람만 쓸 수 있어요." 검사 순서는 읽을 수 없는 글 404 → 댓글을 막은 글 403 → 답글 대상이 없으면 400 "답글을 달 댓글을 찾을 수 없어요." → 이 403. 고치기·지우기·좋아요·목록은 막지 않는다. `spamToTrash`는 스팸 필터(#329 ②)가 쓴다.
   - 담당: 박세웅
 
 **방문 통계** (`statistics/blog`)
@@ -940,6 +944,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **모바일 > 모바일 화면 관리:** 메뉴 맨 아래. 누르면 홈편집 화면(옛 꾸미기 설정 화면)이 본문에 나온다(`/blog/me/settings/home-edit`). 넓은 화면에서 `/blog/me/edit`도 여기로 연다. 휴대폰은 앱처럼 커버의 [홈편집] → 홈편집 화면 그대로(8-6).
 - **[확인]:** 바뀐 것이 있을 때만 켜진다. 블로그 정보 · 기본 서체 · 콘텐츠 공유는 서버에 저장된다(#231, 블로그 정보는 "블로그 정보를 저장했어요.", 서체·공유는 "저장했어요."). 서버 칸이 없는 차단 설정 · 댓글·안부글 권한은 "이 탭에서만 바뀌었어요" 안내.
 - **API:** 블로그 정보는 `PATCH /api/blog { title, nickname, intro, image }`(8-6·8-13과 같은 API), 서체·공유는 `GET/PATCH /api/blog/settings { font: { font, size }, share: { rightClick, source, ccl } }`, 댓글·안부글 권한은 `PATCH /api/blog/settings { comments: { commentAudience, guestAudience } }`, 차단 설정은 `PATCH /api/blog/settings { comments: { spamToTrash } }`와 `PUT /api/blog/spam-filters`(8-13 "하나로 합친 저장 위치", 2026-11-25 정리), `GET /api/blog/blocked`, `GET /api/neighbors/requests`, `POST /api/blog/reset`(확인 문구 + 재로그인 확인, 내 글 · 사진 · 동영상 · 댓글 · 카테고리 삭제). 본인만, 남이면 403.
+- **(#329 ①, 박세웅 2026-12-10) 서버 칸:** 댓글·안부글 권한의 댓글 쪽은 `comments.commentAudience`(전체공개 `public` · 이웃 `neighbor` · 서로이웃 `mutual` · 사용 안 함 `none`), 차단 설정의 스팸 차단은 `comments.spamToTrash`(`true`·`false`)로 저장된다(8-13 "댓글·방명록 설정"과 같은 칸). 화면 연결은 최성원. 스팸 필터·차단된 글목록은 #329 ②.
 - **휴대폰 아래 탭:** 탐색 아이콘을 나침반에서 돋보기로 바꿨다(사용자 2026-11-21). 누르면 탐색(검색) 화면.
 
 ### 8-17. 페이지 이동과 방문 기록별 스크롤 복원 (2026-11-26)

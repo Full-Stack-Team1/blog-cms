@@ -14,6 +14,8 @@ import { parseInput } from "../http/validate";
 import {
   COMMENT_PAGE_SIZE,
   CreateCommentBody,
+  canWriteComment,
+  commentAudienceDenied,
   EditCommentBody,
   commentNotFound,
   commentNotifyTargets,
@@ -21,13 +23,16 @@ import {
   notMyComment,
   parentNotFound,
   parseCommentId,
+  replyNotifyWriter,
   replyRoot,
   toComment,
   toCommentPage,
   type CommentRow,
+  type ParentRow,
 } from "./comments-schema";
 import type { CommentLikeState } from "@api/comments";
 import { canRead, neighborColumns, parsePostId, postNotFound, type NeighborFlags } from "./posts-schema";
+import { withDefaults, type SavedSettings } from "./blog-settings-schema";
 
 interface PostRow extends NeighborFlags {
   author_id: string;
@@ -41,6 +46,18 @@ const LIVE_POST = "status = 'PUBLISHED' AND deleted_at IS NULL";
 const postOf = (postId: string, viewer: string | null) =>
   env.DB.prepare(`SELECT author_id, visibility, allow_comment, ${neighborColumns("posts")} FROM posts WHERE id = ? AND ${LIVE_POST}`)
     .bind(viewer, viewer, postId);
+/**
+ * The comment [답글] was pressed on, live and on this post, with the neighbour columns canRead needs for its writer
+ * (the same meaning as neighborColumns, the writer as viewer). No extra binds: the writer comes from the row (#322).
+ */
+const parentOf = (parentId: string, postId: string) =>
+  env.DB.prepare(
+    `SELECT c.id, c.parent_id, c.user_id,
+            EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = c.user_id AND nb.target_id = p.author_id) AS viewer_follows,
+            EXISTS (SELECT 1 FROM neighbors nb WHERE nb.user_id = p.author_id AND nb.target_id = c.user_id) AS author_follows
+       FROM comments c JOIN posts p ON p.id = c.post_id
+      WHERE c.id = ? AND c.post_id = ? AND c.deleted_at IS NULL`,
+  ).bind(parentId, postId);
 /** A comment with its writer's nickname. users is another area's table, read without a foreign key. */
 const COMMENT_COLUMNS = "c.id, c.post_id, c.user_id, c.parent_id, c.text, c.created_at, c.updated_at, c.deleted_at, u.nickname";
 /**
@@ -111,21 +128,27 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
   const me = requireUser(res);
   const postId = postIdOf(req.params);
   const { text, parentId } = parseInput(CreateCommentBody, req.body);
-  const [postResult, userResult, parentResult] = await env.DB.batch([
+  const [postResult, userResult, settingsResult, parentResult] = await env.DB.batch([
     postOf(postId, me),
     env.DB.prepare("SELECT nickname FROM users WHERE id = ?").bind(me),
-    ...(parentId ? [env.DB.prepare("SELECT id, parent_id, user_id FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL").bind(parentId, postId)] : []),
+    // The post owner's 댓글 쓰기 권한 (#329); blog_settings is another area's table, read only.
+    env.DB.prepare("SELECT settings FROM blog_settings WHERE user_id = (SELECT author_id FROM posts WHERE id = ?)").bind(postId),
+    ...(parentId ? [parentOf(parentId, postId)] : []),
   ]);
   const post = readable((postResult?.results as PostRow[] | undefined)?.[0], me);
   if (post.allow_comment !== 1) throw commentsClosed();
   let root: string | null = null;
   let parentWriter: string | null = null;
   if (parentId) {
-    const parent = (parentResult?.results as { id: string; parent_id: string | null; user_id: string }[] | undefined)?.[0];
+    const parent = (parentResult?.results as ParentRow[] | undefined)?.[0];
     if (!parent) throw parentNotFound();
     root = replyRoot(parent);
-    parentWriter = parent.user_id;
+    parentWriter = replyNotifyWriter(parent, post);
   }
+  // After the checks above, so a post the writer cannot read is still 404 (#329, 팀장 2026-12-10).
+  const saved = (settingsResult?.results as { settings: string }[] | undefined)?.[0];
+  const { commentAudience } = withDefaults(saved ? (JSON.parse(saved.settings) as SavedSettings) : null).comments;
+  if (!canWriteComment(commentAudience, me, post)) throw commentAudienceDenied();
 
   const now = new Date().toISOString();
   const row: CommentRow = {
@@ -147,7 +170,8 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
       WHERE EXISTS (SELECT 1 FROM posts WHERE id = ? AND ${LIVE_POST} AND allow_comment = 1)
         AND (? IS NULL OR EXISTS (SELECT 1 FROM comments WHERE id = ? AND post_id = ? AND parent_id IS NULL))`,
   ).bind(row.id, postId, me, root, text, now, now, postId, root, root, postId);
-  // 알림 (8-9 "님이 댓글을 남겼어요."): the post's writer and, for a reply, the writer of the comment answered.
+  // 알림 (8-9 "님이 댓글을 남겼어요."): the post's writer and, for a reply, the writer of the comment answered
+  // while they can still read the post (#322).
   // They go before the comment's INSERT in the same batch, so a comment that is not saved takes them back too.
   const notify = commentNotifyTargets(me, post.author_id, parentWriter).map((userId) =>
     env.DB.prepare("INSERT INTO notifications (id, user_id, kind, actor_id, post_id) VALUES (?, ?, 'comment', ?, ?)")
