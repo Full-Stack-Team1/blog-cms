@@ -5,6 +5,7 @@ import { encodeCursor } from "../http/cursor";
 import { ApiError } from "../http/errors";
 import { canRead, type NeighborFlags } from "./posts-schema";
 import type { PostVisibility } from "@api/posts";
+import type { CommentAudience } from "@api/blog-settings";
 
 /** First comments per page; each comes with all its replies. */
 export const COMMENT_PAGE_SIZE = 50;
@@ -17,6 +18,23 @@ export const commentNotFound = () => new ApiError(404, "NOT_FOUND", "댓글을 �
 export const parentNotFound = () => new ApiError(400, "VALIDATION_FAILED", "답글을 달 댓글을 찾을 수 없어요.");
 export const commentsClosed = () => new ApiError(403, "FORBIDDEN", "댓글을 허용하지 않은 글이에요.");
 export const notMyComment = () => new ApiError(403, "FORBIDDEN", "내가 쓴 댓글만 고칠 수 있어요.");
+export const commentAudienceDenied = () => new ApiError(403, "FORBIDDEN", "블로그 주인이 댓글 쓰기를 허용한 사람만 쓸 수 있어요.");
+
+/**
+ * 댓글 쓰기 권한 (8-15, #329): the post owner's commentAudience against how the writer and the owner follow each other
+ * (the same neighbour columns as canRead, the writer as viewer). The owner can always write; admins get no exception.
+ */
+export function canWriteComment(
+  audience: CommentAudience,
+  writer: string,
+  post: { author_id: string } & NeighborFlags,
+): boolean {
+  if (writer === post.author_id) return true;
+  if (audience === "public") return true;
+  if (audience === "neighbor") return post.viewer_follows === 1;
+  if (audience === "mutual") return post.viewer_follows === 1 && post.author_follows === 1;
+  return false;
+}
 
 /**
  * A comment id from the path. Anything that cannot be an id is the same 404 as a missing comment.

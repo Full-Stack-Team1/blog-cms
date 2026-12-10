@@ -868,6 +868,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **하나로 합친 저장 위치(2026-11-25 정리):** 8-15의 댓글·안부글 권한과 차단 설정도 이 두 곳에 저장한다.
   - `comments` = `{ login, guestbook, guestbookWho, spamToTrash, commentAudience, guestAudience }`. `login`(로그인한 사용자만 · 비로그인 사용자도)은 이 화면, `commentAudience`·`guestAudience`(전체공개 · 이웃 · 서로이웃 · 사용 안 함)는 8-15 화면이 바꾼다. 댓글을 쓰려면 두 조건을 모두 통과해야 한다.
   - 8-15 차단 설정의 "스팸 차단"은 `comments.spamToTrash`, "차단할 단어"는 스팸 필터 `body[]`, "차단할 사용자"는 스팸 필터 `name[]`과 같은 값이다.
+  - **서버 칸(#329 ①, 박세웅 2026-12-10):** `GET/PATCH /api/blog/settings`의 `comments` = `{ spamToTrash: boolean, commentAudience: "public" | "neighbor" | "mutual" | "none" }`, 처음 값 `{ spamToTrash: true, commentAudience: "public" }`. 화면 글자(8-13 "사용합니다."·"사용하지 않습니다.", 8-15 "사용"·"사용 안 함", 전체공개·이웃·서로이웃·사용 안 함) 대신 이 값으로 저장하고 화면이 글자로 바꾼다. `login` 칸은 뺀다(로그인해야 댓글을 쓸 수 있음, 팀장 2026-12-10). 방명록 칸(`guestbook`·`guestbookWho`·`guestAudience`)은 최성원이 같은 `comments` 안에 더한다.
+  - **댓글 쓰기 권한 `commentAudience`:** 댓글·답글을 쓸 때 글 주인과 쓰는 사람의 이웃 관계로 본다. `public` 로그인한 누구나, `neighbor` 쓰는 사람이 글 주인을 이웃으로 추가했을 때, `mutual` 서로 추가했을 때, `none` 아무도. 글 주인 자신은 늘 쓸 수 있고 관리자라고 따로 허용하지 않는다. 아니면 403 "블로그 주인이 댓글 쓰기를 허용한 사람만 쓸 수 있어요." 검사 순서는 읽을 수 없는 글 404 → 댓글을 막은 글 403 → 답글 대상이 없으면 400 "답글을 달 댓글을 찾을 수 없어요." → 이 403. 고치기·지우기·좋아요·목록은 막지 않는다. `spamToTrash`는 스팸 필터(#329 ②)가 쓴다.
   - 담당: 박세웅
 
 **방문 통계** (`statistics/blog`)
@@ -942,6 +944,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **모바일 > 모바일 화면 관리:** 메뉴 맨 아래. 누르면 홈편집 화면(옛 꾸미기 설정 화면)이 본문에 나온다(`/blog/me/settings/home-edit`). 넓은 화면에서 `/blog/me/edit`도 여기로 연다. 휴대폰은 앱처럼 커버의 [홈편집] → 홈편집 화면 그대로(8-6).
 - **[확인]:** 바뀐 것이 있을 때만 켜진다. 블로그 정보 · 기본 서체 · 콘텐츠 공유는 서버에 저장된다(#231, 블로그 정보는 "블로그 정보를 저장했어요.", 서체·공유는 "저장했어요."). 서버 칸이 없는 차단 설정 · 댓글·안부글 권한은 "이 탭에서만 바뀌었어요" 안내.
 - **API:** 블로그 정보는 `PATCH /api/blog { title, nickname, intro, image }`(8-6·8-13과 같은 API), 서체·공유는 `GET/PATCH /api/blog/settings { font: { font, size }, share: { rightClick, source, ccl } }`, 댓글·안부글 권한은 `PATCH /api/blog/settings { comments: { commentAudience, guestAudience } }`, 차단 설정은 `PATCH /api/blog/settings { comments: { spamToTrash } }`와 `PUT /api/blog/spam-filters`(8-13 "하나로 합친 저장 위치", 2026-11-25 정리), `GET /api/blog/blocked`, `GET /api/neighbors/requests`, `POST /api/blog/reset`(확인 문구 + 재로그인 확인, 내 글 · 사진 · 동영상 · 댓글 · 카테고리 삭제). 본인만, 남이면 403.
+- **(#329 ①, 박세웅 2026-12-10) 서버 칸:** 댓글·안부글 권한의 댓글 쪽은 `comments.commentAudience`(전체공개 `public` · 이웃 `neighbor` · 서로이웃 `mutual` · 사용 안 함 `none`), 차단 설정의 스팸 차단은 `comments.spamToTrash`(`true`·`false`)로 저장된다(8-13 "댓글·방명록 설정"과 같은 칸). 화면 연결은 최성원. 스팸 필터·차단된 글목록은 #329 ②.
 - **휴대폰 아래 탭:** 탐색 아이콘을 나침반에서 돋보기로 바꿨다(사용자 2026-11-21). 누르면 탐색(검색) 화면.
 
 ### 8-17. 페이지 이동과 방문 기록별 스크롤 복원 (2026-11-26)
