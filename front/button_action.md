@@ -68,6 +68,7 @@
   | `image` | `src`: `photo:<id>`(필수), `alt`·`title`: 180자, `width`·`height`: 1~10000, `align`, `arrange`: small·doc·side |
   | `file` | `src`: `file:<id>`(필수), `name`: 180자, `size`: 0 이상, `align` |
   | `place` | `id`: 100자, `name`: 100자, `address`: 200자, `lat`: -90~90, `lng`: -180~180, `provider`: naver·google, `mapType`: image·text, `align` |
+  | `oglink`(링크 카드, #342) | `url`: http·https 2048자(필수), `title`: 100자, `description`: 300자, `image`: http·https 주소, `siteName`: 100자, `align`. 안에 `content` 없음. 검색 글자에 제목·설명이 들어간다 |
   | `listItem`·`tableRow`·`hardBreak`·`text` | 없음 |
   | 마크 `bold`·`italic`·`underline`·`strike`·`superscript`·`subscript` | 없음 |
   | 마크 `textStyle` | `color`·`backgroundColor`: 색(`#fff`·`rgb()`·영문 색 이름), `fontFamily`: 글자·숫자·공백·`,'"-` 100자, `fontSize`: 숫자 + px·pt·em·rem·%, `lineHeight`: 숫자 + %·px·em 또는 숫자만 |
@@ -350,6 +351,8 @@ CREATE TABLE idempotency_keys (
   - **사설 IP 차단**(`publicPreviewAddress`): 서버가 내부망을 대신 열지 못하게 한다(SSRF 방지).
   - 시간 제한, 크기 제한.
 - **저장:** 결과로 `type: "oglink"` 블록을 하나 더 만들어 저장한다. 프론트에 블록 종류 추가가 필요하다: `post-editor-config.ts`의 `BlockType`, `block-body.tsx`.
+- **(#342, 정민성 2026-12-10) 서버 구현:** `POST /api/link-preview { url }`(로그인 필요, 사용자당 1분 20번 → 넘으면 429 "링크 미리보기를 너무 많이 요청했어요. 1분 후 다시 시도해 주세요.") → `{ data: { title, description, image, siteName } }`(없는 값은 `null`, 제목이 없으면 주소, 사이트 이름이 없으면 호스트). 페이지를 못 읽으면 200 `{ data: { status: "unavailable" } }`. 본문이 틀리면 400("주소를 입력해 주세요." / "주소를 글자로 보내 주세요." / "주소는 2048자까지 쓸 수 있어요.").
+  - 안전 장치: http·https, 포트 80·443(또는 없음)만, `user:pass@` 주소·`localhost`·`.local`·`.internal` 이름 거절 → DoH(`cloudflare-dns.com`, A·AAAA)로 조회한 주소가 **하나라도** 사설·내부(IPv4 `0/8`·`10/8`·`100.64/10`·`127/8`·`169.254/16`·`172.16/12`·`192.0.0/24`·`192.168/16`·`198.18/15`·문서용·`224/4` 이상, IPv6 `::`·`::1`·`fc00::/7`·`fe80::/10`·`ff00::/8`·`2001:db8::/32`·IPv4 사상은 안의 IPv4로)면 접속 안 함 → 리다이렉트 3번까지 단계마다 다시 검사(`redirect: "manual"`) → 5초·앞 64KB → `text/html`만 → og 태그 먼저, 없으면 `<title>`·description, 글자만(태그·엔티티·제어 문자 정리).
 
 ### 2-8. (뺌) 일정
 
@@ -592,8 +595,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **창:** "댓글 n" · [글보기] · 목록 · 답글은 회색 들여쓰기 · ↑ 첫 댓글로 이동 · 입력 + [등록](빈 칸이면 비활성).
 - **API:**
   - `GET /api/posts/:id/comments`
-  - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지). 글 주인과(답글이면 답한 댓글의 작성자도) 🔔 알림 "님이 댓글을 남겼어요."를 받는다. 내가 쓴 것은 나에게 알리지 않는다
-  - `POST/DELETE /api/comments/:id/like` → `{ liked, likeCount }`(#261, `Idempotency-Key` 필요). 화면의 ♡(공감 n)가 이 주소를 부르고, 응답의 `liked`·`likeCount`로 버튼을 다시 그린다. 이미 누른 것을 또 누르거나 안 누른 것을 취소해도 200 그대로. 목록의 댓글·답글마다 `likeCount`·`liked`가 온다(비로그인 `liked: false`, "삭제된 댓글이에요." 줄은 0). 지운 댓글·읽을 수 없는 글의 댓글은 404 "댓글을 찾을 수 없어요."
+  - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지). 글 주인과(답글이면 답한 댓글의 작성자도) 🔔 알림 "님이 댓글을 남겼어요."를 받는다. 내가 쓴 것은 나에게 알리지 않는다
+  - `POST/DELETE /api/comments/:id/like` → `{ liked, likeCount }`(#261, `Idempotency-Key` 필요). 화면의 ♡(공감 n)가 이 주소를 부르고, 응답의 `liked`·`likeCount`로 버튼을 다시 그린다. 이미 누른 것을 또 누르거나 안 누른 것을 취소해도 200 그대로. 목록의 댓글·답글마다 `likeCount`·`liked`가 온다(비로그인 `liked: false`, "삭제된 댓글이에요." 줄은 0). 지운 댓글·읽을 수 없는 글의 댓글은 404 "댓글을 찾을 수 없어요."
   - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
   - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
 - **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at, updated_at, deleted_at NULL, deleted_by NULL)`(`backend/migrations/0013_comments.sql`)
