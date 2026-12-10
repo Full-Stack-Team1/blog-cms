@@ -45,7 +45,7 @@ export async function postPageHtml(request: Request, key: string): Promise<Respo
   const type = page.headers.get("content-type") ?? "";
   if (!page.ok || !type.includes("text/html")) return page;
   const row = await env.DB.prepare(
-    `SELECT p.id, p.slug, p.title, substr(p.plain_text, 1, 300) AS excerpt, p.cover_photo_id AS cover, u.nickname, p.published_at
+    `SELECT p.id, p.slug, p.title, substr(p.plain_text, 1, 300) AS excerpt, p.cover_photo_id AS cover, u.nickname, p.published_at, p.allow_search
        FROM posts p LEFT JOIN users u ON u.id = p.author_id
       WHERE (p.id = ? OR p.slug = ?) AND p.status = 'PUBLISHED' AND p.visibility = 'public' AND p.deleted_at IS NULL
         AND p.password_hash IS NULL AND p.admin_locked = 0 LIMIT 1`,
@@ -62,11 +62,11 @@ export async function postPageHtml(request: Request, key: string): Promise<Respo
     .transform(page);
 }
 
-/** GET /sitemap.xml: the home page and the newest SITEMAP_MAX open posts, by slug. */
+/** GET /sitemap.xml: the home page and the newest SITEMAP_MAX open posts whose author allows search (search.ts's allow_search), by slug. */
 export async function sitemap(request: Request): Promise<Response> {
   const origin = new URL(request.url).origin;
   const { results } = await env.DB.prepare(
-    `SELECT id, slug, updated_at FROM posts WHERE ${OPEN_POST} ORDER BY published_at DESC LIMIT ?`,
+    `SELECT id, slug, updated_at FROM posts WHERE ${OPEN_POST} AND allow_search = 1 ORDER BY published_at DESC LIMIT ?`,
   )
     .bind(SITEMAP_MAX)
     .all<{ id: string; slug: string | null; updated_at: string }>();

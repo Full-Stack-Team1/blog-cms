@@ -59,3 +59,14 @@ group("메타 태그(postMetaTags)", () => {
     expect(bare).toContain('<meta property="og:description" content="성원님의 글" />');
   });
 });
+
+group("검색 허용을 끈 글", () => {
+  it("미리보기 태그는 그대로, noindex를 더한다", () => {
+    const html = postMetaTags("https://blog.example", { ...row, allow_search: 0 });
+    expect(html).toContain('<meta name="robots" content="noindex" />');
+    expect(html).toContain('property="og:title"');
+  });
+  it("검색 허용이면 noindex 없음", () => {
+    expect(postMetaTags("https://blog.example", { ...row, allow_search: 1 })).not.toContain("noindex");
+  });
+});

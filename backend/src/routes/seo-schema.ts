@@ -23,7 +23,7 @@ export function postKey(pathname: string): string | null {
   }
 }
 
-export type PageRow = { id: string; slug: string | null; title: string; excerpt: string; cover: string | null; nickname: string | null; published_at: string };
+export type PageRow = { id: string; slug: string | null; title: string; excerpt: string; cover: string | null; nickname: string | null; published_at: string; allow_search?: number };
 
 export const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -49,7 +49,10 @@ export function postMetaTags(origin: string, row: PageRow): string {
     ["name", "twitter:card", row.cover ? "summary_large_image" : "summary"],
   ];
   if (row.cover) tags.push(["property", "og:image", `${origin}/api/media/${encodeURIComponent(row.cover)}`]);
+  // 검색 허용을 끈 글(allow_search = 0): 공유 미리보기는 그대로, 검색엔진에는 올리지 말라고.
+  const robots = row.allow_search === 0 ? ['<meta name="robots" content="noindex" />'] : [];
   return [
+    ...robots,
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
     ...tags.map(([attr, name, content]) => `<meta ${attr}="${name}" content="${escapeHtml(content)}" />`),
   ].join("\n    ");
