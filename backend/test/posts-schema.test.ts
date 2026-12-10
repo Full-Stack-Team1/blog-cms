@@ -26,6 +26,8 @@ import {
   postNotFound,
   postUrl,
   toPost,
+  toPublishDefaults,
+  visibilityOfDefaultState,
   REVISIONS_MAX,
   parseRevisionNumber,
   toRevision,
@@ -489,5 +491,25 @@ describe("수정 이력(#332)", () => {
   });
   it("글마다 50판", () => {
     expect(REVISIONS_MAX).toBe(50);
+  });
+});
+
+// ---- #341 발행 기본값 ----
+
+describe("발행 기본값(#341)", () => {
+  const ALL = { comment: true, like: true, search: true, share: true, external: true };
+  it("콘텐츠 설정 기본 글 상태 → 공개 범위", () => {
+    expect(visibilityOfDefaultState("공개")).toBe("public");
+    expect(visibilityOfDefaultState("비공개")).toBe("private");
+    expect(visibilityOfDefaultState("보호")).toBe("protected");
+  });
+  it("저장한 적 없음: 기본 글 상태 + 카테고리·주제 없음·옵션 전부 켬", () => {
+    expect(toPublishDefaults(null, "비공개")).toEqual({ categoryId: null, visibility: "private", options: ALL, topic: null });
+    expect(toPublishDefaults(null, "공개").visibility).toBe("public");
+  });
+  it("저장한 값: 옵션 JSON·주제, 지워진 카테고리는 null", () => {
+    const row = { category_id: "c1", category_ok: 1, topic: "여행", visibility: "neighbor" as const, options: JSON.stringify({ ...ALL, like: false }) };
+    expect(toPublishDefaults(row, "공개")).toEqual({ categoryId: "c1", visibility: "neighbor", options: { ...ALL, like: false }, topic: "여행" });
+    expect(toPublishDefaults({ ...row, category_ok: 0 }, "공개").categoryId).toBeNull();
   });
 });

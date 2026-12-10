@@ -11,6 +11,7 @@ import type {
   ManageSearchField,
   Post,
   PostOptions,
+  PublishDefaults,
   PostRevision,
   PostRevisionItem,
   PostSort,
@@ -226,6 +227,35 @@ export const PublishBody = z
   .transform(({ publishAt, ...body }, ctx) => ({ ...passwordFits(withCover(body, ctx), ctx, true), publishAt }));
 
 export type PostFields = z.infer<typeof PostEditBody>;
+
+// ---- 발행 기본값 (#341) ----
+
+/** A user_publish_defaults row with whether its category is still mine (1/0). */
+export interface PublishDefaultsRow {
+  category_id: string | null;
+  category_ok: number;
+  topic: string | null;
+  visibility: Exclude<PostVisibility, "protected">;
+  options: string;
+}
+
+/** 콘텐츠 설정 "기본 글 상태" (blog-settings) as an API visibility. */
+export function visibilityOfDefaultState(state: string): PostVisibility {
+  if (state === "공개") return "public";
+  if (state === "보호") return "protected";
+  return "private";
+}
+
+/** What the publish dialog starts with: the saved defaults, or the starting values with the 기본 글 상태 visibility. */
+export function toPublishDefaults(row: PublishDefaultsRow | null, defaultState: string): PublishDefaults {
+  if (!row) return { categoryId: null, visibility: visibilityOfDefaultState(defaultState), options: ALL_ON, topic: null };
+  return {
+    categoryId: row.category_ok === 1 ? row.category_id : null,
+    visibility: row.visibility,
+    options: { ...ALL_ON, ...(JSON.parse(row.options) as Partial<PostOptions>) },
+    topic: row.topic,
+  };
+}
 
 // ---- 수정 이력 (#332) ----
 
