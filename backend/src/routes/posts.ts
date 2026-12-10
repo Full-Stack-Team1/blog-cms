@@ -37,6 +37,8 @@ import {
   templatesFull,
   toTemplateItem,
   type TemplateRow,
+  scheduleAt,
+  scheduleNotFound,
   toDraftPage,
   toPost,
   type DraftRow,
@@ -56,7 +58,6 @@ import {
   BulkPostsBody,
   EXCERPT_LENGTH,
   POST_PAGE_SIZE,
-  likePattern,
   parseBlogPostsQuery,
   parseManagePostsQuery,
   toBlogPostPage,
@@ -144,7 +145,7 @@ postsRouter.get("/drafts", async (req, res) => {
   const [cmp, dir] = sort === "latest" ? ["<", "DESC"] : [">", "ASC"];
   const after = cursor ? `AND (updated_at, id) ${cmp} (?, ?)` : "";
   const { results } = await env.DB.prepare(
-    `SELECT id, title, updated_at, kind FROM posts
+    `SELECT id, title, updated_at, kind, publish_at FROM posts
       WHERE author_id = ? AND status = 'DRAFT' AND deleted_at IS NULL AND kind <> 'template' ${after}
       ORDER BY updated_at ${dir}, id ${dir} LIMIT ?`,
   )
@@ -158,11 +159,13 @@ postsRouter.get("/drafts", async (req, res) => {
 postsRouter.get("/drafts/:id", async (req, res) => {
   const me = requireUser(res);
   const id = parsePostId(String(req.params.id));
-  const row = await env.DB.prepare(`SELECT title, content, updated_at, revision, kind FROM posts WHERE ${MY_DRAFT}`)
+  const row = await env.DB.prepare(`SELECT title, content, updated_at, revision, kind, publish_at FROM posts WHERE ${MY_DRAFT}`)
     .bind(id, me)
-    .first<{ title: string; content: string; updated_at: string; revision: number; kind: Draft["kind"] }>();
+    .first<{ title: string; content: string; updated_at: string; revision: number; kind: Draft["kind"]; publish_at: string | null }>();
   if (!row) throw draftNotFound();
-  const data: Draft = { id, title: row.title, doc: JSON.parse(row.content) as Draft["doc"], savedAt: row.updated_at, kind: row.kind };
+  const data: Draft = {
+    id, title: row.title, doc: JSON.parse(row.content) as Draft["doc"], savedAt: row.updated_at, kind: row.kind, publishAt: row.publish_at,
+  };
   ok(res, data, { revision: row.revision });
 });
 
@@ -176,6 +179,23 @@ postsRouter.delete("/drafts/:id", idempotent, async (req, res) => {
   const unbind = env.DB.prepare("DELETE FROM post_media WHERE post_id = ?").bind(id);
   const write = env.DB.prepare(`DELETE FROM posts WHERE ${MY_DRAFT}`).bind(id, me);
   if (!(await saveOnce(res, [unbind, write], null))) throw draftNotFound();
+});
+
+/**
+ * 예약 취소 (#318): the draft stays, without a schedule. If-Match is its revision. No schedule (or not my draft) is 404,
+ * a stale revision 409. The publish_at check is in the same UPDATE, so the job publishing it at that moment wins cleanly.
+ */
+postsRouter.delete("/:id/schedule", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id), scheduleNotFound);
+  const revision = parseIfMatch(req.get("If-Match"));
+  const write = env.DB.prepare(
+    `UPDATE posts SET publish_at = NULL, revision = revision + 1, updated_at = ? WHERE ${MY_DRAFT} AND revision = ? AND publish_at IS NOT NULL`,
+  ).bind(new Date().toISOString(), id, me, revision);
+  if (await saveOnce(res, [write], null, { revision: revision + 1 })) return;
+  const row = await env.DB.prepare(`SELECT revision, publish_at FROM posts WHERE ${MY_DRAFT}`).bind(id, me).first<{ revision: number; publish_at: string | null }>();
+  if (!row || row.publish_at === null) throw scheduleNotFound();
+  throw revisionConflict(row.revision);
 });
 
 // ---- 글 발행·읽기·고치기·지우기 (#75) ----
@@ -250,7 +270,10 @@ async function refuseByKind(id: string, me: string, body: PostFields, publishing
   if (row?.kind === "page" && pageRefusal(body)) throw pageFieldsRefused();
 }
 
-/** 발행 (1-3): a draft of mine becomes a published post, with its tags, in one batch. */
+/**
+ * 발행 (1-3): a draft of mine becomes a published post, with its tags, in one batch. With publishAt (#318) it is
+ * scheduled instead: saved, still a draft, published by the scheduled job (scheduled-publish.ts).
+ */
 postsRouter.post("/:id/publish", idempotent, async (req, res) => {
   const me = requireUser(res);
   const id = parsePostId(String(req.params.id), postNotFound);
@@ -260,11 +283,16 @@ postsRouter.post("/:id/publish", idempotent, async (req, res) => {
   const media = bodyMedia(body.doc);
   // YYYY-MM-DDTHH:MM:SS.sssZ, the same text as strftime('%Y-%m-%dT%H:%M:%fZ'); hasNew of the category list compares it as text.
   const now = new Date().toISOString();
+  // 예약 (#318): every field is saved but the post stays a draft until the scheduled job publishes it at publishAt.
+  const publishAt = body.publishAt === null ? null : scheduleAt(body.publishAt, Date.parse(now));
   const publish = env.DB.prepare(
-    `UPDATE posts SET ${FIELD_SET}, status = 'PUBLISHED', published_at = ?, revision = revision + 1, updated_at = ?
-      WHERE ${MY_DRAFT} AND revision = ? AND ${CATEGORY_OK} AND ${MEDIA_OK}`,
-  ).bind(...fieldValues(body), now, now, id, me, revision, body.categoryId, body.categoryId, me, ...mediaValues(me, media));
-  const saved: PostSaved = { id, url: postUrl(id) };
+    publishAt === null
+      ? `UPDATE posts SET ${FIELD_SET}, status = 'PUBLISHED', published_at = ?, publish_at = NULL, revision = revision + 1, updated_at = ?
+          WHERE ${MY_DRAFT} AND revision = ? AND ${CATEGORY_OK} AND ${MEDIA_OK}`
+      : `UPDATE posts SET ${FIELD_SET}, publish_at = ?, revision = revision + 1, updated_at = ?
+          WHERE ${MY_DRAFT} AND revision = ? AND ${CATEGORY_OK} AND ${MEDIA_OK}`,
+  ).bind(...fieldValues(body), publishAt ?? now, now, id, me, revision, body.categoryId, body.categoryId, me, ...mediaValues(me, media));
+  const saved: PostSaved = { id, url: postUrl(id), publishAt };
   const writes = [...replaceMediaWrites(id, media), ...replaceTagWrites(id, body.tags), publish];
   if (await saveOnce(res, writes, saved, { revision: revision + 1 })) return;
   throw await whySaveFailed(id, me, "DRAFT", revision, body.categoryId, media);
@@ -463,10 +491,16 @@ export const managePostsRouter = Router();
 managePostsRouter.get("/", async (req, res) => {
   const me = requireUser(res);
   const query = parseManagePostsQuery(req.query);
-  const where = ["p.author_id = ?", "p.status = 'PUBLISHED'", "p.deleted_at IS NULL", "p.kind = 'post'"];
+  const scheduled = query.state === "scheduled";
+  // state=scheduled (#318): my scheduled drafts instead of published posts, soonest first. Posts only (#317).
+  const where = [
+    "p.author_id = ?", scheduled ? "p.status = 'DRAFT' AND p.publish_at IS NOT NULL" : "p.status = 'PUBLISHED'", "p.deleted_at IS NULL", "p.kind = 'post'",
+  ];
   const values: (string | number)[] = [me];
   // 보호 is a private row with a password (#254): state=protected and state=private split the private rows by it.
-  if (query.state === "protected") where.push("p.visibility = 'private' AND p.password_hash IS NOT NULL");
+  if (scheduled) {
+    // no visibility filter
+  } else if (query.state === "protected") where.push("p.visibility = 'private' AND p.password_hash IS NOT NULL");
   else if (query.state === "private") where.push("p.visibility = 'private' AND p.password_hash IS NULL");
   else if (query.state !== "all") {
     where.push("p.visibility = ?");
@@ -479,15 +513,18 @@ managePostsRouter.get("/", async (req, res) => {
   }
   if (query.q !== undefined) {
     if (query.field === "tag") where.push("EXISTS (SELECT 1 FROM post_tags t WHERE t.post_id = p.id AND t.tag = ?)");
-    else where.push(`p.${query.field === "title" ? "title" : "plain_text"} LIKE ? ESCAPE '\\'`);
-    values.push(query.field === "tag" ? query.q : likePattern(query.q));
+    // instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes (500), and q may be 100 characters (#272, 세웅님 #258).
+    // % and _ are plain letters to instr; lower() on both sides ignores ASCII case as LIKE did.
+    else where.push(`instr(lower(p.${query.field === "title" ? "title" : "plain_text"}), lower(?)) > 0`);
+    values.push(query.q);
   }
   const dir = query.sort === "latest" ? "DESC" : "ASC";
   const filter = where.join(" AND ");
   const [count, page] = await env.DB.batch([
     env.DB.prepare(`SELECT count(*) AS n FROM posts p WHERE ${filter}`).bind(...values),
     env.DB.prepare(
-      `SELECT ${LIST_COLUMNS} FROM posts p WHERE ${filter} ORDER BY p.published_at ${dir}, p.id ${dir} LIMIT ? OFFSET ?`,
+      `SELECT ${LIST_COLUMNS}, p.publish_at FROM posts p WHERE ${filter}
+        ORDER BY ${scheduled ? "p.publish_at ASC, p.id ASC" : `p.published_at ${dir}, p.id ${dir}`} LIMIT ? OFFSET ?`,
     ).bind(...values, POST_PAGE_SIZE, (query.page - 1) * POST_PAGE_SIZE),
   ]);
   const data: ManagePostPage = {

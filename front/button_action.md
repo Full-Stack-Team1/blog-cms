@@ -249,7 +249,9 @@ CREATE TABLE idempotency_keys (
   - 성공: 200 `{ data: { id, url }, revision }`. `slug`는 최성원 `feat/backend-seo-url` 함수가 생기기 전까지 비워 두므로 `url`은 지금 화면 주소 `/blog/p/<id>`다.
   - `categoryId`: 내 카테고리 id 또는 `null`. 남의·없는 카테고리면 400. 검사 뒤 그 카테고리가 지워지면 같은 `saveOnce` 묶음의 마지막 줄이 0줄이 되어 전체가 되돌려지고 같은 400이다(#73 삭제 409와 반대 방향).
   - `coverPhotoId`: 본문 `image`의 `src` `photo:<id>` 중 `<id>` 하나. 본문에 없는 id면 400. `null`이면 본문 첫 사진, 사진이 없으면 `null`로 저장한다. 사진이 이 사용자 `media`인지는 5번에서 본문 전체와 함께 확인한다.
-  - `publishAt`: 없거나 `null`만 받는다. 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."(명세 선택, 팀장님 확인 2026-12-07 #75 댓글: 바로 발행하면 예약한 글이 미리 공개되므로 막는다. 예약 발행은 필수를 끝낸 뒤 다시 다루고, 프론트 발행 창의 예약 선택은 숨기거나 "준비 중"으로 막는다).
+  - `publishAt`(예약 발행, 명세 (1)-선택2, #318 정민성 2026-12-10): 없거나 `null`이면 바로 발행. ISO 8601 시각(예 `2026-12-20T18:00:00+09:00`)이면 **예약**: 글은 `DRAFT` 그대로 모든 칸(제목·본문·카테고리·태그·공개 범위·옵션·대표 사진·보호 비밀번호)을 저장하고 `publish_at`에 UTC로 적는다. 응답 `{ id, url, publishAt }`. 지금보다 5분 뒤 ~ 1년 안만(아니면 400 "예약 시각은 5분 뒤부터 1년 안으로 정해 주세요.", 형식이 아니면 400 "예약 시각을 날짜와 시각(ISO 8601)으로 보내 주세요.").
+  - 예약 작업(5분마다)이 시간이 된 글을 발행한다: `published_at` = 예약 시각, 그 사이 카테고리가 지워졌으면 카테고리 없이. 최대 5분 늦게 보인다. 서식은 예약·발행하지 않는다.
+  - 바꾸기: 아직 임시저장이므로 같은 `POST /:id/publish`를 다시(새 시각, 또는 `null`이면 바로 발행). 취소: `DELETE /api/posts/:id/schedule`(`If-Match`·`Idempotency-Key`) → 임시저장 글로 남음, 예약이 없으면 404 "예약된 글을 찾을 수 없어요.". 임시저장 목록·불러오기와 글 관리 `state=scheduled`(예약 시각 빠른 순)에 `publishAt`.
   - `keepDefault`: 받기만 하고 저장하지 않는다(`publish-defaults`는 필수를 끝낸 뒤).
   - `published_at`은 `YYYY-MM-DDTHH:MM:SS.sssZ`(밀리초·`Z`까지)로 넣는다. 블로그 카테고리 목록의 `hasNew`(8-5)가 이 글자를 그대로 비교한다.
   - 임시저장 글만 발행한다. 이미 발행한 글·남의 글·없는 글은 404, revision이 다르면 409(`latestRevision`).
@@ -817,7 +819,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - (#76, 정민성 2026-12-07) `GET /api/manage/posts?state=&category=&page=&sort=&field=&q=` → `{ data: { items: [{ id, title, categoryId, visibility, publishedAt, adminLocked }], total, page, pageSize } }`(`adminLocked`는 #190, 줄에 자물쇠 표시). 본인 글만(비로그인 401), 발행 글만(임시저장·휴지통 제외). `state`는 `all`·`public`·`neighbor`·`mutual`·`private`(#245, `protected`는 보호 글 작업 전까지 400). 화면이 페이지 번호라 `page`(1부터, 20개씩), `total`은 거른 뒤 전체 수.
   - `state`: `all`(기본)·`public`·`neighbor`·`mutual`·`private`·`protected`(#245·#254). `protected` = 비밀번호가 있는 비공개 글, `private` = 비밀번호가 없는 비공개 글. 줄의 `visibility`도 보호면 `"protected"`.
   - `category`: 카테고리 id(그 카테고리만, 위 단이면 하위 포함 — 블로그 목록과 같음) 또는 `none`(카테고리 없음).
-  - `sort`: `latest`(기본)·`oldest`, 발행 시각 기준. `field`: `title`(기본)·`content`·`tag`, `q`: 1~100자. 제목·내용은 포함 검색(`%`·`_`는 글자 그대로), 태그는 같은 태그.
+  - `sort`: `latest`(기본)·`oldest`, 발행 시각 기준. `field`: `title`(기본)·`content`·`tag`, `q`: 1~100자. 제목·내용은 포함 검색(`%`·`_`는 글자 그대로, 영문 대소문자 무시. 서버는 `instr` — D1이 50바이트 넘는 `LIKE` 패턴을 거절해서, #272), 태그는 같은 태그.
   - 잘못된 값(모르는 `state`·`sort`·`field`, `page` 0·문자)은 400.
 - **줄에 마우스:** [수정] → 글쓰기(`/blog/write?id=`, 불러오기는 아직), [삭제] → 확인 창 뒤 삭제, [통계] → 방문 통계(티스토리는 글별 통계 `/manage/statistics/entry/:id`; 우리는 아직 블로그 전체 통계), [공개 ⇕] → 그 글 상태만 변경(`PATCH /api/posts/:id { visibility }`).
 - 아래 페이지 번호(‹ 1 ›).
