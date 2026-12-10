@@ -311,7 +311,8 @@ postsRouter.patch("/bulk", idempotent, async (req, res) => {
   const me = requireUser(res);
   const body = parseInput(BulkPostsBody, req.body);
   const list = JSON.stringify(body.ids);
-  const mine = "author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))";
+  // 글 관리(8-13)의 기능이라 글(post)만: 페이지·서식 id가 섞이면 404(세웅님 #340 리뷰 — 페이지에 카테고리가 들어가 지울 수 없게 되던 것).
+  const mine = "author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND kind = 'post' AND id IN (SELECT value FROM json_each(?))";
   const setCategory = body.categoryId !== undefined;
   const categoryId = body.categoryId ?? null;
   const change = env.DB.prepare(

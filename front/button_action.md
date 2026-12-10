@@ -810,7 +810,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **[변경 ⌄]:** 상태 변경(공개 · 비공개 · 보호 · 삭제), 카테고리 변경(카테고리 없음 · 각 카테고리). → `PATCH /api/posts/bulk { ids, visibility? , category? }`, 삭제는 `DELETE /api/posts { ids }`.
   - (#76, 정민성 2026-12-07) 본문은 `{ ids, visibility?, categoryId? }`(카테고리 이름은 #75 발행 본문과 같은 `categoryId`, `null`이면 카테고리 없음). `ids` 1~100개, `visibility`·`categoryId` 중 하나 이상. `Idempotency-Key` 필요, 성공 200 `{ data: { count } }`.
   - `visibility`는 `public`·`neighbor`·`mutual`·`private`(#245). 보호는 글마다 비밀번호가 필요해서 400 "보호 글은 일괄 변경으로 바꿀 수 없어요. 글마다 비밀번호를 정해 주세요."(#254). 보호 글의 공개 범위를 일괄로 바꾸면 비밀번호도 지워진다.
-  - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
+  - 하나라도 내 발행 글이 아니면(남의 글·없는 글·휴지통 글, 그리고 #317의 페이지·서식) 아무것도 바꾸지 않고 404(`DELETE /api/posts`와 같은 "전부 아니면 전부 안 함"). 남의·없는 카테고리면 400. 바뀐 글은 revision이 1 오른다(열려 있던 편집기의 저장은 409).
   - 줄의 [공개 ⇕](그 글 상태만 변경)도 같은 API에 `ids: [id]`로 보낸다(`PATCH /api/posts/:id`는 #75에서 글 전체 고치기라 쓰지 않는다).
   - (#190·#245) `visibility`가 `private`가 아닌데(`public`·`neighbor`·`mutual`) ids 중 하나라도 관리자 잠금 글이면 아무것도 바꾸지 않고 403 "관리자가 비공개로 바꾼 글이라 공개할 수 없어요."(404 다음, 카테고리 400 앞). 공개 범위를 안 바꾸는(카테고리만) 일괄 변경은 잠긴 글도 된다.
 - **[보기 ⌄]:** 모든 글 보기 / 상태별(전체 · 공개 · 비공개 · 보호) / 카테고리별 / 정렬(최신순 · 오래된순). 목록만 거른다 → `GET /api/manage/posts?state=&category=&page=&sort=`. 정렬 `sort`는 과제 명세 필수라 [보기 ⌄] 맨 아래에 "정렬"을 더했다.
