@@ -363,12 +363,13 @@ import type { DraftSaved } from "@api/posts";
 
 | 동작 | API | 성공 |
 | --- | --- | --- |
-| 사진 올리기 | `POST /api/media/images` (multipart, 필드 `file`, `Idempotency-Key`) | 201 `{ data: { id, width, height } }`(로그인 필요) |
+| 사진 올리기 | `POST /api/media/images` (multipart, 필드 `file`, `Idempotency-Key`, 편집한 사진은 글자 칸 `editedFrom`) | 201 `{ data: { id, width, height, editedFrom } }`(로그인 필요) |
 | 사진 보기 | `GET /api/media/:id` | 200 사진 바이트(`Content-Type`, 누구나 보는 사진은 오래 캐시). 비공개 글에만 쓰인 사진은 주인만, 남은 404 |
 
 - **서버는 사진을 디코딩·변환하지 않습니다**(`sharp`는 Workers에서 안 되고 디코딩은 CPU를 많이 씀, 팀장님 2026-12-07 결정). 회전·크기 줄이기·WebP 변환과 사진 편집은 화면이 canvas로 하고 올립니다.
 - 서버는 파일 앞부분 바이트만 읽습니다: 형식(JPG·PNG·WebP), 10MB 이하, 머리의 가로·세로 1920 이하. 그 뒤 메타데이터 덩어리(JPEG `APP1`·`APP13`·`COM`, WebP `EXIF`·`XMP `, PNG `eXIf`·`tEXt`·`zTXt`·`iTXt`)를 바이트 단위로 잘라 내고 R2에 씁니다. JPEG 방향 값만 작은 EXIF로 남깁니다.
 - 형식 판별·크기 읽기·잘라 내기는 Workers를 쓰지 않는 `media-image.ts`의 순수 함수라 단위 테스트합니다.
+- **사진 편집 저장(#347):** 편집기(3-2)는 편집한 사진을 같은 주소로 새 사진으로 올리면서 `editedFrom=<원본 id>`를 보냅니다. 내 사진(`IMAGE`)만 되고, 남의 사진·파일·없는 id·빈 값은 같은 400 "편집할 원본 사진을 찾을 수 없어요."(R2에 올리기 전에 거절). 사본을 다시 편집하면 `media.edited_from`에는 맨 처음 원본을 적어 한 단계만 생깁니다(정리 작업 #201이 "마지막 사본이 지워질 때 원본도"를 한 단계로 봄). 편집 내용(JSON)은 저장하지 않습니다(열 없음, 실행 취소·원본으로는 화면 상태). `editedFrom`은 보낼 때만 중복 저장 키 지문에 들어갑니다.
 - **사진 올리기는 Express를 거치지 않습니다**(팀장님 2026-12-07). Express가 10MB 본문을 읽는 데 CPU 150~440ms를 써서, `src/index.ts`가 `POST /api/media/images`만 `media-upload.ts`로 보내고 Workers `Request.formData()`로 바로 읽습니다. 그래서 요청 입구(같은 출처 403 → 로그인 → 요청 수 제한 429 → 401)와 `Idempotency-Key` 저장을 같은 규칙으로 그 파일에서 다시 합니다(`http/idempotency.ts`와 SQL을 같게 유지). 중복 저장 키의 지문은 본문 전체가 아니라 파일 이름·크기·앞뒤 64KB입니다(multipart 경계는 보낼 때마다 바뀌고, 10MB 전체 해시는 CPU를 많이 씀). 보기(`GET`)는 `media.ts`(Express)입니다.
 - **요금제:** 10MB 가까운 사진 올리기는 Express 밖에서도 CPU 27~146ms(보통 ~70ms)라 무료 플랜 한도(요청당 10ms)를 넘습니다. **운영은 Workers 유료 플랜(월 5달러, 요청당 CPU 기본 30초)으로 가정**하고, 배포 전에 팀장님이 요금제만 바꿉니다(2026-12-07). 측정값은 PR #129.
 - 저장 위치는 서버가 정합니다: `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 표는 `migrations/0005_media.sql`(`media`), 타입은 `/api/media.ts`입니다.

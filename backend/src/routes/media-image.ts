@@ -291,6 +291,20 @@ export function storageName(name: string): string {
 /** media ids are crypto.randomUUID(); anything else cannot be one. */
 export const MEDIA_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+// ---- 사진 편집 저장 (button_action.md 3-2, #347) ----
+
+/** The 400 for an editedFrom that is not one of my photos; the same words for someone else's photo, so it tells nothing. */
+export const EDITED_FROM_MISSING = "편집할 원본 사진을 찾을 수 없어요.";
+
+/**
+ * The multipart editedFrom field of a photo upload: undefined when not sent (a plain upload), the id when it can be a
+ * media id, false for anything else (a file, "", not an id), which is the same 400 as a photo that is not mine.
+ */
+export function editedFromField(value: unknown): string | undefined | false {
+  if (value === null || value === undefined) return undefined;
+  return typeof value === "string" && MEDIA_ID.test(value) ? value : false;
+}
+
 // ---- 사진 보기 권한 (#136) ----
 
 /** What GET /api/media/:id reads about one photo to decide who may see it. SQL gives 0/1 for the flags. */
