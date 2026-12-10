@@ -175,7 +175,11 @@
 .bl-cover-buttons > * { display: inline-flex; align-items: center; justify-content: center; gap: var(--pe-s6); height: var(--bl-cover-btn-h); border-radius: var(--pe-radius-md); background: var(--bl-glass); color: var(--bl-on-cover); font-size: var(--bl-fs-body); }
 .bl .bl-cover-buttons > button { color: var(--bl-on-cover); background: var(--bl-glass); border-radius: var(--pe-radius-md); }
 .bl-board { display: flex; align-items: center; justify-content: space-between; height: var(--bl-board-h); padding: 0 var(--bl-side); border-top: var(--pe-s6) solid var(--pe-hover-bg); }
-.bl .bl-board-name { display: inline-flex; align-items: center; gap: var(--pe-s6); font-size: var(--bl-fs-board); font-weight: var(--pe-fw-bold); color: var(--pe-ink); }
+.bl .bl-board-name { display: inline-flex; align-items: center; gap: var(--pe-s6); white-space: nowrap; font-size: var(--bl-fs-board); font-weight: var(--pe-fw-bold); color: var(--pe-ink); }
+/* 방명록 · 정렬 ⌄ · 보기 3개 on the right; nothing wraps so the phone row stays one line. */
+.bl-board-tools { display: flex; align-items: center; margin-left: auto; white-space: nowrap; }
+.bl-board-tools .bl-board-guestbook { margin-right: var(--pe-s6); }
+.bl .bl-board-sort { height: var(--bl-icon-hit); margin-right: var(--pe-s4); padding: 0; border: 0; background: transparent; color: var(--pe-muted); font-size: var(--bl-fs-meta); cursor: pointer; }
 .bl-view-switch { display: flex; gap: var(--pe-s4); }
 .bl .bl-view-switch button { display: grid; place-items: center; width: var(--bl-icon-hit); height: var(--bl-icon-hit); color: var(--pe-disabled); }
 .bl .bl-view-switch button.is-on { color: var(--pe-ink); }
