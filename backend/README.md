@@ -35,7 +35,7 @@ pnpm dev
 | `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match), 로그인 사용자(`auth.ts`)·다음 페이지 위치(`cursor.ts`) |
 | `../api/` (저장소 맨 위 `/api`) | 프론트·백엔드 공용 요청·응답 타입 |
 | `src/routes/` | 영역별 라우터. 입력 검사·페이지 나누기·기본값처럼 Workers 없이 돌아가는 부분은 `<영역>-schema.ts`로 나눠 단위 테스트한다 |
-| `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
+| `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리, 버려진 사진·파일 정리(`media-cleanup.ts`, #201) |
 | `test/` | 단위 테스트(vitest) |
 | `migrations/` | D1 마이그레이션 SQL. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만들고, **번호를 자기 번호대로 바꾼다**: `0001` 공통 기반(`0001_idempotency_keys.sql`), 정민성 `0002`~`0009`, 박세웅 `0010`~`0019`, 최성원 `0020`~(공동작업규칙 D1 절). 번호대가 다른 표끼리는 외래 키로 참조하지 않는다 |
 
@@ -380,12 +380,13 @@ import type { DraftSaved } from "@api/posts";
 
 | 동작 | API | 성공 |
 | --- | --- | --- |
-| 사진 올리기 | `POST /api/media/images` (multipart, 필드 `file`, `Idempotency-Key`) | 201 `{ data: { id, width, height } }`(로그인 필요) |
+| 사진 올리기 | `POST /api/media/images` (multipart, 필드 `file`, `Idempotency-Key`, 편집한 사진은 글자 칸 `editedFrom`) | 201 `{ data: { id, width, height, editedFrom } }`(로그인 필요) |
 | 사진 보기 | `GET /api/media/:id` | 200 사진 바이트(`Content-Type`, 누구나 보는 사진은 오래 캐시). 비공개 글에만 쓰인 사진은 주인만, 남은 404 |
 
 - **서버는 사진을 디코딩·변환하지 않습니다**(`sharp`는 Workers에서 안 되고 디코딩은 CPU를 많이 씀, 팀장님 2026-12-07 결정). 회전·크기 줄이기·WebP 변환과 사진 편집은 화면이 canvas로 하고 올립니다.
 - 서버는 파일 앞부분 바이트만 읽습니다: 형식(JPG·PNG·WebP), 10MB 이하, 머리의 가로·세로 1920 이하. 그 뒤 메타데이터 덩어리(JPEG `APP1`·`APP13`·`COM`, WebP `EXIF`·`XMP `, PNG `eXIf`·`tEXt`·`zTXt`·`iTXt`)를 바이트 단위로 잘라 내고 R2에 씁니다. JPEG 방향 값만 작은 EXIF로 남깁니다.
 - 형식 판별·크기 읽기·잘라 내기는 Workers를 쓰지 않는 `media-image.ts`의 순수 함수라 단위 테스트합니다.
+- **사진 편집 저장(#347):** 편집기(3-2)는 편집한 사진을 같은 주소로 새 사진으로 올리면서 `editedFrom=<원본 id>`를 보냅니다. 내 사진(`IMAGE`)만 되고, 남의 사진·파일·없는 id·빈 값은 같은 400 "편집할 원본 사진을 찾을 수 없어요."(R2에 올리기 전에 거절). 사본을 다시 편집하면 `media.edited_from`에는 맨 처음 원본을 적어 한 단계만 생깁니다(정리 작업 #201이 "마지막 사본이 지워질 때 원본도"를 한 단계로 봄). 편집 내용(JSON)은 저장하지 않습니다(열 없음, 실행 취소·원본으로는 화면 상태). `editedFrom`은 보낼 때만 중복 저장 키 지문에 들어갑니다.
 - **사진 올리기는 Express를 거치지 않습니다**(팀장님 2026-12-07). Express가 10MB 본문을 읽는 데 CPU 150~440ms를 써서, `src/index.ts`가 `POST /api/media/images`만 `media-upload.ts`로 보내고 Workers `Request.formData()`로 바로 읽습니다. 그래서 요청 입구(같은 출처 403 → 로그인 → 요청 수 제한 429 → 401)와 `Idempotency-Key` 저장을 같은 규칙으로 그 파일에서 다시 합니다(`http/idempotency.ts`와 SQL을 같게 유지). 중복 저장 키의 지문은 본문 전체가 아니라 파일 이름·크기·앞뒤 64KB입니다(multipart 경계는 보낼 때마다 바뀌고, 10MB 전체 해시는 CPU를 많이 씀). 보기(`GET`)는 `media.ts`(Express)입니다.
 - **요금제:** 10MB 가까운 사진 올리기는 Express 밖에서도 CPU 27~146ms(보통 ~70ms)라 무료 플랜 한도(요청당 10ms)를 넘습니다. **운영은 Workers 유료 플랜(월 5달러, 요청당 CPU 기본 30초)으로 가정**하고, 배포 전에 팀장님이 요금제만 바꿉니다(2026-12-07). 측정값은 PR #129.
 - 저장 위치는 서버가 정합니다: `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 표는 `migrations/0005_media.sql`(`media`), 타입은 `/api/media.ts`입니다.
@@ -393,7 +394,9 @@ import type { DraftSaved } from "@api/posts";
 - **보기 권한(#136):** ① 글 밖에서 쓰는 사진(`USED_OUTSIDE_POSTS`, 지금은 0 — 박세웅 프로필 사진 이슈에서 표를 더함) → 누구나, ② 글에 쓰인 사진 → 그 글 중 하나라도 읽을 수 있는 사람(이웃공개·서로이웃공개 글은 `neighborReadableSql`로 이웃 규칙, #245 — 파일 내려받기도 같음), ③ 안 쓰인 사진 → 누구나. 판단은 `media-image.ts`의 `photoAccess`(테스트). 주인·이웃만 보는 사진은 `private, no-store`.
 - **파일 올리기·내려받기(#149, 3-5):** `POST /api/media/files`(multipart `file`, `Idempotency-Key`) → 201 `{ id, fileName, bytes }`, `GET /api/media/:id/download`. 사진과 같은 입구·같은 Express 밖 경로(`media-upload.ts`). 10MB, 실행 파일은 확장자와 앞부분 바이트(`MZ`·`ELF`·Mach-O)로 거부(`media-file.ts`의 순수 함수, 테스트). `mime`은 `application/octet-stream` 고정, 내용은 그대로 저장.
 - 본문 `file:<id>`도 `post_media`에 묶고 마지막 쓰기에서 "모두 내 파일"을 확인합니다(`MEDIA_OK`, 사진·파일을 함께 보고 아니면 400). 내려받기는 글에 쓰인 파일이면 그 글을 읽을 수 있는 사람, **안 쓰인 파일은 주인만**, 그 밖은 404. `Content-Disposition: attachment; filename*=UTF-8''…`.
-- 편집 사본(`feat/backend-media-edit`), 정리 작업(`feat/backend-media-cleanup`, `USED_OUTSIDE_POSTS`를 같이 쓰고 프로필 사진 칸이 생긴 뒤 켬)은 이번 범위가 아닙니다.
+- **정리 작업(#201, `src/media-cleanup.ts`):** 매시 정각 예약 작업(`scheduled.ts`)이 ① 다시 쓰이게 된 줄의 `media.unused_since`(0008)를 비우고 ② 처음 안 쓰인 줄에 지금 시각을 적고 ③ 7일 지난 줄을 오래된 순으로 500개까지 D1에서 지운 뒤(`DELETE … RETURNING storage_key`, 한 문장이라 그 사이 글이 묶으면 안 지움) R2에서 지웁니다. "안 쓰임" = `post_media` 줄 없음 + `USED_OUTSIDE_POSTS`가 거짓. 임시저장·휴지통 글의 사진은 줄이 남아 안 지웁니다. 편집 사본(`edited_from`)이 남은 원본은 남기고, 사본을 지운 실행에서 한 번 더 돌아 원본을 지웁니다. 남으면 다음 정각에 이어서, 지운 수는 로그 `media: deleted N unused rows`. R2 지우기가 실패하면 줄 없는 파일만 남습니다(로그).
+  - **글 밖에서 사진을 쓰는 새 기능(프로필 사진 등)은 같은 PR에서 그 표를 `media.ts`의 `USED_OUTSIDE_POSTS`에 더해야 합니다.** 안 더하면 그 사진이 7일 뒤 지워집니다.
+  - 로컬에서 돌려 보기: `pnpm dev --test-scheduled` 후 위 Idempotency-Key 절의 `curl.exe` 요청(`0 * * * *`). 7일은 로컬 DB에서 `unused_since`를 8일 전으로 바꿔 확인합니다.
 <!-- [자리] editor (링크 카드·장소·맞춤법) -->
 <!-- [자리] seo (SEO — 최성원) -->
 <!-- [자리] perf (성능 — 최성원) -->
