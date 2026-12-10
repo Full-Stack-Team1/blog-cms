@@ -257,7 +257,7 @@
 .bl-edit-top h1 { font-size: var(--bl-fs-board); font-weight: var(--pe-fw-bold); }
 .bl .bl-edit-top button { font-size: var(--bl-fs-board); }
 .bl-edit-cover { display: grid; gap: var(--pe-s20); padding: var(--pe-s10) var(--bl-side) var(--pe-s29); background-color: var(--pe-thumb-bg); background-position: center; background-size: cover; color: var(--bl-on-cover); }
-.bl-edit-cover-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pe-s6); }
+.bl-edit-cover-buttons { display: grid; grid-template-columns: 1fr; gap: var(--pe-s6); }
 .bl .bl-edit-cover-buttons button { display: inline-flex; align-items: center; justify-content: center; gap: var(--pe-s8); height: calc(var(--bl-cover-btn-h) + var(--pe-s4)); border-radius: var(--pe-radius-md); background: var(--bl-shade); color: var(--bl-on-cover); font-size: var(--bl-fs-body); }
 .bl .bl-edit-title { margin-top: var(--pe-s40); padding: var(--pe-s8); border: 1px solid var(--bl-glass); font-size: var(--bl-fs-cover); font-weight: var(--pe-fw-bold); line-height: var(--pe-lh-label); color: var(--bl-on-cover); }
 .bl-edit-profile { display: flex; align-items: center; gap: var(--pe-s14); }
@@ -289,9 +289,6 @@
 .bl-edit-check { padding: var(--pe-s3); border-radius: var(--pe-radius-round); background: var(--pe-green); color: var(--pe-on-primary); }
 .bl .bl-edit-view li button { width: 100%; height: calc(var(--bl-board-h) - var(--pe-s10)); padding-left: var(--pe-s40); text-align: left; color: var(--pe-text); }
 .bl .bl-edit-view li button[aria-checked="true"] { color: var(--pe-ink); font-weight: var(--pe-fw-bold); }
-.bl-edit-bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--pe-z-float); display: grid; grid-template-columns: 1fr 1fr; height: calc(var(--bl-tabs-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--pe-border); background: var(--pe-surface); }
-.bl .bl-edit-bottom button { display: grid; place-items: center; color: var(--pe-ink); }
-.bl .bl-edit-bottom button + button { border-left: 1px solid var(--pe-line); }
 
 /* Stats (photo mine 9~14) */
 .bl .bl-tabs-line.is-stats button[aria-selected="true"] { color: var(--bm-accent); }
@@ -410,7 +407,6 @@
 .bl-side.is-closed .bl-side-top { flex-direction: column; margin: calc(var(--pe-s29) * -1) 0 0; }
 .bl.is-wide .bl-subpage, .bl.is-wide .bl-edit { max-width: var(--bl-wide-post); margin: 0 auto; min-height: 0; }
 .bl-wide-subhead { display: flex; align-items: center; justify-content: space-between; padding: var(--bl-wide-head-pad) 0 var(--pe-s24); }
-.bl.is-wide .bl-edit-bottom { position: static; }
 .bl:is(.is-wide, .is-portal) .bl-dim { align-items: center; }
 .bl:is(.is-wide, .is-portal) .bl-sheet { width: var(--bl-dialog-w); border-radius: var(--bl-sheet-radius); }
 .bl:is(.is-wide, .is-portal) .bl-action-sheet { width: var(--bl-dialog-w); margin: 0; }

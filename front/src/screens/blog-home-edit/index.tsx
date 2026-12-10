@@ -1,7 +1,8 @@
-// 홈편집 (photo mine 4·5·6): 취소 · 홈편집 · 적용, cover (image, cover style, blog name, nickname),
+// 홈편집 (photo mine 4·5·6): 취소 · 홈편집 · 적용, cover (image, blog name, nickname),
 // intro, popular/featured posts, list tab & view type. 글감 and 클립 were removed by the user. Saving: button_action.md 8-6.
+// 커버 스타일 · 주소 검색 · 영역 추가 · 순서 바꾸기는 뺐다(2026-12-11 팀장 결정: 과제 명세의 필수·선택 어디에도 없음).
 import { useRef, useState } from "react";
-import { Camera, ChevronRight, MapPin, Minus, Phone, Plus, PanelTop, ArrowUpDown, Check } from "lucide-react";
+import { Camera, ChevronRight, Minus, Phone, Plus, Check } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { COVER, ME, POSTS } from "@/dummy/blog";
 import type { ListView } from "@/hooks/use-blog";
@@ -45,7 +46,6 @@ export function HomeEdit() {
       <section className="bl-edit-cover" style={{ backgroundImage: `url(${cover})` }}>
         <div className="bl-edit-cover-buttons">
           <button type="button" onClick={() => picker.current?.click()}><Camera size={icon.lg} aria-hidden /> 이미지 변경</button>
-          <button type="button" onClick={() => b.say("커버 스타일은 아직 연결되지 않았어요 (button_action.md 8-6)")}><PanelTop size={icon.lg} aria-hidden /> 커버 스타일</button>
         </div>
         <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setCover(URL.createObjectURL(f)); e.target.value = ""; }} />
         <textarea className="bl-edit-title" rows={2} value={title} aria-label="블로그 이름" onChange={(e) => setTitle(e.target.value)} />
@@ -58,14 +58,11 @@ export function HomeEdit() {
         </div>
       </section>
 
-      {section("intro", "소개", "소개 글, 전화번호, 주소를 보여줍니다.")}
+      {section("intro", "소개", "소개 글, 전화번호를 보여줍니다.")}
       {show.intro && (
         <div className="bl-edit-fields">
           <input placeholder="내 블로그를 소개해 보세요." aria-label="소개 글" defaultValue={me.intro} />
           <label className="bl-edit-field"><Phone size={icon.lg} aria-hidden /><input placeholder="전화번호를 입력하세요." aria-label="전화번호" inputMode="tel" /></label>
-          <button type="button" className="bl-edit-field" onClick={() => b.say("주소 검색은 아직 연결되지 않았어요 (button_action.md 8-6)")}>
-            <MapPin size={icon.lg} aria-hidden /><span>주소를 입력하세요.</span><ChevronRight size={icon.lg} aria-hidden />
-          </button>
           <p className="bl-edit-note">개인정보 수집 및 이용 안내 <ChevronRight size={icon.sm} aria-hidden /></p>
         </div>
       )}
@@ -97,11 +94,6 @@ export function HomeEdit() {
           </ul>
         )}
       </div>
-
-      <nav className="bl-edit-bottom" aria-label="홈편집 도구">
-        <button type="button" aria-label="영역 추가" onClick={() => b.say("영역 추가는 아직 연결되지 않았어요 (button_action.md 8-6)")}><Plus size={icon.xxl} aria-hidden /></button>
-        <button type="button" aria-label="영역 순서 바꾸기" onClick={() => b.say("순서 바꾸기는 아직 연결되지 않았어요 (button_action.md 8-6)")}><ArrowUpDown size={icon.xxl} aria-hidden /></button>
-      </nav>
     </div>
   );
 }
