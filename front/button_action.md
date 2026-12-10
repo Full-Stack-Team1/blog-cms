@@ -826,6 +826,11 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - 비어 있으면 "아직 등록된 ○○가(이) 없습니다." + [새 ○○ 쓰기]. 머리 [○○ 쓰기 ✎] → `/blog/write?type=`.
 - [변경 ⌄](서식은 [삭제 ⌄]) → 체크한 것 삭제. [검색] → 제목.
 - API: `GET/DELETE /api/manage/{pages|notices|templates}`.
+  - (#317, 정민성 2026-12-10) **글 종류 `kind`**(`post`·`page`·`template`, `0008`의 `posts.kind`)는 처음 임시저장 `POST /api/posts/drafts { title, doc, kind? }`(없으면 `post`) 때 정하고 바꾸지 않는다(임시저장 고치기·발행·고치기에 `kind`를 보내면 400). 글쓰기 `?type=notice`는 종류가 아니라 `kind: "post"` + 발행 창 `isNotice: true`.
+  - **페이지:** 글처럼 발행하고 읽기 규칙·주소(`/blog/p/:id`)도 같다. 블로그 글 목록·태그·카테고리 글 수·글 관리·피드·홈·검색에는 나오지 않는다. 카테고리·태그·공지를 보내면 400 "페이지에는 카테고리·태그·공지를 넣지 않아요."
+  - **서식:** 발행하지 않는다(400 "서식은 발행하지 않아요."). 임시저장으로만 저장, 50개까지(넘으면 400 "서식은 50개까지 저장할 수 있어요."). 임시저장 목록·개수에는 안 나오고(`post`·`page`만, 줄에 `kind`), `GET /api/posts/drafts/:id`로 불러와 화면이 새 임시저장 글에 복사한다.
+  - **목록:** `?page=`(20개씩)·`?q=`(제목, 100자, `instr`) → 공지·페이지는 글 관리와 같은 `{ items, total, page, pageSize }`(최신 발행순), 서식은 `items: [{ id, title, savedAt }]`(최근 저장순). 공지 = `kind='post'` + `is_notice=1`.
+  - **지우기** `DELETE { ids }`(1~100개): 공지·페이지는 휴지통(`DELETE /api/posts`와 같음), 서식은 바로 지움(사진 묶음도). 하나라도 대상이 아니면 아무것도 안 바뀌고 404.
 
 **카테고리 관리** (`category`)
 - **미정(2026-11-25):** 줄의 [관리](주제 연결 · 공개 설정)는 화면도 API도 아직 없다. 티스토리 실측이 필요하고, 정해지면 `PUT /api/categories`에 칸을 더한다.
