@@ -49,6 +49,12 @@
       "name": "UNLOCK_RATE_LIMITER",
       "namespace_id": "1002",
       "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      // 링크 카드 미리보기(POST /api/link-preview, #342): 남의 서버에 대신 접속하므로 사용자당 1분 20번.
+      "name": "LINK_PREVIEW_RATE_LIMITER",
+      "namespace_id": "1003",
+      "simple": { "limit": 20, "period": 60 }
     }
   ],
 

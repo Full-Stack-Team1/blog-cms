@@ -16,6 +16,21 @@ export interface TipTapNode {
   text?: string;
 }
 
+/**
+ * POST /api/link-preview { url } → data (#342, 2-7): what an oglink card shows. Text only; image is an http(s) address
+ * or null. When the page cannot be read (blocked address, timeout, not HTML), data is LinkPreviewUnavailable instead.
+ */
+export interface LinkPreview {
+  title: string | null;
+  description: string | null;
+  image: string | null;
+  siteName: string | null;
+}
+
+export interface LinkPreviewUnavailable {
+  status: "unavailable";
+}
+
 export interface TipTapDoc {
   type: "doc";
   content: TipTapNode[];

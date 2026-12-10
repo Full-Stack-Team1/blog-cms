@@ -19,6 +19,7 @@ import { blogProfileRouter, myBlogProfileRouter } from "./routes/blog-profile";
 import {
   blogPostsRouter, manageNoticesRouter, managePagesRouter, managePostsRouter, manageTemplatesRouter, postsRouter,
 } from "./routes/posts";
+import { linkPreviewRouter } from "./routes/link-preview";
 import { blogTagsRouter, tagsRouter } from "./routes/tags";
 // [자리] category
 import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
@@ -79,6 +80,7 @@ app.use("/api/tags", tagsRouter);
 app.use("/api/blogs/:userId/tags", blogTagsRouter);
 app.use("/api/blogs/:userId/posts", blogPostsRouter);
 app.use("/api/manage/posts", managePostsRouter);
+app.use("/api/link-preview", linkPreviewRouter);
 app.use("/api/manage/notices", manageNoticesRouter);
 app.use("/api/manage/pages", managePagesRouter);
 app.use("/api/manage/templates", manageTemplatesRouter);
