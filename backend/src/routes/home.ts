@@ -1,18 +1,45 @@
 // 블로그 첫 화면의 핫토픽 · 이달의 블로그 (button_action.md 8-2, 8-10, 8-11; 공동작업규칙 4절 최성원). Types in /api/home.ts.
 // Mounted at /api/home. Counted from public posts, since admin picks (home_picks) are not made yet. Read only, no sign-in.
+// Both lists are the same for every viewer, so they are kept HOME_CACHE_SECONDS in memory (http/memo.ts, 명세 (3)-필수1 캐싱):
+// a new post shows on them at most that much later. A post made private, deleted or locked goes at once: before each answer
+// the cached posts are checked by id (stillOpen, one primary-key read). Browsers keep nothing (no Cache-Control), for the same reason.
 import { Router } from "express";
 import { env } from "cloudflare:workers";
+import { memo } from "../http/memo";
 import { ok } from "../http/response";
 import {
-  EXCERPT, HOT_TOPIC_MAX, HOT_TOPIC_POSTS, MONTHLY_MAX, MONTHLY_PHOTOS, hotTopicSince, monthRangeUtc, parseMonth, toHotTopics, toMonthlyBlogs,
+  EXCERPT, HOT_TOPIC_MAX, HOT_TOPIC_POSTS, MONTHLY_MAX, MONTHLY_PHOTOS, hotTopicPostIds, hotTopicSince, keepOpenHotTopics, keepOpenMonthly,
+  monthRangeUtc, monthlyPostIds, parseMonth, toHotTopics, toMonthlyBlogs,
   type HotRow, type MonthlyRow, type PhotoRow,
 } from "./home-schema";
 
 const PUBLIC = "p.status = 'PUBLISHED' AND p.visibility = 'public' AND p.deleted_at IS NULL";
+/**
+ * PUBLIC for queries that find posts by author or id (per-blog counts and photos, stillOpen): `+p.visibility` keeps them on
+ * the author index (0024) or the primary key instead of the public-posts index (0031), which would read every public post.
+ */
+const PUBLIC_BY_ID = "p.status = 'PUBLISHED' AND +p.visibility = 'public' AND p.deleted_at IS NULL";
 
 export const homeRouter = Router();
 
+/** How long the home lists are reused in memory. */
+export const HOME_CACHE_SECONDS = 60;
+
+/** Which of these posts are still public now. By id with PUBLIC_BY_ID, so it reads the primary key, not the public-posts index. */
+async function stillOpen(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const { results } = await env.DB.prepare(`SELECT p.id FROM posts p WHERE p.id IN (SELECT value FROM json_each(?)) AND ${PUBLIC_BY_ID}`)
+    .bind(JSON.stringify(ids))
+    .all<{ id: string }>();
+  return new Set(results.map((r) => r.id));
+}
+
 homeRouter.get("/hot-topics", async (_req, res) => {
+  const data = await memo("home:hot-topics", HOME_CACHE_SECONDS * 1000, () => loadHotTopics());
+  ok(res, keepOpenHotTopics(data, await stillOpen(hotTopicPostIds(data))));
+});
+
+async function loadHotTopics() {
   const { results } = await env.DB.prepare(
     `WITH recent AS (
        SELECT p.* FROM posts p WHERE ${PUBLIC} AND p.published_at >= ? AND p.topic IS NOT NULL AND trim(p.topic) <> ''
@@ -31,33 +58,40 @@ homeRouter.get("/hot-topics", async (_req, res) => {
   )
     .bind(hotTopicSince(), HOT_TOPIC_MAX, HOT_TOPIC_POSTS)
     .all<HotRow>();
-  ok(res, toHotTopics(results));
-});
+  return toHotTopics(results);
+}
 
 homeRouter.get("/monthly-blogs", async (req, res) => {
-  const [from, to] = monthRangeUtc(parseMonth(req.query.month));
+  const month = parseMonth(req.query.month);
+  const data = await memo(`home:monthly-blogs:${month}`, HOME_CACHE_SECONDS * 1000, () => loadMonthlyBlogs(month));
+  ok(res, keepOpenMonthly(data, await stillOpen(monthlyPostIds(data))));
+});
+
+
+async function loadMonthlyBlogs(month: string) {
+  const [from, to] = monthRangeUtc(month);
   const { results: blogs } = await env.DB.prepare(
     `WITH m AS (
        SELECT p.author_id, count(*) AS n, max(p.published_at) AS last FROM posts p
         WHERE ${PUBLIC} AND p.published_at >= ? AND p.published_at < ? GROUP BY p.author_id ORDER BY n DESC, last DESC LIMIT ?
      )
      SELECT m.author_id AS user_id, u.nickname, u.login_id, b.title, b.intro, m.n AS month_posts,
-            (SELECT count(*) FROM posts p WHERE p.author_id = m.author_id AND ${PUBLIC}) AS post_count
+            (SELECT count(*) FROM posts p WHERE p.author_id = m.author_id AND ${PUBLIC_BY_ID}) AS post_count
        FROM m JOIN users u ON u.id = m.author_id LEFT JOIN blog_profiles b ON b.user_id = m.author_id
       ORDER BY m.n DESC, m.last DESC`,
   )
     .bind(from, to, MONTHLY_MAX)
     .all<MonthlyRow>();
-  if (blogs.length === 0) { ok(res, []); return; }
+  if (blogs.length === 0) return [];
   const ids = blogs.map((b) => b.user_id);
   const { results: photos } = await env.DB.prepare(
     `SELECT author_id, id, cover FROM (
        SELECT p.author_id, p.id, p.cover_photo_id AS cover,
               ROW_NUMBER() OVER (PARTITION BY p.author_id ORDER BY p.published_at DESC, p.id DESC) AS rn
-         FROM posts p WHERE ${PUBLIC} AND p.cover_photo_id IS NOT NULL AND p.author_id IN (${ids.map(() => "?").join(", ")})
+         FROM posts p WHERE ${PUBLIC_BY_ID} AND p.cover_photo_id IS NOT NULL AND p.author_id IN (${ids.map(() => "?").join(", ")})
      ) WHERE rn <= ? ORDER BY author_id, rn`,
   )
     .bind(...ids, MONTHLY_PHOTOS)
     .all<PhotoRow>();
-  ok(res, toMonthlyBlogs(blogs, photos));
-});
+  return toMonthlyBlogs(blogs, photos);
+}

@@ -1,6 +1,8 @@
 // 핫토픽 · 이달의 블로그 (home-schema.ts).
 import { describe, expect, it } from "vitest";
-import { monthRangeUtc, parseMonth, toHotTopics, toMonthlyBlogs, type HotRow } from "../src/routes/home-schema";
+import {
+  hotTopicPostIds, keepOpenHotTopics, keepOpenMonthly, monthRangeUtc, monthlyPostIds, parseMonth, toHotTopics, toMonthlyBlogs, type HotRow,
+} from "../src/routes/home-schema";
 
 describe("이달의 블로그 달", () => {
   it("없으면 한국 시각의 이번 달", () => {
@@ -34,4 +36,21 @@ it("이달의 블로그 사진은 그 블로그 것만 3장까지", () => {
   );
   expect(out[0].photos.map((p) => p.postId)).toEqual(["p1", "p2", "p3"]);
   expect(out[0].intro).toBe("");
+});
+
+describe("캐시에서 꺼낸 첫 화면 목록 다시 거르기", () => {
+  const post = (id: string) => ({ id, title: id, excerpt: "", photo: null, author: { id: "a", nickname: null, loginId: null }, publishedAt: "" });
+  it("핫토픽: 공개가 아닌 글을 빼고, 글이 남지 않은 주제도 뺀다", () => {
+    const topics = [{ topic: "여행", posts: [post("p1"), post("p2")] }, { topic: "요리", posts: [post("p3")] }];
+    expect(hotTopicPostIds(topics)).toEqual(["p1", "p2", "p3"]);
+    const out = keepOpenHotTopics(topics, new Set(["p2"]));
+    expect(out.map((t) => [t.topic, t.posts.map((p) => p.id)])).toEqual([["여행", ["p2"]]]);
+  });
+  it("이달의 블로그: 공개가 아닌 글의 사진만 빼고 블로그는 남긴다", () => {
+    const blogs = [{ userId: "a", nickname: null, loginId: null, blogTitle: null, intro: "", postCount: 2, monthPosts: 2,
+      photos: [{ postId: "p1", url: "/api/media/m1" }, { postId: "p2", url: "/api/media/m2" }] }];
+    expect(monthlyPostIds(blogs)).toEqual(["p1", "p2"]);
+    expect(keepOpenMonthly(blogs, new Set(["p1"]))[0].photos.map((p) => p.postId)).toEqual(["p1"]);
+    expect(keepOpenMonthly(blogs, new Set())[0].photos).toEqual([]);
+  });
 });
