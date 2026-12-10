@@ -34,8 +34,8 @@
     }
   ],
 
-  // 예약 작업: 매시 정각에 24시간 지난 Idempotency-Key 기록을 지운다. backend/src/scheduled.ts
-  "triggers": { "crons": ["0 * * * *"] },
+  // 예약 작업: 5분마다 시간이 된 예약 발행 글을 발행하고(#318), 정각(분 0)에는 24시간 지난 Idempotency-Key 기록도 지운다. backend/src/scheduled.ts
+  "triggers": { "crons": ["*/5 * * * *"] },
 
   // 요청 수 제한: 접속자(로그인 후에는 사용자)마다 1분에 120번. backend/src/http/rate-limit.ts
   "ratelimits": [

@@ -42,6 +42,8 @@ export interface DraftListItem {
   id: string;
   title: string;
   savedAt: string;
+  /** 예약 발행 시각 (#318), or null when not scheduled. */
+  publishAt: string | null;
 }
 
 /** GET /api/posts/drafts/count → data. */
@@ -65,6 +67,8 @@ export interface Draft {
   title: string;
   doc: TipTapDoc;
   savedAt: string;
+  /** 예약 발행 시각 (#318), or null. */
+  publishAt: string | null;
 }
 
 // 글 발행·읽기·고치기·지우기 (button_action.md 1-3, 8-1, 8-4, #75).
@@ -106,9 +110,13 @@ export interface PostEditBody extends PostDocumentBody {
   password?: string;
 }
 
-/** POST /api/posts/:id/publish body. publishAt must be null or left out: scheduled publishing is not supported yet. */
+/**
+ * POST /api/posts/:id/publish body. publishAt (#318): an ISO 8601 time from 5 minutes to 1 year ahead schedules the post —
+ * it stays a draft with every field saved, and the scheduled job publishes it then (published_at = publishAt). null or
+ * left out publishes now. Sending publish again changes or clears the schedule; DELETE /api/posts/:id/schedule cancels it.
+ */
 export interface PublishBody extends PostEditBody {
-  publishAt?: null;
+  publishAt?: string | null;
 }
 
 /** POST /api/posts/:id/publish and PATCH /api/posts/:id → data (the next revision comes with it). */
@@ -116,6 +124,8 @@ export interface PostSaved {
   id: string;
   /** Where the screen goes next. /blog/p/<id> until slugs exist. */
   url: string;
+  /** Publishing only: the scheduled time (#318), or null when published now. */
+  publishAt?: string | null;
 }
 
 /** GET /api/posts/:id (and ?for=edit, which also gives revision) → data. */
@@ -180,7 +190,8 @@ export interface BlogPostListItem {
 }
 
 /** ?state= of GET /api/manage/posts. */
-export type ManagePostState = "all" | PostVisibility;
+/** scheduled (#318): my scheduled drafts, soonest first; all is published posts only. */
+export type ManagePostState = "all" | PostVisibility | "scheduled";
 /** ?field= of GET /api/manage/posts: what ?q= searches. */
 export type ManageSearchField = "title" | "content" | "tag";
 
@@ -190,7 +201,10 @@ export interface ManagePostItem {
   title: string;
   categoryId: string | null;
   visibility: PostVisibility;
-  publishedAt: string;
+  /** For a scheduled row (state=scheduled, #318) this is null and publishAt is set. */
+  publishedAt: string | null;
+  /** 예약 발행 시각 (#318), only on state=scheduled rows; null otherwise. */
+  publishAt: string | null;
   /** Made private by an admin (#190): the author cannot make it public; the row shows a lock. */
   adminLocked: boolean;
 }
