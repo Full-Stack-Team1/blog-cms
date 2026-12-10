@@ -14,4 +14,11 @@ if (typeof document !== "undefined") {
   const root = tokens.slice(tokens.indexOf(":root {"), tokens.indexOf("}", tokens.indexOf(":root {")));
   for (const [, name, value] of root.matchAll(/(--[\w-]+):\s*([^;]+);/g)) document.documentElement.style.setProperty(name, value.trim());
   document.documentElement.style.fontSize = "16px";
+  // jsdom has no layout, so window.scrollTo only prints "Not implemented". Pages call it on every route change
+  // (hooks/use-scroll-memory.ts): move scrollY and fire "scroll" like a browser, so tests can check where a page opens.
+  window.scrollTo = ((x?: number | ScrollToOptions, y?: number) => {
+    const top = typeof x === "object" ? (x.top ?? window.scrollY) : (y ?? 0);
+    Object.defineProperty(window, "scrollY", { value: top, configurable: true, writable: true });
+    window.dispatchEvent(new Event("scroll"));
+  }) as typeof window.scrollTo;
 }

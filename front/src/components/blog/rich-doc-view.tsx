@@ -1,0 +1,73 @@
+// A TipTap 본문 drawn with the same formatting it was written with (명세 (1)-필수2 "렌더링"). Built from React elements node by
+// node, never from HTML, so text cannot become markup (XSS): only the nodes and marks of rich-doc.ts are drawn, links only
+// with http(s), styles only from the checked values. Photos come from /api/media; attached files are listed under the post
+// (blog-post), so file nodes are skipped here. Used by the post page, the editor preview and the 마크다운 미리보기.
+import type { CSSProperties, ReactNode } from "react";
+import type { JSONContent } from "@tiptap/core";
+import { MapPin } from "lucide-react";
+import { icon } from "@/ui/theme";
+import { FONT_FAMILY } from "@/utils/post-editor-config";
+import { PlaceDirections } from "@/components/map/place-directions";
+import { cleanNode, FONT_NAME, SAFE_HREF } from "@/utils/rich-doc";
+
+type Align = CSSProperties["textAlign"];
+
+function markWrap(mark: NonNullable<JSONContent["marks"]>[number], child: ReactNode, key: string): ReactNode {
+  const a = mark.attrs ?? {};
+  switch (mark.type) {
+    case "bold": return <strong key={key}>{child}</strong>;
+    case "italic": return <em key={key}>{child}</em>;
+    case "underline": return <u key={key}>{child}</u>;
+    case "strike": return <s key={key}>{child}</s>;
+    case "superscript": return <sup key={key}>{child}</sup>;
+    case "subscript": return <sub key={key}>{child}</sub>;
+    case "highlight": return <mark key={key} style={{ background: a.color }}>{child}</mark>;
+    case "link": return SAFE_HREF(a.href) ? <a key={key} href={a.href} target="_blank" rel="noopener noreferrer nofollow">{child}</a> : child;
+    case "textStyle": {
+      const font = typeof a.fontFamily === "string" && FONT_NAME(a.fontFamily) ? FONT_FAMILY[a.fontFamily] ?? a.fontFamily : undefined;
+      return <span key={key} style={{ color: a.color, background: a.backgroundColor, fontFamily: font, fontSize: a.fontSize, lineHeight: a.lineHeight }}>{child}</span>;
+    }
+    default: return child;
+  }
+}
+
+function draw(node: JSONContent, key: string, title: string): ReactNode {
+  const kids = () => (node.content ?? []).map((c, i) => draw(c, `${key}.${i}`, title));
+  const a = node.attrs ?? {};
+  const align = { textAlign: a.textAlign as Align };
+  switch (node.type) {
+    case "text": return (node.marks ?? []).reduceRight<ReactNode>((child, m, i) => markWrap(m, child, `${key}m${i}`), node.text);
+    case "hardBreak": return <br key={key} />;
+    case "paragraph": return <p key={key} style={align}>{node.content?.length ? kids() : <br />}</p>;
+    case "heading": {
+      const H = `h${Math.min(Math.max(Number(a.level) || 3, 2), 6)}` as "h2";
+      return <H key={key} style={align}>{kids()}</H>;
+    }
+    case "bulletList": return <ul key={key}>{kids()}</ul>;
+    case "orderedList": return <ol key={key} start={a.start} type={a.type}>{kids()}</ol>;
+    case "listItem": return <li key={key}>{kids()}</li>;
+    case "blockquote": return <blockquote key={key} className={`bl-rich-quote is-${a.variant ?? "default"}`}>{kids()}</blockquote>;
+    case "horizontalRule": return <hr key={key} className={`bl-rich-hr is-${a.variant ?? "default"}`} />;
+    case "codeBlock": return <pre key={key} className="bl-rich-code"><code>{(node.content ?? []).map((c) => c.text ?? "").join("")}</code></pre>;
+    case "table": return <table key={key} className="bl-rich-table"><tbody>{kids()}</tbody></table>;
+    case "tableRow": return <tr key={key}>{kids()}</tr>;
+    case "tableHeader": return <th key={key} colSpan={a.colspan} rowSpan={a.rowspan} style={{ background: a.cellBg }}>{kids()}</th>;
+    case "tableCell": return <td key={key} colSpan={a.colspan} rowSpan={a.rowspan} style={{ background: a.cellBg }}>{kids()}</td>;
+    case "image": return typeof a.src === "string" && a.src.startsWith("photo:")
+      ? <img key={key} src={`/api/media/${encodeURIComponent(a.src.slice(6))}`} alt={a.alt || `${title} 사진`} loading="lazy" />
+      : null;
+    case "place": {
+      const line = <p className="bl-rich-place"><MapPin size={icon.sm} aria-hidden /> <b>{a.name}</b>{a.address ? ` · ${a.address}` : ""}</p>;
+      if (a.mapType === "text" || typeof a.lat !== "number" || typeof a.lng !== "number") return <div key={key}>{line}</div>;
+      return <figure key={key} className="bl-rich-map"><PlaceDirections place={{ name: a.name ?? "장소", address: a.address ?? "", lat: a.lat, lng: a.lng, provider: a.provider === "google" ? "google" : "naver" }} />{line}</figure>;
+    }
+    case "file": return null;
+    default: return <>{kids()}</>;
+  }
+}
+
+/** The document, cleaned to what the server allows before drawing (a post saved before the rules changed draws safely too). */
+export function RichDocView({ doc, title = "글", className = "bl-rich" }: { doc: JSONContent; title?: string; className?: string }) {
+  const clean = cleanNode(doc)[0] ?? { type: "doc" };
+  return <div className={className}>{(clean.content ?? []).map((n, i) => draw(n, String(i), title))}</div>;
+}

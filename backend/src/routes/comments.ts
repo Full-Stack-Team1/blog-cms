@@ -27,9 +27,9 @@ import {
   type CommentRow,
 } from "./comments-schema";
 import type { CommentLikeState } from "@api/comments";
-import { canRead, parsePostId, postNotFound } from "./posts-schema";
+import { canRead, neighborColumns, parsePostId, postNotFound, type NeighborFlags } from "./posts-schema";
 
-interface PostRow {
+interface PostRow extends NeighborFlags {
   author_id: string;
   visibility: PostVisibility;
   allow_comment: number;
@@ -37,8 +37,10 @@ interface PostRow {
 
 /** Published and not in the trash: the same rule as reading a post (GET /api/posts/:id). */
 const LIVE_POST = "status = 'PUBLISHED' AND deleted_at IS NULL";
-const postOf = (postId: string) =>
-  env.DB.prepare(`SELECT author_id, visibility, allow_comment FROM posts WHERE id = ? AND ${LIVE_POST}`).bind(postId);
+/** The post with the neighbour columns canRead needs for neighbor·mutual posts (#245). */
+const postOf = (postId: string, viewer: string | null) =>
+  env.DB.prepare(`SELECT author_id, visibility, allow_comment, ${neighborColumns("posts")} FROM posts WHERE id = ? AND ${LIVE_POST}`)
+    .bind(viewer, viewer, postId);
 /** A comment with its writer's nickname. users is another area's table, read without a foreign key. */
 const COMMENT_COLUMNS = "c.id, c.post_id, c.user_id, c.parent_id, c.text, c.created_at, c.updated_at, c.deleted_at, u.nickname";
 /**
@@ -69,7 +71,7 @@ postCommentsRouter.get("/", async (req, res) => {
   const postId = postIdOf(req.params);
   const cursor = cursorParam(req.query.cursor);
   const [postResult, roleResult] = await env.DB.batch([
-    postOf(postId),
+    postOf(postId, viewer),
     ...(viewer ? [env.DB.prepare("SELECT role FROM users WHERE id = ?").bind(viewer)] : []),
   ]);
   const post = readable((postResult?.results as PostRow[] | undefined)?.[0], viewer);
@@ -110,7 +112,7 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
   const postId = postIdOf(req.params);
   const { text, parentId } = parseInput(CreateCommentBody, req.body);
   const [postResult, userResult, parentResult] = await env.DB.batch([
-    postOf(postId),
+    postOf(postId, me),
     env.DB.prepare("SELECT nickname FROM users WHERE id = ?").bind(me),
     ...(parentId ? [env.DB.prepare("SELECT id, parent_id, user_id FROM comments WHERE id = ? AND post_id = ? AND deleted_at IS NULL").bind(parentId, postId)] : []),
   ]);
@@ -158,7 +160,7 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
 
 export const commentsRouter = Router();
 
-interface TargetRow extends CommentRow {
+interface TargetRow extends CommentRow, NeighborFlags {
   post_owner: string;
   visibility: PostVisibility;
 }
@@ -166,15 +168,15 @@ interface TargetRow extends CommentRow {
 /** A live comment on a post the viewer can read, else 404 (one message for both, see parseCommentId). */
 async function findComment(id: string, viewer: string): Promise<TargetRow> {
   const row = await env.DB.prepare(
-    `SELECT ${COMMENT_COLUMNS}, ${LIKE_COLUMNS}, p.author_id AS post_owner, p.visibility
+    `SELECT ${COMMENT_COLUMNS}, ${LIKE_COLUMNS}, p.author_id AS post_owner, p.visibility, ${neighborColumns("p")}
        FROM comments c
        JOIN posts p ON p.id = c.post_id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL
        LEFT JOIN users u ON u.id = c.user_id
       WHERE c.id = ? AND c.deleted_at IS NULL`,
   )
-    .bind(viewer, id)
+    .bind(viewer, viewer, viewer, id)
     .first<TargetRow>();
-  if (!row || !canRead({ author_id: row.post_owner, visibility: row.visibility }, viewer, false)) throw commentNotFound();
+  if (!row || !canRead({ ...row, author_id: row.post_owner }, viewer, false)) throw commentNotFound();
   return row;
 }
 
