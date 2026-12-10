@@ -669,6 +669,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - API: `GET /api/me/comments?cursor=` → `{ data: [{ id, postId, postTitle, userId, nickname, text, at }], nextCursor }` 20개씩. 본인만(비로그인 401). 지운 댓글·지운 글은 빠진다.
   - (#263) 내가 쓴 발행 글(휴지통 제외, 비공개·이웃공개·보호 글 포함)에 **남이 단** 댓글과 답글을 쓴 시각 최신순으로 준다. 내가 단 댓글·답글은 빠진다. `nickname`은 쓴 사람 닉네임(없으면 `null`), `at`은 쓴 시각, `text`는 댓글 전체(화면이 줄임). 다음 장은 `nextCursor`를 `cursor`로 보내고, 망가진 `cursor`는 400 "다음 페이지 위치(cursor)가 올바르지 않습니다."
   - 담당: 박세웅(댓글)
+  - 화면(연결됨, 2026-12-11): 서버면 `GET /api/me/comments`, 20개씩 [더 보기]. 줄을 누르면 그 글의 댓글로 간다. vite dev는 예시 댓글.
 
 ### 8-6. 홈편집
 
@@ -869,6 +870,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - 실측한 블로그에 댓글이 없어 **줄 모양(작성자 · 내용 · 글 제목 · 날짜)과 변경 항목은 우리가 정했다.**
 - API(댓글, #266): `GET /api/manage/comments?trash=&view=&q=&page=` → `{ items, total, page, pageSize }` 20개씩 최신순. `trash=true`면 휴지통, `view`는 `all`·`comment`·`reply`, `q`는 내용 검색(100자). 줄 `{ id, postId, postTitle, parentId, userId, nickname, text, at, deletedAt, replyCount }`. 내 글(발행, 휴지통 제외)의 댓글·답글이고 내가 단 것도 나온다. 휴지통에는 **내가 지운 것만** 나온다(작성자가 지운 것·관리자가 신고 조치로 지운 것은 안 나옴).
   - [변경] → `POST /api/manage/comments/trash { ids }` · `POST …/restore { ids }` · `DELETE /api/manage/comments { ids }`(영구 삭제, 1~100개). 하나라도 대상이 아니면 아무것도 안 바뀌고 404 "댓글을 찾을 수 없어요." 영구 삭제는 첫 댓글이면 그 밑 답글도 함께 지운다 → 확인 창에 "답글 n개도 함께 지워져요"(`replyCount`). 처리 전 신고가 있으면 409 "신고 처리 중인 댓글은 영구 삭제할 수 없어요." 문구 그대로.
+  - 화면(연결됨, 2026-12-11, `manage-comments.tsx`): 서버 목록·보기·검색·페이지 번호, 휴지통으로 이동·복구·영구 삭제(확인 창, 딸린 답글 수 안내). 글 제목은 그 글 댓글로, 이름은 그 사람 블로그로.
 - 방명록 관리 · 휴지통(2026-12-09 연결): `GET /api/manage/guestbook?trash=1&q=`, [변경] 휴지통으로 이동 · 복구 · 영구 삭제 → `POST /api/manage/guestbook/trash|restore { ids }`, `DELETE /api/manage/guestbook { ids }`(휴지통 것만, 확인 창). [더 보기]로 20개씩.
 
 **방명록** (`/blog/me/guestbook`, `/blog/u/:id/guestbook`; 넓은 화면은 사이드바 "방명록", 휴대폰은 블로그 홈 "방명록")
@@ -878,6 +880,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - 댓글 작성(로그인한 사용자만 · 비로그인 사용자도), 방명록(허용 · 비허용, 허용이면 작성 권한 줄이 보임), 스팸 댓글 휴지통 보내기(사용 · 사용 안 함).
 - **스팸필터 4칸:** IP · 사이트 · 본문 · 이름. 칸에 쓰고 [+]/Enter → 목록에 추가, ✕ → 빼기. 같은 값은 한 번만.
 - API: `PATCH /api/blog/settings { comments }`, `PUT /api/blog/spam-filters { ip[], site[], body[], name[] }`. 서버는 새 댓글이 필터에 걸리면 휴지통으로 보낸다.
+  - 화면(2026-12-11): "스팸 댓글 휴지통 보내기"와 8-15 "스팸 차단"·"댓글 쓰기"는 서버 저장(`comments.spamToTrash`·`commentAudience`). 댓글·방명록 작성 권한(로그인만·비로그인도)·안부글 쓰기·스팸필터 4칸·차단할 단어·사용자는 서버 자리가 없어 이 탭에서만 바뀐다(스팸필터 API는 #329 ②, 박세웅).
 - **하나로 합친 저장 위치(2026-11-25 정리):** 8-15의 댓글·안부글 권한과 차단 설정도 이 두 곳에 저장한다.
   - `comments` = `{ login, guestbook, guestbookWho, spamToTrash, commentAudience, guestAudience }`. `login`(로그인한 사용자만 · 비로그인 사용자도)은 이 화면, `commentAudience`·`guestAudience`(전체공개 · 이웃 · 서로이웃 · 사용 안 함)는 8-15 화면이 바꾼다. 댓글을 쓰려면 두 조건을 모두 통과해야 한다.
   - 8-15 차단 설정의 "스팸 차단"은 `comments.spamToTrash`, "차단할 단어"는 스팸 필터 `body[]`, "차단할 사용자"는 스팸 필터 `name[]`과 같은 값이다.
