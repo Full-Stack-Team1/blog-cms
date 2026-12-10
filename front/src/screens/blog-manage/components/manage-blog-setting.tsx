@@ -1,10 +1,11 @@
 // 블로그 설정 (Tistory /manage/setting/blog, measured 2026-11-20): blog picture (+), 블로그 이름 · 닉네임 · 설명, 아이콘 and
 // 파비콘 rows with [불러오기] [삭제]; 주소 설정 (기본 도메인, 사이트맵 주소, 포스트 주소 [숫자 ⌄] with an example);
-// 개인 도메인 설정 [도메인 연결하기]; 기타 설정 (RSS, 표시 시간); 데이터 관리 >. Each box has [변경사항 저장].
+// 기타 설정 (RSS, 표시 시간). Each box has [변경사항 저장]. 개인 도메인 설정과 데이터 관리(폐쇄·백업)는 뺐다
+// (2026-12-11 팀장 결정: 과제 명세의 필수·선택 어디에도 없음).
 // Saved on the server: 블로그 이름·닉네임·설명 (PATCH /api/blog) and 표시 시간 (PATCH /api/blog/settings { timezone }).
 // The picture, 포스트 주소 and RSS have no server place yet and stay in this tab (button_action.md 8-13).
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, CircleHelp, Plus } from "lucide-react";
+import { CircleHelp, Plus } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME } from "@/dummy/blog";
 import { BLOG_SETTING, POST_ADDRESS, RSS_COUNTS, RSS_OPEN } from "@/dummy/blog-manage";
@@ -82,12 +83,6 @@ export function ManageBlogSetting() {
         <ManageSave local dirty={dirty.address} onSave={() => setDirty((d) => ({ ...d, address: false }))} />
       </div>
 
-      <ManageHead title="개인 도메인 설정" />
-      <div className="bm-box bm-box-note is-split">
-        <p>가비아, 후이즈 등 도메인 등록 업체에서 구입한 도메인을 연결할 수 있습니다.</p>
-        <button type="button" className="bm-box-button is-wide" onClick={() => b.say(NOT_YET)}>도메인 연결하기</button>
-      </div>
-
       <ManageHead title="기타 설정" />
       <div className="bm-box">
         <div className="bm-form">
@@ -96,11 +91,6 @@ export function ManageBlogSetting() {
         </div>
         <ManageSave dirty={dirty.etc} onSave={saveEtc} />
       </div>
-
-      <ManageHead title="데이터 관리" />
-      <button type="button" className="bm-box bm-data" onClick={() => b.say("블로그 폐쇄·백업은 아직 만들지 않았어요 (button_action.md 8-13)")}>
-        <span><b>데이터 관리하기</b><small>블로그를 폐쇄하거나 백업할 수 있습니다.</small></span><ChevronRight size={icon.xl} aria-hidden />
-      </button>
     </section>
   );
 }
