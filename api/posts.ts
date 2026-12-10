@@ -27,6 +27,18 @@ export interface PostDocumentBody {
   doc: TipTapDoc;
 }
 
+/**
+ * 글 종류 (8-13, #317), set once when a draft is first saved and never changed. post: a blog post. page: published like a
+ * post, read by the same rules, but kept out of the blog list·tags·category counts·글 관리 (페이지 관리 only); no category,
+ * tags or 공지. template (서식): never published, only saved, listed in 서식 관리 only. 공지 is not a kind: a post with isNotice.
+ */
+export type PostKind = "post" | "page" | "template";
+
+/** POST /api/posts/drafts body: kind only here (default post). PUT /api/posts/drafts/:id refuses kind. */
+export interface DraftCreateBody extends PostDocumentBody {
+  kind?: PostKind;
+}
+
 /** POST /api/posts/drafts (201, revision 1) and PUT /api/posts/drafts/:id (revision + 1) → data. */
 export interface DraftSaved {
   id: string;
@@ -42,6 +54,8 @@ export interface DraftListItem {
   id: string;
   title: string;
   savedAt: string;
+  /** post or page; templates are in GET /api/manage/templates only (#317). */
+  kind: Exclude<PostKind, "template">;
   /** 예약 발행 시각 (#318), or null when not scheduled. */
   publishAt: string | null;
 }
@@ -67,6 +81,8 @@ export interface Draft {
   title: string;
   doc: TipTapDoc;
   savedAt: string;
+  /** A template (서식) loads here too: the editor copies its doc into a new draft (#317). */
+  kind: PostKind;
   /** 예약 발행 시각 (#318), or null. */
   publishAt: string | null;
 }
@@ -229,6 +245,25 @@ export interface ManagePostItem {
 /** GET /api/manage/posts → data. Pages are numbered from 1; total counts every match, not just this page. */
 export interface ManagePostPage {
   items: ManagePostItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/**
+ * 공지 관리·페이지 관리·서식 관리 (8-13, #317), ?page=&q= (title, 100 characters). GET /api/manage/notices and
+ * /api/manage/pages → ManagePostPage (newest publish first); GET /api/manage/templates → ManageTemplatePage (newest save
+ * first). DELETE the same address { ids } (1–100): notices·pages go to the trash like DELETE /api/posts, templates are
+ * deleted for good like a draft. Any id that is not one of mine of that kind: nothing changes, 404.
+ */
+export interface ManageTemplateItem {
+  id: string;
+  title: string;
+  savedAt: string;
+}
+
+export interface ManageTemplatePage {
+  items: ManageTemplateItem[];
   total: number;
   page: number;
   pageSize: number;

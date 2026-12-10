@@ -10,6 +10,8 @@ import type {
   ManagePostState,
   ManageSearchField,
   Post,
+  PostKind,
+  ManageTemplateItem,
   PostOptions,
   PostRevision,
   PostRevisionItem,
@@ -42,10 +44,36 @@ export function parsePostId(value: string, notFound: () => ApiError = draftNotFo
 
 export const draftNotFound = () => new ApiError(404, "NOT_FOUND", "임시저장 글을 찾을 수 없습니다.");
 
+// ---- 글 종류: 공지·페이지·서식 (#317) ----
+
+/** 서식 a user may keep (counted apart from drafts). */
+export const TEMPLATES_MAX = 50;
+export const templatesFull = () => new ApiError(400, "VALIDATION_FAILED", `서식은 ${TEMPLATES_MAX}개까지 저장할 수 있어요.`);
+export const templateNotPublished = () => new ApiError(400, "VALIDATION_FAILED", "서식은 발행하지 않아요.");
+export const pageFieldsRefused = () => new ApiError(400, "VALIDATION_FAILED", "페이지에는 카테고리·태그·공지를 넣지 않아요.");
+
+/** POST /api/posts/drafts body: the kind is chosen here once (default post). */
+export const DraftCreateBody = PostDocument.extend({
+  kind: z.enum(["post", "page", "template"], { error: "글 종류(kind)는 post·page·template 중 하나로 보내 주세요." }).default("post"),
+});
+
+/** A page is reached from the menu, not the post list: no category, tags or 공지 (#317). */
+export function pageRefusal(body: { categoryId: string | null; tags: string[]; isNotice: boolean }): boolean {
+  return body.categoryId !== null || body.tags.length > 0 || body.isNotice;
+}
+
+export interface TemplateRow {
+  id: string;
+  title: string;
+  updated_at: string;
+}
+export const toTemplateItem = (row: TemplateRow): ManageTemplateItem => ({ id: row.id, title: row.title, savedAt: row.updated_at });
+
 export interface DraftRow {
   id: string;
   title: string;
   updated_at: string;
+  kind: Exclude<PostKind, "template">;
   publish_at: string | null;
 }
 
@@ -54,7 +82,7 @@ export function toDraftPage(rows: DraftRow[]): { items: DraftListItem[]; nextCur
   const page = rows.slice(0, DRAFT_PAGE_SIZE);
   const last = page[page.length - 1];
   return {
-    items: page.map((row) => ({ id: row.id, title: row.title, savedAt: row.updated_at, publishAt: row.publish_at })),
+    items: page.map((row) => ({ id: row.id, title: row.title, savedAt: row.updated_at, kind: row.kind, publishAt: row.publish_at })),
     nextCursor: rows.length > DRAFT_PAGE_SIZE && last ? encodeCursor({ at: last.updated_at, id: last.id }) : null,
   };
 }
@@ -480,6 +508,20 @@ export function parseManagePostsQuery(query: Record<string, unknown>): ManagePos
     field,
     q,
   };
+}
+
+/** 공지·페이지·서식 관리 ?page=&q= (#317): the same page and title search rules as 글 관리. */
+export interface ManageListQuery {
+  page: number;
+  q: string | undefined;
+}
+
+export function parseManageListQuery(query: Record<string, unknown>): ManageListQuery {
+  const pageText = oneValue(query.page, "페이지(page)") ?? "1";
+  if (!/^[1-9]\d{0,5}$/.test(pageText)) throw invalid("페이지(page)는 1 이상의 숫자로 보내 주세요.");
+  const qText = oneValue(query.q, "검색어(q)")?.trim();
+  if (qText !== undefined && qText.length > SEARCH_MAX) throw invalid(`검색어는 ${SEARCH_MAX}자까지 쓸 수 있어요.`);
+  return { page: Number(pageText), q: qText === undefined || qText === "" ? undefined : qText };
 }
 
 /** PATCH /api/posts/bulk body. The same id twice counts once. */
