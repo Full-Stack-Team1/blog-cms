@@ -10,7 +10,6 @@ import {
   EXCERPT_LENGTH,
   POST_PAGE_SIZE,
   SEARCH_MAX,
-  likePattern,
   parseBlogPostsQuery,
   parseManagePostsQuery,
   parsePostSort,
@@ -27,6 +26,20 @@ import {
   postNotFound,
   postUrl,
   toPost,
+  toPublishDefaults,
+  visibilityOfDefaultState,
+  DraftCreateBody,
+  TEMPLATES_MAX,
+  pageRefusal,
+  parseManageListQuery,
+  templatesFull,
+  toTemplateItem,
+  REVISIONS_MAX,
+  parseRevisionNumber,
+  toRevision,
+  toRevisionItem,
+  scheduleAt,
+  SCHEDULE_MAX_MS,
   PASSWORD_MAX,
   fitsBcrypt,
   UnlockBody,
@@ -67,8 +80,8 @@ describe("PublishBody", () => {
       tags: [],
       isNotice: false,
       coverPhotoId: null,
+      publishAt: null,
     });
-    expect("publishAt" in body).toBe(false);
   });
 
   it("공개·이웃·서로이웃·비공개를 받고, 보호와 모르는 값은 400(#245)", () => {
@@ -80,9 +93,24 @@ describe("PublishBody", () => {
     expect(messagesOf(PublishBody, { title: "제목", doc: base.doc }).length).toBe(1);
   });
 
-  it("accepts publishAt only as null or missing (scheduled publishing is not supported yet)", () => {
-    expect(messagesOf(PublishBody, { ...base, publishAt: null })).toEqual([]);
-    expect(messagesOf(PublishBody, { ...base, publishAt: "2026-12-08T09:00:00.000Z" })).toEqual(["예약 발행은 아직 지원하지 않습니다."]);
+  it("publishAt: ISO 시각·null·생략은 받고, 형식이 아니면 400(#318)", () => {
+    expect(parseInput(PublishBody, { ...base, publishAt: null }).publishAt).toBeNull();
+    expect(parseInput(PublishBody, { ...base, publishAt: "2026-12-20T09:00:00.000Z" }).publishAt).toBe("2026-12-20T09:00:00.000Z");
+    expect(parseInput(PublishBody, { ...base, publishAt: "2026-12-20T18:00:00+09:00" }).publishAt).toBe("2026-12-20T18:00:00+09:00");
+    for (const bad of ["내일", "2026-12-20", 1765000000000]) {
+      expect(messagesOf(PublishBody, { ...base, publishAt: bad })).toEqual(["예약 시각을 날짜와 시각(ISO 8601)으로 보내 주세요."]);
+    }
+  });
+
+  it("scheduleAt: 5분 뒤 ~ 1년 안만, UTC 밀리초로 저장(#318)", () => {
+    const now = Date.parse("2026-12-10T00:00:00.000Z");
+    const out = "예약 시각은 5분 뒤부터 1년 안으로 정해 주세요.";
+    expect(scheduleAt("2026-12-10T00:05:00.000Z", now)).toBe("2026-12-10T00:05:00.000Z");
+    expect(scheduleAt("2026-12-10T18:00:00+09:00", now)).toBe("2026-12-10T09:00:00.000Z");
+    expect(scheduleAt(new Date(now + SCHEDULE_MAX_MS).toISOString(), now)).toBe("2027-12-10T00:00:00.000Z");
+    expect(errorOf(() => scheduleAt("2026-12-10T00:04:59.999Z", now))).toBe(out);
+    expect(errorOf(() => scheduleAt("2026-12-09T00:00:00.000Z", now))).toBe(out);
+    expect(errorOf(() => scheduleAt(new Date(now + SCHEDULE_MAX_MS + 1).toISOString(), now))).toBe(out);
   });
 
   it("cleans tags and topic: # and spaces dropped, empty topic is none", () => {
@@ -302,7 +330,8 @@ describe("parseManagePostsQuery (8-13 글 관리)", () => {
 
   it("보호·모르는 값·0쪽·긴 검색어는 400", () => {
     expect(parseManagePostsQuery({ state: "protected" }).state).toBe("protected");
-    expect(errorOf(() => parseManagePostsQuery({ state: "draft" }))).toBe("상태(state)는 all·public·neighbor·mutual·private·protected로 보내 주세요.");
+    expect(errorOf(() => parseManagePostsQuery({ state: "draft" }))).toBe("상태(state)는 all·public·neighbor·mutual·private·protected·scheduled로 보내 주세요.");
+    expect(parseManagePostsQuery({ state: "scheduled" }).state).toBe("scheduled");
     expect(parseManagePostsQuery({ state: "neighbor" }).state).toBe("neighbor");
     expect(parseManagePostsQuery({ state: "mutual" }).state).toBe("mutual");
     for (const page of ["0", "-1", "1.5", "abc", "1234567"]) {
@@ -310,13 +339,6 @@ describe("parseManagePostsQuery (8-13 글 관리)", () => {
     }
     expect(errorOf(() => parseManagePostsQuery({ field: "author" }))).toBe("검색 칸(field)은 title·content·tag로 보내 주세요.");
     expect(errorOf(() => parseManagePostsQuery({ q: "가".repeat(SEARCH_MAX + 1) }))).toBe(`검색어는 ${SEARCH_MAX}자까지 쓸 수 있어요.`);
-  });
-});
-
-describe("likePattern", () => {
-  it("%·_·\\는 글자 그대로 찾는다", () => {
-    expect(likePattern("봄")).toBe("%봄%");
-    expect(likePattern("100%_a\\b")).toBe("%100\\%\\_a\\\\b%");
   });
 });
 
@@ -370,8 +392,9 @@ describe("toBlogPostPage·toManageItem", () => {
 
   it("관리 목록 줄 모양", () => {
     expect(toManageItem(row(1))).toEqual({
-      id: "p1", title: "글 1", categoryId: null, visibility: "public", publishedAt: "2026-12-07T00:00:58.000Z", adminLocked: true,
+      id: "p1", title: "글 1", categoryId: null, visibility: "public", publishedAt: "2026-12-07T00:00:58.000Z", publishAt: null, adminLocked: true,
     });
+    expect(toManageItem({ ...row(2), published_at: null as unknown as string, publish_at: "2026-12-20T00:00:00.000Z" })).toMatchObject({ publishedAt: null, publishAt: "2026-12-20T00:00:00.000Z" });
     expect(toManageItem(row(2)).adminLocked).toBe(false);
   });
 
@@ -453,5 +476,93 @@ describe("보호 글 응답 모양(#254)", () => {
     const preview = toProtectedPreview({ id: "p1", author_id: "me", title: "보호", published_at: "x" });
     expect(preview).toEqual({ id: "p1", authorId: "me", title: "보호", visibility: "protected", protected: true, publishedAt: "x" });
     expect(preview).not.toHaveProperty("doc");
+  });
+});
+
+// ---- #317 글 종류·공지·페이지·서식 관리 ----
+
+describe("글 종류(kind) 입력(#317)", () => {
+  const draft = { title: "t", doc: base.doc };
+  it("처음 임시저장: 없으면 post, post·page·template 받음", () => {
+    expect(parseInput(DraftCreateBody, draft).kind).toBe("post");
+    for (const kind of ["post", "page", "template"]) expect(parseInput(DraftCreateBody, { ...draft, kind }).kind).toBe(kind);
+  });
+  it("모르는 종류·글자 아님은 400", () => {
+    expect(messagesOf(DraftCreateBody, { ...draft, kind: "notice" })).toEqual(["글 종류(kind)는 post·page·template 중 하나로 보내 주세요."]);
+    expect(messagesOf(DraftCreateBody, { ...draft, kind: 1 })).toEqual(["글 종류(kind)는 post·page·template 중 하나로 보내 주세요."]);
+    expect(messagesOf(DraftCreateBody, { ...draft, extra: 1 }).length).toBe(1);
+  });
+  it("발행·고치기에는 kind를 보낼 수 없음(종류는 안 바뀜)", () => {
+    expect(messagesOf(PublishBody, { ...base, kind: "page" }).length).toBe(1);
+    expect(messagesOf(PostEditBody, { ...base, kind: "post" }).length).toBe(1);
+  });
+  it("페이지에는 카테고리·태그·공지를 넣지 않음", () => {
+    const plain = { categoryId: null, tags: [], isNotice: false };
+    expect(pageRefusal(plain)).toBe(false);
+    expect(pageRefusal({ ...plain, categoryId: "c1" })).toBe(true);
+    expect(pageRefusal({ ...plain, tags: ["a"] })).toBe(true);
+    expect(pageRefusal({ ...plain, isNotice: true })).toBe(true);
+  });
+  it("서식 한도 문구", () => {
+    expect(templatesFull().message).toBe(`서식은 ${TEMPLATES_MAX}개까지 저장할 수 있어요.`);
+    expect(TEMPLATES_MAX).toBe(50);
+  });
+});
+
+describe("공지·페이지·서식 관리 목록 입력(#317)", () => {
+  it("기본 1쪽, 검색어 앞뒤 공백 지움, 빈 검색어는 없음", () => {
+    expect(parseManageListQuery({})).toEqual({ page: 1, q: undefined });
+    expect(parseManageListQuery({ page: "2", q: "  봄  " })).toEqual({ page: 2, q: "봄" });
+    expect(parseManageListQuery({ q: "   " }).q).toBeUndefined();
+  });
+  it("0쪽·문자·101자·같은 칸 두 번은 400", () => {
+    for (const page of ["0", "abc", "1.5"]) expect(errorOf(() => parseManageListQuery({ page }))).toBe("페이지(page)는 1 이상의 숫자로 보내 주세요.");
+    expect(errorOf(() => parseManageListQuery({ q: "가".repeat(101) }))).toBe("검색어는 100자까지 쓸 수 있어요.");
+    expect(parseManageListQuery({ q: "가".repeat(100) }).q).toHaveLength(100);
+    expect(errorOf(() => parseManageListQuery({ page: ["1", "2"] }))).not.toBe("");
+  });
+  it("서식 줄 모양", () => {
+    expect(toTemplateItem({ id: "t1", title: "서식", updated_at: "x" })).toEqual({ id: "t1", title: "서식", savedAt: "x" });
+  });
+});
+
+// ---- #332 수정 이력 ----
+
+describe("수정 이력(#332)", () => {
+  it("판 번호: 1 이상의 정수만, 아니면 404 \"수정 이력을 찾을 수 없어요.\"", () => {
+    expect(parseRevisionNumber("1")).toBe(1);
+    expect(parseRevisionNumber("37")).toBe(37);
+    for (const bad of ["0", "-1", "1.5", "abc", "", "01", "1234567890"]) {
+      try { parseRevisionNumber(bad); throw new Error("no throw"); } catch (e) { expect((e as ApiError).status).toBe(404); }
+      expect(errorOf(() => parseRevisionNumber(bad))).toBe("수정 이력을 찾을 수 없어요.");
+    }
+  });
+  it("목록 줄은 본문 없이, 한 판은 본문(JSON)까지", () => {
+    const row = { revision: 3, title: "옛 제목", created_at: "2026-12-10T00:00:00.000Z", doc: JSON.stringify(base.doc) };
+    expect(toRevisionItem(row)).toEqual({ revision: 3, title: "옛 제목", createdAt: "2026-12-10T00:00:00.000Z" });
+    expect(toRevision(row)).toEqual({ revision: 3, title: "옛 제목", createdAt: "2026-12-10T00:00:00.000Z", doc: base.doc });
+  });
+  it("글마다 50판", () => {
+    expect(REVISIONS_MAX).toBe(50);
+  });
+});
+
+// ---- #341 발행 기본값 ----
+
+describe("발행 기본값(#341)", () => {
+  const ALL = { comment: true, like: true, search: true, share: true, external: true };
+  it("콘텐츠 설정 기본 글 상태 → 공개 범위", () => {
+    expect(visibilityOfDefaultState("공개")).toBe("public");
+    expect(visibilityOfDefaultState("비공개")).toBe("private");
+    expect(visibilityOfDefaultState("보호")).toBe("protected");
+  });
+  it("저장한 적 없음: 기본 글 상태 + 카테고리·주제 없음·옵션 전부 켬", () => {
+    expect(toPublishDefaults(null, "비공개")).toEqual({ categoryId: null, visibility: "private", options: ALL, topic: null });
+    expect(toPublishDefaults(null, "공개").visibility).toBe("public");
+  });
+  it("저장한 값: 옵션 JSON·주제, 지워진 카테고리는 null", () => {
+    const row = { category_id: "c1", category_ok: 1, topic: "여행", visibility: "neighbor" as const, options: JSON.stringify({ ...ALL, like: false }) };
+    expect(toPublishDefaults(row, "공개")).toEqual({ categoryId: "c1", visibility: "neighbor", options: { ...ALL, like: false }, topic: "여행" });
+    expect(toPublishDefaults({ ...row, category_ok: 0 }, "공개").categoryId).toBeNull();
   });
 });

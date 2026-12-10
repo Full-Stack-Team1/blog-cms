@@ -59,6 +59,20 @@ export interface CategorySetting {
   newDays: number;
 }
 
+/** 댓글 쓰기 권한 (8-15 "댓글·안부글 권한"의 댓글 쪽, #329): who may write a comment or reply on my posts. */
+export type CommentAudience = "public" | "neighbor" | "mutual" | "none";
+
+/**
+ * 댓글·방명록 설정 (8-13) and 차단 설정 (8-15), one section for both screens (#329). The screens show these as their own
+ * labels ("사용합니다."·"사용", 전체공개·이웃·서로이웃·사용 안 함).
+ */
+export interface CommentSetting {
+  /** 스팸 댓글 휴지통 보내기 / 스팸 차단: a new comment caught by the spam filters goes straight to the trash (#329 ②). */
+  spamToTrash: boolean;
+  /** public: anyone signed in; neighbor: who added me; mutual: both added; none: nobody. I can always write on my own posts. */
+  commentAudience: CommentAudience;
+}
+
 /** GET /api/blog/settings → data (revision comes with it). Unsaved parts hold the screens' starting values. */
 export interface BlogSettings {
   /** Modules on 사이드바 1, top to bottom. The others are the unused ones. */
@@ -77,6 +91,7 @@ export interface BlogSettings {
   timezone: string;
   // 다른 담당의 설정 칸은 자기 "[자리] <영역>" 줄 바로 밑에만 쓴다.
   // [자리] comment
+  comments: CommentSetting;
   // [자리] category
   category: CategorySetting;
 }
@@ -90,6 +105,7 @@ export interface BlogSettingsPatch {
   share?: Partial<ShareSetting>;
   timezone?: string;
   // [자리] comment
+  comments?: Partial<CommentSetting>;
   // [자리] category
   category?: Partial<CategorySetting>;
 }

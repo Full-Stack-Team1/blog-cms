@@ -30,7 +30,7 @@ async function tagCounts(authorId: string, viewer: string | null, sort: TagSort)
   const { results } = await env.DB.prepare(
     `SELECT t.tag AS tag, count(*) AS count
        FROM post_tags t JOIN posts p ON p.id = t.post_id
-      WHERE p.author_id = ? AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL AND ${readableSql("p")}
+      WHERE p.author_id = ? AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL AND p.kind = 'post' AND ${readableSql("p")}
       GROUP BY t.tag ORDER BY ${order} LIMIT ?`,
   )
     .bind(authorId, ...readableValues(viewer), TAG_LIST_MAX)

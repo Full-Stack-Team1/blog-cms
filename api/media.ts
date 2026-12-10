@@ -3,12 +3,16 @@
 /**
  * POST /api/media/images (multipart, field `file`, Idempotency-Key) → 201 data.
  * The body of the editor's image block becomes `src: "photo:<id>"`; GET /api/media/:id gives the photo bytes.
+ * The photo editor (3-2, #347) sends the edited picture the same way, with a text field `editedFrom=<photo id>`;
+ * a photo that is not one of my photos is 400 "편집할 원본 사진을 찾을 수 없어요.".
  */
 export interface UploadedImage {
   id: string;
   /** Read from the file header; both are at most 1920. */
   width: number;
   height: number;
+  /** The first original when sent with editedFrom (a copy of a copy gives the first photo), otherwise null. */
+  editedFrom: string | null;
 }
 
 /**

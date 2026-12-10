@@ -13,12 +13,12 @@ import {
   type HotRow, type MonthlyRow, type PhotoRow,
 } from "./home-schema";
 
-const PUBLIC = "p.status = 'PUBLISHED' AND p.visibility = 'public' AND p.deleted_at IS NULL";
+const PUBLIC = "p.status = 'PUBLISHED' AND p.visibility = 'public' AND p.deleted_at IS NULL AND p.kind = 'post'";
 /**
  * PUBLIC for queries that find posts by author or id (per-blog counts and photos, stillOpen): `+p.visibility` keeps them on
  * the author index (0024) or the primary key instead of the public-posts index (0031), which would read every public post.
  */
-const PUBLIC_BY_ID = "p.status = 'PUBLISHED' AND +p.visibility = 'public' AND p.deleted_at IS NULL";
+const PUBLIC_BY_ID = "p.status = 'PUBLISHED' AND +p.visibility = 'public' AND p.deleted_at IS NULL AND p.kind = 'post'";
 
 export const homeRouter = Router();
 
