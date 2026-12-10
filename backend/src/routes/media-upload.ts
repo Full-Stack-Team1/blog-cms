@@ -13,7 +13,15 @@ import { okBody } from "../http/response";
 import { IDEMPOTENCY_TTL_HOURS, parseIdempotencyKey, requestHash } from "../http/request-guards";
 import { sessionFromCookie, usableSecret } from "./auth-jwt";
 import { FILE_MAX_BYTES, FILE_MESSAGES, FILE_MIME, isExecutable } from "./media-file";
-import { IMAGE_MAX_BYTES, IMAGE_MESSAGES, checkImage, cleanFileName, storageName } from "./media-image";
+import {
+  EDITED_FROM_MISSING,
+  IMAGE_MAX_BYTES,
+  IMAGE_MESSAGES,
+  checkImage,
+  cleanFileName,
+  editedFromField,
+  storageName,
+} from "./media-image";
 
 /** The multipart wrapper (boundaries, part headers) on top of one 10MB file. */
 const MULTIPART_OVERHEAD = 64 * 1024;
@@ -31,6 +39,8 @@ interface UploadKind {
   noun: string;
   maxBytes: number;
   messages: { fileName: string; tooLarge: string; empty: string };
+  /** Takes editedFrom (사진 편집 저장, #347): photos only. */
+  editable: boolean;
   /** Checks the bytes and returns what to store and answer, or throws a 400. */
   accept(fileName: string, bytes: Uint8Array): {
     kind: "IMAGE" | "FILE";
@@ -47,12 +57,13 @@ const KINDS: Record<string, UploadKind> = {
     noun: "사진",
     maxBytes: IMAGE_MAX_BYTES,
     messages: { fileName: IMAGE_MESSAGES.fileName, tooLarge: IMAGE_MESSAGES.tooLarge, empty: IMAGE_MESSAGES.broken },
+    editable: true,
     accept(_fileName, bytes) {
       const checked = checkImage(bytes);
       if (!checked.ok) throw invalid(IMAGE_MESSAGES[checked.reason]);
       return {
         kind: "IMAGE", mime: checked.mime, bytes: checked.bytes, width: checked.width, height: checked.height,
-        data: { id: "", width: checked.width, height: checked.height },
+        data: { id: "", width: checked.width, height: checked.height, editedFrom: null },
       };
     },
   },
@@ -60,6 +71,7 @@ const KINDS: Record<string, UploadKind> = {
     noun: "파일",
     maxBytes: FILE_MAX_BYTES,
     messages: FILE_MESSAGES,
+    editable: false,
     accept(fileName, bytes) {
       if (isExecutable(fileName, bytes)) throw invalid(FILE_MESSAGES.executable);
       return { kind: "FILE", mime: FILE_MIME, bytes, width: null, height: null, data: { id: "", fileName, bytes: bytes.length } };
@@ -142,6 +154,9 @@ async function upload(request: Request, path: string, spec: UploadKind): Promise
   if (fileName === undefined) throw invalid(spec.messages.fileName);
   if (file.size > spec.maxBytes) throw tooLarge();
   if (file.size === 0) throw invalid(spec.messages.empty);
+  // 사진 편집 저장(#347): the photo this one was edited from. The files route ignores the field, as before.
+  const editedFrom = spec.editable ? editedFromField(form.get("editedFrom")) : undefined;
+  if (editedFrom === false) throw invalid(EDITED_FROM_MISSING);
   const bytes = new Uint8Array(await file.arrayBuffer());
 
   // The multipart boundary changes on every send, so the fingerprint is the file, not the raw body. Hashing all 10MB
@@ -150,24 +165,38 @@ async function upload(request: Request, path: string, spec: UploadKind): Promise
   const name = new TextEncoder().encode(`${fileName}\n${bytes.length}\n`);
   const digest = await crypto.subtle.digest("SHA-256", await new Blob([name, bytes.subarray(0, FINGERPRINT_EDGE), bytes.subarray(-FINGERPRINT_EDGE)]).arrayBuffer());
   const fileHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  const hash = await requestHash("POST", path, { file: fileHash });
+  // A plain upload keeps the same fingerprint as before; editedFrom joins it only when sent (#347 정할 것 6).
+  const hash = await requestHash("POST", path, editedFrom === undefined ? { file: fileHash } : { file: fileHash, editedFrom });
   const replayed = await replay(userId, key, hash);
   if (replayed) return replayed;
 
   const accepted = spec.accept(fileName, bytes);
+
+  // A copy of a copy records the first original (#347 정할 것 3), so the clean-up job (#201) sees one level only.
+  // Checked before R2, so a refused upload leaves nothing behind.
+  let original: string | null = null;
+  if (editedFrom !== undefined) {
+    const row = await env.DB.prepare(
+      `SELECT coalesce(edited_from, id) AS original FROM media WHERE id = ? AND owner_id = ? AND kind = 'IMAGE'`,
+    )
+      .bind(editedFrom, userId)
+      .first<{ original: string }>();
+    if (!row) throw invalid(EDITED_FROM_MISSING);
+    original = row.original;
+  }
 
   // R2 first, so a media row never points at a missing object; an object whose row failed is left for the clean-up job.
   const id = crypto.randomUUID();
   const storageKey = `editor-media/${userId}/${id}-${storageName(fileName)}`;
   await env.MEDIA.put(storageKey, accepted.bytes, { httpMetadata: { contentType: accepted.mime } });
 
-  const body = okBody({ ...accepted.data, id });
+  const body = okBody(spec.editable ? { ...accepted.data, id, editedFrom: original } : { ...accepted.data, id });
   const dropExpired = env.DB.prepare(`DELETE FROM idempotency_keys WHERE user_id = ? AND idem_key = ? AND created_at <= ${CUTOFF}`)
     .bind(userId, key, IDEMPOTENCY_TTL_HOURS);
   const insert = env.DB.prepare(
-    `INSERT INTO media (id, owner_id, kind, mime, bytes, file_name, storage_key, width, height)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).bind(id, userId, accepted.kind, accepted.mime, accepted.bytes.length, fileName, storageKey, accepted.width, accepted.height);
+    `INSERT INTO media (id, owner_id, kind, mime, bytes, file_name, storage_key, width, height, edited_from)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).bind(id, userId, accepted.kind, accepted.mime, accepted.bytes.length, fileName, storageKey, accepted.width, accepted.height, original);
   const remember = env.DB.prepare(
     `INSERT INTO idempotency_keys (user_id, idem_key, request_hash, status, response, created_at)
      SELECT ?, ?, ?, CASE WHEN changes() > 0 THEN ? END, ?, ${NOW}`,
