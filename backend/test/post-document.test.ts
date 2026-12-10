@@ -184,10 +184,11 @@ describe("임시저장 목록 입력 (1-4)", () => {
   });
 
   it("한 장 + 1개면 다음 위치를 주고, 한 장 이하면 마지막 장", () => {
-    const rows = Array.from({ length: DRAFT_PAGE_SIZE + 1 }, (_, i) => ({ id: `p${i}`, title: `글${i}`, updated_at: `2026-12-03T00:00:${String(59 - i).padStart(2, "0")}.000Z` }));
+    const rows = Array.from({ length: DRAFT_PAGE_SIZE + 1 }, (_, i) => ({ id: `p${i}`, title: `글${i}`, updated_at: `2026-12-03T00:00:${String(59 - i).padStart(2, "0")}.000Z`, publish_at: i === 1 ? "2026-12-20T00:00:00.000Z" : null }));
     const page = toDraftPage(rows);
     expect(page.items).toHaveLength(DRAFT_PAGE_SIZE);
-    expect(page.items[0]).toEqual({ id: "p0", title: "글0", savedAt: rows[0].updated_at });
+    expect(page.items[0]).toEqual({ id: "p0", title: "글0", savedAt: rows[0].updated_at, publishAt: null });
+    expect(page.items[1]?.publishAt).toBe("2026-12-20T00:00:00.000Z");
     expect(decodeCursor(page.nextCursor ?? undefined)).toEqual({ at: rows[DRAFT_PAGE_SIZE - 1].updated_at, id: `p${DRAFT_PAGE_SIZE - 1}` });
     expect(toDraftPage(rows.slice(0, 3)).nextCursor).toBeNull();
   });

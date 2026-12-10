@@ -30,6 +30,8 @@ import {
   parseRevisionNumber,
   toRevision,
   toRevisionItem,
+  scheduleAt,
+  SCHEDULE_MAX_MS,
   PASSWORD_MAX,
   fitsBcrypt,
   UnlockBody,
@@ -70,8 +72,8 @@ describe("PublishBody", () => {
       tags: [],
       isNotice: false,
       coverPhotoId: null,
+      publishAt: null,
     });
-    expect("publishAt" in body).toBe(false);
   });
 
   it("공개·이웃·서로이웃·비공개를 받고, 보호와 모르는 값은 400(#245)", () => {
@@ -83,9 +85,24 @@ describe("PublishBody", () => {
     expect(messagesOf(PublishBody, { title: "제목", doc: base.doc }).length).toBe(1);
   });
 
-  it("accepts publishAt only as null or missing (scheduled publishing is not supported yet)", () => {
-    expect(messagesOf(PublishBody, { ...base, publishAt: null })).toEqual([]);
-    expect(messagesOf(PublishBody, { ...base, publishAt: "2026-12-08T09:00:00.000Z" })).toEqual(["예약 발행은 아직 지원하지 않습니다."]);
+  it("publishAt: ISO 시각·null·생략은 받고, 형식이 아니면 400(#318)", () => {
+    expect(parseInput(PublishBody, { ...base, publishAt: null }).publishAt).toBeNull();
+    expect(parseInput(PublishBody, { ...base, publishAt: "2026-12-20T09:00:00.000Z" }).publishAt).toBe("2026-12-20T09:00:00.000Z");
+    expect(parseInput(PublishBody, { ...base, publishAt: "2026-12-20T18:00:00+09:00" }).publishAt).toBe("2026-12-20T18:00:00+09:00");
+    for (const bad of ["내일", "2026-12-20", 1765000000000]) {
+      expect(messagesOf(PublishBody, { ...base, publishAt: bad })).toEqual(["예약 시각을 날짜와 시각(ISO 8601)으로 보내 주세요."]);
+    }
+  });
+
+  it("scheduleAt: 5분 뒤 ~ 1년 안만, UTC 밀리초로 저장(#318)", () => {
+    const now = Date.parse("2026-12-10T00:00:00.000Z");
+    const out = "예약 시각은 5분 뒤부터 1년 안으로 정해 주세요.";
+    expect(scheduleAt("2026-12-10T00:05:00.000Z", now)).toBe("2026-12-10T00:05:00.000Z");
+    expect(scheduleAt("2026-12-10T18:00:00+09:00", now)).toBe("2026-12-10T09:00:00.000Z");
+    expect(scheduleAt(new Date(now + SCHEDULE_MAX_MS).toISOString(), now)).toBe("2027-12-10T00:00:00.000Z");
+    expect(errorOf(() => scheduleAt("2026-12-10T00:04:59.999Z", now))).toBe(out);
+    expect(errorOf(() => scheduleAt("2026-12-09T00:00:00.000Z", now))).toBe(out);
+    expect(errorOf(() => scheduleAt(new Date(now + SCHEDULE_MAX_MS + 1).toISOString(), now))).toBe(out);
   });
 
   it("cleans tags and topic: # and spaces dropped, empty topic is none", () => {
@@ -305,7 +322,8 @@ describe("parseManagePostsQuery (8-13 글 관리)", () => {
 
   it("보호·모르는 값·0쪽·긴 검색어는 400", () => {
     expect(parseManagePostsQuery({ state: "protected" }).state).toBe("protected");
-    expect(errorOf(() => parseManagePostsQuery({ state: "draft" }))).toBe("상태(state)는 all·public·neighbor·mutual·private·protected로 보내 주세요.");
+    expect(errorOf(() => parseManagePostsQuery({ state: "draft" }))).toBe("상태(state)는 all·public·neighbor·mutual·private·protected·scheduled로 보내 주세요.");
+    expect(parseManagePostsQuery({ state: "scheduled" }).state).toBe("scheduled");
     expect(parseManagePostsQuery({ state: "neighbor" }).state).toBe("neighbor");
     expect(parseManagePostsQuery({ state: "mutual" }).state).toBe("mutual");
     for (const page of ["0", "-1", "1.5", "abc", "1234567"]) {
@@ -366,8 +384,9 @@ describe("toBlogPostPage·toManageItem", () => {
 
   it("관리 목록 줄 모양", () => {
     expect(toManageItem(row(1))).toEqual({
-      id: "p1", title: "글 1", categoryId: null, visibility: "public", publishedAt: "2026-12-07T00:00:58.000Z", adminLocked: true,
+      id: "p1", title: "글 1", categoryId: null, visibility: "public", publishedAt: "2026-12-07T00:00:58.000Z", publishAt: null, adminLocked: true,
     });
+    expect(toManageItem({ ...row(2), published_at: null as unknown as string, publish_at: "2026-12-20T00:00:00.000Z" })).toMatchObject({ publishedAt: null, publishAt: "2026-12-20T00:00:00.000Z" });
     expect(toManageItem(row(2)).adminLocked).toBe(false);
   });
 

@@ -35,7 +35,7 @@ pnpm dev
 | `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match), 로그인 사용자(`auth.ts`)·다음 페이지 위치(`cursor.ts`) |
 | `../api/` (저장소 맨 위 `/api`) | 프론트·백엔드 공용 요청·응답 타입 |
 | `src/routes/` | 영역별 라우터. 입력 검사·페이지 나누기·기본값처럼 Workers 없이 돌아가는 부분은 `<영역>-schema.ts`로 나눠 단위 테스트한다 |
-| `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
+| `src/scheduled.ts` | 예약 작업(Cron Triggers, 5분마다): 예약 발행(`scheduled-publish.ts`, #318), 정각에 24시간 지난 Idempotency-Key 정리 |
 | `test/` | 단위 테스트(vitest) |
 | `migrations/` | D1 마이그레이션 SQL. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만들고, **번호를 자기 번호대로 바꾼다**: `0001` 공통 기반(`0001_idempotency_keys.sql`), 정민성 `0002`~`0009`, 박세웅 `0010`~`0019`, 최성원 `0020`~(공동작업규칙 D1 절). 번호대가 다른 표끼리는 외래 키로 참조하지 않는다 |
 
@@ -132,7 +132,7 @@ postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
 - `saveOnce`는 쓰기 문장들과 키 기록을 `env.DB.batch()` 한 번으로 보냅니다. **응답은 `saveOnce`가 보내므로** 따로 `ok()`를 부르지 않습니다.
 - **성공 여부는 마지막 쓰기 문장이 정합니다.** 마지막 쓰기가 줄을 하나도 바꾸지 않으면(남의 글·없는 글·오래된 revision) 키 기록이 일부러 실패해서 **같은 묶음의 앞쪽 쓰기까지 모두 되돌려집니다.** 이때 `saveOnce`는 `false`를 돌려주고 아무것도 보내지 않으니, 위 예시처럼 404·409를 직접 던집니다. 그래서 쓰기가 여러 개면(예: 글 수정 + 태그 갈아끼우기) **소유자·revision 조건이 걸린 문장을 마지막에** 둡니다.
 - 같은 요청이 동시에 여러 번 와도 저장은 한 번이고, 나머지는 처음 응답을 받습니다(응답 헤더 `Idempotent-Replayed: true`).
-- 24시간 지난 키는 매시 정각 예약 작업(`src/scheduled.ts`, `/wrangler.jsonc`의 `triggers`)이 지웁니다. 로컬에서 직접 돌려 보려면 `pnpm dev --test-scheduled` 후 아래 요청을 보냅니다.
+- 24시간 지난 키는 매시 정각 예약 작업(`src/scheduled.ts`, `/wrangler.jsonc`의 `triggers`)이 지웁니다. 예약 작업은 #318부터 5분마다 돌고(예약 발행), 키 정리는 그중 정각(분 0) 실행에서만 합니다. 로컬에서 직접 돌려 보려면 `pnpm dev --test-scheduled` 후 아래 요청을 보냅니다(분이 0이 아니면 키 정리는 건너뜀).
 
 ```powershell
 curl.exe -X POST -H "content-type: application/json" -d '{\"cron\":\"0 * * * *\"}' "http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=blog-cms"
@@ -268,7 +268,7 @@ import type { DraftSaved } from "@api/posts";
 | 지우기(휴지통) | `DELETE /api/posts { ids }` (`Idempotency-Key`) | 200 `{ data: null }` |
 
 - 공개 규칙(8-1)은 서버에서 거릅니다. 남의 비공개 글·임시저장 글·휴지통 글·없는 글은 모두 404(있다는 것도 알리지 않음).
-- `visibility`는 `public`·`neighbor`·`mutual`·`private`를 받습니다(#245). `protected`(보호, #254)는 아래 "보호 글" 절, `publishAt`에 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."
+- `visibility`는 `public`·`neighbor`·`mutual`·`private`를 받습니다(#245). `protected`(보호, #254)는 아래 "보호 글" 절, `publishAt`은 아래 "예약 발행" 절
 - 발행·고치기 묶음(`saveOnce`): `replaceTagWrites`(태그) → 마지막에 `UPDATE posts`. 마지막 줄은 글 주인·상태·revision과 함께 **고른 카테고리가 아직 내 것으로 있는지**(`categoryId`가 있을 때 `EXISTS`)를 확인합니다. 그래서 검사 뒤 카테고리가 지워져도 없는 카테고리를 가리키는 글이 남지 않고 묶음 전체가 되돌려집니다(반대 방향은 #73의 `NOT EXISTS`가 막음). 0줄이면 무엇 때문인지 다시 읽어 404·409·400으로 나눕니다.
 - `published_at`은 처음 발행할 때만 `YYYY-MM-DDTHH:MM:SS.sssZ`로 넣고, 고칠 때는 그대로 둡니다. 블로그 카테고리 목록의 `hasNew`가 이 글자를 비교합니다.
 - `slug`는 아직 비워 두고 `url`은 `/blog/p/<id>`입니다(최성원 `feat/backend-seo-url` 뒤에 바꿈). 수정 이력·예약 발행·`publish-defaults`는 이번 범위가 아닙니다. 본문 사진이 내 `media`인지는 #136에서 확인합니다(`[자리] media`).
@@ -306,6 +306,15 @@ import type { DraftSaved } from "@api/posts";
 - **보기:** `GET /:id/revisions`(본문 없이 최신순), `GET /:id/revisions/:rev`. 작성자의 발행 글이 아니면(남·휴지통·없는 글) 404 — 글 읽기와 같이 있다는 것도 알리지 않습니다.
 - **되돌리기:** `POST /:id/revisions/:rev/restore`(`If-Match`). 그 판의 제목·본문·`plain_text`와 사진 묶음(`post_media`)을 바꾸고, 사진·파일 확인(`MEDIA_OK`)은 고치기와 같습니다. 실패 원인은 `whySaveFailed`(404 → 409 → 400 사진·파일).
 - 이전 판의 사진은 묶지 않습니다(지금 본문만 `post_media`). 정리 작업(#201)이 지운 사진이 든 판으로 되돌리면 400입니다(범위 밖).
+
+### 예약 발행 (`src/routes/posts.ts`, `src/scheduled-publish.ts`, 정민성 — #318)
+
+명세 (1)-선택2. 마이그레이션 없음(`posts.publish_at`은 `0002`).
+
+- **예약하기:** `POST /api/posts/:id/publish`에 `publishAt`(ISO 8601) → `scheduleAt`이 5분 뒤 ~ 1년 안인지 보고 UTC 밀리초(`toISOString`, 예약 작업이 글자로 비교)로 바꿔 `publish_at`에 저장. 같은 마지막 `UPDATE`라 카테고리·사진·revision 확인은 바로 발행과 같고, `status`만 `DRAFT` 그대로입니다.
+- **발행:** `scheduled.ts`가 5분마다(`/wrangler.jsonc` `*/5 * * * *`) `publishDuePosts`를 부릅니다. `publish_at <= 지금`인 임시저장 글(서식 제외, 한 번에 100개)을 `PUBLISHED`·`published_at = publish_at`·`publish_at = NULL`·revision + 1. 지워진 카테고리는 비웁니다.
+- **취소:** `DELETE /api/posts/:id/schedule`(`If-Match`). 예약 없음 404, 옛 revision 409. 예약 작업과 동시에 와도 같은 `UPDATE` 조건(`publish_at IS NOT NULL`)이라 한쪽만 됩니다.
+- **보이는 곳:** 임시저장 목록·불러오기의 `publishAt`, 글 관리 `state=scheduled`(줄의 `publishedAt`은 `null`, `publishAt` 값). 발행 전이라 남에게는 안 보입니다.
 
 ### 보호 글 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #254)
 
