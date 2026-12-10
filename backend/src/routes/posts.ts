@@ -382,7 +382,7 @@ postsRouter.get("/:id/revisions/:rev", async (req, res) => {
 });
 
 /**
- * 되돌리기: the post's title and body become that revision's; the replaced ones are kept as a revision first, so a
+ * 되돌리기: the post's title and body become that revision's, and its cover photo one of that revision's photos; the replaced ones are kept as a revision first, so a
  * restore can be undone the same way. Other fields stay. If-Match is the post's revision (409 when stale); a photo or
  * file of that revision that is not mine any more — the clean-up job may have taken one only an old revision used — is 400.
  */
@@ -399,9 +399,16 @@ postsRouter.post("/:id/revisions/:rev/restore", idempotent, async (req, res) => 
   const doc = JSON.parse(old.doc) as Post["doc"];
   const media = bodyMedia(doc);
   const restore = env.DB.prepare(
-    `UPDATE posts SET title = ?, content = ?, plain_text = ?, revision = revision + 1, updated_at = ?
+    // 대표 사진도 그 판에 맞춘다(세웅님 #335 리뷰): 지금 대표가 그 판의 사진이면 그대로, 아니면 그 판의 첫 사진, 없으면 NULL —
+    // 발행·고치기의 withCover와 같은 규칙. 안 그러면 post_media에 없는 사진이 대표로 남아 정리 작업(#201)이 지울 수 있다.
+    `UPDATE posts SET title = ?, content = ?, plain_text = ?,
+        cover_photo_id = CASE WHEN cover_photo_id IN (SELECT value FROM json_each(?)) THEN cover_photo_id ELSE ? END,
+        revision = revision + 1, updated_at = ?
       WHERE ${MY_POST} AND revision = ? AND ${MEDIA_OK}`,
-  ).bind(old.title, old.doc, plainText(doc), new Date().toISOString(), id, me, revision, ...mediaValues(me, media));
+  ).bind(
+    old.title, old.doc, plainText(doc), JSON.stringify(media.photos), media.photos[0] ?? null, new Date().toISOString(),
+    id, me, revision, ...mediaValues(me, media),
+  );
   const saved: PostSaved = { id, url: postUrl(id) };
   const writes = [...replaceMediaWrites(id, media), ...keepRevisionWrites(id, me, revision), restore];
   if (await saveOnce(res, writes, saved, { revision: revision + 1 })) return;
