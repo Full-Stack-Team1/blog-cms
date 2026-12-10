@@ -90,12 +90,13 @@ manageCommentsRouter.post("/trash", idempotent, async (req, res) => {
   if (!(await saveOnce(res, [write], null))) throw commentNotFound();
 });
 
+// A restored comment is no longer a blocked one: spam goes too, so it leaves 차단된 글목록 (#329 ②).
 manageCommentsRouter.post("/restore", idempotent, async (req, res) => {
   const me = requireUser(res);
   const { ids } = parseInput(ManageCommentIdsBody, req.body);
   const list = JSON.stringify(ids);
   const write = env.DB.prepare(
-    `UPDATE comments SET deleted_at = NULL, deleted_by = NULL
+    `UPDATE comments SET deleted_at = NULL, deleted_by = NULL, spam = NULL
       WHERE ${picked(MY_TRASH)} AND (SELECT count(*) FROM comments WHERE ${picked(MY_TRASH)}) = ?`,
   ).bind(list, me, me, list, me, me, ids.length);
   if (!(await saveOnce(res, [write], null))) throw commentNotFound();
