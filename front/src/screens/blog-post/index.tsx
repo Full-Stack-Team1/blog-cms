@@ -80,9 +80,9 @@ export function BlogPostPage({ id }: { id: string }) {
         </p>
       </header>
       {post.doc ? <RichDocView doc={post.doc} title={post.title} className="bl-post-body bl-rich" /> : <div className="bl-post-body">
-        {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part) => part.kind === "text"
+        {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part, i) => part.kind === "text"
           ? <p key={part.key}>{part.text}</p>
-          : <img key={part.key} src={part.src} alt={`${post.title} 사진`} />)}
+          : <img key={part.key} src={part.src} alt={`${post.title} 사진`} loading={i === 0 ? undefined : "lazy"} />)}
       </div>}
       {post.files && post.files.length > 0 && (
         <section className="bl-post-files" aria-label="첨부파일">
@@ -101,7 +101,7 @@ export function BlogPostPage({ id }: { id: string }) {
         </section>
       )}
       <Link className="bl-author-card" to={blogHref.blog(post.userId)}>
-        <img className="bl-avatar is-cover" src={author.avatar} alt="" />
+        <img className="bl-avatar is-cover" src={author.avatar} alt="" loading="lazy" />
         <span><b>{author.name}</b><small>{author.intro}</small></span>
       </Link>
       {!phone && <section className="bl-post-comments" id={COMMENTS_ID} aria-label="댓글"><CommentList postId={post.id} /></section>}

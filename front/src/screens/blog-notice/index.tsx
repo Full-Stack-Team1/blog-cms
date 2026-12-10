@@ -24,7 +24,7 @@ export function NoticePage() {
           return (
             <li key={n.id} className={n.read ? undefined : "is-unread"}>
               <Link to={post ? blogHref.post(post.id) : blogHref.blog(n.userId)}>
-                <img className="bl-avatar is-row" src={u.avatar} alt="" />
+                <img className="bl-avatar is-row" src={u.avatar} alt="" loading="lazy" />
                 <span><b>{u.name}</b>{TEXT[n.kind]}<small>{post ? `${post.title} · ` : ""}{relTime(n.at)}</small></span>
               </Link>
             </li>

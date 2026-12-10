@@ -54,7 +54,7 @@ export function ManageHome() {
         {recent.map((p, i) => (
           <li key={p.id}>
             <Link to={blogHref.post(p.id)} className={i === 0 || !p.photos[0] ? "is-text" : undefined}>
-              {i > 0 && p.photos[0] && <img src={p.photos[0]} alt="" />}
+              {i > 0 && p.photos[0] && <img src={p.photos[0]} alt="" loading="lazy" />}
               <b>{p.title}</b>
               {(i === 0 || !p.photos[0]) && <span>{p.body.join(" ")}</span>}
               <small>댓글 {comments(p.id)} · 공감 {p.likes}{p.visibility === "private" ? " · 비공개" : ""}</small>
