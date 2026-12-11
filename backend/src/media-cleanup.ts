@@ -1,6 +1,7 @@
 // 버려진 사진·동영상·파일 정리 (#201, 팀장님 남은 작업 배분 7번). scheduled.ts runs it every hour on the hour.
-// "Unused" = no post_media row (a draft or a post in the trash keeps its rows, so those stay) and not used outside
-// posts (USED_OUTSIDE_POSTS in routes/media.ts, passed in so this file stays free of cloudflare:workers for tests).
+// "Unused" = no post_media row (a draft or a post in the trash keeps its rows, so those stay), not in any 수정 이력
+// (post_revisions, #374) and not used outside posts (USED_OUTSIDE_POSTS in routes/media.ts, passed in so this file
+// stays free of cloudflare:workers for tests).
 // The 7 days count from media.unused_since (0008), which this job keeps by itself every hour: it clears the mark of
 // rows used again and marks rows it first sees unused. So the post API is not touched, and a photo taken out of a
 // body today gets 7 days (plus up to an hour) before it goes, however old the photo is.
@@ -12,9 +13,19 @@ export const CLEANUP_BATCH = 500;
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 
+/**
+ * Every photo:<id> and file:<id> still in a post's 수정 이력 (post_revisions.doc, #332), so opening or restoring an old
+ * revision never finds its picture gone (#374, 팀장님 2026-12-11). The history goes with 블로그 초기화 and when a post
+ * passes 50 revisions; posts in the trash keep theirs (restorable), so their photos stay too. NOT IN runs it once.
+ */
+export const REVISION_MEDIA_IDS = `SELECT substr(t.value, instr(t.value, ':') + 1)
+  FROM post_revisions r, json_tree(r.doc) t
+ WHERE t.key = 'src' AND t.type = 'text' AND (t.value LIKE 'photo:%' OR t.value LIKE 'file:%')`;
+
 /** The three statements, built on the "used outside posts" SQL expression on media m. */
 export function cleanupSql(usedOutsidePosts: string) {
-  const unused = `NOT EXISTS (SELECT 1 FROM post_media pm WHERE pm.media_id = m.id) AND NOT (${usedOutsidePosts})`;
+  const unused = `NOT EXISTS (SELECT 1 FROM post_media pm WHERE pm.media_id = m.id) AND NOT (${usedOutsidePosts})
+    AND m.id NOT IN (${REVISION_MEDIA_IDS})`;
   return {
     /** Used again (put back into a post, or used outside posts): the count starts over next time. */
     clearMark: `UPDATE media AS m SET unused_since = NULL WHERE m.unused_since IS NOT NULL AND NOT (${unused})`,
