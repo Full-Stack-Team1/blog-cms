@@ -666,6 +666,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **API:**
   - `GET /api/blogs/:userId` → `{ title, nickname, image, cover, intro, neighborCount, todayViews, totalViews, defaultView }`
   - (#376, 박세웅 2026-12-11) 서버에 있는 칸: `{ userId, title, nickname, intro, image, cover, icon, favicon }`. 프로필 사진은 저장(`PATCH /api/blog`)과 같은 이름 `image`(예전 `avatar`, 팀장님 2026-12-11)이고, 사진 칸은 모두 사진 id 또는 `null`이다(`/api/media/<id>`로 그림). 프로필에 쓴 사진은 누구나 볼 수 있다.
+  - (#390, 박세웅 2026-12-11) 더한 칸: `phone`(주인이 공개로 켜고 소개 영역이 보이기일 때만 번호, 아니면 `null`), `sections: [{ key, visible }]`(`intro`·`popular` 순서, 저장 전 모두 `true`), `defaultView`(`grid`·`list`·`card`, 저장 전 `card`). 화면은 처음 그릴 때 `defaultView`로 보기를 고르고, `visible`이 `false`인 영역은 그리지 않는다.
   - `GET /api/blogs/:userId/categories` → `[{ id, parentId, name, count, hasNew }]`(남이 보면 그 사람이 읽을 수 있는 글만 센다, 8-1)
   - (#73) 화면 순서(위 단 → 그 하위)로 펼친 목록. `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수, `hasNew`는 그중 그 블로그 주인의 `category.newDays`일(1~7, 저장한 적 없으면 3일) 안에 발행한 글이 있으면 `true`, `category.showNew`가 `false`면 모두 `false`(#100). 로그인 없어도 된다.
   - `GET /api/blogs/:userId/posts?category=&sort=&cursor=` → 글 목록(8-1 공개 규칙). **페이지 나누기와 정렬 `sort`(최신순 `latest` 기본·오래된순 `oldest` 등)는 과제 명세 필수**다. 화면에 정렬 선택을 더한다(정민성·프론트)
@@ -694,6 +695,13 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 커버와 프로필 사진은 3-1과 같은 업로드 API를 쓴다.
   - **지금(2026-12-11):** [적용] → 블로그 이름 · 별명 · 소개 글을 `PATCH /api/blog { title, nickname, intro }`로 저장하고("홈을 저장했어요.") 블로그로 돌아간다. 이름이나 별명이 비면 막는다("블로그 이름을 입력해 주세요." / "별명을 입력해 주세요."). 커버 · 프로필 사진 · 전화번호 · 보이기/숨기기 · 기본 뷰는 프로필 API(#376, 박세웅)가 들어오면 같은 요청에 더한다.
   - (#376, 박세웅 2026-12-11) `image`·`cover`는 `POST /api/media/images`로 올린 **내 사진 id**(빼려면 `null`). 남의 사진·없는 id·파일은 400 "사진을 찾을 수 없어요. 다시 올려 주세요.". 프로필에 쓰는 동안은 정리 작업(3-1)이 지우지 않는다.
+  - (#390, 박세웅 2026-12-11) 전화번호·보이기/숨기기·기본 뷰:
+    - `phone`: 글자 또는 `null`(지우기). 숫자·하이픈·띄어쓰기와 맨 앞 `+`만, 숫자 8~15개, 20자까지(넘으면 400 "전화번호 형식이 맞지 않아요."). 쓴 모양 그대로 저장한다.
+    - `phoneConsent: true`: 번호를 저장하는 요청에 꼭 같이 보낸다("개인정보 수집 및 이용 안내" 동의). 없으면 400 "전화번호를 저장하려면 개인정보 수집 및 이용에 동의해 주세요." 서버는 동의 시각을 남긴다. `phone: null`이면 번호·공개·동의 시각을 모두 비운다.
+    - `phonePublic`: `true`·`false`, 처음 `false`. 번호 없이 켜면 400 "저장된 전화번호가 없어요." 남이 보는 `GET /api/blogs/:userId`는 공개이고 소개 영역이 보이기일 때만 번호를 준다.
+    - `sections: [{ key, visible }]`: `key`는 `intro`(소개)·`popular`(인기글/대표글). 바꿀 영역만 보내도 된다. 같은 `key` 두 번·모르는 `key`·빈 배열은 400.
+    - `defaultView`: `grid`·`list`·`card`(저장 전 `card`). 다른 값은 400 "기본 보기는 grid·list·card 중 하나로 보내 주세요."
+    - 내 것을 읽는 `GET /api/blog`에는 `phone`·`phonePublic`·`sections`·`defaultView`가 모두 온다. 블로그 초기화는 이 칸들을 지우지 않는다.
 - **개인정보:** 전화번호는 개인정보라 "개인정보 수집 및 이용 안내" 동의를 받은 뒤 저장한다. 공개 화면에는 사용자가 켠 것만 보인다.
 
 ### 8-7. 이웃목록
