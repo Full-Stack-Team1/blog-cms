@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../src/http/errors";
 import { parseInput } from "../src/http/validate";
 import {
-  EMPTY_FILTERS, SPAM_LIST_MAX, SpamFiltersBody, matchSpam, parseBlockedPage, parseSavedFilters, toBlockedComment, withoutScheme,
+  EMPTY_FILTERS, SPAM_LIST_MAX, SpamFiltersBody, caughtBy, matchSpam, parseBlockedPage, parseSavedFilters, toBlockedComment, withoutScheme,
 } from "../src/routes/spam-filters-schema";
 
 const ok = (value: unknown) => SpamFiltersBody.safeParse(value).success;
@@ -27,7 +27,7 @@ describe("PUT /api/blog/spam-filters 입력", () => {
   });
 
   it("길이: ip 45 · site 200 · body 50 · name 30자(아이디 최대)", () => {
-    expect(ok(body({ ip: ["1".repeat(45)] }))).toBe(true);
+    expect(ok(body({ ip: ["0000:0000:0000:0000:0000:ffff:255.255.255.255"] }))).toBe(true);   // 45자 IPv6
     expect(ok(body({ ip: ["1".repeat(46)] }))).toBe(false);
     expect(ok(body({ site: ["a".repeat(200)] }))).toBe(true);
     expect(ok(body({ site: ["a".repeat(201)] }))).toBe(false);
@@ -37,9 +37,13 @@ describe("PUT /api/blog/spam-filters 입력", () => {
     expect(ok(body({ name: ["가".repeat(31)] }))).toBe(false);
   });
 
-  it("ip는 IPv4·IPv6 글자만", () => {
-    expect(ok(body({ ip: ["203.0.113.7", "2001:db8::1", "::FFFF:1.2.3.4"] }))).toBe(true);
-    for (const bad of ["1.2.3.4/24", "local host", "abc.example"]) expect(ok(body({ ip: [bad] }))).toBe(false);
+  it("ip는 IPv4·IPv6 주소만(#375 리뷰: 글자 모양이 아니라 주소로)", () => {
+    expect(ok(body({ ip: ["203.0.113.7", "2001:db8::1", "::FFFF:1.2.3.4", " 10.0.0.1 "] }))).toBe(true);
+    for (const bad of ["1.2.3.4/24", "local host", "abc.example", "abc.def", "...", ":::", "1.2.3", "256.1.1.1", "fe80::1%eth0"]) {
+      expect(ok(body({ ip: [bad] })), bad).toBe(false);
+    }
+    const r = SpamFiltersBody.safeParse(body({ ip: ["abc.def"] }));
+    expect(r.success ? "" : r.error.issues[0]?.message).toBe("IP 주소 형식이 아니에요.");
   });
 
   it("오류 문구는 한국어", () => {
@@ -119,5 +123,21 @@ describe("저장한 필터 읽기·차단 목록", () => {
       at: "2026-12-10T00:00:00.000Z", deletedAt: "2026-12-10T00:00:00.000Z", replyCount: 0, spam: ["body", "name"],
     });
     expect(toBlockedComment({ ...row, spam: "{" }).spam).toEqual([]);
+  });
+});
+
+describe("caughtBy (쓰기·고치기 공통, #375 리뷰)", () => {
+  const saved = JSON.stringify({ ip: ["203.0.113.7"], site: [], body: ["광고"], name: ["badid"] });
+  const input = { text: "고쳐서 넣은 광고", ip: null, writer: { nickname: "보통", login_id: "normal01" } };
+  it("켜져 있고 글 주인이 아니면 걸린 칸", () => {
+    expect(caughtBy(true, "owner", "writer", saved, input)).toEqual(["body"]);
+    expect(caughtBy(true, "owner", "writer", saved, { ...input, text: "깨끗", ip: "203.0.113.7" })).toEqual(["ip"]);
+    expect(caughtBy(true, "owner", "writer", saved, { ...input, text: "깨끗", writer: { nickname: null, login_id: "BadId" } })).toEqual(["name"]);
+  });
+  it("꺼져 있거나 글 주인 본인이거나 필터가 없으면 안 걸림", () => {
+    expect(caughtBy(false, "owner", "writer", saved, input)).toEqual([]);
+    expect(caughtBy(true, "owner", "owner", saved, input)).toEqual([]);
+    expect(caughtBy(true, "owner", "writer", undefined, input)).toEqual([]);
+    expect(caughtBy(true, "owner", "writer", "{", input)).toEqual([]);
   });
 });

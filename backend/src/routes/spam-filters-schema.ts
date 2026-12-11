@@ -20,7 +20,11 @@ const LABEL: Record<SpamField, string> = { ip: "IP", site: "사이트", body: "�
 const list = (field: SpamField) => {
   let value = z.string({ error: `${LABEL[field]} 필터는 글자로 보내 주세요.` }).trim().min(1, `${LABEL[field]} 필터에 빈 값은 넣을 수 없어요.`);
   value = value.max(SPAM_VALUE_MAX[field], `${LABEL[field]} 필터는 ${SPAM_VALUE_MAX[field]}자까지 쓸 수 있어요.`);
-  const checked = field === "ip" ? value.regex(/^[0-9A-Fa-f:.]+$/, "IP 주소 형식이 아니에요.") : value;
+  // IPv4 or IPv6 as written (no /24 range or %zone), #375 정민성 리뷰: abc.def·... are refused, not saved to never match.
+  const checked =
+    field === "ip"
+      ? value.pipe(z.union([z.ipv4(), z.ipv6()], { error: "IP 주소 형식이 아니에요." }))
+      : value;
   return z
     .array(checked, { error: `${LABEL[field]} 필터를 목록으로 보내 주세요.` })
     .max(SPAM_LIST_MAX, `${LABEL[field]} 필터는 ${SPAM_LIST_MAX}개까지 넣을 수 있어요.`)
@@ -95,4 +99,24 @@ export function toBlockedComment(row: BlockedCommentRow): BlockedComment {
     spam = [];
   }
   return { ...toManageComment(row), spam };
+}
+
+/**
+ * 스팸 필터 (#329 ②) for one comment, written or edited: the lists that caught it, or [] when the owner's spamToTrash is
+ * off or the writer is the post's owner. The IP is compared, never stored.
+ */
+export function caughtBy(
+  spamToTrash: boolean,
+  owner: string,
+  me: string,
+  savedFilters: string | undefined,
+  input: { text: string; ip: string | null; writer?: { nickname: string | null; login_id: string | null } },
+): SpamField[] {
+  if (!spamToTrash || me === owner) return [];
+  return matchSpam(parseSavedFilters(savedFilters), {
+    text: input.text,
+    ip: input.ip,
+    nickname: input.writer?.nickname ?? null,
+    loginId: input.writer?.login_id ?? null,
+  });
 }

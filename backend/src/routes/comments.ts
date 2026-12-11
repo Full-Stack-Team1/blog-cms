@@ -33,7 +33,14 @@ import {
 import type { CommentLikeState } from "@api/comments";
 import { canRead, neighborColumns, parsePostId, postNotFound, type NeighborFlags } from "./posts-schema";
 import { withDefaults, type SavedSettings } from "./blog-settings-schema";
-import { matchSpam, parseSavedFilters } from "./spam-filters-schema";
+import { caughtBy } from "./spam-filters-schema";
+
+/** The post owner's settings and spam filters, for a statement batch (blog_settings is another area's table, read only). */
+const ownerSettingsOf = (postId: string) =>
+  env.DB.prepare("SELECT settings FROM blog_settings WHERE user_id = (SELECT author_id FROM posts WHERE id = ?)").bind(postId);
+const ownerFiltersOf = (postId: string) =>
+  env.DB.prepare("SELECT filters FROM comment_spam_filters WHERE user_id = (SELECT author_id FROM posts WHERE id = ?)").bind(postId);
+const first = <T>(result: D1Result | undefined) => (result?.results as T[] | undefined)?.[0];
 
 interface PostRow extends NeighborFlags {
   author_id: string;
@@ -132,10 +139,9 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
   const [postResult, userResult, settingsResult, filtersResult, parentResult] = await env.DB.batch([
     postOf(postId, me),
     env.DB.prepare("SELECT nickname, login_id FROM users WHERE id = ?").bind(me),
-    // The post owner's 댓글 쓰기 권한 (#329); blog_settings is another area's table, read only.
-    env.DB.prepare("SELECT settings FROM blog_settings WHERE user_id = (SELECT author_id FROM posts WHERE id = ?)").bind(postId),
-    // The post owner's spam filters (#329 ②).
-    env.DB.prepare("SELECT filters FROM comment_spam_filters WHERE user_id = (SELECT author_id FROM posts WHERE id = ?)").bind(postId),
+    // The post owner's 댓글 쓰기 권한 (#329) and spam filters (#329 ②).
+    ownerSettingsOf(postId),
+    ownerFiltersOf(postId),
     ...(parentId ? [parentOf(parentId, postId)] : []),
   ]);
   const post = readable((postResult?.results as PostRow[] | undefined)?.[0], me);
@@ -153,16 +159,11 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
   const { commentAudience, spamToTrash } = withDefaults(saved ? (JSON.parse(saved.settings) as SavedSettings) : null).comments;
   if (!canWriteComment(commentAudience, me, post)) throw commentAudienceDenied();
   const writer = (userResult?.results as { nickname: string | null; login_id: string | null }[] | undefined)?.[0];
-  // 스팸 필터 (#329 ②): only while spamToTrash is on, never on the owner's own comment. The IP is compared, never stored.
-  const spam =
-    spamToTrash && me !== post.author_id
-      ? matchSpam(parseSavedFilters((filtersResult?.results as { filters: string }[] | undefined)?.[0]?.filters), {
-          text,
-          ip: req.get("cf-connecting-ip") ?? null,
-          nickname: writer?.nickname ?? null,
-          loginId: writer?.login_id ?? null,
-        })
-      : [];
+  const spam = caughtBy(spamToTrash, post.author_id, me, first<{ filters: string }>(filtersResult)?.filters, {
+    text,
+    ip: req.get("cf-connecting-ip") ?? null,
+    writer,
+  });
   const blocked = spam.length > 0;
 
   const now = new Date().toISOString();
@@ -226,19 +227,38 @@ async function findComment(id: string, viewer: string): Promise<TargetRow> {
   return row;
 }
 
-/** 댓글 고치기: the writer only. No If-Match: the last save stays (like PATCH /api/me). Closing comments does not block it. */
+/**
+ * 댓글 고치기: the writer only. No If-Match: the last save stays (like PATCH /api/me). Closing comments does not block it.
+ * The edited text goes through the post owner's spam filters like a new comment (#375 정민성 리뷰), so "write clean,
+ * then edit in the ad" is caught too: it goes to the owner's trash, and the writer still gets the usual 200.
+ */
 commentsRouter.patch("/:id", idempotent, async (req, res) => {
   const me = requireUser(res);
   const id = parseCommentId(String(req.params.id));
   const { text } = parseInput(EditCommentBody, req.body);
   const target = await findComment(id, me);
   if (target.user_id !== me) throw notMyComment();
-  const now = new Date().toISOString();
-  const write = env.DB.prepare("UPDATE comments SET text = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL").bind(
+  const [settingsResult, filtersResult, userResult] = await env.DB.batch([
+    ownerSettingsOf(target.post_id),
+    ownerFiltersOf(target.post_id),
+    env.DB.prepare("SELECT nickname, login_id FROM users WHERE id = ?").bind(me),
+  ]);
+  const savedSettings = first<{ settings: string }>(settingsResult);
+  const { spamToTrash } = withDefaults(savedSettings ? (JSON.parse(savedSettings.settings) as SavedSettings) : null).comments;
+  const spam = caughtBy(spamToTrash, target.post_owner, me, first<{ filters: string }>(filtersResult)?.filters, {
     text,
-    now,
-    id,
-    me,
+    ip: req.get("cf-connecting-ip") ?? null,
+    writer: first<{ nickname: string | null; login_id: string | null }>(userResult),
+  });
+  const blocked = spam.length > 0;
+  const now = new Date().toISOString();
+  const write = env.DB.prepare(
+    `UPDATE comments SET text = ?, updated_at = ?, deleted_at = ?, deleted_by = ?, spam = ?
+      WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+  ).bind(
+    text, now,
+    blocked ? now : null, blocked ? target.post_owner : null, blocked ? JSON.stringify(spam) : null,
+    id, me,
   );
   const saved = toComment({ ...target, text, updated_at: now }, target.post_owner, { id: me, isAdmin: false });
   // canDelete is true anyway: the writer may delete their own comment.
