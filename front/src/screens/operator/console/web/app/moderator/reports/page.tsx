@@ -7,7 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
+import { EmptyState } from "@/screens/operator/components/empty-state";
 import { dotDateTime } from "@/utils/blog-view";
 import { REPORT_REASON_LABELS, URGENT_REPORT_REASONS } from "@/utils/report-reasons";
 import {

@@ -28,9 +28,7 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
   {
     label: "콘텐츠",
     items: [
-      // 게시물 조치
-      // 뺐다(발행 전 검수가 없다). 신고는 글·댓글을 처리하는 메뉴라 회원 관리에서 옮겼다.
-      { href: "/moderator/content", label: "게시물 조치" },
+      // 게시물 조치(가져온 통합 조치 화면)는 글 관리·신고·댓글 관리와 겹쳐 뺐다(#436). 신고는 글·댓글을 처리하는 메뉴라 회원 관리에서 옮겼다.
       { href: "/moderator/reports", label: "신고" },
       // 블로그 홈 관리: 영역 순서·보이기, 주제 숨기기(#433). 가져온 "게시판 관리"(수다방)를 바꿨다
       { href: "/moderator/home", label: "블로그 홈 관리" },
@@ -40,14 +38,11 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
       { href: "/moderator/issues", label: "blog's issue" },
       // 고객센터: 회원 문의(/blog/support)에 답한다(#435). 가져온 "고객센터"와 "문의 채팅"을 하나로 묶었다
       { href: "/moderator/support", label: "고객센터" },
-      { href: "/moderator/manual", label: "운영자 매뉴얼" },
-      { href: "/moderator/banned-words", label: "금칙어" },
-      // 댓글 관리
+      // 댓글 관리·금칙어·운영자 매뉴얼은 가져온 화면을 지우고 블로그에 맞게 새로 썼다(#436)
       { href: "/moderator/comments", label: "댓글 관리" },
-      // 외부 블로그 가져오기
-      { href: "/moderator/import", label: "외부 블로그 가져오기" },
-      // 공지 팝업
-      { href: "/moderator/popups", label: "공지 팝업" },
+      { href: "/moderator/banned-words", label: "금칙어" },
+      { href: "/moderator/manual", label: "운영자 매뉴얼" },
+      // 외부 블로그 가져오기·공지 팝업은 뺐다(#436). 공지는 blog's issue로 한다
     ],
   },
   { href: "/moderator/site-settings", label: "사이트 정보" },
@@ -56,7 +51,7 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
 /**
  * 설계서 7장 "옛 주소로 들어오면 새 주소로 보낸다(한동안)". 옛 주소 → 새 주소.
  * 출석(attendance)·회원 등급(member-grades)은 화면을 지워서(#431), 광고(ad-products)·결제(payments)·포인트몰(point-shop)도
- * 지워서(#432) 넘기지 않는다(운영 홈으로 간다).
+ * 지워서(#432), 외부 블로그 가져오기(import·crawler)·공지 팝업(popups)도 지워서(#436) 넘기지 않는다(운영 홈으로 간다).
  */
 export const OLD_OPERATOR_PATHS: Record<string, string> = {
   jobs: "posts",
@@ -65,7 +60,7 @@ export const OLD_OPERATOR_PATHS: Record<string, string> = {
   "community-boards": "home",
   topics: "home",
   reviews: "comments",
-  crawler: "import",
+  content: "posts",
   "support-chats": "support",
 };
 

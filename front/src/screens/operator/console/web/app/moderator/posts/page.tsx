@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
+import { EmptyState } from "@/screens/operator/components/empty-state";
 import { blogHref } from "@/utils/blog-routes";
 import { dotDateTime } from "@/utils/blog-view";
 import {

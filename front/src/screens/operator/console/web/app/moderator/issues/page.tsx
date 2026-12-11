@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
+import { EmptyState } from "@/screens/operator/components/empty-state";
 import { blogHref } from "@/utils/blog-routes";
 import {
   ISSUE_BODY_MAX, ISSUE_TITLE_MAX, type IssuePage, deleteIssue, issueDate, loadAdminIssues, loadIssue, saveIssue,

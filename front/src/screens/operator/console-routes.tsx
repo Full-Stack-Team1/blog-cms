@@ -12,12 +12,12 @@ type Query = Record<string, string | undefined>;
 type PageProps = { params: Promise<Query>; searchParams: Promise<Query> };
 type PageModule = { default: ComponentType<PageProps> };
 
-const pages = import.meta.glob<PageModule>("./console/web/app/{moderator,manual/moderator}/**/page.tsx");
+const pages = import.meta.glob<PageModule>("./console/web/app/moderator/**/page.tsx");
 const prefix = "./console/web/app/";
 
 const toPath = (file: string) => {
   const route = file.slice(prefix.length, -"/page.tsx".length).replace(/\[(\w+)\]/g, ":$1");
-  return route === "manual/moderator" ? "manual" : route.replace(/^moderator\/?/, "");
+  return route.replace(/^moderator\/?/, "");
 };
 
 const labelOf = (path: string) =>

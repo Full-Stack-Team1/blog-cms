@@ -7,7 +7,7 @@ import { Link, useParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
+import { EmptyState } from "@/screens/operator/components/empty-state";
 import { blogHref } from "@/utils/blog-routes";
 import { dotDateTime } from "@/utils/blog-view";
 import { REPORT_REASON_LABELS } from "@/utils/report-reasons";

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
+import { EmptyState } from "@/screens/operator/components/empty-state";
 import { useAdminUsers } from "@/screens/operator/console/web/app/moderator/users/use-admin-users";
 import { type AdminUser, NOTE_BODY_MAX, NOTE_TITLE_MAX, loadAdminUser, sendNote, userName } from "@/utils/admin-users";
 

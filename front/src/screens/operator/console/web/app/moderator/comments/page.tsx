@@ -1,246 +1,94 @@
-// @ts-nocheck -- 가져온 코드(프론트만, #128). 원래 서버의 데이터 타입은 가져오지 않아서, 블로그에 맞게 고칠 때까지
-// 타입 검사를 끈다(규칙 5: any 금지). 고친 파일은 이 줄을 지운다.
-// [원본] 원래 기능: 원래 운영자 화면의 console/web/app/moderator/comments/page.tsx (설명 주석 없음)
+// 댓글 관리 (#436, button_action.md 10-10). 사이트 전체 댓글·방명록을 최신순으로 보고, 찾고, 운영자가 지우거나 되살린다.
+// 가져온 코드의 "리뷰 관리"(구인 리뷰)를 지우고 새로 썼다. 서버 /api/admin/comments(utils/admin-moderation.ts).
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
-import { useMutation, useQuery, useQueryClient } from "@/screens/operator/shims/react-query";
-import { useState } from "react";
-import { toast } from "sonner";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
-import { PageControls } from "@/screens/operator/console/web/components/op/page-controls";
-import { RatingStars } from "@/screens/operator/console/web/components/op/rating-stars";
-import { REVIEW_STATUS_LABELS } from "@/screens/operator/console/web/lib/op/moderation-labels";
-import { orpc } from "@/screens/operator/shims/orpc";
+import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/screens/operator/components/empty-state";
+import { blogHref } from "@/utils/blog-routes";
+import { supportTime } from "@/utils/support";
+import { type AdminCommentItem, type AdminCommentKind, type AdminCommentPage, type AdminCommentState, changeAdminComment, loadAdminComments } from "@/utils/admin-moderation";
 
-// 후기 검수 상태 필터. "all"은 서버에 status 미전달(전체 조회)로 매핑한다.
-type ReviewFilter = "all" | "published" | "pending_review" | "hidden";
-type ReviewStatus = "published" | "pending_review" | "hidden";
-const PAGE_SIZE = 10;
+const KINDS: [AdminCommentKind, string][] = [["comment", "댓글"], ["guestbook", "방명록"]];
+const STATES: [AdminCommentState, string][] = [["live", "보이는 글"], ["deleted", "지운 글"]];
 
-const REVIEW_FILTERS: { value: ReviewFilter; label: string }[] = [
-  { value: "all", label: "전체" },
-  { value: "published", label: "게시됨" },
-  { value: "pending_review", label: "검수 대기" },
-  { value: "hidden", label: "숨김" },
-];
-
-// 라벨은 lib/op/moderation-labels의 REVIEW_STATUS_LABELS 공용 맵을 쓰고,
-// 배지 톤(variant)만 화면 로컬로 유지한다.
-const REVIEW_STATUS_BADGE_VARIANT: Record<
-  ReviewStatus,
-  "success" | "warning" | "secondary"
-> = {
-  published: "success",
-  pending_review: "warning",
-  hidden: "secondary",
-};
-
-const formatDate = (value: Date | string) =>
-  new Intl.DateTimeFormat("ko-KR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(value));
-
-// 인라인 조치 확인 대상(어떤 후기를 어떤 상태로 바꾸는지).
-interface PendingAction {
-  label: string;
-  reviewId: string;
-  status: ReviewStatus;
-}
-
-export default function ModeratorReviewsPage() {
-  const queryClient = useQueryClient();
-  const [filter, setFilter] = useState<ReviewFilter>("all");
+export default function ModeratorCommentsPage() {
+  const [kind, setKind] = useState<AdminCommentKind>("comment");
+  const [state, setState] = useState<AdminCommentState>("live");
+  const [draft, setDraft] = useState("");
+  const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [pending, setPending] = useState<PendingAction | null>(null);
-  const [reason, setReason] = useState("");
+  const [data, setData] = useState<AdminCommentPage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
 
-  const reviewsQuery = useQuery(
-    orpc.op.moderation.listReviews.queryOptions({
-      input: {
-        page,
-        pageSize: PAGE_SIZE,
-        status: filter === "all" ? undefined : filter,
-      },
-    })
-  );
-  const setStatus = useMutation(
-    orpc.op.moderation.setReviewStatus.mutationOptions({
-      onSuccess: async () => {
-        toast.success("후기 상태를 변경했어요.");
-        setPending(null);
-        setReason("");
-        // 부분 키(status 생략)로 모든 상태 필터 캐시를 함께 무효화한다.
-        await queryClient.invalidateQueries({
-          queryKey: orpc.op.moderation.listReviews.key(),
-        });
-      },
-      onError: (error) => toast.error(error.message),
-    })
-  );
+  const read = useCallback(() => {
+    void loadAdminComments(kind, state, q, page).then((r) => { setError(r.ok ? null : r.error); setData(r.ok ? r.data : null); });
+  }, [kind, state, q, page]);
+  useEffect(read, [read]);
 
-  const reviews = reviewsQuery.data?.items ?? [];
-  const totalCount = reviewsQuery.data?.totalCount ?? 0;
-  const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  const canConfirm = reason.trim().length >= 2 && !setStatus.isPending;
-
-  const openAction = (action: PendingAction) => {
-    setPending(action);
-    setReason("");
+  const search = (e: FormEvent) => { e.preventDefault(); setQ(draft.trim()); setPage(1); };
+  const change = (item: AdminCommentItem, action: "delete" | "restore") => {
+    void changeAdminComment(item, action).then((r) => {
+      setStatus(r.ok ? (action === "delete" ? "지웠어요. 지운 글에서 되살릴 수 있어요." : "되살렸어요.") : r.error);
+      read();
+    });
   };
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <div className="mx-auto flex w-full flex-col gap-4 px-5 py-6 md:px-6">
-      <h1 className="m-0 font-extrabold text-2xl">후기 관리</h1>
-      <Tabs
-        onValueChange={(value) => {
-          setFilter(value as ReviewFilter);
-          setPage(1);
-        }}
-        value={filter}
-      >
-        <TabsList className="max-w-full flex-wrap">
-          {REVIEW_FILTERS.map((option) => (
-            <TabsTrigger key={option.value} value={option.value}>
-              {option.label}
-            </TabsTrigger>
+    <div className="flex flex-col gap-4 px-6 pt-3 pb-6">
+      <div>
+        <h2 className="font-extrabold text-xl">댓글 관리</h2>
+        <p className="mt-1 text-muted-foreground text-xs">사이트 전체의 댓글과 방명록이에요. 운영자가 지운 글은 블로그 주인의 휴지통에도 보여요.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {KINDS.map(([k, label]) => (
+          <Button aria-pressed={kind === k} key={k} onClick={() => { setKind(k); setPage(1); }} size="sm" variant={kind === k ? "default" : "outline"}>{label}</Button>
+        ))}
+        <span aria-hidden className="mx-1 text-muted-foreground">|</span>
+        {STATES.map(([s, label]) => (
+          <Button aria-pressed={state === s} key={s} onClick={() => { setState(s); setPage(1); }} size="sm" variant={state === s ? "secondary" : "ghost"}>{label}</Button>
+        ))}
+        <form className="ml-auto flex gap-2" onSubmit={search} role="search">
+          <Input aria-label="내용이나 작성자로 찾기" className="w-56" maxLength={50} onChange={(e) => setDraft(e.target.value)} placeholder="내용·작성자" value={draft} />
+          <Button size="sm" type="submit" variant="outline">찾기</Button>
+        </form>
+      </div>
+      {status ? <p className="m-0 rounded-md border bg-muted/40 px-3 py-2 text-sm" role="status">{status}</p> : null}
+      {error ? <EmptyState description={error} title="목록을 불러오지 못했어요" />
+        : !data ? <p className="py-6 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
+        : data.items.length === 0 ? <EmptyState description={q ? `"${q}"에 맞는 글이 없어요.` : "아직 없어요."} title="글 없음" />
+        : (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label={kind === "comment" ? "댓글 목록" : "방명록 목록"}>
+            {data.items.map((c) => (
+              <li className="flex items-start gap-3 rounded-xl border bg-card px-4 py-3" key={c.id}>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
+                    <b className="text-foreground">{c.authorName ?? "알 수 없는 회원"}</b>
+                    <span>{supportTime(c.createdAt)}</span>
+                    {c.kind === "comment"
+                      ? <Link className="underline" to={blogHref.post(c.targetId)}>{c.targetName || "(제목 없음)"}</Link>
+                      : <Link className="underline" to={blogHref.guestbook(c.targetId)}>{c.targetName ?? "블로그"}의 방명록</Link>}
+                    {c.deletedAt ? <Badge variant="secondary">{c.deletedByName ?? "누군가"}가 지움</Badge> : null}
+                  </p>
+                  <p className="m-0 mt-1 whitespace-pre-wrap break-words text-sm">{c.text}</p>
+                </div>
+                {c.deletedAt
+                  ? <Button onClick={() => change(c, "restore")} size="sm" variant="outline">되살리기</Button>
+                  : <Button onClick={() => change(c, "delete")} size="sm" variant="destructive">지우기</Button>}
+              </li>
+            ))}
+          </ul>
+        )}
+      {pages > 1 && (
+        <div className="flex justify-center gap-1">
+          {Array.from({ length: pages }, (_, n) => (
+            <Button aria-current={n + 1 === page ? "page" : undefined} key={n} onClick={() => setPage(n + 1)} size="sm" variant={n + 1 === page ? "default" : "ghost"}>{n + 1}</Button>
           ))}
-        </TabsList>
-      </Tabs>
-      {reviews.length === 0 ? (
-        <EmptyState
-          description="선택한 상태에 해당하는 후기가 없어요."
-          title="표시할 후기가 없어요"
-        />
-      ) : null}
-      {reviews.map((item) => {
-        const isPendingRow = pending?.reviewId === item.id;
-        return (
-          <Card key={item.id}>
-            <CardHeader className="gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <RatingStars rating={item.rating} />
-                <Badge variant={REVIEW_STATUS_BADGE_VARIANT[item.status]}>
-                  {REVIEW_STATUS_LABELS[item.status]}
-                </Badge>
-                <span className="ml-auto text-muted-foreground text-xs">
-                  {formatDate(item.createdAt)}
-                </span>
-              </div>
-              <CardTitle className="text-base">{item.jobPostTitle}</CardTitle>
-              <p className="m-0 text-muted-foreground text-sm">
-                {item.organizationDisplayName} · 작성자{" "}
-                {item.reviewerDisplayName ?? "익명"}
-              </p>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <p className="m-0 whitespace-pre-wrap text-foreground text-sm leading-relaxed">
-                {item.body}
-              </p>
-              {isPendingRow ? (
-                <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3">
-                  <label
-                    className="font-bold text-foreground text-sm"
-                    htmlFor={`reason-${item.id}`}
-                  >
-                    {pending.label} 사유 (2자 이상)
-                  </label>
-                  <Textarea
-                    id={`reason-${item.id}`}
-                    onChange={(event) => setReason(event.target.value)}
-                    placeholder="조치 사유를 입력하면 감사 로그에 남아요."
-                    value={reason}
-                  />
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      disabled={setStatus.isPending}
-                      onClick={() => {
-                        setPending(null);
-                        setReason("");
-                      }}
-                      size="sm"
-                      variant="ghost"
-                    >
-                      취소
-                    </Button>
-                    <Button
-                      disabled={!canConfirm}
-                      onClick={() =>
-                        setStatus.mutate({
-                          reason: reason.trim(),
-                          reviewId: pending.reviewId,
-                          status: pending.status,
-                        })
-                      }
-                      size="sm"
-                      variant={
-                        pending.status === "hidden" ? "destructive" : "outline"
-                      }
-                    >
-                      {pending.label} 확정
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex flex-wrap justify-end gap-2">
-                  {item.status === "published" ? null : (
-                    <Button
-                      onClick={() =>
-                        openAction({
-                          label:
-                            item.status === "hidden" ? "게시 복원" : "게시",
-                          reviewId: item.id,
-                          status: "published",
-                        })
-                      }
-                      size="sm"
-                      variant="outline"
-                    >
-                      {item.status === "hidden" ? "게시 복원" : "게시"}
-                    </Button>
-                  )}
-                  {item.status === "hidden" ? null : (
-                    <Button
-                      onClick={() =>
-                        openAction({
-                          label: "숨김",
-                          reviewId: item.id,
-                          status: "hidden",
-                        })
-                      }
-                      size="sm"
-                      variant="destructive"
-                    >
-                      숨김
-                    </Button>
-                  )}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        );
-      })}
-      {reviews.length > 0 ? (
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <span className="text-muted-foreground text-sm">
-            전체 {totalCount}건 · {page} / {pageCount} 페이지
-          </span>
-          <PageControls
-            disabled={reviewsQuery.isFetching}
-            onPageChange={setPage}
-            page={page}
-            pageCount={pageCount}
-          />
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

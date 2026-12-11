@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
+import { EmptyState } from "@/screens/operator/components/empty-state";
 import { dotDateTime } from "@/utils/blog-view";
 import { type AdminUser, type OperatorNote, loadAdminUser, loadUserNotes, userName } from "@/utils/admin-users";
 

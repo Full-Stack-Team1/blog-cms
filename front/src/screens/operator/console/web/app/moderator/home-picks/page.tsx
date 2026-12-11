@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
+import { EmptyState } from "@/screens/operator/components/empty-state";
 import {
   type AdminCollection, type AdminHomePicks, type CollectionKind, type PickedPost, COLLECTION_LEAD_MAX, COLLECTION_POSTS_MAX, COLLECTION_TITLE_MAX,
   COLLECTIONS_MAX, FEATURED_MAX, KIND_LABELS, findPickablePosts, loadAdminHomePicks, saveHomePicks,

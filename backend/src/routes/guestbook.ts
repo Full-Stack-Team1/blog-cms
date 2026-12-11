@@ -13,6 +13,7 @@ import { parseInput } from "../http/validate";
 import { blogNotFound } from "./blog-profile-schema";
 import { withDefaults, type SavedSettings } from "./blog-settings-schema";
 import { parseBlogUserId } from "./tags-schema";
+import { refuseBanned } from "./moderation";
 import {
   GuestbookBody, ManageGuestbookIds, canWriteGuestbook, guestbookClosed, guestbookNotFound, parseGuestbookId, parseManageQuery, toGuestbookEntry, toManageEntry, toPage,
   GUESTBOOK_PAGE_SIZE, type GuestbookRow,
@@ -53,6 +54,7 @@ guestbookRouter.post("/", idempotent, async (req, res) => {
   const me = requireUser(res);
   const blogId = blogOf(req);
   const { text } = parseInput(GuestbookBody, req.body);
+  await refuseBanned(text); // 금칙어(#436)
   const [blog, writer, settings, follows] = await env.DB.batch([
     env.DB.prepare("SELECT 1 AS ok FROM users WHERE id = ?").bind(blogId),
     env.DB.prepare("SELECT nickname, login_id FROM users WHERE id = ?").bind(me),

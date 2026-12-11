@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
+import { EmptyState } from "@/screens/operator/components/empty-state";
 import { type AdminUser, loadAdminUsers, userName } from "@/utils/admin-users";
 import { MONTHLY_PICK_MAX, type MonthlyPick, loadMonthlyPicks, pickBlogName, saveMonthlyPicks, thisMonthKst } from "@/utils/admin-monthly";
 

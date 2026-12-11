@@ -1,12 +1,9 @@
-// 운영자 모드 (/moderator/…, #128, docs/operator-design.md): the imported operator console's screens, front only,
-// in Tailwind + shadcn/ui (team rule 1) on this blog's theme tokens. There is no operator server yet, so every list
-// comes back empty (shims/fake-data.ts).
+// 운영자 모드 (/moderator/…, #128, docs/operator-design.md). 처음엔 가져온 운영자 콘솔 화면이었고, 지금은 모든 화면을 블로그에 맞게
+// 새로 써서 서버 /api/admin/…에 붙였다(가져온 코드는 #436에서 모두 지웠다). Tailwind + shadcn/ui(팀 규칙 1), 블로그 테마 토큰.
 // 블로그 로그인의 관리자 계정(utils/operator.ts isOperator)만 연다.
 // 다른 계정은 블로그 홈으로, 로그인 안 했으면 app.tsx SignedIn이 로그인 화면으로 보낸다.
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
-import { ModeratorShell } from "@/screens/operator/console/web/components/op/persona-nav";
-import { ModProvider } from "@/screens/operator/console/web/components/op/screens/moderator-context";
 import { isOperator } from "@/utils/operator";
 import { blogHref } from "@/utils/blog-routes";
 import { consoleRoutes } from "./console-routes";
@@ -28,8 +25,8 @@ export default function OperatorApp() {
       <OperatorHeader />
       <main className="mx-auto flex w-full max-w-op-content flex-col gap-6 px-5 py-8 md:px-6">
         <PageBoundary source="app/moderator/layout.tsx" title="운영자 콘솔">
-          <ModProvider>
-            <ModeratorShell>
+          {/* 가져온 코드의 ModeratorShell·ModProvider(구인 검수 큐 요약·일괄 처리 막대)는 뺐다(#436). */}
+          <div className="mx-auto flex min-h-0 w-full flex-1 flex-col">
               <Routes>
                 {consoleRoutes.map((route) => (
                   <Route element={route.element} key={route.path} path={route.path} />
@@ -39,8 +36,7 @@ export default function OperatorApp() {
                 ))}
                 <Route element={<Navigate replace to={blogHref.operator} />} path="*" />
               </Routes>
-            </ModeratorShell>
-          </ModProvider>
+          </div>
         </PageBoundary>
       </main>
       <Toaster />

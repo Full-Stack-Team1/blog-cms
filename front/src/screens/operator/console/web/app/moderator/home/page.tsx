@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
+import { EmptyState } from "@/screens/operator/components/empty-state";
 import {
   type HomeLayout, type HomeSection, type PutTopic, type TopicGroup, SECTION_LABELS, TOPIC_GROUPS, TOPIC_GROUP_LABELS, TOPIC_NAME_MAX, TOPICS_MAX,
   loadAdminHomeLayout, saveHomeLayout,

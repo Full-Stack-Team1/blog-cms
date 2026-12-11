@@ -5,7 +5,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
+import { EmptyState } from "@/screens/operator/components/empty-state";
 import {
   ADMIN_STATUS_LABELS, SUPPORT_BODY_MAX, SUPPORT_POLL_MS, type AdminSupportPage, type SupportStatus, type SupportThreadDetail,
   loadAdminThread, loadAdminThreads, sendStaffMessage, setThreadStatus, supportTime,

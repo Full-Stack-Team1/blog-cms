@@ -7,6 +7,7 @@ import { idempotent } from "../http/idempotency";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { parsePage } from "./issues-schema";
+import { refuseBanned } from "./moderation";
 import {
   ADMIN_SUPPORT_PAGE_SIZE, MY_SUPPORT_MAX, MessageBody, NewThreadBody, StatusBody, parseStatusFilter, parseThreadId, threadClosed, threadNotFound,
   toMessage, toThread, unreadSql, type MessageRow, type ThreadRow,
@@ -58,6 +59,7 @@ supportRouter.get("/threads", async (_req, res) => {
 supportRouter.post("/threads", idempotent, async (req, res) => {
   const me = requireUser(res);
   const { subject, body } = parseInput(NewThreadBody, req.body ?? {});
+  await refuseBanned(subject, body); // 금칙어(#436)
   const id = crypto.randomUUID();
   await env.DB.prepare("INSERT INTO support_threads (id, user_id, subject) VALUES (?, ?, ?)").bind(id, me, subject).run();
   await addMessage(id, me, false, body);
@@ -74,6 +76,7 @@ supportRouter.post("/threads/:id/messages", idempotent, async (req, res) => {
   const me = requireUser(res);
   const id = parseThreadId(String(req.params.id));
   const { body } = parseInput(MessageBody, req.body ?? {});
+  await refuseBanned(body); // 금칙어(#436)
   const t = await env.DB.prepare("SELECT status FROM support_threads WHERE id = ? AND user_id = ?").bind(id, me).first<{ status: string }>();
   if (!t) throw threadNotFound();
   if (t.status === "closed") throw threadClosed();

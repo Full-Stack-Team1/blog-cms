@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RichDocView } from "@/components/blog/rich-doc-view";
-import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
+import { EmptyState } from "@/screens/operator/components/empty-state";
 import { dotDateTime } from "@/utils/blog-view";
 import { SCHEDULED_VISIBILITY_LABEL, type AdminScheduledDetail, loadScheduledPost, untilText } from "@/utils/admin-scheduled";
 import { CancelScheduleDialog } from "../cancel-schedule-dialog";
