@@ -8,7 +8,7 @@ import { icon } from "@/ui/theme";
 import { CATEGORIES, ME, POSTS, type BlogPost } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { TOPICS } from "@/utils/post-editor-config";
+import { shownTopicColumns, useHomeLayout } from "@/utils/home-layout";
 import { searchPosts, useServerData, type SearchSort } from "@/utils/server-data";
 import { PageHead } from "@/components/blog/page-head";
 import { PostRows } from "@/components/blog/post-rows";
@@ -27,7 +27,9 @@ export function ExplorePage() {
   const [sort, setSort] = useState<SearchSort>("latest");
   const server = !usesLocalAuth();
   const found = useServerSearch(server, q, topic, sort);
-  const topics = server ? TOPICS.flat() : [...new Set(Object.entries(CATEGORIES).filter(([u]) => u !== ME).flatMap(([, c]) => c))];
+  // 운영자가 숨긴 주제는 칩에서 빠진다(#433). 검색도 서버가 빈 목록으로 답한다.
+  const layout = useHomeLayout();
+  const topics = server ? shownTopicColumns(layout).flat() : [...new Set(Object.entries(CATEGORIES).filter(([u]) => u !== ME).flatMap(([, c]) => c))];
   const posts = server ? found.posts : POSTS
     .filter((p) => p.visibility === "public" && p.userId !== ME)
     .filter((p) => !topic || p.category === topic)

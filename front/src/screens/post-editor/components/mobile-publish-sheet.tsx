@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { DEFAULT_OPTIONS, endTagOnEnter, NO_TOPIC, parseTags, PROTECTED_PASSWORD, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
-import { TOPICS } from "@/utils/post-editor-config";
+import { shownTopicColumns, useHomeLayout } from "@/utils/home-layout";
 import { ATTACH_WIDTH } from "@/dummy/post-editor";
 import { editorCategories } from "./publish-layer";
 import { pickPublishAt, scheduleBounds, startScheduleInput } from "@/utils/schedule";
@@ -28,6 +28,8 @@ const INNER_OPTIONS = OPTIONS.filter((o) => o !== EXTERNAL);
 export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; start: PublishStart; onKeep?: (now: PublishStart) => void }) {
   const [page, setPage] = useState<"main" | "settings" | "topic" | "category">("main");
   const [topic, setTopic] = useState(start.topic ?? NO_TOPIC);
+  // 운영자가 숨긴 주제는 고를 수 없다(#433).
+  const topics = shownTopicColumns(useHomeLayout()).flat();
   const [visibility, setVisibility] = useState<string>(start.visibility);
   const [password, setPassword] = useState("");
   const [options, setOptions] = useState<PublishOptions>(start.options ?? DEFAULT_OPTIONS);
@@ -71,7 +73,7 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
           </div>
         ) : (
           <div className="pe-m-rows">
-            {[NO_TOPIC, ...TOPICS.flat()].map((t) => (
+            {[NO_TOPIC, ...topics].map((t) => (
               <label key={t} className="pe-m-row"><span>{t}</span><input type="radio" name="pe-m-topic" checked={topic === t} onChange={() => { setTopic(t); setPage("main"); }} /></label>
             ))}
           </div>

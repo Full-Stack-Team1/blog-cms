@@ -3,7 +3,7 @@
 // my dummy posts are replaced by my real posts, and comments of real posts come from the server. Screens that are not
 // connected yet (피드·이웃·통계 …) keep their dummy data. `useServerData()` re-renders a screen when this data changes.
 import { useSyncExternalStore } from "react";
-import { CATEGORIES, COMMENTS, DAILY_VIEWS, DEFAULT_AVATAR, DAILY_VISITORS, HOT_TOPICS, INFLOW_CHANNELS, INFLOW_KEYWORDS, ME, MONTHLY_BLOGS, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, setToday, USERS, VISIT_SPLIT, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
+import { CATEGORIES, COMMENTS, DAILY_VIEWS, DEFAULT_AVATAR, DAILY_VISITORS, FEATURED, FOCUS, HOT_TOPICS, INFLOW_CHANNELS, INFLOW_KEYWORDS, ME, MONTHLY_BLOGS, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, setToday, USERS, VISIT_SPLIT, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
 import { INFLOW_DETAIL, REFERRERS } from "@/dummy/blog-manage";
 import { api, type ApiResult } from "@/utils/api";
 import type { JSONContent } from "@tiptap/core";
@@ -305,9 +305,10 @@ export const MONTHLY_INFO: Record<string, { postCount: number; photos: { postId:
  * Runs after loadFeed, which clears the made-up posts; a failed answer keeps what the screens have.
  */
 export async function loadHome(): Promise<void> {
-  const [hot, monthly] = await Promise.all([
+  const [hot, monthly, picks] = await Promise.all([
     api<ServerHotTopic[]>("GET", "/api/home/hot-topics"),
     api<ServerMonthlyBlog[]>("GET", "/api/home/monthly-blogs"),
+    api<ServerHomePicks>("GET", "/api/home/picks"),
   ]);
   if (hot.ok) {
     const topics = hot.data.map((t) => ({
@@ -318,8 +319,10 @@ export async function loadHome(): Promise<void> {
         return p.id;
       }),
     }));
-    HOT_TOPICS.splice(0, HOT_TOPICS.length, ...topics);
+    autoHot = topics;
+    HOT_TOPICS.splice(0, HOT_TOPICS.length, ...pickedHot, ...autoHot);
   }
+  if (picks.ok) applyHomePicks(picks.data, false);
   if (monthly.ok) {
     const ids = monthly.data.map((m) => {
       knowUser(m.userId, m.nickname ?? m.loginId);
@@ -330,7 +333,39 @@ export async function loadHome(): Promise<void> {
     });
     MONTHLY_BLOGS.splice(0, MONTHLY_BLOGS.length, ...ids);
   }
-  if (hot.ok || monthly.ok) changed();
+  if (hot.ok || monthly.ok || picks.ok) changed();
+}
+
+// ── 운영자가 고른 글 (GET /api/home/picks, #434, button_action.md 8-10·10-8) ──
+type ServerCard = ServerHotTopic["posts"][number];
+export interface ServerHomePicks { featured: ServerCard[]; hot: { title: string; lead: string; posts: ServerCard[] }[]; focus: { title: string; lead: string; posts: ServerCard[] }[] }
+/** 글 id로 고른 것(로컬 로그인 모드의 운영자 저장, 서버 답을 바꾼 것). */
+export interface HomePickIds { featured: string[]; hot: { title: string; postIds: string[] }[]; focus: { title: string; lead: string; postIds: string[] }[] }
+/** 자동 핫토픽(GET /api/home/hot-topics)과 운영자 핫토픽 묶음. HOT_TOPICS는 묶음이 먼저다. */
+let autoHot: { topic: string; postIds: string[] }[] = HOT_TOPICS.slice();
+let pickedHot: { topic: string; postIds: string[] }[] = [];
+
+/** 고른 글을 화면 목록(FEATURED·HOT_TOPICS·FOCUS)에 넣는다. 로컬 로그인 모드는 처음 더미 그대로이다가 운영자가 저장하면 바뀐다. */
+export function setHomePicks(p: HomePickIds, redraw = true) {
+  FEATURED.splice(0, FEATURED.length, ...p.featured);
+  pickedHot = p.hot.map((c) => ({ topic: c.title, postIds: c.postIds }));
+  HOT_TOPICS.splice(0, HOT_TOPICS.length, ...pickedHot, ...autoHot);
+  FOCUS.splice(0, FOCUS.length, ...p.focus);
+  if (redraw) changed();
+}
+
+/** 서버가 준 고른 글: 글은 POSTS에 넣고 id로 바꿔 setHomePicks. */
+export function applyHomePicks(p: ServerHomePicks, redraw = true) {
+  const ids = (posts: ServerCard[]) => posts.map((c) => {
+    knowUser(c.author.id, c.author.nickname ?? c.author.loginId);
+    putListPost(c.id, screenUser(c.author.id), c.title, c.excerpt, "public", c.publishedAt, c.photo);
+    return c.id;
+  });
+  setHomePicks({
+    featured: ids(p.featured),
+    hot: p.hot.map((c) => ({ title: c.title, postIds: ids(c.posts) })),
+    focus: p.focus.map((c) => ({ title: c.title, lead: c.lead, postIds: ids(c.posts) })),
+  }, redraw);
 }
 
 // ---- 글 공감 ♡ · 댓글 수 💬 (POST/DELETE /api/posts/:id/like, GET /api/post-counts) ----

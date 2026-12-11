@@ -108,7 +108,7 @@ describe("휴대폰 메시지 화면", () => {
     render(<BlogApp slug={["messages"]} category={null} />, "/blog/messages");
     fireEvent.click(screen.getByRole("button", { name: /하나/ }));
     fireEvent.click(screen.getByRole("button", { name: "대화방 메뉴" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "신고하기" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "대화방 신고하기" }));
     const dialog = screen.getByRole("dialog", { name: "대화방 신고" });
     const submit = within(dialog).getByRole("button", { name: "신고하기" }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
@@ -117,6 +117,19 @@ describe("휴대폰 메시지 화면", () => {
     fireEvent.change(within(dialog).getByRole("textbox", { name: "신고 사유 설명" }), { target: { value: "계속 광고를 보내요" } });
     fireEvent.click(submit);
     expect(screen.queryByRole("dialog", { name: "대화방 신고" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("신고를 받았어요");
+  });
+
+  it("메시지 하나 신고: 상대 메시지에만 신고 버튼이 있다", () => {
+    render(<BlogApp slug={["messages"]} category={null} />, "/blog/messages");
+    fireEvent.click(screen.getByRole("button", { name: /민준/ }));
+    const buttons = screen.getAllByRole("button", { name: /이 메시지 신고$/ });
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[0]);
+    const dialog = screen.getByRole("dialog", { name: "대화 메시지 신고" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "스팸·광고" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "신고하기" }));
     expect(screen.getByRole("status").textContent).toContain("신고를 받았어요");
   });
 });

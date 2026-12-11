@@ -34,6 +34,7 @@ import type { CommentLikeState } from "@api/comments";
 import { canRead, neighborColumns, parsePostId, postNotFound, type NeighborFlags } from "./posts-schema";
 import { withDefaults, type SavedSettings } from "./blog-settings-schema";
 import { caughtBy } from "./spam-filters-schema";
+import { refuseBanned } from "./moderation";
 
 /** The post owner's settings and spam filters, for a statement batch (blog_settings is another area's table, read only). */
 const ownerSettingsOf = (postId: string) =>
@@ -136,6 +137,7 @@ postCommentsRouter.post("/", idempotent, async (req, res) => {
   const me = requireUser(res);
   const postId = postIdOf(req.params);
   const { text, parentId } = parseInput(CreateCommentBody, req.body);
+  await refuseBanned(text); // 금칙어(#436)
   const [postResult, userResult, settingsResult, filtersResult, parentResult] = await env.DB.batch([
     postOf(postId, me),
     env.DB.prepare("SELECT nickname, login_id FROM users WHERE id = ?").bind(me),
@@ -236,6 +238,7 @@ commentsRouter.patch("/:id", idempotent, async (req, res) => {
   const me = requireUser(res);
   const id = parseCommentId(String(req.params.id));
   const { text } = parseInput(EditCommentBody, req.body);
+  await refuseBanned(text); // 금칙어(#436)
   const target = await findComment(id, me);
   if (target.user_id !== me) throw notMyComment();
   const [settingsResult, filtersResult, userResult] = await env.DB.batch([

@@ -8,8 +8,23 @@ export const apiNotFound: RequestHandler = (_req, _res, next) => {
   next(new ApiError(404, "NOT_FOUND", "없는 API 주소입니다."));
 };
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+/** 5xx로 답할 때마다 부른다(운영 홈 "최근 오류", app.ts가 routes/admin-metrics.ts recordApiError를 넣는다). 테스트에서는 비어 있다. */
+let onServerError: ((method: string, path: string, status: number) => void) | null = null;
+export function recordServerErrors(fn: (method: string, path: string, status: number) => void): void {
+  onServerError = fn;
+}
+function noteServerError(method: string, path: string, status: number): void {
+  if (status < 500 || !onServerError) return;
+  try {
+    onServerError(method, path, status);
+  } catch {
+    // 기록이 실패해도 답은 그대로 보낸다.
+  }
+}
+
+export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof ApiError) {
+    noteServerError(req.method, req.originalUrl ?? req.url, err.status);
     return fail(res, err.status, err.code, err.message, err.extra);
   }
 
@@ -27,5 +42,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   }
 
   console.error(err);
+  noteServerError(req.method, req.originalUrl ?? req.url, 500);
   return fail(res, 500, "INTERNAL", "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
 };

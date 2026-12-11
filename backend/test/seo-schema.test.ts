@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from "vitest";
-import { DESCRIPTION_MAX, describe, postKey, postMetaTags, postUrlOf } from "../src/routes/seo-schema";
+import { DESCRIPTION_MAX, describe, homeMetaTags, postKey, postMetaTags, postUrlOf } from "../src/routes/seo-schema";
 
 const row = {
   id: "3f9a2c1b-0000-4000-8000-000000000000",
@@ -68,5 +68,31 @@ group("검색 허용을 끈 글", () => {
   });
   it("검색 허용이면 noindex 없음", () => {
     expect(postMetaTags("https://blog.example", { ...row, allow_search: 1 })).not.toContain("noindex");
+  });
+});
+
+group("기본 공유 이미지(운영자 사이트 정보)", () => {
+  it("대표 사진이 없는 글은 사이트 공유 이미지를 og:image로", () => {
+    const html = postMetaTags("https://blog.example", { ...row, cover: null }, "share-1");
+    expect(html).toContain('<meta property="og:image" content="https://blog.example/api/media/share-1" />');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+  });
+  it("대표 사진이 있으면 그 사진이 먼저", () => {
+    expect(postMetaTags("https://blog.example", row, "share-1")).toContain("/api/media/m1");
+  });
+});
+
+group("첫 화면 태그(homeMetaTags)", () => {
+  it("사이트 설명·공유 이미지·첫 화면 주소", () => {
+    const html = homeMetaTags("https://blog.example", '글 쓰는 "블로그"', "share-1");
+    expect(html).toContain('<link rel="canonical" href="https://blog.example/" />');
+    expect(html).toContain('<meta property="og:type" content="website" />');
+    expect(html).toContain('<meta property="og:description" content="글 쓰는 &quot;블로그&quot;" />');
+    expect(html).toContain('<meta property="og:image" content="https://blog.example/api/media/share-1" />');
+  });
+  it("공유 이미지가 없으면 og:image 없이 작은 카드", () => {
+    const html = homeMetaTags("https://blog.example", "설명", null);
+    expect(html).not.toContain("og:image");
+    expect(html).toContain('<meta name="twitter:card" content="summary" />');
   });
 });

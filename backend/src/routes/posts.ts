@@ -77,6 +77,7 @@ import { checkPassword, hashPassword } from "./auth-password";
 import { replaceTagWrites } from "./tags";
 import { parseBlogUserId } from "./tags-schema";
 import { withDefaults, type SavedSettings } from "./blog-settings-schema";
+import { refuseBanned } from "./moderation";
 
 export const postsRouter = Router();
 
@@ -289,6 +290,7 @@ postsRouter.post("/:id/publish", idempotent, async (req, res) => {
   const revision = parseIfMatch(req.get("If-Match"));
   const body = parseInput(PublishBody, req.body);
   await refuseByKind(id, me, body);
+  await refuseBanned(body.title, plainText(body.doc)); // 금칙어(#436)
   const media = bodyMedia(body.doc);
   // YYYY-MM-DDTHH:MM:SS.sssZ, the same text as strftime('%Y-%m-%dT%H:%M:%fZ'); hasNew of the category list compares it as text.
   const now = new Date().toISOString();
@@ -355,6 +357,7 @@ postsRouter.patch("/:id", idempotent, async (req, res) => {
   const revision = parseIfMatch(req.get("If-Match"));
   const body = parseInput(PostEditBody, req.body);
   await refuseByKind(id, me, body, false);
+  await refuseBanned(body.title, plainText(body.doc)); // 금칙어(#436): 발행한 글 고치기도
   const media = bodyMedia(body.doc);
   const edit = env.DB.prepare(
     `UPDATE posts SET ${FIELD_SET}, revision = revision + 1, updated_at = ?

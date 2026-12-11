@@ -1,6 +1,6 @@
 // 공용 신고 (명세 (2)-필수2 "댓글 신고", button_action.md 8-2). Types only.
 
-/** post 글 · comment 댓글 · dm_room 대화방 · dm_message 대화 메시지. dm_* are answered 400 until the 1:1 대화 feature takes them. */
+/** post 글 · comment 댓글 · dm_room 대화방 · dm_message 대화 메시지. */
 export type ReportTargetType = "post" | "comment" | "dm_room" | "dm_message";
 
 /** 스팸·광고 / 욕설·괴롭힘 / 음란·선정적 내용 / 개인정보 노출 / 저작권 침해 / 불법 정보 / 기타(설명 필수). */
@@ -37,9 +37,21 @@ export interface AdminReport {
   resolvedAt: string | null;
   resolvedBy: string | null;
   resolveReason: string | null;
+  /** 신고한 사람 닉네임. null when the account is gone. */
+  reporterName: string | null;
+  /** 신고당한 사람: the writer of the post or comment, the sender of the message, the other person in the room. */
+  ownerId: string | null;
+  ownerName: string | null;
+  /** 글 제목 · 댓글/메시지 앞 100자 · 대화방은 null. null too when the thing is gone. */
+  preview: string | null;
+  /** 대화 신고의 대화방 (dm_room, dm_message). null for 글·댓글 or when the room is gone. */
+  roomId: string | null;
 }
 
-/** GET /api/admin/reports?targetType=&status=&user=&cursor= → data, with nextCursor. user = reports about this user's things. */
+/**
+ * GET /api/admin/reports?kind=post|comment|dm&targetType=&status=&user=&cursor= → data, with nextCursor.
+ * kind dm = 대화방 + 메시지 신고. user = reports about this user's things.
+ */
 export interface AdminReportPage {
   items: AdminReport[];
 }
@@ -51,10 +63,14 @@ export interface AdminReportDetail {
     | { kind: "post"; postId: string; title: string; authorId: string; visibility: string; deleted: boolean }
     /** A deleted comment still has its text. postTitle is null only if the post row is gone. */
     | { kind: "comment"; commentId: string; postId: string; postTitle: string | null; authorId: string; text: string; deleted: boolean }
+    /** The reported message and the room it is in. */
+    | { kind: "dm_message"; messageId: string; roomId: string; authorId: string; text: string; sharedPostId: string | null; sentAt: string }
+    /** The reported room; the operator reads it at /api/admin/dm/rooms/:id/messages. */
+    | { kind: "dm_room"; roomId: string; users: [string, string]; blocked: boolean }
     | { kind: "missing" };
 }
 
-/** POST /api/admin/reports/:id/resolve body. dismiss 기각 · act 조치(글 → 비공개로 바꿈, 댓글 → 지움). reason 2–500자. */
+/** POST /api/admin/reports/:id/resolve body. dismiss 기각 · act 조치(글 → 비공개로 바꿈, 댓글 → 지움, 대화 → 대화방 차단). reason 2–500자. */
 export interface ResolveReportBody {
   action: "dismiss" | "act";
   reason: string;

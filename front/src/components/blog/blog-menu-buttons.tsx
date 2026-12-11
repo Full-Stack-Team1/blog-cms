@@ -9,17 +9,17 @@ import NavigationDrawer from "@/components/navigation-drawer";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { NOTICES } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
-import { usesLocalAuth } from "@/utils/local-auth";
+import { localSignOut, usesLocalAuth } from "@/utils/local-auth";
 import { signOut } from "@/utils/server-data";
 
 export function BlogMenuButtons() {
-  const { b, dark, setDark, phone } = useBlogCtx();
+  const { dark, setDark, phone } = useBlogCtx();
   const unread = NOTICES.some((n) => !n.read);
   const navigate = useNavigate();
   const [drawer, setDrawer] = useState(false);
-  // DELETE /api/session, then the sign-in screen (button_action.md 9). The dummy-only dev mode has no session to end.
+  // DELETE /api/session, then the sign-in screen (button_action.md 9). Local sign-in (vite dev) clears its saved session.
   const logout = () => {
-    if (usesLocalAuth()) { b.say("로그아웃은 서버에 연결한 화면에서 동작해요."); return; }
+    if (usesLocalAuth()) { localSignOut(); navigate(blogHref.login, { replace: true }); return; }
     void signOut().then(() => navigate(blogHref.login, { replace: true }));
   };
   return (
