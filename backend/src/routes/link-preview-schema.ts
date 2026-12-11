@@ -119,7 +119,10 @@ export const isPublicIp = (ip: string) => (ip.includes(":") ? isPublicIPv6(ip) :
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
-/** Text only: tags dropped, entities decoded, spaces squeezed, cut to `max` characters (an emoji counts once). */
+/**
+ * Text only: tags dropped, entities decoded, spaces squeezed, cut to `max` UTF-16 units — the same count as the oglink
+ * check (post-document.ts text()) and the screen's slice, so a card saves as it came. An emoji is never cut in half.
+ */
 export function cleanText(value: string | undefined, max: number): string | null {
   if (value === undefined) return null;
   const text = value
@@ -135,7 +138,12 @@ export function cleanText(value: string | undefined, max: number): string | null
     .replace(/\s+/g, " ")
     .trim();
   if (text === "") return null;
-  return [...text].slice(0, max).join("");
+  let out = "";
+  for (const ch of text) {
+    if (out.length + ch.length > max) break;
+    out += ch;
+  }
+  return out;
 }
 
 /** The content="" of <meta property|name="key">, whatever order the attributes come in. */
