@@ -89,11 +89,17 @@ describe("HTML에서 뽑기", () => {
   it("글자만: 태그 지우고 엔티티 풀고 길이 자르기, javascript: 이미지는 null", () => {
     const html = `<title>&lt;b&gt;굵게&lt;/b&gt; &#x1F600; ${"가".repeat(200)}</title><meta property="og:image" content="javascript:alert(1)">`;
     const out = extractPreview(html, page);
-    expect([...(out.title ?? "")].length).toBe(100);
+    expect(out.title?.length).toBe(100);
     expect(out.title?.startsWith("<b>굵게</b> 😀")).toBe(true);
     expect(out.image).toBeNull();
     expect(cleanText("<script>x</script>a\u0000b", 10)).toBe("x a b");
     expect(cleanText("   ", 10)).toBeNull();
+  });
+  it("길이는 UTF-16 단위(본문 oglink 검사와 같음), 이모지는 반으로 안 자름(#300 검토)", () => {
+    const smile = String.fromCodePoint(0x1f600);
+    expect(cleanText("가".repeat(99) + smile, 100)).toBe("가".repeat(99));
+    expect(cleanText("가".repeat(98) + smile, 100)).toBe("가".repeat(98) + smile);
+    expect(cleanText(smile.repeat(60), 100)?.length).toBe(100);
   });
   it("아무것도 없으면 제목은 주소", () => {
     expect(extractPreview("<p>hi</p>", page).title).toBe("https://news.example.com/a/b");
