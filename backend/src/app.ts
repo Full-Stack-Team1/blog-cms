@@ -52,6 +52,7 @@ import { postReadRouter, statsRouter } from "./routes/stats";
 import { blogSettingsRouter } from "./routes/blog-settings";
 import { guestbookRouter, manageGuestbookRouter } from "./routes/guestbook";
 import { blogResetRouter } from "./routes/blog-reset";
+import { myTeamsRouter, teamRouter } from "./routes/blog-members";
 // [자리] dm
 import { adminDmRouter, blockRouter, dmRouter } from "./routes/dm";
 // [자리] report
@@ -123,6 +124,9 @@ app.use("/api/blog", blogSettingsRouter);
 app.use("/api/blogs/:userId/guestbook", guestbookRouter);
 app.use("/api/manage/guestbook", manageGuestbookRouter);
 app.use("/api/blog", blogResetRouter);
+// [자리] team
+app.use("/api/blog/members", teamRouter);
+app.use("/api/me/teams", myTeamsRouter);
 // [자리] dm
 app.use("/api/dm", dmRouter);
 app.use("/api/users", blockRouter);

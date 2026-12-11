@@ -1,6 +1,7 @@
 // 통계 입력·날짜·유입 (stats-schema.ts).
 import { describe, expect, it } from "vitest";
 import {
+  deviceOf, toInflow, SEARCH_LIST, SNS_LIST,
   addDays, channelOf, cleanReferrer, dayStartUtc, daysUntil, keywordOf, kstDay, parseReferrerQuery, parseStatsQuery, periodLabels,
   STATS_COUNT_MAX, toChannels, toKeywords, weekStart,
 } from "../src/routes/stats-schema";
@@ -83,5 +84,37 @@ describe("통계 입력", () => {
     expect(parseReferrerQuery({})).toEqual({ days: 3, sort: "latest" });
     expect(status(() => parseReferrerQuery({ days: "31" }))).toBe(400);
     expect(status(() => parseReferrerQuery({ sort: "x" }))).toBe(400);
+  });
+});
+
+describe("유입 상세 표 · 디바이스 (2026-12-11)", () => {
+  it("검색·SNS 이름별로 세고, 주소 없으면 직접 유입, 다른 사이트는 기타 유입", () => {
+    const t = toInflow([
+      { referrer: "https://search.naver.com/search?query=a", n: 3 },
+      { referrer: "https://www.google.co.kr/", n: 2 },
+      { referrer: "https://duckduckgo.com/", n: 1 },
+      { referrer: "https://story.kakao.com/x", n: 1 },
+      { referrer: "https://t.co/abc", n: 4 },
+      { referrer: "https://www.youtube.com/watch", n: 1 },
+      { referrer: "https://example.com/", n: 5 },
+      { referrer: null, n: 7 },
+    ], []);
+    expect(t.search.map((r) => r.name)).toEqual(SEARCH_LIST);
+    expect(t.sns.map((r) => r.name)).toEqual(SNS_LIST);
+    const count = (rows: { name: string; count: number }[], name: string) => rows.find((r) => r.name === name)?.count;
+    expect([count(t.search, "네이버 검색"), count(t.search, "구글 검색"), count(t.search, "기타 검색")]).toEqual([3, 2, 1]);
+    expect([count(t.sns, "카카오스토리"), count(t.sns, "카카오톡"), count(t.sns, "트위터"), count(t.sns, "유튜브")]).toEqual([1, 0, 4, 1]);
+    expect(t.other).toEqual([{ name: "직접 유입", count: 7 }, { name: "기타 유입", count: 5 }]);
+    expect(t.device).toEqual([{ name: "PC", percent: 0 }, { name: "모바일", percent: 0 }]);
+  });
+  it("디바이스는 기록된 읽기만으로 퍼센트(합 100)", () => {
+    const t = toInflow([], [{ device: "pc", n: 2 }, { device: "mobile", n: 1 }, { device: null, n: 9 }]);
+    expect(t.device).toEqual([{ name: "PC", percent: 66.7 }, { name: "모바일", percent: 33.3 }]);
+  });
+  it("User-Agent로 PC·모바일", () => {
+    expect(deviceOf("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148")).toBe("mobile");
+    expect(deviceOf("Mozilla/5.0 (Linux; Android 14; SM-S918N) Chrome/120 Mobile Safari/537.36")).toBe("mobile");
+    expect(deviceOf("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36")).toBe("pc");
+    expect(deviceOf(undefined)).toBeNull();
   });
 });

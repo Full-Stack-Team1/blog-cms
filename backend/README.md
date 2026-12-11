@@ -692,7 +692,7 @@ import type { DraftSaved } from "@api/posts";
 | 요청 | 하는 일 |
 | --- | --- |
 | `GET /api/blogs/:userId/guestbook?cursor=` | 누구나. 지우지 않은 방명록 최신순 20개(`nextCursor`). 줄마다 `canDelete`(쓴 사람·블로그 주인). 없는 블로그 404 |
-| `POST /api/blogs/:userId/guestbook` | 로그인·`Idempotency-Key`, `{ text }`(앞뒤 공백 자르고 1~1000자) → 쓴 줄 |
+| `POST /api/blogs/:userId/guestbook` | 로그인·`Idempotency-Key`, `{ text }`(앞뒤 공백 자르고 1~1000자) → 쓴 줄. 블로그 주인의 `comments.guestbookAudience`(public 누구나 · neighbor 쓰는 사람이 주인을 이웃 추가 · mutual 서로 · none 아무도, 처음 public)를 통과해야 함(아니면 403 "블로그 주인이 방명록 쓰기를 허용한 사람만 쓸 수 있어요."). 주인은 언제나 |
 | `DELETE /api/blogs/:userId/guestbook/:id` | 쓴 사람이나 블로그 주인(아니면 403) → 주인의 방명록 휴지통으로 |
 | `GET /api/manage/guestbook?trash=1&q=&cursor=` | 내 블로그의 방명록 관리·휴지통, `q`는 본문 찾기(대소문자 무시) |
 | `POST /api/manage/guestbook/trash` · `/restore`, `DELETE /api/manage/guestbook` | `{ ids }`(1~100) → `{ changed }`. 영구 삭제는 휴지통에 있는 것만. 내 블로그 것이 아니거나 그 상태가 아닌 id는 건너뜀 |
@@ -718,10 +718,27 @@ import type { DraftSaved } from "@api/posts";
 | 요청 | 하는 일 |
 | --- | --- |
 | `POST /api/posts/:id/read` | 글 보기 때 읽음 기록. `Idempotency-Key`, 본문 `{ referrer? }` → `{ counted }`. 내 글·30분 안에 같은 사람이 같은 글은 안 셈(동시에 여러 번 와도 한 줄). 못 읽는 글 404 |
-| `GET /api/stats/summary` | 블로그관리 홈: 오늘·어제·누적 조회수/방문자, 구독자, 30일, 최근 7일 인기글 9개·유입 채널 %·키워드 10개, 최근 글 4개 |
+| `GET /api/stats/summary` | 블로그관리 홈: 오늘·어제·누적 조회수/방문자, 구독자, 30일, 최근 7일 인기글 9개·유입 채널 %·키워드 10개, 최근 글 4개. `inflow`(방문 통계의 표, 최근 7일): 검색·SNS 이름별 수(0도 나옴), 기타 = 직접 유입 · 기타 유입, 디바이스 = PC · 모바일 %(기록된 읽기만, 합 100) |
 | `GET /api/stats?metric=views\|visitors&period=day\|week\|month&to=&count=` | 기간마다 `{ label, total, follower, mutual, other }`(피이웃·서로이웃·기타). count 1~60(기본 21), 주는 월요일부터, 오늘 이후 400 |
 | `GET /api/stats/referrers?days=&sort=latest\|count` | 유입 경로 `{ url, count, lastAt }` 50개까지, days 1~30(기본 3) |
 
 - 방문자는 한 사람이 하루 한 번. 누적 방문자는 (사람, 날)의 수.
 - `referrer`는 이 사이트가 아닌 http(s) 주소만 남깁니다(아이디·비밀번호 부분은 지움, 500자까지). 검색 사이트(구글·네이버·다음·빙 등)면 "검색", SNS면 "SNS", 나머지·없음은 "기타". 키워드는 검색 사이트 주소의 `q`·`query` 등.
 - `0026`·`0027`은 글 공감·북마크 PR이 쓰고 있어서 `0028`입니다.
+- 디바이스(`0033_post_reads_device.sql`, 2026-12-11): 읽을 때 User-Agent에 Mobi·Android·iPhone·iPad·iPod가 있으면 `mobile`, 아니면 `pc`, 없으면 NULL. `post_reads`(0028) 뒤 번호라 빈 DB에서도 순서대로 만들어집니다.
+
+### 팀블로그 (`src/routes/blog-members.ts`, `blog-members-schema.ts`, 최성원)
+
+타입은 `/api/blog-members.ts`, 표는 `migrations/0034_blog_members.sql`(`blog_members`, 블로그 주인이 초대한 사람 한 줄씩, 주인은 줄 없음). 모두 로그인 필요.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/blog/members` | 내 블로그 팀: 소유자 → 활동 중 → 초대 중(각각 오래된 순). 줄마다 `{ userId, nickname, loginId, role: owner·manager·editor, status: invited·active, posts, invitedAt, joinedAt }` |
+| `POST /api/blog/members/invite` | `Idempotency-Key`, `{ loginId, role? }`(아이디는 소문자로, 권한 기본 editor) → 201 초대 줄. 없는 아이디 404, 나 자신 400, 이미 초대·팀원 409, 초대 중 포함 20명 넘으면 409 |
+| `PATCH /api/blog/members/:userId` | `{ role: manager·editor }` → 바뀐 줄. 내 팀에 없으면 404 |
+| `DELETE /api/blog/members/:userId` | 팀원 내보내기·초대 취소 → `{ removed: true }` |
+| `GET /api/me/teams` | 나를 초대했거나 내가 들어간 팀(초대 먼저) `{ blogId, title, ownerNickname, role, status, invitedAt, joinedAt }` |
+| `POST /api/me/teams/:blogId/accept` | 초대 수락 → active. 초대가 없으면 404 |
+| `DELETE /api/me/teams/:blogId` | 초대 거절·팀 나가기 → `{ removed: true }` |
+
+- 권한은 팀 목록의 표시입니다. 팀원이 주인 블로그에 글을 쓰는 기능은 없습니다(2026-12-11 범위).
