@@ -210,10 +210,7 @@ export function ModeratorShell({ children }: { children: ReactNode }) {
   } else if (path.startsWith("/moderator/home-slots")) {
     tab = "adProducts";
   } else if (
-    path.startsWith("/moderator/activity") ||
-    path.startsWith("/moderator/points") ||
     path.startsWith("/moderator/monthly-blogs") ||
-    path.startsWith("/moderator/team-invites") ||
     path.startsWith("/moderator/messages") ||
     path.startsWith("/moderator/home-status") ||
     path.startsWith("/moderator/content") ||

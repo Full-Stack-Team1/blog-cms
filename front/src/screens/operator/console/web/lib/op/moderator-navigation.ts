@@ -26,18 +26,6 @@ export const MODERATOR_NAV_ITEMS: NavEntry[] = [
       { href: "/moderator/scheduled" as Route, label: "면접 일정" },
       { href: "/moderator/reports", label: "신고" },
       { href: "/moderator/monthly-blogs", label: "업소 승인" },
-      { href: "/moderator/team-invites", label: "팀 합류 승인" },
-    ],
-  },
-  {
-    label: "포인트 관리",
-    items: [
-      { href: "/moderator/points/attendance" as Route, label: "출석 관리" },
-      { href: "/moderator/points/grades" as Route, label: "등급 관리" },
-      {
-        href: "/moderator/points/settings" as Route,
-        label: "기타 포인트 설정",
-      },
     ],
   },
   {
