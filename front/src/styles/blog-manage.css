@@ -325,7 +325,7 @@ a.bm-row-title:hover { text-decoration: underline; }
 .bm-blog-pic span { display: grid; place-items: center; width: var(--bm-head-h); height: var(--bm-head-h); border-radius: var(--pe-radius-round); background: var(--pe-muted); color: var(--bm-box-bg); }
 .bm-file-rows { border-top: 1px solid var(--bm-line); }
 .bm-file-rows li { display: flex; align-items: center; gap: var(--pe-s10); padding: var(--pe-s12) var(--pe-s24); border-bottom: 1px solid var(--bm-line); }
-.bm-file-rows li i { width: var(--bm-avatar); height: var(--bm-avatar); background: var(--bm-page-bg); }
+.bm-file-rows li i { width: var(--bm-avatar); height: var(--bm-avatar); background: var(--bm-page-bg) center / cover; }
 .bm-file-rows li small { flex: 1; color: var(--pe-muted); font-size: var(--bl-fs-small); }
 .bm-address { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pe-s12); padding: var(--pe-s20) var(--pe-s24); border-bottom: 1px solid var(--bm-line); }
 .bm-address b { font-weight: normal; }
