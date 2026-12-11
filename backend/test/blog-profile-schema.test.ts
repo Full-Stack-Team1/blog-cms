@@ -7,9 +7,12 @@ import { cleanupSql } from "../src/media-cleanup";
 import { resetStatements } from "../src/routes/blog-reset-schema";
 import {
   BlogProfilePatch,
+  HOME_SELECT,
   INTRO_MAX,
   PHOTO_SELECT,
   TITLE_MAX,
+  checkPhone,
+  readSections,
   USED_BY_PROFILE,
   applyPatch,
   defaultTitle,
@@ -30,8 +33,16 @@ const refused = (body: unknown) => {
 };
 
 const noPhotos = { image: null, cover: null, icon: null, favicon: null };
-const fresh: ProfileRow = { id: "u1", nickname: "하나", title: null, intro: null, revision: null, ...noPhotos };
-const saved: ProfileRow = { id: "u1", nickname: "하나", title: "하나의 기록", intro: "안녕하세요", revision: 3, ...noPhotos };
+/** #390 columns as a user with no blog_profiles row reads them (LEFT JOIN). */
+const noHome = { phone: null, phonePublic: null, sections: null, defaultView: null };
+const fresh: ProfileRow = { id: "u1", nickname: "하나", title: null, intro: null, revision: null, ...noPhotos, ...noHome };
+const saved: ProfileRow = {
+  id: "u1", nickname: "하나", title: "하나의 기록", intro: "안녕하세요", revision: 3, ...noPhotos,
+  phone: null, phonePublic: 0, sections: null, defaultView: "card",
+};
+/** What the answer shows for #390 boxes never saved. */
+const ALL_SHOWN = [{ key: "intro", visible: true }, { key: "popular", visible: true }];
+const homeAnswer = { phone: null, sections: ALL_SHOWN, defaultView: "card" };
 const P1 = "0b8c2a4e-5f6d-4e7a-9b1c-2d3e4f5a6b7c";
 const P2 = "1c9d3b5f-6a7e-4f8b-8c2d-3e4f5a6b7c8d";
 
@@ -126,13 +137,15 @@ describe("profile answers", () => {
   it("names a blog never named after the nickname", () => {
     expect(defaultTitle("하나")).toBe("하나님의 블로그");
     expect(defaultTitle(null)).toBeNull();
-    expect(toBlogProfile(fresh)).toEqual({ userId: "u1", title: "하나님의 블로그", nickname: "하나", intro: "", ...noPhotos });
+    expect(toBlogProfile(fresh)).toEqual({ userId: "u1", title: "하나님의 블로그", nickname: "하나", intro: "", ...noPhotos, ...homeAnswer });
     expect(toBlogProfile({ ...fresh, nickname: null }).title).toBeNull();
   });
 
   it("tells the edit screen whether the name is saved", () => {
     expect(toMyBlogProfile(fresh).titleSaved).toBe(false);
-    expect(toMyBlogProfile(saved)).toEqual({ userId: "u1", title: "하나의 기록", nickname: "하나", intro: "안녕하세요", ...noPhotos, titleSaved: true });
+    expect(toMyBlogProfile(saved)).toEqual({
+      userId: "u1", title: "하나의 기록", nickname: "하나", intro: "안녕하세요", ...noPhotos, ...homeAnswer, titleSaved: true, phonePublic: false,
+    });
     expect(toBlogProfile({ ...saved, image: P1, favicon: P2 })).toMatchObject({ image: P1, cover: null, icon: null, favicon: P2 });
   });
 });
@@ -141,10 +154,127 @@ describe("applyPatch", () => {
   it("changes only the boxes sent", () => {
     expect(applyPatch(saved, { intro: "" })).toEqual({ ...saved, intro: "" });
     expect(applyPatch(saved, { nickname: "두리" })).toEqual({ ...saved, nickname: "두리" });
-    expect(applyPatch(fresh, { title: "새 이름" })).toEqual({ ...fresh, title: "새 이름" });
+    // A first save also writes the #390 defaults (not public, card).
+    expect(applyPatch(fresh, { title: "새 이름" })).toEqual({ ...fresh, title: "새 이름", phonePublic: 0, defaultView: "card" });
     const withPhotos = { ...saved, image: P1, cover: P2 };
     expect(applyPatch(withPhotos, { image: null })).toEqual({ ...withPhotos, image: null });
     expect(applyPatch(withPhotos, { icon: P1 })).toEqual({ ...withPhotos, icon: P1 });
     expect(applyPatch(withPhotos, { intro: "x" })).toEqual({ ...withPhotos, intro: "x" });
+  });
+});
+
+describe("홈편집 전화번호·영역·기본 보기 (#390)", () => {
+  const PHONE = "010-1234-5678";
+  const withPhone: ProfileRow = { ...saved, phone: PHONE, phonePublic: 0 };
+
+  it("phone: digits, '-', spaces and a leading '+', 8–15 digits, up to 20 characters, trimmed and kept as typed", () => {
+    expect(parse({ phone: ` ${PHONE} `, phoneConsent: true })).toEqual({ phone: PHONE, phoneConsent: true });
+    for (const good of ["12345678", "1".repeat(15), "+82 10-1234-5678", "+82 10 1234 5678 9", "02 123 4567"]) {
+      expect(refused({ phone: good, phoneConsent: true }), good).toBe(false);
+    }
+    expect("+82 10 1234 5678 9".length).toBe(18);
+    expect(refused({ phone: "1-2-3-4-5-6-7-8-9-0-1", phoneConsent: true }), "21 characters").toBe(true);
+    for (const bad of ["1234567", "1".repeat(16), "010-1234-567a", "010.1234.5678", "82+10", "++8210123456", "", "   ", 1012345678, true]) {
+      expect(refused({ phone: bad, phoneConsent: true }), JSON.stringify(bad)).toBe(true);
+    }
+    expect(parse({ phone: null })).toEqual({ phone: null });
+  });
+
+  it("the phone format 400 names the box", () => {
+    let fields: unknown;
+    try {
+      parse({ phone: "abc" });
+    } catch (error) {
+      fields = (error as ApiError).extra?.fields;
+    }
+    expect(fields).toEqual([{ path: "phone", message: "전화번호 형식이 맞지 않아요." }]);
+  });
+
+  it("phoneConsent and phonePublic are booleans; phoneConsent alone changes nothing", () => {
+    expect(refused({ phoneConsent: true })).toBe(true);
+    expect(refused({ phonePublic: "true" })).toBe(true);
+    expect(refused({ phoneConsent: "yes", phone: PHONE })).toBe(true);
+    expect(parse({ phonePublic: false })).toEqual({ phonePublic: false });
+  });
+
+  it("checkPhone: saving a phone needs phoneConsent: true, making it public needs a phone", () => {
+    const run = (body: unknown, row: ProfileRow) => {
+      const patch = parse(body);
+      try {
+        checkPhone(patch, applyPatch(row, patch));
+      } catch (error) {
+        return (error as ApiError).message;
+      }
+      return "ok";
+    };
+    const consent = "전화번호를 저장하려면 개인정보 수집 및 이용에 동의해 주세요.";
+    expect(run({ phone: PHONE }, saved)).toBe(consent);
+    expect(run({ phone: PHONE, phoneConsent: false }, saved)).toBe(consent);
+    expect(run({ phone: PHONE, phoneConsent: true }, saved)).toBe("ok");
+    expect(run({ phone: null }, withPhone)).toBe("ok");
+    expect(run({ phonePublic: true }, saved)).toBe("저장된 전화번호가 없어요.");
+    expect(run({ phonePublic: true, phone: null }, withPhone)).toBe("저장된 전화번호가 없어요.");
+    expect(run({ phonePublic: true }, withPhone)).toBe("ok");
+    expect(run({ phonePublic: true, phone: PHONE, phoneConsent: true }, saved)).toBe("ok");
+    expect(run({ phonePublic: false }, saved)).toBe("ok");
+  });
+
+  it("deleting the phone turns public off; other boxes keep the phone", () => {
+    const shown = { ...withPhone, phonePublic: 1 };
+    expect(applyPatch(shown, { phone: null })).toMatchObject({ phone: null, phonePublic: 0 });
+    expect(applyPatch(shown, { intro: "x" })).toMatchObject({ phone: PHONE, phonePublic: 1 });
+    expect(applyPatch(withPhone, { phonePublic: true })).toMatchObject({ phone: PHONE, phonePublic: 1 });
+  });
+
+  it("others see the phone only when public and the intro section is shown; I always see mine", () => {
+    const hideIntro = JSON.stringify([{ key: "intro", visible: false }, { key: "popular", visible: true }]);
+    expect(toBlogProfile(withPhone).phone).toBeNull();
+    expect(toBlogProfile({ ...withPhone, phonePublic: 1 }).phone).toBe(PHONE);
+    expect(toBlogProfile({ ...withPhone, phonePublic: 1, sections: hideIntro }).phone).toBeNull();
+    expect(toMyBlogProfile(withPhone)).toMatchObject({ phone: PHONE, phonePublic: false });
+    expect(toMyBlogProfile({ ...withPhone, phonePublic: 1, sections: hideIntro })).toMatchObject({ phone: PHONE, phonePublic: true });
+    expect("phonePublic" in toBlogProfile(withPhone)).toBe(false);
+  });
+
+  it("sections: only the sections sent change, answer always lists both in order", () => {
+    expect(parse({ sections: [{ key: "popular", visible: false }] })).toEqual({ sections: [{ key: "popular", visible: false }] });
+    const once = applyPatch(saved, { sections: [{ key: "popular", visible: false }] });
+    expect(readSections(once.sections)).toEqual([{ key: "intro", visible: true }, { key: "popular", visible: false }]);
+    const twice = applyPatch(once, { sections: [{ key: "intro", visible: false }] });
+    expect(readSections(twice.sections)).toEqual([{ key: "intro", visible: false }, { key: "popular", visible: false }]);
+    expect(toBlogProfile(twice).sections).toEqual([{ key: "intro", visible: false }, { key: "popular", visible: false }]);
+    expect(readSections(null)).toEqual(ALL_SHOWN);
+    expect(readSections("not json")).toEqual(ALL_SHOWN);
+  });
+
+  it("sections: refuses duplicates, unknown keys, an empty list and non-boolean visible", () => {
+    for (const bad of [
+      [],
+      [{ key: "intro", visible: true }, { key: "intro", visible: false }],
+      [{ key: "address", visible: true }],
+      [{ key: "intro", visible: "false" }],
+      [{ key: "intro" }],
+      [{ key: "intro", visible: true, order: 1 }],
+      { key: "intro", visible: true },
+      null,
+    ]) {
+      expect(refused({ sections: bad }), JSON.stringify(bad)).toBe(true);
+    }
+  });
+
+  it("defaultView: grid·list·card, card until saved", () => {
+    for (const view of ["grid", "list", "card"]) expect(parse({ defaultView: view })).toEqual({ defaultView: view });
+    for (const bad of ["table", "Card", "", null, 1]) expect(refused({ defaultView: bad }), JSON.stringify(bad)).toBe(true);
+    expect(toBlogProfile(fresh).defaultView).toBe("card");
+    expect(toBlogProfile(applyPatch(saved, { defaultView: "grid" })).defaultView).toBe("grid");
+  });
+
+  it("refuses address and coverStyle (removed 2026-12-11)", () => {
+    expect(refused({ address: "서울" })).toBe(true);
+    expect(refused({ coverStyle: "a" })).toBe(true);
+  });
+
+  it("reads the #390 columns under the answer's names", () => {
+    expect(HOME_SELECT).toBe("p.phone, p.phone_public AS phonePublic, p.sections, p.default_view AS defaultView");
   });
 });
