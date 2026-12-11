@@ -276,13 +276,13 @@ import type { DraftSaved } from "@api/posts";
 
 ### 블로그 프로필 (`src/routes/blog-profile.ts`, `blog-profile-schema.ts`, 박세웅)
 
-명세 (2)-필수1 "프로필 수정", `button_action.md` 8-5·8-6·8-13·8-15, #108·#376. 블로그 이름·별명·소개와 프로필 사진·커버·아이콘·파비콘을 보고 고칩니다.
+명세 (2)-필수1 "프로필 수정", `button_action.md` 8-5·8-6·8-13·8-15, #108·#376·#390·#400. 블로그 이름·별명·소개, 프로필 사진·커버·아이콘·파비콘, 홈편집의 전화번호·보이기/숨기기·기본 보기를 보고 고치고, 블로그 커버·카테고리 창이 쓰는 이웃 수·카테고리 표시 설정을 함께 줍니다.
 
 | API | 본문 | 응답 `data` |
 | --- | --- | --- |
-| `GET /api/blogs/:userId` | — | 200 `BlogProfile` `{ userId, title, nickname, intro, image, cover, icon, favicon }`. 로그인 안 해도 됩니다. 없는 사용자 404 "블로그를 찾을 수 없습니다." |
-| `GET /api/blog` | — | 200 `MyBlogProfile`(위 + `titleSaved`) + `revision`. 로그인 필요 |
-| `PATCH /api/blog` | `{ title?, nickname?, intro?, image?, cover?, icon?, favicon? }` | 200 `MyBlogProfile` + 새 `revision`. `Idempotency-Key`·`If-Match` 필수 |
+| `GET /api/blogs/:userId` | — | 200 `BlogProfile` `{ userId, title, nickname, intro, image, cover, icon, favicon, phone, sections, defaultView, neighborCount, categoryDisplay }`. 로그인 안 해도 됩니다. 없는 사용자 404 "블로그를 찾을 수 없습니다." |
+| `GET /api/blog` | — | 200 `MyBlogProfile`(위 + `titleSaved`·`phonePublic`, `phone`은 공개 여부와 관계없이 내 번호) + `revision`. 로그인 필요 |
+| `PATCH /api/blog` | `{ title?, nickname?, intro?, image?, cover?, icon?, favicon?, phone?, phoneConsent?, phonePublic?, sections?, defaultView? }` | 200 `MyBlogProfile` + 새 `revision`. `Idempotency-Key`·`If-Match` 필수 |
 
 - **별명은 `users.nickname` 한 곳입니다.** `PATCH /api/blog { nickname }`은 가입 때 정한 닉네임을 바꾸므로 `GET /api/me`·댓글 작성자 이름도 함께 바뀝니다. 검사는 회원가입과 같은 `auth-schema.ts`의 `Nickname`(앞뒤 공백 지운 뒤 2~10자)입니다.
 - **블로그 이름을 정한 적 없으면** `title`은 화면 커버 문구와 같은 `"<닉네임>님의 블로그"`(닉네임도 없으면 `null`), `titleSaved: false`입니다. 편집 화면은 `titleSaved`가 `false`면 칸을 비워 두면 됩니다(기본 문구를 그대로 저장하면 닉네임을 바꿔도 이름이 안 따라감).
@@ -290,10 +290,19 @@ import type { DraftSaved } from "@api/posts";
 - **사진 네 칸(#376):** `image`(프로필 사진 = 블로그 설정의 블로그 사진)·`cover`(커버)·`icon`·`favicon`은 사진 id(`POST /api/media/images`의 `id`) 또는 `null`(빼기)입니다. 응답도 같은 이름에 id 또는 `null`이고, 화면은 `/api/media/<id>`로 그립니다. **내가 올린 사진(`IMAGE`)만** 받습니다: 남의 사진·없는 id·파일은 모두 400 "사진을 찾을 수 없어요. 다시 올려 주세요."(글 저장과 같은 문구), id 모양이 아니면 다른 입력 오류처럼 400 "입력값을 확인해 주세요."(`fields`에 그 칸과 "사진 id 형식이 맞지 않아요.") 확인은 `blog_profiles` 쓰기 문장 안에서 해서, 그 사이에 정리 작업이 사진을 지우면 저장이 안 되고 400입니다.
   - 프로필에 쓴 사진은 `media.ts`의 `USED_OUTSIDE_POSTS`에 들어가 **누구나 볼 수 있고 정리 작업(#201)이 지우지 않습니다.** 바꾸거나 뺀 옛 사진은 글에도 안 쓰였으면 7일 뒤 지워집니다.
   - 표는 `0017_blog_profiles_media.sql`(`avatar_media_id`·`cover_media_id`·`icon_media_id`·`favicon_media_id`, 칸마다 인덱스). 블로그 초기화는 내 사진을 모두 지우므로 네 칸도 비웁니다.
+- **전화번호(#390, 개인정보):** `phone`은 앞뒤 공백을 지운 뒤 숫자·하이픈(`-`)·띄어쓰기와 맨 앞 `+`만, 숫자 8~15개, 20자까지이고 쓴 모양 그대로 저장합니다. 아니면 400 "입력값을 확인해 주세요."(`fields`에 `phone`과 "전화번호 형식이 맞지 않아요.")
+  - 번호를 저장하는 요청(`phone`이 글자)에는 같은 요청에 `phoneConsent: true`("개인정보 수집 및 이용 안내" 동의)가 있어야 합니다. 없거나 `false`면 400 "전화번호를 저장하려면 개인정보 수집 및 이용에 동의해 주세요." 저장할 때 동의 시각(`phone_consented_at`)을 남기고, `phoneConsent`만 보내면 바꿀 칸이 없어 400입니다.
+  - `phone: null`은 번호·공개 여부·동의 시각을 모두 비웁니다.
+  - `phonePublic`(처음 `false`)을 `true`로 켜려면 저장 뒤 번호가 있어야 합니다. 없으면 400 "저장된 전화번호가 없어요."
+  - 남이 보는 `GET /api/blogs/:userId`의 `phone`은 공개로 켰고 소개 영역(`intro`)이 보이기일 때만 번호, 아니면 `null`입니다. `phonePublic`은 주지 않습니다.
+- **영역 보이기/숨기기(#390):** `sections: [{ key, visible }]`, `key`는 `intro`(소개)·`popular`(인기글/대표글)입니다. 보낸 영역만 바뀌고, 응답은 항상 두 영역을 `intro`·`popular` 순서로 줍니다(저장 전 모두 `true`). 같은 `key` 두 번·모르는 `key`·빈 배열·`visible`이 참/거짓이 아님·다른 칸(`order` 등)은 400입니다. 숨긴 영역의 글은 응답에서 지우지 않고 화면이 그리지 않습니다(전화번호만 서버가 뺌).
+- **기본 보기(#390):** `defaultView`는 `grid`·`list`·`card`(저장 전 `card`, 화면 기본값과 같음), 다른 값은 400(`fields`에 "기본 보기는 grid·list·card 중 하나로 보내 주세요.").
+- **이웃 수·카테고리 표시 설정(#400, 읽기만):** `neighborCount`는 이 블로그 주인을 이웃으로 추가한 사람 수(`neighbors`의 `target_id` 줄 수)로, 이웃목록 "나를 추가한"·통계 구독자 수와 같은 기준입니다(서로이웃도 1명). `categoryDisplay: { nameLength, showCount }`는 주인의 블로그 설정 `category`(`blog-settings-schema.ts`의 `withDefaults`, 저장 전 27·`true`)이고, 바꾸는 곳은 지금처럼 `PATCH /api/blog/settings { category }`입니다. 둘 다 로그인 없이 같은 값이고 프로필을 읽는 문장 하나에서 함께 읽습니다. `PATCH /api/blog`로 보내면 모르는 칸 400입니다.
+- 주소(`address`)·커버 스타일·영역 순서는 2026-12-11 팀장 결정으로 만들지 않습니다(보내면 모르는 칸 400).
 - **동시 수정:** `revision`은 네 사진 칸까지 모든 칸을 함께 지킵니다. 처음 저장 전에는 1이고, 옛 `If-Match`는 409(`latestRevision`)입니다. 닉네임(`users`)과 이름·소개(`blog_profiles`)는 한 묶음으로 저장되어, 409·실패면 둘 다 안 바뀝니다. 같은 `Idempotency-Key`를 다시 보내면 첫 응답을 그대로 돌려줍니다.
 - 본인 것만 고칩니다(주소·본문의 사용자 id를 받지 않고 로그인한 사람만). 주소의 사용자 id가 형식에 안 맞으면 400 "사용자 id가 올바르지 않습니다."
-- 라우터는 각 주소 자체(`/`)만 받아 `/api/blogs/:userId/posts`·`/tags`·`/categories`와 `/api/blog/settings` 등 다른 영역과 겹치지 않습니다. 8-5의 나머지 칸(`neighborCount`·`todayViews`·`totalViews`·`defaultView`)은 각 담당 작업에서 `BlogProfile`에 더합니다. 8-5 예시의 `avatar`는 보내는 이름과 같게 `image`입니다(#376).
-- 표는 `migrations/0014_blog_profiles.sql`(`blog_profiles`, 사용자마다 한 줄)·`0017_blog_profiles_media.sql`(사진 네 칸), 타입은 `/api/blog-profile.ts`입니다.
+- 라우터는 각 주소 자체(`/`)만 받아 `/api/blogs/:userId/posts`·`/tags`·`/categories`와 `/api/blog/settings` 등 다른 영역과 겹치지 않습니다. 8-5의 나머지 칸(`todayViews`·`totalViews`)은 통계 작업에서 `BlogProfile`에 더합니다. 8-5 예시의 `avatar`는 보내는 이름과 같게 `image`입니다(#376).
+- 표는 `migrations/0014_blog_profiles.sql`(`blog_profiles`, 사용자마다 한 줄)·`0017_blog_profiles_media.sql`(사진 네 칸)·`0018_blog_profiles_home.sql`(`phone`·`phone_public`·`phone_consented_at`·`sections`·`default_view`), 타입은 `/api/blog-profile.ts`입니다.
 <!-- [자리] post (글·임시저장) -->
 
 ### 글·임시저장 (`src/routes/posts.ts`, `post-document.ts`, `posts-schema.ts`, 최성원 — #31 인계)
@@ -724,7 +733,7 @@ import type { DraftSaved } from "@api/posts";
 | `POST /api/blog/reset` | 로그인·`Idempotency-Key`, 본문 `{ confirm: "블로그 초기화" }`(다르면 400) → `{ posts, media, comments, categories }`(지운 수) |
 
 - 지우는 것: 내 글(임시저장·휴지통 포함)과 그 태그·사진 연결·댓글·알림, 내가 올린 사진·동영상·파일(D1 줄과 R2 파일), 카테고리, 블로그 설정(처음 값으로), 스팸 필터(`comment_spam_filters`, #329 ②). `post_likes`·`bookmarks`·`post_reads`·`comment_likes`는 표가 있을 때만 내 글 것을 지웁니다(아직 다른 PR에 있는 표라서).
-- 남는 것: 계정·별명·블로그 이름·소개, 내가 남의 글에 쓴 댓글·공감·북마크, 신고 기록.
+- 남는 것: 계정·별명·블로그 이름·소개·전화번호·영역 보이기·기본 보기(#390), 내가 남의 글에 쓴 댓글·공감·북마크, 신고 기록.
 - D1은 한 묶음(batch)이라 전부 지워지거나 하나도 안 지워집니다. R2 파일은 그 뒤에 1000개씩 지우고, 실패하면 기록만 남깁니다(가리키는 줄은 이미 없음).
 - 블로그 프로필의 사진 네 칸(`image`·`cover`·`icon`·`favicon`)은 `NULL`로 비웁니다(가리키던 사진이 지워지므로, #376).
 
