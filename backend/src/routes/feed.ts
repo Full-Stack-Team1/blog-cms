@@ -1,5 +1,6 @@
 // 블로그 홈 새 글 (button_action.md 8-2) and a member's name by id, for screens that get only ids (이웃·알림).
-// Read only; anyone signed in may call them. Types in /api/feed.ts.
+// Read only. 새 글 is open to everyone, signed in or not (the blog home shows it signed out, #416); a member's name needs sign-in.
+// Types in /api/feed.ts.
 import { Router } from "express";
 import { env } from "cloudflare:workers";
 import type { FeedItem, FeedPage, PublicUser } from "@api/feed";
@@ -16,9 +17,8 @@ type FeedRow = { id: string; author_id: string; nickname: string | null; login_i
 
 export const feedRouter = Router();
 
-/** The newest public, published, not deleted posts of every blog. */
+/** The newest public, published, not deleted posts of every blog. No sign-in: only what any public post page shows anyway. */
 feedRouter.get("/", async (_req, res) => {
-  requireUser(res);
   const rows = await env.DB.prepare(
     `SELECT p.id, p.author_id, u.nickname, u.login_id, p.title, substr(p.plain_text, 1, ${EXCERPT}) AS excerpt,
             p.cover_photo_id AS cover, p.published_at
