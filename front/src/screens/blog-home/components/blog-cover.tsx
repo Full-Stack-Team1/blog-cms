@@ -15,7 +15,8 @@ export function BlogCover({ owner }: { owner: string }) {
   const following = b.follows.has(owner) || MY_NEIGHBORS.some((n) => n.userId === owner);
   const today = DAILY_VIEWS[DAILY_VIEWS.length - 1];
   const total = DAILY_VIEWS.reduce((s, n) => s + n, 0);
-  const neighbors = mine ? NEIGHBORS_OF_ME.length : 1;
+  // GET /api/blogs/:id neighborCount (#400); the vite dev mode's dummy users have none.
+  const neighbors = u.neighborCount ?? (mine ? NEIGHBORS_OF_ME.length : 1);
   const share = async () => {
     const url = `${window.location.origin}${blogHref.blog(owner)}`;
     try { await navigator.clipboard.writeText(url); b.say("블로그 주소를 복사했어요."); } catch { b.say(url); }
