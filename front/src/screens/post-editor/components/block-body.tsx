@@ -5,6 +5,9 @@ import { icon } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";
 import { FONT_FAMILY, type Block, type Look } from "@/utils/post-editor-config";
 import { TextEditable } from "./text-editable";
+import { RichTextEditable } from "./rich-text-editable";
+import { PlaceMap } from "@/components/map/place-map";
+import { LinkCard } from "@/components/blog/link-card";
 
 const LIST_STYLE: Record<string, string> = { 기호목록: "is-bullet", 숫자목록: "is-number" };
 
@@ -24,9 +27,9 @@ export function BlockBody({ s, block, first }: { s: PostEditorState; block: Bloc
   switch (block.type) {
     case "text":
       return (
-        <TextEditable className={`pe-text ${LIST_STYLE[block.look.list] ?? ""} ${block.look.format === "소제목" ? "is-heading" : ""}`}
-          style={lookStyle(block.look)} value={block.text} label="본문"
-          placeholder={first ? "나의 일상을 기록해보세요!" : ""} onChange={(text) => set({ text })} />
+        <RichTextEditable className={`pe-text ${LIST_STYLE[block.look.list] ?? ""} ${block.look.format === "소제목" ? "is-heading" : ""}`}
+          style={lookStyle(block.look)} doc={block.doc} value={block.text} label="본문"
+          placeholder={first ? "나의 일상을 기록해보세요!" : ""} onChange={(doc, text) => set({ doc, text })} />
       );
     case "quotation":
       return (
@@ -40,11 +43,11 @@ export function BlockBody({ s, block, first }: { s: PostEditorState; block: Bloc
     case "divider":
       return <div className={`pe-divider is-${block.variant}`}><hr /></div>;
     case "image": {
-      const isRep = s.blocks.find((b) => b.type === "image")?.id === block.id;
+      const isRep = (s.blocks.some((b) => b.id === s.cover) ? s.cover : s.blocks.find((b) => b.type === "image")?.id) === block.id;
       return (
         <figure className={`pe-media pe-image is-${block.arrange}`}>
           {block.src ? <img src={block.src} alt={block.sub || "사진"} /> : <div className="pe-media-empty" aria-hidden />}
-          <button type="button" className={`pe-rep${isRep ? " is-selected" : ""}`} onClick={(e) => { e.stopPropagation(); s.say("대표 사진 지정은 아직 연결되지 않았어요 (button_action.md 3-1)"); }}>
+          <button type="button" className={`pe-rep${isRep ? " is-selected" : ""}`} onClick={(e) => { e.stopPropagation(); s.setCover(block.id); s.say("대표 사진으로 정했어요."); }}>
             {isRep && <Check size={icon.xs} aria-hidden />} 대표
           </button>
           <figcaption><TextEditable className="pe-caption" value="" label="사진 설명" placeholder="사진 설명을 입력하세요." onChange={() => undefined} /></figcaption>
@@ -59,7 +62,7 @@ export function BlockBody({ s, block, first }: { s: PostEditorState; block: Bloc
       );
     case "table":
       return (
-        <div className={`pe-table-wrap is-${block.variant}`}>
+        <div className={`pe-table-wrap is-${block.variant}${block.arrange === "small" ? " is-fit" : ""}`}>
           <table className="pe-table">
             <tbody>
               {block.rows.map((row, r) => (
@@ -81,10 +84,12 @@ export function BlockBody({ s, block, first }: { s: PostEditorState; block: Bloc
           )}
         </div>
       );
+    case "oglink":
+      return block.link ? <LinkCard link={block.link} live={false} /> : null;
     case "place":
       return (
         <div className={`pe-place is-${block.variant}`}>
-          {block.variant !== "text" && <div className="pe-place-map" aria-hidden><MapPin size={icon.hero} /></div>}
+          {block.variant !== "text" && (block.place ? <PlaceMap place={block.place} className="pe-place-live" /> : <div className="pe-place-map" aria-hidden><MapPin size={icon.hero} /></div>)}
           <div className="pe-place-text"><strong>{block.text || "장소"}</strong><span>{block.sub}</span></div>
         </div>
       );

@@ -3,14 +3,16 @@
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, Braces,
   FolderPlus, Highlighter, Image, Italic, LayoutTemplate, Link, List, MapPin, Minus, Omega, Pencil,
-  Quote, RefreshCw, Scaling, SpellCheck, Strikethrough, Table, Type, Underline,
-  WrapText, type LucideIcon,
+  Quote, RefreshCw, Scaling, Strikethrough, Table, Type, Underline,
+  WrapText, Hash, type LucideIcon,
 } from "lucide-react";
 
 // Only features both Naver and Tistory have are kept (user decision 2026-11-20; the comparison is in button_action.md section 7).
-export type BlockType = "text" | "quotation" | "divider" | "image" | "code" | "table" | "place" | "file";
+import type { JSONContent } from "@tiptap/core";
+export type BlockType = "text" | "quotation" | "divider" | "image" | "code" | "table" | "place" | "file" | "oglink";
 export type Align = "left" | "center" | "right";
-export type Arrange = "small" | "doc" | "side";
+/** 사진: 작게 · 문서 너비 · 옆트임 · 글자처럼(inline, 2-7). 표는 doc = 문서 너비, small = 내용 너비(표 너비 버튼). */
+export type Arrange = "small" | "doc" | "side" | "inline";
 
 /** One block of the document. Only the fields its type uses are set. */
 export type Block = {
@@ -29,12 +31,20 @@ export type Block = {
   rows: string[][];
   /** Paragraph look chosen in the row 2 toolbar (style, font, size, align, line spacing, list, colour). */
   look: Look;
+  /** A file block's size in bytes, once it is on the server (src is then file:<id>). */
+  size?: number;
+  /** A text block's TipTap content (bold, links, lists…), kept as the editor's JSON; text stays its plain text. */
+  doc?: JSONContent;
+  /** A 장소 block's place from the search (GET /api/places/search); variant is its map type (image·text). */
+  place?: { id: string; name: string; address: string; lat: number; lng: number; provider: "naver" | "google" };
+  /** A 링크 카드 block: the address and what the server read from it (POST /api/link-preview). */
+  link?: { url: string; title?: string | null; description?: string | null; image?: string | null; siteName?: string | null };
 };
 export type Look = { format: string; font: string; size: string; align: string; lineHeight: string; list: string; fontColor: string; bgColor: string };
 export const START_LOOK: Look = { format: "본문", font: "나눔고딕", size: "15", align: "left", lineHeight: "180%", list: "목록해제", fontColor: "", bgColor: "" };
 
 // Removed: MYBOX, 내돈내산, 글감, 내 클립, templates (user decision), formula (not in Tistory), video, sticker, schedule, library (not in Tistory's toolbar).
-export type DocKey = "image" | "quotation" | "divider" | "oglink" | "file" | "code" | "table" | "map";
+export type DocKey = "image" | "quotation" | "divider" | "oglink" | "file" | "code" | "table" | "markdown" | "map";
 export type DocItem =
   | { kind: "button"; key: DocKey; label: string; tip: string; icon: LucideIcon }
   | { kind: "split"; key: "quotation" | "divider"; label: string; tip: string; optionTip: string; icon: LucideIcon }
@@ -49,6 +59,8 @@ export const DOC_ITEMS: DocItem[] = [
   { kind: "button", key: "file", label: "파일", tip: "파일 추가", icon: FolderPlus },
   { kind: "button", key: "code", label: "소스코드", tip: "소스코드 추가", icon: Braces },
   { kind: "button", key: "table", label: "표", tip: "표 추가", icon: Table },
+  // 마크다운 미리보기 (공동작업규칙 4절 (1)-선택1): write markdown, see it drawn, then put it in the post.
+  { kind: "button", key: "markdown", label: "마크다운", tip: "마크다운으로 쓰기", icon: Hash },
   { kind: "line" },
   { kind: "button", key: "map", label: "장소", tip: "장소 추가", icon: MapPin },
 ];
@@ -78,7 +90,6 @@ const paragraph: PropItem[] = [
   { kind: "menu", menu: "align", tip: "정렬 열기", icon: AlignLeft },
   { kind: "menu", menu: "list", tip: "목록 열기", icon: List },
 ];
-const spell: PropItem[] = [sep, { kind: "action", key: "speller", tip: "맞춤법", icon: SpellCheck, text: "맞춤법" }];
 const align3: PropItem = { kind: "group", key: "align3" };
 const arrange3: PropItem = { kind: "group", key: "arrange3" };
 
@@ -93,7 +104,6 @@ export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
     ...textStyle, sep, ...paragraph, sep,
     { kind: "menu", menu: "special", tip: "특수문자 열기", icon: Omega },
     { kind: "menu", menu: "link", tip: "링크 입력 열기", icon: Link },
-    ...spell,
   ],
   quotation: [
     { kind: "select", menu: "format", tip: "문단 서식 변경" },
@@ -104,6 +114,7 @@ export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
     { kind: "menu", menu: "textArrange", tip: "문단 내 배치 열기", icon: AlignLeft },
   ],
   divider: [align3],
+  oglink: [align3],
   image: [
     align3, sep, { kind: "action", key: "replace", tip: "사진 교체", icon: RefreshCw, text: "교체" },
     sep, { kind: "action", key: "photoEdit", tip: "사진 편집", icon: Pencil, text: "편집" },
@@ -116,7 +127,7 @@ export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
     { kind: "select", menu: "font", tip: "서체 변경" }, sep,
     ...textStyle, sep, ...paragraph, sep,
     { kind: "menu", menu: "special", tip: "특수문자 열기", icon: Omega }, { kind: "menu", menu: "link", tip: "링크 입력 열기", icon: Link },
-    ...spell, sep,
+    sep,
     { kind: "group", key: "tableAlign" },
     { kind: "action", key: "tableWidth", tip: "표 너비", icon: Scaling },
     { kind: "color", menu: "cellBg", tip: "셀 배경색" },
@@ -129,14 +140,14 @@ export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
 
 export const ALIGN_ICONS: Record<Align, LucideIcon> = { left: AlignLeft, center: AlignCenter, right: AlignRight };
 export const ALIGN_LABEL: Record<Align, string> = { left: "왼쪽 정렬", center: "가운데 정렬", right: "오른쪽 정렬" };
-export const ARRANGE_LABEL: Record<Arrange, string> = { small: "작게", doc: "문서 너비", side: "옆트임" };
+export const ARRANGE_LABEL: Record<Exclude<Arrange, "inline">, string> = { small: "작게", doc: "문서 너비", side: "옆트임" };
 export const HIGHLIGHT_ICON = Highlighter;
 
 /** Group buttons: value + tooltip. */
 export const GROUPS: Record<GroupKey, { value: string; tip: string }[]> = {
   align3: (["left", "center", "right"] as Align[]).map((a) => ({ value: a, tip: ALIGN_LABEL[a] })),
   tableAlign: (["left", "center", "right"] as Align[]).map((a) => ({ value: a, tip: ALIGN_LABEL[a] })),
-  arrange3: (["small", "doc", "side"] as Arrange[]).map((a) => ({ value: a, tip: ARRANGE_LABEL[a] })),
+  arrange3: (["small", "doc", "side"] as const).map((a) => ({ value: a, tip: ARRANGE_LABEL[a] })),
   codeStyle: [{ value: "default", tip: "흰 배경" }, { value: "stripe", tip: "회색 가로줄 배경" }, { value: "black", tip: "어두운 배경" }],
   quoteStyle: QUOTE_STYLES_TIPS(),
   mapType: [{ value: "image", tip: "이미지형으로 변경" }, { value: "text", tip: "텍스트형으로 변경" }],
@@ -175,7 +186,7 @@ export const TOPICS: string[][] = [
   ["게임", "스포츠", "사진", "자동차", "취미", "국내여행", "세계여행", "맛집"],
   ["IT·컴퓨터", "사회·정치", "건강·의학", "비즈니스·경제", "어학·외국어", "교육·학문"],
 ];
-export const PHOTO_TOOLS = ["크기", "자르기", "필터", "보정", "액자", "서명", "모자이크", "텍스트", "스티커", "클립"] as const;
+export const PHOTO_TOOLS = ["크기", "자르기", "필터", "보정", "액자", "서명", "모자이크", "텍스트", "스티커", "회전"] as const;
 export const CROP_RATIOS = ["원본", "자유", "16:9", "3:2", "4:3", "1:1", "3:4", "2:3", "9:16"] as const;
 export const FRAMES = ["적용 안함", "하얀 액자", "검은 액자", "둥근 액자", "투명 모서리 액자", "낡은 액자", "종이 액자"] as const;
 export const RESIZE_PRESETS = ["400", "600", "700", "900", "1000", "1200"] as const;

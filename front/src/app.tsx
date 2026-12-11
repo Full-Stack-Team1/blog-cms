@@ -1,26 +1,81 @@
 // Every address of the app. The blog reads the rest of its address itself (utils/blog-routes.ts parseBlogPath).
-import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 import BlogApp from "@/screens/blog";
-import PostEditor from "@/screens/post-editor";
+import LoginScreen from "@/screens/login";
+import OnboardingScreen from "@/screens/onboarding";
+import { GuestPostPage } from "@/screens/guest-post";
+import { PrivacyScreen, TermsScreen } from "@/screens/legal";
 import { BlogStateProvider } from "@/contexts/blog-state";
+import { ChatStateProvider } from "@/contexts/chat-context";
 import { ThemeProvider } from "@/contexts/theme";
 import { ME, USERS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
+import { usesLocalAuth } from "@/utils/local-auth";
+import { useScrollMemory } from "@/hooks/use-scroll-memory";
+import { isServerId, loadBlog, loadNotices, loadSession, myName, useServerData } from "@/utils/server-data";
+
+// The writing screen carries the TipTap editor, so it loads only when opened.
+const PostEditor = lazy(() => import("@/screens/post-editor"));
+
+/**
+ * The blog and the editor need a signed-in account (GET /api/me): signed out → /login?next=<this address>.
+ * `vite` dev without VITE_AUTH_MODE=api keeps the dummy account so the screens can be tried without the server.
+ */
+const NOTICE_REFRESH_MS = 60_000;
+const GUEST_POST = new RegExp(`^${blogHref.feed}/p/([^/]+)/?$`);
+
+function SignedIn({ children }: { children: ReactNode }) {
+  const local = usesLocalAuth();
+  const [state, setState] = useState<"wait" | "in" | "out">(local ? "in" : "wait");
+  const where = useLocation();
+  useEffect(() => {
+    if (local) return;
+    let live = true;
+    loadSession().then((ok) => { if (live) setState(ok ? "in" : "out"); });
+    return () => { live = false; };
+  }, [local]);
+  // 🔔 (8-9): new notices come in without a reload — every minute while the tab is shown, and when it is shown again.
+  useEffect(() => {
+    if (local || state !== "in") return;
+    const refresh = () => { if (document.visibilityState === "visible") void loadNotices(); };
+    const timer = window.setInterval(refresh, NOTICE_REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [local, state]);
+  if (state === "wait") return null;
+  // Signed out, one post can still be read: /blog/p/<id or slug> shows only that post (search results, shared links, #357).
+  const guestPost = state === "out" ? GUEST_POST.exec(where.pathname) : null;
+  if (guestPost) return <GuestPostPage id={decodeURIComponent(guestPost[1])} next={where.pathname + where.search} />;
+  if (state === "out") return <Navigate to={`${blogHref.login}?${new URLSearchParams({ next: where.pathname + where.search })}`} replace />;
+  return <>{children}</>;
+}
 
 /** /blog/…: the address after /blog becomes the blog's slug (/blog/me/stats → ["me", "stats"]). */
 function BlogPage() {
   const rest = useParams()["*"] ?? "";
   const category = useSearchParams()[0].get("category");
-  return <BlogApp slug={rest.split("/").filter(Boolean).map(decodeURIComponent)} category={category} me={USERS[ME].name} />;
+  useServerData();
+  const [first, second] = rest.split("/").filter(Boolean);
+  const owner = first === "u" ? second ?? "" : "";
+  // Someone else's blog by address: their real posts (button_action.md 8-5).
+  useEffect(() => { if (!usesLocalAuth() && isServerId(owner)) void loadBlog(owner); }, [owner]);
+  return <BlogApp slug={rest.split("/").filter(Boolean).map(decodeURIComponent)} category={category} me={usesLocalAuth() ? USERS[ME].name : myName()} />;
 }
 
 export function App() {
+  // A new visit starts at the top; Back/Forward returns to where that visit was left (hooks/use-scroll-memory.ts).
+  useScrollMemory();
   return (
     <ThemeProvider>
       <Routes>
-        <Route path={blogHref.write} element={<PostEditor author={USERS[ME].name} />} />
-        {/* Likes, bookmarks and the folded sidebar stay while moving between /blog pages. */}
-        <Route element={<BlogStateProvider><Outlet /></BlogStateProvider>}>
+        <Route path={blogHref.login} element={<LoginScreen />} />
+        <Route path={blogHref.onboarding} element={<OnboardingScreen />} />
+        <Route path={blogHref.terms} element={<TermsScreen />} />
+        <Route path={blogHref.privacy} element={<PrivacyScreen />} />
+        <Route path={blogHref.write} element={<SignedIn><Suspense fallback={null}><PostEditor author={usesLocalAuth() ? USERS[ME].name : myName()} /></Suspense></SignedIn>} />
+        {/* Likes, bookmarks, the folded sidebar and open conversations stay while moving between /blog pages. */}
+        <Route element={<SignedIn><BlogStateProvider><ChatStateProvider><Outlet /></ChatStateProvider></BlogStateProvider></SignedIn>}>
           <Route path={`${blogHref.feed}/*`} element={<BlogPage />} />
         </Route>
         <Route path="*" element={<Navigate to={blogHref.feed} replace />} />

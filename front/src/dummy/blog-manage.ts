@@ -26,9 +26,9 @@ export const LINK_MAX = 100;
 export const CONTENT_SETTING = { defaultState: "비공개", paragraphSpace: "사용하지 않습니다", ccl: "표시하지 않습니다" };
 
 /** Comment and guestbook settings (댓글·방명록 설정) defaults. */
-export const COMMENT_SETTING = { comment: "로그인한 사용자만", guestbook: "허용", guestbookWho: "로그인한 사용자만", spamToTrash: "사용합니다." };
+export const COMMENT_SETTING = { comment: "로그인한 사용자만", guestbook: "허용", guestbookWho: "전체공개", spamToTrash: "사용합니다." };
 
-/** Visit stats breakdown for one day: search engines, SNS, other, device share. */
+/** 방문 통계 유입 표: search engines, SNS, other, device share (filled from GET /api/stats/summary inflow, last 7 days). */
 export const INFLOW_DETAIL = {
   search: [["네이버 검색", 3], ["다음 검색", 1], ["구글 검색", 6], ["줌 검색", 0], ["빙 검색", 0], ["야후 검색", 0], ["기타 검색", 1]] as [string, number][],
   sns: [["카카오톡", 1], ["카카오스토리", 0], ["페이스북", 0], ["트위터", 0], ["유튜브", 0], ["인스타그램", 1], ["기타 SNS", 0]] as [string, number][],
@@ -65,10 +65,7 @@ export const PLUGINS = [
 ] as const;
 
 /** Blog settings (블로그 설정) defaults. */
-export const BLOG_SETTING = { postAddress: "숫자", rss: "전체 공개", rssCount: 10, timezone: "Asia/Seoul" };
-export const POST_ADDRESS = ["숫자", "문자"] as const;
-export const RSS_OPEN = ["전체 공개", "부분 공개"] as const;
-export const RSS_COUNTS = [10, 20, 30, 40, 50] as const;
+export const BLOG_SETTING = { timezone: "Asia/Seoul" };
 
 /** Team blog (팀블로그) members. */
 export const TEAM = [{ userId: "me", role: "소유자", posts: 6, joined: "2026-10-30" }];

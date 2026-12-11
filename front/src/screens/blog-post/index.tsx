@@ -1,23 +1,59 @@
 // One post. Wide screens follow the Tistory post page: centred title and info, a top bar that fills as you read, body, reaction row,
 // "같은 카테고리의 다른 글", author card, comments. Phones stack the same parts and open comments in the 💬 sheet.
 // Only the author can open a private post.
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { ChevronLeft, Lock } from "lucide-react";
+import { ChevronLeft, Lock, Paperclip } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME, POSTS } from "@/dummy/blog";
-import { blogPosts, canRead, dotDateTime } from "@/utils/blog-view";
+import { blogPosts, canRead, dotDateTime, fileSize } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
+import { isServerId, loadComments, loadPost, postIdOfSlug, PROTECTED, recordRead, useServerData } from "@/utils/server-data";
+import { usesLocalAuth } from "@/utils/local-auth";
+import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
+import { RichDocView } from "@/components/blog/rich-doc-view";
+import { ProtectedGate } from "./components/protected-gate";
 
-export function BlogPostPage({ id }: { id: string }) {
+/**
+ * /blog/p/<id or slug> (#353). An id opens at once; on the server a slug (sitemap.xml, shared links) is first turned
+ * into its post id, and the address keeps the slug. A slug no post has shows the same "no post" line as a missing id.
+ */
+export function BlogPostPage({ id: key }: { id: string }) {
+  const direct = isServerId(key) || usesLocalAuth();
+  const [found, setFound] = useState<{ key: string; id: string | null } | null>(null);
+  useEffect(() => {
+    if (direct) return;
+    let live = true;
+    postIdOfSlug(key).then((id) => { if (live) setFound({ key, id }); });
+    return () => { live = false; };
+  }, [key, direct]);
+  if (direct) return <PostView id={key} />;
+  if (found?.key !== key) return <p className="bl-empty is-page">불러오는 중이에요…</p>;
+  return <PostView id={found.id ?? key} />;
+}
+
+function PostView({ id }: { id: string }) {
   const { phone } = useBlogCtx();
   const goBack = useGoBack(blogHref.feed);
+  useServerData();
+  // A real post: its whole text and its comments from the server (the list only had the first lines).
+  const [loading, setLoading] = useState(isServerId(id));
+  useEffect(() => {
+    if (!isServerId(id)) return;
+    let live = true;
+    setLoading(true);
+    Promise.all([loadPost(id), loadComments(id)]).finally(() => { if (live) setLoading(false); });
+    // 통계: one read each time a real post is opened (not in vite dev).
+    if (!usesLocalAuth()) recordRead(id);
+    return () => { live = false; };
+  }, [id]);
   const post = POSTS.find((p) => p.id === id);
   const author = useUser(post?.userId ?? ME);
+  const { key: visit, hash } = useLocation();
   const [progress, setProgress] = useState(0);
   useEffect(() => {
     const onScroll = () => {
@@ -30,12 +66,17 @@ export function BlogPostPage({ id }: { id: string }) {
   }, []);
 
   // Arriving from 💬 on the home page (#comments): scroll down to the comments once they are on the page.
+  // Back/Forward to such an address keeps the position that visit was left at instead (hooks/use-scroll-memory.ts).
   useEffect(() => {
-    if (phone || location.hash !== `#${COMMENTS_ID}`) return;
+    if (phone || hash !== `#${COMMENTS_ID}` || restoredVisit(visit)) return;
     const frame = requestAnimationFrame(() => document.getElementById(COMMENTS_ID)?.scrollIntoView({ behavior: "smooth", block: "start" }));
     return () => cancelAnimationFrame(frame);
-  }, [phone, id]);
+  }, [phone, id, visit, hash]);
 
+  if (loading && !post) return <p className="bl-empty is-page">불러오는 중이에요…</p>;
+  // 보호 글 of someone else (#254): its title and a password box until it is opened.
+  const locked = PROTECTED.get(id);
+  if (locked && !post) return <ProtectedGate id={id} title={locked.title} publishedAt={locked.publishedAt} />;
   if (!canRead(post, ME)) return <p className="bl-empty is-page">글이 없거나 비공개 글이에요.</p>;
   const others = blogPosts(post.userId, ME, post.category).filter((p) => p.id !== post.id);
   // Pictures go between paragraphs: one after each paragraph until they run out, the rest at the end.
@@ -60,12 +101,21 @@ export function BlogPostPage({ id }: { id: string }) {
           {post.visibility === "private" && <><span aria-hidden>·</span><span className="bl-private"><Lock size={icon.xs} aria-hidden /> 비공개</span></>}
         </p>
       </header>
-      <div className="bl-post-body">
-        {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part) => part.kind === "text"
+      {post.doc ? <RichDocView doc={post.doc} title={post.title} className="bl-post-body bl-rich" /> : <div className="bl-post-body">
+        {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part, i) => part.kind === "text"
           ? <p key={part.key}>{part.text}</p>
-          : <img key={part.key} src={part.src} alt={`${post.title} 사진`} />)}
-      </div>
-      <PostActions post={post} more={post.userId !== ME} />
+          : <img key={part.key} src={part.src} alt={`${post.title} 사진`} loading={i === 0 ? undefined : "lazy"} />)}
+      </div>}
+      {post.files && post.files.length > 0 && (
+        <section className="bl-post-files" aria-label="첨부파일">
+          <h2>첨부파일 {post.files.length}</h2>
+          <ul>{post.files.map((f) => (
+            <li key={f.id}><a href={`/api/media/${encodeURIComponent(f.id)}/download`} download={f.name}><Paperclip size={icon.sm} aria-hidden />{f.name}</a><small>{fileSize(f.size)}</small></li>
+          ))}</ul>
+        </section>
+      )}
+      {/* ⋯ on every post: mine opens 수정하기·삭제하기, others' 숨기기·신고하기 (more-sheet.tsx, 8-4). */}
+      <PostActions post={post} />
       {others.length > 0 && (
         <section className="bl-related" aria-label={`'${post.category}' 카테고리의 다른 글`}>
           <h2>&apos;{post.category}&apos; 카테고리의 다른 글</h2>
@@ -73,7 +123,7 @@ export function BlogPostPage({ id }: { id: string }) {
         </section>
       )}
       <Link className="bl-author-card" to={blogHref.blog(post.userId)}>
-        <img className="bl-avatar is-cover" src={author.avatar} alt="" />
+        <img className="bl-avatar is-cover" src={author.avatar} alt="" loading="lazy" />
         <span><b>{author.name}</b><small>{author.intro}</small></span>
       </Link>
       {!phone && <section className="bl-post-comments" id={COMMENTS_ID} aria-label="댓글"><CommentList postId={post.id} /></section>}

@@ -1,37 +1,41 @@
 // Phone "등록" opens the publish sheet (Naver blog app capture): category >, topic >, 4 visibility options, writing settings >,
 // save as default, edit tags, post as notice, [발행]. Writing settings and topic open as full pages.
 // Real publishing: button_action.md 1-3.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { parseTags, type PostEditorState } from "@/hooks/use-post-editor";
+import { DEFAULT_OPTIONS, endTagOnEnter, NO_TOPIC, parseTags, PROTECTED_PASSWORD, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
 import { TOPICS } from "@/utils/post-editor-config";
-import { ATTACH_WIDTH, EDITOR_CATEGORIES } from "@/dummy/post-editor";
+import { ATTACH_WIDTH } from "@/dummy/post-editor";
+import { editorCategories } from "./publish-layer";
 
 const VISIBILITY = [
   { value: "public", label: "전체", hint: "모든 사람이 이 글을 볼 수 있습니다." },
   { value: "neighbor", label: "이웃", hint: "내 이웃만 이 글을 볼 수 있습니다." },
   { value: "mutual", label: "서로이웃", hint: "서로이웃만 이 글을 볼 수 있습니다." },
   { value: "private", label: "비공개", hint: "나만 이 글을 볼 수 있습니다." },
+  { value: "protected", label: "보호", hint: "비밀번호를 아는 사람만 본문을 볼 수 있습니다." },
 ] as const;
 const OPTIONS = [
   { key: "comment", label: "댓글 허용" }, { key: "like", label: "공감 허용" }, { key: "search", label: "검색 허용" }, { key: "external", label: "외부 공유 허용" },
 ] as const;
-const NO_TOPIC = "주제 선택 안 함";
+const PAGE_TITLE = { main: "발행 옵션", settings: "글쓰기 설정", topic: "주제", category: "카테고리" } as const;
 /** 외부 공유 sits in its own group under the other three. */
 const EXTERNAL = OPTIONS.find((o) => o.key === "external")!;
 const INNER_OPTIONS = OPTIONS.filter((o) => o !== EXTERNAL);
-/** A new post starts as 비공개; the server default is also private (button_action.md 0-2, 8-1). */
-const START_VISIBILITY = "private";
-
-export function MobilePublishSheet({ s }: { s: PostEditorState }) {
-  const [page, setPage] = useState<"main" | "settings" | "topic">("main");
-  const [topic, setTopic] = useState(NO_TOPIC);
-  const [visibility, setVisibility] = useState<string>(START_VISIBILITY);
-  const [options, setOptions] = useState<Record<string, boolean>>({ comment: true, like: true, search: true, external: true });
+/** Same start and onKeep as the PC window (publish-layer.tsx). */
+export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; start: PublishStart; onKeep?: (now: PublishStart) => void }) {
+  const [page, setPage] = useState<"main" | "settings" | "topic" | "category">("main");
+  const [topic, setTopic] = useState(start.topic ?? NO_TOPIC);
+  const [visibility, setVisibility] = useState<string>(start.visibility);
+  const [password, setPassword] = useState("");
+  const [options, setOptions] = useState<PublishOptions>(start.options ?? DEFAULT_OPTIONS);
   const [keepDefault, setKeepDefault] = useState(false);
   const [notice, setNotice] = useState(false);
-  const [tags, setTags] = useState("");
+  const [tags, setTags] = useState(start.tags);
+  const categories = editorCategories(start.category);
+  const [category, setCategory] = useState<string>(start.category ?? categories[0]);
+  useEffect(() => { onKeep?.({ visibility, tags, category, options, topic }); }, [visibility, tags, category, options, topic, onKeep]);
   const close = () => s.setPopup(null);
   const toggle = (label: string, on: boolean, change: (on: boolean) => void) => (
     <label className="pe-m-row">
@@ -42,12 +46,18 @@ export function MobilePublishSheet({ s }: { s: PostEditorState }) {
 
   if (page !== "main") {
     return (
-      <div className="pe-m-page" role="dialog" aria-label={page === "settings" ? "글쓰기 설정" : "주제"}>
+      <div className="pe-m-page" role="dialog" aria-label={PAGE_TITLE[page]}>
         <header className="pe-m-page-head">
           <button type="button" aria-label="뒤로" onClick={() => setPage("main")}><ChevronLeft size={icon.xxl} /></button>
-          <strong>{page === "settings" ? "글쓰기 설정" : "주제"}</strong>
+          <strong>{PAGE_TITLE[page]}</strong>
         </header>
-        {page === "settings" ? (
+        {page === "category" ? (
+          <div className="pe-m-rows">
+            {categories.map((c) => (
+              <label key={c} className="pe-m-row"><span>{c}</span><input type="radio" name="pe-m-category" checked={category === c} onChange={() => { setCategory(c); setPage("main"); }} /></label>
+            ))}
+          </div>
+        ) : page === "settings" ? (
           <div className="pe-m-rows">
             {INNER_OPTIONS.map((o) => toggle(o.label, options[o.key], (on) => setOptions({ ...options, [o.key]: on })))}
             <button type="button" className="pe-m-row"><span>블로그, 카페 공유</span><span className="pe-m-value">링크만 허용 <ChevronRight size={icon.md} aria-hidden /></span></button>
@@ -75,7 +85,7 @@ export function MobilePublishSheet({ s }: { s: PostEditorState }) {
           <button type="button" aria-label="닫기" onClick={close}><X size={icon.xxl} /></button>
         </header>
         <div className="pe-m-rows">
-          <button type="button" className="pe-m-row"><strong>카테고리</strong><span className="pe-m-value">{EDITOR_CATEGORIES[0]} <ChevronRight size={icon.md} aria-hidden /></span></button>
+          <button type="button" className="pe-m-row" onClick={() => setPage("category")}><strong>카테고리</strong><span className="pe-m-value">{category} <ChevronRight size={icon.md} aria-hidden /></span></button>
           <button type="button" className="pe-m-row" onClick={() => setPage("topic")}>
             <span><strong>주제</strong> <small>선택하면 더 많은 곳에 추천됩니다.</small></span>
             <span className="pe-m-value">{topic} <ChevronRight size={icon.md} aria-hidden /></span>
@@ -87,6 +97,7 @@ export function MobilePublishSheet({ s }: { s: PostEditorState }) {
                 <button key={v.value} type="button" role="radio" aria-checked={visibility === v.value} className={visibility === v.value ? "is-selected" : ""} onClick={() => setVisibility(v.value)}>{v.label}</button>
               ))}
             </div>
+            {visibility === "protected" && <input className="pe-line-input pe-publish-password" type="password" value={password} maxLength={PROTECTED_PASSWORD.max} autoComplete="new-password" placeholder={`비밀번호 ${PROTECTED_PASSWORD.min}~${PROTECTED_PASSWORD.max}자`} aria-label="보호 글 비밀번호" onChange={(e) => setPassword(e.target.value)} />}
           </div>
           <button type="button" className="pe-m-row" onClick={() => setPage("settings")}>
             <span className="pe-m-ellipsis"><strong>글쓰기 설정</strong> <small>{summary}</small></span>
@@ -97,11 +108,11 @@ export function MobilePublishSheet({ s }: { s: PostEditorState }) {
         <div className="pe-m-rows is-second">
           <label className="pe-m-row">
             <strong>태그 편집</strong>
-            <input className="pe-m-tag" value={tags} placeholder="#태그 입력" aria-label="태그" onChange={(e) => setTags(e.target.value)} />
+            <input className="pe-m-tag" value={tags} placeholder="#태그 입력" aria-label="태그" onChange={(e) => setTags(e.target.value)} onKeyDown={(e) => endTagOnEnter(e, setTags)} />
           </label>
           {toggle("공지사항으로 등록", notice, setNotice)}
         </div>
-        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category: EDITOR_CATEGORIES[0], topic, visibility, tags: parseTags(tags) })}>발행</button>
+        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags), options, password })}>발행</button>
       </div>
     </div>
   );
