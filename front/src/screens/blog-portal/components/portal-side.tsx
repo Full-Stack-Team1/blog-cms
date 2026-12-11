@@ -10,7 +10,8 @@ import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { Segmented } from "@/ui/components/segmented";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { deleteNotices } from "@/utils/server-data";
+import { deleteNotices, isGuest } from "@/utils/server-data";
+import { GuestLoginLink } from "@/components/blog/guest-login";
 
 /** Rows per page in the 내 소식 box. */
 const BOX_SIZE = 5;
@@ -46,6 +47,32 @@ export function PortalSide() {
   const shown = rows.slice(page * BOX_SIZE, (page + 1) * BOX_SIZE);
   const recommend = Object.values(USERS).filter((u) => u.id !== ME && !MY_NEIGHBORS.some((n) => n.userId === u.id));
   const monthly = MONTHLY_BLOGS.map((id) => USERS[id]);
+  // Signed out (#417): a sign-in box in place of my card and 추천 블로거; 이달의 블로그 stays.
+  const guest = isGuest();
+  const monthlySection = (
+    <section className="bp-side-section" aria-label="이달의 블로그">
+      <h2 className="bp-side-head">이달의 블로그 <Link to={blogHref.monthly}>더보기 <ChevronRight size={icon.sm} aria-hidden /></Link></h2>
+      <ul className="bp-monthly">
+        {monthly.map((u) => (
+          <li key={u.id}>
+            <Link to={blogHref.blog(u.id)}>
+              <img className="bl-avatar is-cover" src={u.avatar} alt="" loading="lazy" />
+              <b>{u.blogTitle}</b>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+  if (guest) return (
+    <aside className="bp-side" aria-label="로그인">
+      <section className="bp-card bp-guest">
+        <p>로그인하면 내 블로그와 이웃 소식을 볼 수 있어요.</p>
+        <GuestLoginLink className="bp-login" />
+      </section>
+      {monthlySection}
+    </aside>
+  );
 
   return (
     <aside className="bp-side" aria-label="내 블로그">
@@ -100,19 +127,7 @@ export function PortalSide() {
         </ul>
       </section>
 
-      <section className="bp-side-section" aria-label="이달의 블로그">
-        <h2 className="bp-side-head">이달의 블로그 <Link to={blogHref.monthly}>더보기 <ChevronRight size={icon.sm} aria-hidden /></Link></h2>
-        <ul className="bp-monthly">
-          {monthly.map((u) => (
-            <li key={u.id}>
-              <Link to={blogHref.blog(u.id)}>
-                <img className="bl-avatar is-cover" src={u.avatar} alt="" loading="lazy" />
-                <b>{u.blogTitle}</b>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {monthlySection}
     </aside>
   );
 }

@@ -30,6 +30,17 @@ export function useServerData(): number {
 
 let me: SignedIn | null = null;
 export const signedIn = () => me;
+/**
+ * Signed out on the blog home (/blog, #417): the home draws public posts and every other button leads to 로그인.
+ * Never in vite dev with the dummy account.
+ */
+export const isGuest = () => !usesLocalAuth() && me === null;
+let guestLoading: Promise<void> | null = null;
+/** What the home shows signed out: 새 글 (GET /api/feed, open to everyone) and 핫토픽·이달의 블로그. Once per visit. */
+export function loadGuestHome(): Promise<void> {
+  guestLoading ??= loadFeed().then(loadHome);
+  return guestLoading;
+}
 export const myName = () => me?.nickname ?? me?.loginId ?? "나";
 
 /** A user other than me, so useUser() finds their name. */
@@ -82,7 +93,7 @@ export const toPost = (id: string, userId: string, title: string, body: string[]
 /** The first load after sign-in; later screens (블로그 ↔ 글쓰기) reuse it instead of asking again (rate limit 120/min). */
 let loading: Promise<boolean> | null = null;
 /** After 로그인·회원가입 the next screen loads the new account afresh. */
-export function forgetSession() { me = null; loading = null; }
+export function forgetSession() { me = null; loading = null; guestLoading = null; }
 
 /**
  * GET /api/me, then everything the server already has. false only when signed out (401); a busy server (429) or a
