@@ -1,3 +1,4 @@
+// Signed out (#417) the top bar has [로그인] in place of the menu buttons, and every card leads to 로그인 (BlogApp).
 // Home feed (photo post 1·2): top bar "blog ⌄ · search · theme · log out · ☰ (the blog menu)", then cards of others' public posts. Private posts and my own posts are left out.
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,6 +11,8 @@ import { useBlogCtx } from "@/contexts/blog-context";
 import { FeedCard } from "./components/feed-card";
 import { FeedHotTopic } from "./components/feed-hot-topic";
 import { BlogMenuButtons } from "@/components/blog/blog-menu-buttons";
+import { GuestLoginLink } from "@/components/blog/guest-login";
+import { isGuest } from "@/utils/server-data";
 
 /** What "blog ⌄" lists. Not in the photos, so this is a stand-in: moving between the main places (button_action.md 8절, 확인 필요). */
 const LOGO_MENU = [
@@ -38,7 +41,7 @@ export function BlogFeed() {
             )}
           </div>
           <Link className="bl-top-icon" to={blogHref.explore} aria-label="검색"><Search size={icon.xl} aria-hidden /></Link>
-          <BlogMenuButtons />
+          {isGuest() ? <GuestLoginLink className="bp-login" /> : <BlogMenuButtons />}
         </header>
       )}
       {phone && <FeedHotTopic />}

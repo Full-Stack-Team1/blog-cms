@@ -541,6 +541,8 @@
   --bp-row-lh: 1.5;
   --bp-thumb: 155px;
   --bp-btn-h: 37px;
+  /* [로그인] button of the signed-out blog home (#417). */
+  --bp-login-w: 120px;
   --bp-box-tab-h: 40px;
   --bp-rank-fs: 34px;
   --bp-popular-thumb: 92px;
