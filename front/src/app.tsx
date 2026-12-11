@@ -13,7 +13,7 @@ import { ME, USERS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { useScrollMemory } from "@/hooks/use-scroll-memory";
-import { isServerId, loadBlog, loadNotices, loadSession, myName, useServerData } from "@/utils/server-data";
+import { isServerId, loadBlog, loadGuestHome, loadNotices, loadSession, myName, useServerData } from "@/utils/server-data";
 
 // The writing screen carries the TipTap editor, so it loads only when opened.
 const PostEditor = lazy(() => import("@/screens/post-editor"));
@@ -24,6 +24,8 @@ const PostEditor = lazy(() => import("@/screens/post-editor"));
  */
 const NOTICE_REFRESH_MS = 60_000;
 const GUEST_POST = new RegExp(`^${blogHref.feed}/p/([^/]+)/?$`);
+/** The blog home itself (/blog), which signed-out visitors may look at (#417). */
+const GUEST_HOME = new RegExp(`^${blogHref.feed}/?$`);
 
 function SignedIn({ children }: { children: ReactNode }) {
   const local = usesLocalAuth();
@@ -43,7 +45,11 @@ function SignedIn({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", refresh);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [local, state]);
+  // Signed out, the blog home still shows (#417): public posts only, and any other button leads to 로그인 (BlogApp).
+  const guestHome = state === "out" && GUEST_HOME.test(where.pathname);
+  useEffect(() => { if (guestHome) void loadGuestHome(); }, [guestHome]);
   if (state === "wait") return null;
+  if (guestHome) return <>{children}</>;
   // Signed out, one post can still be read: /blog/p/<id or slug> shows only that post (search results, shared links, #357).
   const guestPost = state === "out" ? GUEST_POST.exec(where.pathname) : null;
   if (guestPost) return <GuestPostPage id={decodeURIComponent(guestPost[1])} next={where.pathname + where.search} />;

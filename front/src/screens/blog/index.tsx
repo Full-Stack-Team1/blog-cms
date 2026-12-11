@@ -8,7 +8,8 @@ import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { pageTitle } from "@/utils/page-title";
-import { useServerData } from "@/utils/server-data";
+import { isGuest, useServerData } from "@/utils/server-data";
+import { useGuestClick } from "@/components/blog/guest-login";
 import { blogHref, parseBlogPath, type ManagePage, type SettingPage } from "@/utils/blog-routes";
 import { ME, POSTS, USERS } from "@/dummy/blog";
 import { useBlogFavicon } from "@/hooks/use-blog-favicon";
@@ -86,6 +87,9 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
   const admin = manage !== null || settings !== null;
   // Inside a conversation on a phone the send box sits at the bottom instead of the tabs (3-5).
   const inRoom = phone && route.screen === "messages" && chat.view !== "list";
+  // Signed out, only the home shows (app.tsx): its buttons and links lead to 로그인, and the tabs and 메시지 are hidden (#417).
+  const guest = isGuest();
+  const guestClick = useGuestClick();
   const page = (() => {
     switch (route.screen) {
       case "feed": return phone ? <BlogFeed /> : <BlogPortal />;
@@ -109,16 +113,16 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
   return (
     <BlogContext.Provider value={ctx}>
       <ChatContext.Provider value={chat}>
-      <div className={`bl${phone ? " is-phone" : inPortal ? " is-portal" : admin ? " is-manage" : " is-wide"}${admin ? " has-manage" : ""}${settings !== null ? " has-settings" : ""}${b.sideOpen ? "" : " is-side-closed"}${layout === null ? " is-measuring" : ""}`}>
+      <div onClickCapture={guest ? guestClick : undefined} className={`bl${phone ? " is-phone" : inPortal ? " is-portal" : admin ? " is-manage" : " is-wide"}${admin ? " has-manage" : ""}${settings !== null ? " has-settings" : ""}${b.sideOpen ? "" : " is-side-closed"}${layout === null ? " is-measuring" : ""}`}>
         {(inPortal || (admin && !phone)) && <PortalTopBar current={portal} />}
         {admin && phone && <PageHead title={settings !== null ? "설정" : "블로그 관리"} back={blogHref.blog(ME)} />}
         {!phone && !inPortal && !admin && <BlogSidebar route={route} />}
         {/* Same place as on the blog home: top right (the home has them in its top bar). */}
         {!phone && !inPortal && !admin && <div className="bl-wide-tools"><BlogMenuButtons /></div>}
         <main className="bl-main">{manage !== null ? <ManageScreen page={manage} phone={phone} /> : settings !== null ? <SettingsScreen page={settings} phone={phone} /> : page}</main>
-        {phone && !NO_TABS.has(route.screen) && !inRoom && <BlogBottomTabs route={route} />}
+        {phone && !guest && !NO_TABS.has(route.screen) && !inRoom && <BlogBottomTabs route={route} />}
         {/* Desktop: the floating 메시지 button and its box on every blog screen (R6). Phones use the bottom tab (R7). */}
-        {layout === false && <><ChatPanel /><ChatLauncher /></>}
+        {layout === false && !guest && <><ChatPanel /><ChatLauncher /></>}
         {b.sheet?.kind === "comments" && <CommentSheet postId={b.sheet.postId} />}
         {b.sheet?.kind === "more" && <MoreSheet postId={b.sheet.postId} />}
         {b.sheet?.kind === "category" && <CategoryPanel owner={owner ?? ME} current={route.screen === "blog" ? route.category : null} />}

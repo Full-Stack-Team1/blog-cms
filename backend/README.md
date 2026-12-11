@@ -470,7 +470,9 @@ import type { DraftSaved } from "@api/posts";
 <!-- [자리] editor (링크 카드·장소·맞춤법) -->
 <!-- [자리] seo (SEO — 최성원) -->
 <!-- [자리] perf (성능 — 최성원) -->
-<!-- [자리] feed (피드 — 최성원) -->
+### 블로그 첫 화면 새 글 (`src/routes/feed.ts`, 최성원)
+
+타입은 `/api/feed.ts`. `GET /api/feed`는 모든 블로그의 발행된 공개 글(`kind = 'post'`, 휴지통 아님) 30개를 새것부터 `{ items: [{ id, author, title, excerpt(150자), coverUrl, publishedAt }] }`로 줍니다. **로그인 없이도 읽힙니다**(#416): 로그인하지 않은 사람도 블로그 첫 화면(/blog)을 보기 때문이고, 공개 글 화면에 이미 나오는 것만 줍니다. `GET /api/users/:id`(회원 이름)는 로그인해야 합니다.
 <!-- [자리] search (검색 — 최성원) -->
 <!-- [자리] reaction (공감·북마크 — 최성원) -->
 
