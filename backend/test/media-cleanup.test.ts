@@ -1,6 +1,6 @@
 // 버려진 사진·파일 정리 (#201): SQL 모양과 지우기 순서(D1 → R2, 사본 뒤 원본 한 번 더).
 import { describe, expect, it } from "vitest";
-import { CLEANUP_BATCH, UNUSED_DAYS, cleanUpMedia, cleanupSql } from "../src/media-cleanup";
+import { CLEANUP_BATCH, REVISION_MEDIA_IDS, UNUSED_DAYS, cleanUpMedia, cleanupSql } from "../src/media-cleanup";
 
 type Row = { storage_key: string; edited_from: string | null };
 
@@ -43,6 +43,15 @@ describe("정리 SQL(#201)", () => {
       expect(s).toContain("NOT (EXISTS (SELECT 1 FROM profile_photos pp WHERE pp.media_id = m.id))");
       expect(s).toContain("FROM post_media pm WHERE pm.media_id = m.id");
     }
+  });
+  it("세 문장 모두 수정 이력(post_revisions) 본문의 photo:·file:도 쓰는 중으로 봄(#374)", () => {
+    const sql = cleanupSql("0");
+    for (const s of [sql.clearMark, sql.mark, sql.deleteExpired]) expect(s).toContain(`m.id NOT IN (${REVISION_MEDIA_IDS})`);
+    expect(REVISION_MEDIA_IDS).toContain("FROM post_revisions r, json_tree(r.doc) t");
+    expect(REVISION_MEDIA_IDS).toContain("t.key = 'src'");
+    expect(REVISION_MEDIA_IDS).toContain("t.value LIKE 'photo:%' OR t.value LIKE 'file:%'");
+    // 표시 풀기는 NOT (안 쓰임)이라, 이력에 다시 들어간 사진(되돌리기 전 판)도 표시가 풀림
+    expect(sql.clearMark.indexOf("NOT (NOT EXISTS")).toBeLessThan(sql.clearMark.indexOf("NOT IN ("));
   });
   it("7일·500개·남은 사본이 있는 원본은 안 지움", () => {
     const { deleteExpired } = cleanupSql("0");
