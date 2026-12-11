@@ -1116,3 +1116,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 ### 10-4. (뺌) 활동 등급: 활동 현황·등급 관리·활동 점수 설정 (#431, 2026-12-12 팀장)
 
 가져온 코드의 출석 관리·회원 등급·포인트 설정 화면이라 메뉴 묶음과 화면(`/moderator/activity`·`/moderator/grades`·`/moderator/points/**`)을 지웠다. 블로그에는 출석·포인트·등급 기능이 없다. 옛 주소 `/moderator/attendance`·`/moderator/member-grades`도 더는 넘기지 않는다(운영 홈으로 간다).
+
+### 10-5. (뺌) 홈 노출: 홈 노출 자리·노출 상태·배지·스킨 (#432, 2026-12-12 팀장)
+
+가져온 코드의 광고 상품 관리·결제 관리·포인트몰 관리 화면이라 메뉴 묶음과 화면(`/moderator/home-slots/**`·`/moderator/home-status`·`/moderator/rewards`)을 지웠다. 블로그에는 광고·결제·포인트 기능이 없다. 홈에 보일 블로그는 이달의 블로그 선정(10-2)이 정한다. 옛 주소 `/moderator/ad-products`·`/moderator/payments`·`/moderator/point-shop`도 더는 넘기지 않는다(운영 홈으로 간다).
