@@ -138,6 +138,12 @@ postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
 curl.exe -X POST -H "content-type: application/json" -d '{\"cron\":\"0 * * * *\"}' "http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=blog-cms"
 ```
 
+정각 실행(키 정리·사진 정리 #201)까지 돌려 보려면 실행 시각을 정각으로 넘깁니다. `time`은 **밀리초**여야 합니다(초로 넘기거나 빼면 지금 시각이라 분이 0이 아니면 건너뜀, #374에서 확인).
+
+```bash
+curl -s "http://127.0.0.1:8787/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*&time=$(( $(date +%s) / 3600 * 3600 ))000"
+```
+
 ## 프론트·백엔드 공용 타입 (`/api`)
 
 저장소 맨 위 `/api` 폴더에는 프론트와 백엔드가 함께 쓰는 **요청·응답 TypeScript 타입만** 둡니다(실행 코드·비밀 값 금지, 공동작업규칙 1절).
@@ -449,9 +455,9 @@ import type { DraftSaved } from "@api/posts";
 - **보기 권한(#136):** ① 글 밖에서 쓰는 사진(`USED_OUTSIDE_POSTS` = 블로그 프로필의 사진 네 칸, #376) → 누구나, ② 글에 쓰인 사진 → 그 글 중 하나라도 읽을 수 있는 사람(이웃공개·서로이웃공개 글은 `neighborReadableSql`로 이웃 규칙, #245 — 파일 내려받기도 같음), ③ 안 쓰인 사진 → 누구나. 판단은 `media-image.ts`의 `photoAccess`(테스트). 주인·이웃만 보는 사진은 `private, no-store`.
 - **파일 올리기·내려받기(#149, 3-5):** `POST /api/media/files`(multipart `file`, `Idempotency-Key`) → 201 `{ id, fileName, bytes }`, `GET /api/media/:id/download`. 사진과 같은 입구·같은 Express 밖 경로(`media-upload.ts`). 10MB, 실행 파일은 확장자와 앞부분 바이트(`MZ`·`ELF`·Mach-O)로 거부(`media-file.ts`의 순수 함수, 테스트). `mime`은 `application/octet-stream` 고정, 내용은 그대로 저장.
 - 본문 `file:<id>`도 `post_media`에 묶고 마지막 쓰기에서 "모두 내 파일"을 확인합니다(`MEDIA_OK`, 사진·파일을 함께 보고 아니면 400). 내려받기는 글에 쓰인 파일이면 그 글을 읽을 수 있는 사람, **안 쓰인 파일은 주인만**, 그 밖은 404. `Content-Disposition: attachment; filename*=UTF-8''…`.
-- **정리 작업(#201, `src/media-cleanup.ts`):** 매시 정각 예약 작업(`scheduled.ts`)이 ① 다시 쓰이게 된 줄의 `media.unused_since`(0008)를 비우고 ② 처음 안 쓰인 줄에 지금 시각을 적고 ③ 7일 지난 줄을 오래된 순으로 500개까지 D1에서 지운 뒤(`DELETE … RETURNING storage_key`, 한 문장이라 그 사이 글이 묶으면 안 지움) R2에서 지웁니다. "안 쓰임" = `post_media` 줄 없음 + `USED_OUTSIDE_POSTS`가 거짓. 임시저장·휴지통 글의 사진은 줄이 남아 안 지웁니다. 편집 사본(`edited_from`)이 남은 원본은 남기고, 사본을 지운 실행에서 한 번 더 돌아 원본을 지웁니다. 남으면 다음 정각에 이어서, 지운 수는 로그 `media: deleted N unused rows`. R2 지우기가 실패하면 줄 없는 파일만 남습니다(로그).
+- **정리 작업(#201, `src/media-cleanup.ts`):** 매시 정각 예약 작업(`scheduled.ts`)이 ① 다시 쓰이게 된 줄의 `media.unused_since`(0008)를 비우고 ② 처음 안 쓰인 줄에 지금 시각을 적고 ③ 7일 지난 줄을 오래된 순으로 500개까지 D1에서 지운 뒤(`DELETE … RETURNING storage_key`, 한 문장이라 그 사이 글이 묶으면 안 지움) R2에서 지웁니다. "안 쓰임" = `post_media` 줄 없음 + 수정 이력(`post_revisions.doc`)에 `photo:<id>`·`file:<id>`로 없음(#374, `REVISION_MEDIA_IDS`) + `USED_OUTSIDE_POSTS`가 거짓. 휴지통 글의 이력도 남아 있어 그 사진은 안 지우고, 이력이 지워지는 블로그 초기화(또는 글마다 50판을 넘김) 뒤 다음 정리부터 대상이 됩니다. 임시저장·휴지통 글의 사진은 줄이 남아 안 지웁니다. 편집 사본(`edited_from`)이 남은 원본은 남기고, 사본을 지운 실행에서 한 번 더 돌아 원본을 지웁니다. 남으면 다음 정각에 이어서, 지운 수는 로그 `media: deleted N unused rows`. R2 지우기가 실패하면 줄 없는 파일만 남습니다(로그).
   - **글 밖에서 사진을 쓰는 새 기능(프로필 사진 등)은 같은 PR에서 그 표를 `media.ts`의 `USED_OUTSIDE_POSTS`에 더해야 합니다.** 안 더하면 그 사진이 7일 뒤 지워집니다.
-  - 로컬에서 돌려 보기: `pnpm dev --test-scheduled` 후 위 Idempotency-Key 절의 `curl.exe` 요청(`0 * * * *`). 7일은 로컬 DB에서 `unused_since`를 8일 전으로 바꿔 확인합니다.
+  - 로컬에서 돌려 보기: `pnpm dev --test-scheduled` 후 위 Idempotency-Key 절의 정각 실행 요청(`time`은 밀리초). 7일은 로컬 DB에서 `unused_since`를 8일 전으로 바꿔 확인합니다.
 <!-- [자리] editor (링크 카드·장소·맞춤법) -->
 <!-- [자리] seo (SEO — 최성원) -->
 <!-- [자리] perf (성능 — 최성원) -->
