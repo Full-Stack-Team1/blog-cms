@@ -212,6 +212,7 @@ import type { DraftSaved } from "@api/posts";
 | `PATCH /api/admin/users/:id` | `{ role }` (`"user"`·`"admin"`) | 200 바뀐 회원 한 줄(`AdminUser`). `Idempotency-Key` 필요(없으면 428) |
 | `GET /api/admin/monthly-blogs?month=YYYY-MM` | — | 200 `{ month, picks: [{ userId, nickname, loginId, blogTitle, postCount }], max }`(`AdminMonthlyPicks`, #430). 그 달 운영자가 고른 이달의 블로그, 고른 순서 |
 | `PUT /api/admin/home-layout` | `{ sections: [{ key, visible }], topics: [{ name, group, hidden, was }] }` | 200 `HomeLayout`(#433·#434). key는 `hot`·`popular`·`neighbor`·`focus` 넷 다 한 번씩, 하나는 보여야 함. topics는 주제 전체(60개까지, 묶음 group 1~4): `was`가 있으면 그 주제의 이름 바꾸기(posts.topic·글쓰기 기본값도 같이), 빠진 주제는 지우기(그 주제 글이 있으면 400) |
+| `GET /api/admin/support/threads?status=&page=` · `GET /api/admin/support/threads/:id` · `POST …/:id/messages` · `PATCH …/:id` | `{ body }` · `{ status: "closed"\|"open" }` | 고객센터(#435, `api/support.ts`, 0042): 상태별 문의 목록(20개씩), 대화 읽기(운영자 읽음 표시), 답변(상태 answered), 닫기·다시 열기 |
 | `GET /api/admin/home-picks` · `PUT /api/admin/home-picks` | `{ featured: [postId], collections: [{ kind, title, lead, postIds }] }` | 오늘의 블로그(5개까지)·핫토픽 묶음(글 1~3개)·FOCUS 묶음(글 1~5개, 각 5묶음까지)(#434, `api/home-picks.ts`, 0041). 공개 글만(아니면 400) |
 | `POST /api/admin/issues` · `PATCH /api/admin/issues/:id` · `DELETE /api/admin/issues/:id` | `{ title, body, commentsAllowed, pinned }` | blog's issue 글 쓰기·고치기·지우기(#433, `api/issues.ts`). 지우기는 `deleted_at`만 채움 |
 | `PUT /api/admin/monthly-blogs` | `{ month, userIds }`(최대 8, 겹치면 400) | 200 바뀐 `AdminMonthlyPicks`. 그 달 선정을 통째로 바꾸고 빈 배열은 선정 해제(자동으로 돌아감). 없는 계정이 있으면 404. `Idempotency-Key` 필요 |
@@ -697,6 +698,7 @@ import type { DraftSaved } from "@api/posts";
 | `GET /api/home/hot-topics` | 최근 30일 공개 글이 많은 글 주제 5개까지(많은 순), 주제마다 글 3개(사진 있는 글 먼저, 그다음 최신). 운영자가 숨긴 주제(`hidden_topics` 0040)는 빠진다 |
 | `GET /api/home/picks` | 운영자가 고른 오늘의 블로그·핫토픽 묶음·FOCUS 묶음(#434): `{ featured: [글], hot: [{ title, lead, posts }], focus: [...] }`. 글 모양은 핫토픽 카드와 같고, 공개가 아니게 된 글은 빠진다 |
 | `GET /api/home/layout` | 블로그 홈 영역 순서·보이기와 주제 목록(#433·#434): `{ sections: [{ key, visible }], topics: [{ name, group, hidden }] }`. 정해 둔 것이 없으면 hot·popular·neighbor·focus 순서로 모두 보임 |
+| `GET /api/support/threads` · `POST /api/support/threads` · `GET /api/support/threads/:id` · `POST /api/support/threads/:id/messages` | 문의하기(#435, 로그인, 내 문의만, 남의 것은 404): 목록, 새 문의 `{ subject, body }`(201), 대화(회원 읽음 표시), 답장 `{ body }`(닫힌 문의면 409) |
 | `GET /api/issues?page=` · `GET /api/issues/:id` | blog's issue 목록(고정 글 먼저, 10개씩, #434)·글과 댓글(#433, `site_issues`·`site_issue_comments` 0040). 로그인 없이 읽힌다. `POST /api/issues/:id/comments`(로그인, 허용된 글만, 아니면 403) · `DELETE /api/issues/:id/comments/:commentId`(쓴 사람이나 운영자) |
 | `GET /api/home/monthly-blogs?month=YYYY-MM` | 그 달(한국 시각, 없으면 이번 달)에 운영자가 고른 블로그(`monthly_blog_picks` 0039, 고른 순서), 고른 것이 없으면 공개 글을 많이 쓴 블로그 8개까지. 블로그 이름·소개·공개 글 수·그 달 글 수·사진 있는 최신 공개 글 3장. 모양이 다르면 400 |
 

@@ -1062,6 +1062,26 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **API:** `GET /api/issues?page=` → `{ items: [{ id, title, commentsAllowed, commentCount, createdAt, updatedAt }], total, page, pageSize }`, `GET /api/issues/:id` → `{ id, title, body, commentsAllowed, createdAt, updatedAt, comments: [{ id, authorId, authorName, body, createdAt, mine }] }`. 로그인 없이 읽힌다.
 - 로컬 로그인 모드(서버 없음): 더미 소식 2개, 댓글은 이 탭에서만 기억
 
+### 8-19. 문의하기 (/blog/support, #435, 2026-12-12 팀장)
+
+회원이 운영자에게 1:1로 묻는 곳. 운영자는 고객센터(10-9)에서 같은 대화를 보고 답한다.
+
+- **여는 곳:** 블로그 홈 맨 아래 푸터의 [문의하기](넓은 화면·휴대폰 둘 다). 로그인하지 않았으면 로그인 화면으로.
+- **블로그 홈 푸터(#435):** 이용약관 · 개인정보 처리방침 · [문의하기] / 사이트 정보(10장 사이트 정보)의 소개 한 줄 / © 운영 주체 · 문의 이메일. 로그인 화면·로그인 없이 보는 글 화면의 푸터와 같은 것에 [문의하기]만 더했다.
+
+| 화면 · 버튼 | 동작 |
+| --- | --- |
+| 목록 `/blog/support` | 내 문의, 최근 대화부터: 제목 · 상태(답변 대기 / 답변 옴 / 닫힘) · 마지막 대화 시각. 읽지 않은 운영자 답이 있으면 "새 답변". 없으면 "아직 남긴 문의가 없어요." |
+| [새 문의] | 제목(1~100자) · 내용(1~2000자) 칸이 열림 |
+| [보내기] | `POST /api/support/threads { subject, body }` → 그 문의 대화로 |
+| 대화 `/blog/support/:id` | 제목 · 상태, 말풍선(내 말 오른쪽, 운영자 왼쪽 "운영자"), 시각. 열면 운영자 답을 읽은 것으로 표시 |
+| 답장 칸 + [보내기] | `POST /api/support/threads/:id/messages { body }` 1~2000자 → 끝에 붙음, 상태는 답변 대기 |
+| 닫힌 문의 | 답장 칸 대신 "닫힌 문의예요. 새 문의를 남겨 주세요." + [새 문의]. 서버도 409 |
+| 새 답 확인 | 대화를 열어 둔 동안 10초마다 `GET /api/support/threads/:id` |
+
+- 남의 문의는 404 "문의를 찾을 수 없어요."
+- 로컬 로그인 모드(서버 없음): 더미 문의 1개, 이 탭에서만 기억
+
 ## 9. 로그인 · 로그아웃 · ☰ 메뉴 (React 앞단, 2026-11-21)
 
 - **지금:** 로그인·회원가입 화면(`/login`), 가입 직후 온보딩(`/onboarding`), 이용약관(`/terms`)·개인정보 처리방침(`/privacy`)이 있다. 다른 화면은 아직 로그인 없이 더미 사용자 "나"(`front/src/dummy/blog.ts`의 `ME`)로 열린다. `/`는 `/blog`로 보낸다.
@@ -1196,4 +1216,17 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 
 - 고른 글이 나중에 비공개·삭제되면 블로그 홈에서 빠지고, 이 화면에는 "공개 아님"으로 보인다.
 - 로컬 로그인 모드: 더미 글에서 찾고, 저장은 이 탭에서만 기억
+
+### 10-9. 고객센터 (/moderator/support, #435, 2026-12-12 팀장)
+
+가져온 코드의 "고객센터"(1:1 문의 답변 · FAQ 탭)와 "문의 채팅"(실시간 채팅 콘솔) 두 화면을 하나로 묶었다. 메뉴 "문의 채팅"은 뺐고 옛 주소 `/moderator/support-chats`는 여기로 온다. FAQ는 블로그에 없어서 뺐다.
+
+| 버튼·칸 | 동작 |
+| --- | --- |
+| 상태 탭 | 답변 대기(기본) · 답변함 · 닫힘 · 전체. 각 탭에 개수 |
+| 왼쪽 문의 목록 | 최근 대화부터 20개씩: 제목 · 회원 이름 · 마지막 대화 시각, 운영자가 아직 안 읽은 회원 말이 있으면 "새 문의" |
+| 줄 누르기 | 오른쪽에 대화(회원 왼쪽, 운영자 오른쪽) · 회원 이름 · 시작 시각. 연 순간 읽은 것으로 표시 |
+| 답변 칸 + [답변 보내기] | `POST /api/admin/support/threads/:id/messages { body }` 1~2000자 → 상태 답변함 |
+| [문의 닫기] / [다시 열기] | `PATCH /api/admin/support/threads/:id { status: "closed" \| "open" }` |
+| 새 문의 확인 | 화면을 열어 둔 동안 10초마다 목록과 연 대화를 다시 읽음 |
 
