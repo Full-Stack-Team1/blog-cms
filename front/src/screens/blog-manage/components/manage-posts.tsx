@@ -49,14 +49,13 @@ export function ManagePosts() {
   // On the server: the page the filters ask for (GET /api/manage/posts). Each change (version) reads it again.
   useEffect(() => {
     if (!server) return;
-    if (state === "보호") { setRows([]); setPaging({ total: 0, pages: 1, loading: false }); say("보호 글은 아직 서버에서 지원하지 않아요."); return; }
     const category = !cat ? undefined : cat === NO_CATEGORY ? "none" : categoryIdOf(cat) ?? undefined;
     let live = true;
     setPaging((p) => ({ ...p, loading: true }));
-    void loadManagePosts({ state: state === "공개" ? "public" : state === "비공개" ? "private" : "all", category, field: FIELD[query.field] ?? "title", q: query.q, sort, page }).then((r) => {
+    void loadManagePosts({ state: state === "공개" ? "public" : state === "비공개" ? "private" : state === "보호" ? "protected" : "all", category, field: FIELD[query.field] ?? "title", q: query.q, sort, page }).then((r) => {
       if (!live) return;
       if ("error" in r) { say(r.error); setPaging((p) => ({ ...p, loading: false })); return; }
-      setRows(r.items.map((i): Row => ({ id: i.id, title: i.title, body: "", category: categoryLabel(i.categoryId), state: i.visibility === "public" ? "공개" : "비공개", at: i.publishedAt, locked: i.adminLocked })));
+      setRows(r.items.map((i): Row => ({ id: i.id, title: i.title, body: "", category: categoryLabel(i.categoryId), state: i.visibility === "public" ? "공개" : i.visibility === "protected" ? "보호" : "비공개", at: i.publishedAt, locked: i.adminLocked })));
       setPaging({ total: r.total, pages: Math.max(1, Math.ceil(r.total / r.pageSize)), loading: false });
       setPicked(new Set());
       // A page emptied by a delete goes back one.
@@ -68,9 +67,10 @@ export function ManagePosts() {
     && (!query.q || (query.field === "내용" ? r.body : query.field === "태그" ? "" : r.title).includes(query.q)))
     .sort((a, c) => (sort === "latest" ? c.at.localeCompare(a.at) : a.at.localeCompare(c.at))), [server, rows, state, cat, query, sort]);
   const all = shown.length > 0 && shown.every((r) => picked.has(r.id));
-  // 상태·카테고리 변경 on the server: 공개/비공개 and the category go to PATCH /api/posts/bulk; 보호 has no server value yet.
+  // 상태·카테고리 변경 on the server: 공개/비공개 and the category go to PATCH /api/posts/bulk. 보호 needs a password per post,
+  // so the server does not take it in bulk (#254): it is set in the 발행 window of each post.
   const send = (ids: string[], change: { state?: PostState; category?: string }) => {
-    if (change.state && change.state !== "공개" && change.state !== "비공개") { b.say("보호 글은 아직 서버에서 지원하지 않아요."); return; }
+    if (change.state && change.state !== "공개" && change.state !== "비공개") { b.say("보호 글은 글마다 비밀번호가 필요해요. 글 수정의 발행 창에서 바꿔 주세요."); return; }
     const body = change.state ? { visibility: change.state === "공개" ? "public" as const : "private" as const }
       : { categoryId: change.category === NO_CATEGORY || !change.category ? null : categoryIdOf(change.category) };
     void changePosts(ids, body).then((err) => { b.say(err ?? "바꿨어요."); if (!err) setPicked(new Set()); });

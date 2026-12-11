@@ -80,3 +80,22 @@ describe("markdown", () => {
     expect(screen.getByRole("link", { name: "링크" })).toBeTruthy();
   });
 });
+
+describe("oglink (링크 카드, #342)", () => {
+  it("keeps a card with a web address, drops one without and any content", () => {
+    expect(cleanNode({ type: "oglink", attrs: { url: "https://example.com/a", title: "제목", image: "javascript:alert(1)" }, content: [{ type: "text", text: "x" }] }))
+      .toEqual([{ type: "oglink", attrs: { url: "https://example.com/a", title: "제목" } }]);
+    expect(cleanNode({ type: "oglink", attrs: { url: "ftp://example.com" } })).toEqual([]);
+  });
+  it("goes through toDoc and back, and draws as a link opening a new tab", () => {
+    const block = { ...newBlock("oglink"), link: { url: "https://example.com/a", title: "예시 글", description: "설명", image: null, siteName: "예시" } };
+    const doc = toDoc([block]);
+    expect(doc.content?.[0]).toEqual({ type: "oglink", attrs: { url: "https://example.com/a", title: "예시 글", description: "설명", siteName: "예시" } });
+    expect(toBlocks(doc as never)[0].link?.title).toBe("예시 글");
+    render(<RichDocView doc={doc as never} />);
+    const a = screen.getByRole("link");
+    expect(a.getAttribute("href")).toBe("https://example.com/a");
+    expect(a.getAttribute("target")).toBe("_blank");
+    expect(a.textContent).toContain("예시 글");
+  });
+});

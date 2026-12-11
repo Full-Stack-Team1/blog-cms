@@ -28,6 +28,7 @@ function blockNodes(b: Block): JSONContent[] {
     case "image": return b.src.startsWith(MEDIA) ? [{ type: "image", attrs: { src: `photo:${b.src.slice(MEDIA.length)}`, arrange: b.arrange } }] : [];
     case "place": return b.place ? [{ type: "place", attrs: { ...b.place, mapType: b.variant === "text" ? "text" : "image" } }] : [];
     case "file": return b.src.startsWith("file:") ? [{ type: "file", attrs: { src: b.src, name: b.sub, size: b.size ?? 0 } }] : [];
+    case "oglink": return b.link ? [{ type: "oglink", attrs: { url: b.link.url, title: b.link.title?.slice(0, 100), description: b.link.description?.slice(0, 300), image: b.link.image, siteName: b.link.siteName?.slice(0, 100) } }] : [];
     default: return [];
   }
 }
@@ -56,6 +57,7 @@ export function toBlocks(doc: JSONContent): Block[] {
     const src = typeof a.src === "string" ? a.src : "";
     if (n.type === "image" && src.startsWith("photo:")) out.push({ ...newBlock("image"), src: `${MEDIA}${src.slice(6)}`, arrange: a.arrange ?? "doc" });
     else if (n.type === "file" && src.startsWith("file:")) out.push({ ...newBlock("file"), src, sub: a.name ?? "파일", size: a.size ?? 0 });
+    else if (n.type === "oglink" && typeof a.url === "string") out.push({ ...newBlock("oglink"), link: { url: a.url, title: a.title ?? null, description: a.description ?? null, image: a.image ?? null, siteName: a.siteName ?? null } });
     else if (n.type === "place" && typeof a.lat === "number" && typeof a.lng === "number") {
       const place = { id: String(a.id ?? ""), name: String(a.name ?? "장소"), address: String(a.address ?? ""), lat: a.lat, lng: a.lng, provider: a.provider === "google" ? "google" as const : "naver" as const };
       out.push({ ...newBlock("place", a.mapType === "text" ? "text" : "image"), text: place.name, sub: place.address, place });

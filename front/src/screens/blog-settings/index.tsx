@@ -17,7 +17,7 @@ function pageBody(page: SettingPage) {
   switch (page) {
     case "": return <SettingsBlogInfo />;
     case "font": case "share": return <SettingsForm form={SETTING_FORMS[page]} section={page} />;
-    case "block": case "comment-auth": return <SettingsForm form={SETTING_FORMS[page]} />;
+    case "block": case "comment-auth": return <SettingsForm form={SETTING_FORMS[page]} section={page} />;
     case "reset": return <SettingsReset />;
     case "blocked": return <SettingsEmptyList title="차단된 글목록" empty="차단된 글이 없습니다." />;
     case "mutual": return <SettingsRequests />;

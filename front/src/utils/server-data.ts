@@ -6,12 +6,14 @@ import { useSyncExternalStore } from "react";
 import { CATEGORIES, COMMENTS, DAILY_VIEWS, DAILY_VISITORS, HOT_TOPICS, INFLOW_CHANNELS, INFLOW_KEYWORDS, ME, MONTHLY_BLOGS, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, setToday, USERS, VISIT_SPLIT, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
 import { REFERRERS } from "@/dummy/blog-manage";
 import { api, type ApiResult } from "@/utils/api";
+import type { JSONContent } from "@tiptap/core";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { NO_CATEGORY, type PublishOptions } from "@/hooks/use-post-editor";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
 type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null };
+type ProtectedPostPreview = { id: string; authorId: string; title: string; visibility: "protected"; protected: true; publishedAt: string };
 type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null };
 type ServerComment = { id: string; postId: string; parentId: string | null; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; likeCount?: number; liked?: boolean; replies?: ServerComment[] };
 
@@ -137,11 +139,62 @@ export async function loadMyPosts(): Promise<void> {
   changed();
 }
 
-/** One post with its whole text (GET /api/posts/:id). false when it is missing or not readable. */
+/**
+ * The post id behind a /blog/p/<slug> address (GET /api/post-slug/:key, #353). sitemap.xml and the shared links use the
+ * slug (title + the first 8 characters of the id); null when no published post has it.
+ */
+export async function postIdOfSlug(key: string): Promise<string | null> {
+  const r = await api<{ id: string; slug: string | null }>("GET", `/api/post-slug/${encodeURIComponent(key)}`);
+  return r.ok ? r.data.id : null;
+}
+
+/**
+ * 보호 글 (#254) someone else opened: the server answers only the title until the password is given (POST /unlock).
+ * The post screen shows these with a password box (screens/blog-post/components/protected-gate.tsx).
+ */
+export const PROTECTED = new Map<string, { title: string; authorId: string; publishedAt: string }>();
+
+/**
+ * One post with its whole text (GET /api/posts/:id). false when it is missing or not readable, and also for a 보호 글 of
+ * someone else, which goes into PROTECTED instead.
+ */
 export async function loadPost(id: string): Promise<boolean> {
-  const r = await api<ServerPost>("GET", `/api/posts/${encodeURIComponent(id)}`);
+  const r = await api<ServerPost | ProtectedPostPreview>("GET", `/api/posts/${encodeURIComponent(id)}`);
   if (!r.ok) return false;
-  const p = r.data;
+  if ("protected" in r.data && r.data.protected) {
+    const { title, authorId, publishedAt } = r.data;
+    if (authorId !== me?.id) knowUser(authorId, null);
+    PROTECTED.set(id, { title, authorId, publishedAt });
+    changed();
+    return false;
+  }
+  putServerPost(r.data as ServerPost);
+  await loadLikes([id]);
+  changed();
+  return true;
+}
+
+export type UnlockResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * 보호 글 열기 (#254): POST /api/posts/:id/unlock with the password answers the whole post. A wrong password is 403,
+ * too many tries 429 (10 a minute); the server remembers nothing, so opening the post again asks again.
+ */
+export async function unlockPost(id: string, password: string): Promise<UnlockResult> {
+  const r = await api<ServerPost>("POST", `/api/posts/${encodeURIComponent(id)}/unlock`, { password });
+  if (r.ok) {
+    PROTECTED.delete(id);
+    putServerPost(r.data);
+    await loadLikes([id]);
+    changed();
+    return { ok: true };
+  }
+  if (r.status === 403) return { ok: false, message: "비밀번호가 맞지 않아요." };
+  if (r.status === 404) return { ok: false, message: "글이 없거나 더 이상 보호 글이 아니에요. 새로고침해 주세요." };
+  return { ok: false, message: r.fields[0]?.message ?? r.error ?? "글을 열지 못했어요. 잠시 후 다시 시도해 주세요." };
+}
+
+function putServerPost(p: ServerPost) {
   if (p.authorId !== me?.id) knowUser(p.authorId, null);
   const post = toPost(p.id, screenUser(p.authorId), p.title, paragraphs(p.doc), p.visibility, p.publishedAt);
   post.photos = photoUrls(p.doc);
@@ -149,9 +202,6 @@ export async function loadPost(id: string): Promise<boolean> {
   post.doc = p.doc;
   post.category = categoryName(p.categoryId);
   putPost(post);
-  await loadLikes([p.id]);
-  changed();
-  return true;
 }
 
 function toComment(c: ServerComment): BlogComment {
@@ -183,7 +233,7 @@ export async function addComment(postId: string, text: string, parentId: string 
 
 /** 발행: a draft first (POST /api/posts/drafts), then publish it. Returns the new post id, or the server's sentence. */
 /** What 발행 and 수정 발행 send besides the title and body (PostEditBody in /api/posts.ts). */
-export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null };
+export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; coverPhotoId?: string | null; password?: string };
 export async function publishPost(title: string, doc: Node, fields: PublishFields, saved: { id: string; revision: number } | null = null): Promise<{ id: string } | { error: string }> {
   // A draft saved with [저장] is published itself; otherwise one is made now.
   let draft = saved;
@@ -686,9 +736,10 @@ export async function saveTheme(dark: boolean): Promise<void> {
 // ---- 글쓰기: 사진 올리기·수정하기 ----
 
 /** One multipart upload (field "file", Idempotency-Key): the 201 data or the server's sentence. */
-async function upload<T>(path: string, file: File, failed: string): Promise<T | { error: string }> {
+async function upload<T>(path: string, file: File, failed: string, fields: Record<string, string> = {}): Promise<T | { error: string }> {
   const form = new FormData();
   form.append("file", file);
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
   try {
     const res = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "Idempotency-Key": crypto.randomUUID() }, body: form });
     const json = (await res.json().catch(() => null)) as { data?: T; error?: string } | null;
@@ -700,13 +751,15 @@ async function upload<T>(path: string, file: File, failed: string): Promise<T | 
 
 /** 사진 올리기 (POST /api/media/images). Returns the photo id or the server's sentence. */
 export const uploadPhoto = (file: File) => upload<{ id: string }>("/api/media/images", file, "사진을 올리지 못했어요.");
+/** 사진 편집 저장 (3-2, #347): the edited picture as a new photo, remembering the photo it was made from. */
+export const uploadEditedPhoto = (file: File, editedFrom: string) => upload<{ id: string }>("/api/media/images", file, "편집한 사진을 저장하지 못했어요.", { editedFrom });
 /** 파일 첨부 (POST /api/media/files, 3-5). Returns the file's id, name and size or the server's sentence. */
 export const uploadFile = (file: File) => upload<{ id: string; fileName: string; bytes: number }>("/api/media/files", file, "파일을 올리지 못했어요.");
 
-export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; revision: number; adminLocked: boolean };
+export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; revision: number; adminLocked: boolean; coverPhotoId?: string | null };
 /** 수정하기: my post as the editor needs it (GET /api/posts/:id?for=edit, with its revision). */
 export async function loadForEdit(id: string): Promise<EditablePost | null> {
-  const r = await api<{ title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; adminLocked?: boolean }>("GET", `/api/posts/${encodeURIComponent(id)}?for=edit`);
+  const r = await api<{ title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; adminLocked?: boolean; coverPhotoId?: string | null }>("GET", `/api/posts/${encodeURIComponent(id)}?for=edit`);
   if (!r.ok) return null;
   return { ...r.data, adminLocked: r.data.adminLocked === true, revision: r.revision ?? 1 };
 }
@@ -730,8 +783,8 @@ export async function changePosts(ids: string[], change: { visibility?: "public"
 
 // ---- 글 관리 목록 (GET /api/manage/posts, 8-13) ----
 
-export type ManageQuery = { state: "all" | "public" | "private"; category?: string; field: "title" | "content" | "tag"; q: string; sort: "latest" | "oldest"; page: number };
-export type ManageRow = { id: string; title: string; categoryId: string | null; visibility: "public" | "private"; publishedAt: string; adminLocked: boolean };
+export type ManageQuery = { state: "all" | "public" | "private" | "protected"; category?: string; field: "title" | "content" | "tag"; q: string; sort: "latest" | "oldest"; page: number };
+export type ManageRow = { id: string; title: string; categoryId: string | null; visibility: "public" | "private" | "protected" | "neighbor" | "mutual"; publishedAt: string; adminLocked: boolean };
 export type ManagePage = { items: ManageRow[]; total: number; page: number; pageSize: number };
 /** My category's name for a manage row; "" when the post has none (the screen shows "카테고리 없음"). */
 export const categoryLabel = (id: string | null) => (id ? categoryNames.get(id) ?? "" : "");
@@ -756,10 +809,17 @@ export async function loadTags(owner: string, sort: "popular" | "name"): Promise
   return r.ok ? r.data : [];
 }
 
-/** The posts of one blog with this tag (GET /api/blogs/:id/posts?tag=), put into the lists; null when it failed. */
-export async function loadTagPosts(owner: string, tag: string): Promise<string[] | null> {
+/** 블로그 글 목록 정렬(과제 명세 (1)-필수1, 8-5): 최신순(기본)·오래된순, 발행 시각 기준. */
+export type BlogPostSort = "latest" | "oldest";
+/**
+ * One blog's post ids in the server's order (GET /api/blogs/:id/posts?tag=&sort=), with the posts put into the lists;
+ * null when it failed. Reads up to LIST_PAGES pages like the other blog lists.
+ */
+export async function loadBlogPostOrder(owner: string, query: { tag: string | null; sort: BlogPostSort }): Promise<string[] | null> {
   if (!me) return null;
-  const r = await blogList(serverUser(owner), `tag=${encodeURIComponent(tag)}`);
+  const params = new URLSearchParams({ sort: query.sort });
+  if (query.tag) params.set("tag", query.tag);
+  const r = await blogList(serverUser(owner), params.toString());
   if (!r.ok) return null;
   for (const item of [...r.data].reverse()) {
     if (!POSTS.some((p) => p.id === item.id)) putListPost(item.id, owner, item.title, item.excerpt, item.visibility, item.publishedAt);
@@ -810,4 +870,107 @@ export async function changeManageGuestbook(action: "trash" | "restore" | "delet
   const r = action === "delete" ? await api<{ changed: number }>("DELETE", "/api/manage/guestbook", { ids })
     : await api<{ changed: number }>("POST", `/api/manage/guestbook/${action}`, { ids });
   return r.ok ? r.data.changed : r.error ?? "바꾸지 못했어요.";
+}
+
+// ---- 수정 이력 (#332, 명세 (1)-선택2): my published post's earlier titles and bodies (GET/POST /api/posts/:id/revisions…). ----
+
+export type RevisionItem = { revision: number; title: string; createdAt: string };
+export type RevisionDetail = RevisionItem & { doc: JSONContent };
+
+/** The list, newest first (at most 50). null when it could not be read. */
+export async function loadRevisions(postId: string): Promise<RevisionItem[] | null> {
+  const r = await api<RevisionItem[]>("GET", `/api/posts/${encodeURIComponent(postId)}/revisions`);
+  return r.ok ? r.data : null;
+}
+
+/** One revision with its body. null when it is gone. */
+export async function loadRevision(postId: string, revision: number): Promise<RevisionDetail | null> {
+  const r = await api<RevisionDetail>("GET", `/api/posts/${encodeURIComponent(postId)}/revisions/${revision}`);
+  return r.ok ? r.data : null;
+}
+
+/**
+ * 되돌리기: the post's title and body become that revision's (the replaced ones are kept as a revision too). If-Match is the
+ * post's revision now, read first (GET ?for=edit). null when done (the post is read again), else what to say.
+ */
+export async function restoreRevision(postId: string, revision: number): Promise<string | null> {
+  const now = await api("GET", `/api/posts/${encodeURIComponent(postId)}?for=edit`);
+  if (!now.ok || now.revision === null) return now.error ?? "글을 불러오지 못했어요.";
+  const r = await api("POST", `/api/posts/${encodeURIComponent(postId)}/revisions/${revision}/restore`, undefined, { "If-Match": String(now.revision) });
+  if (r.status === 409) return "그사이 글이 바뀌었어요. 다시 시도해 주세요.";
+  if (!r.ok) return r.fields[0]?.message ?? r.error ?? "되돌리지 못했어요. 잠시 후 다시 시도해 주세요.";
+  await loadPost(postId);
+  return null;
+}
+
+// ---- 공지·페이지·서식 관리 (#317, 8-13): GET/DELETE /api/manage/notices|pages|templates ----
+
+export type ManageKind = "notice" | "page" | "template";
+const MANAGE_KIND_PATH: Record<ManageKind, string> = { notice: "notices", page: "pages", template: "templates" };
+export type ManageKindRow = { id: string; title: string; at: string };
+export type ManageKindPage = { items: ManageKindRow[]; total: number; page: number; pageSize: number };
+
+/** One page (20) of my notices, pages (newest publish first) or templates (newest save first); q searches titles. */
+export async function loadManageKind(kind: ManageKind, page: number, q: string): Promise<ManageKindPage | { error: string }> {
+  const params = new URLSearchParams({ page: String(page) });
+  if (q.trim()) params.set("q", q.trim());
+  type Item = { id: string; title: string; publishedAt?: string | null; savedAt?: string };
+  const r = await api<{ items: Item[]; total: number; page: number; pageSize: number }>("GET", `/api/manage/${MANAGE_KIND_PATH[kind]}?${params}`);
+  if (!r.ok) return { error: r.error ?? "목록을 불러오지 못했어요." };
+  return { ...r.data, items: r.data.items.map((i) => ({ id: i.id, title: i.title, at: i.publishedAt ?? i.savedAt ?? "" })) };
+}
+
+/** Notices and pages go to the trash, templates are deleted for good. null when done, else the server's sentence. */
+export async function deleteManageKind(kind: ManageKind, ids: string[]): Promise<string | null> {
+  const r = await api("DELETE", `/api/manage/${MANAGE_KIND_PATH[kind]}`, { ids });
+  return r.ok ? null : r.error ?? "지우지 못했어요.";
+}
+
+// ---- 댓글 관리·휴지통 (#266, 8-13: /api/manage/comments) · 댓글 모음 (#263, 8-5: /api/me/comments) ----
+
+export type ManageCommentRow = { id: string; postId: string; postTitle: string; reply: boolean; userId: string; text: string; at: string; replyCount: number };
+export type ManageCommentList = { items: ManageCommentRow[]; total: number; page: number; pageSize: number };
+type ServerManageComment = { id: string; postId: string; postTitle: string; parentId: string | null; userId: string; nickname: string | null; text: string; at: string; replyCount: number };
+
+/** One page (20) of comments on my posts, or of my comment trash. view: all · comment · reply; q searches the text. */
+export async function loadManageComments(trash: boolean, view: "all" | "comment" | "reply", q: string, page: number): Promise<ManageCommentList | { error: string }> {
+  const params = new URLSearchParams({ trash: String(trash), view, page: String(page) });
+  if (q.trim()) params.set("q", q.trim());
+  const r = await api<{ items: ServerManageComment[]; total: number; page: number; pageSize: number }>("GET", `/api/manage/comments?${params}`);
+  if (!r.ok) return { error: r.error ?? "댓글을 불러오지 못했어요." };
+  return {
+    ...r.data,
+    items: r.data.items.map((c) => {
+      knowUser(c.userId, c.nickname);
+      return { id: c.id, postId: c.postId, postTitle: c.postTitle, reply: c.parentId !== null, userId: screenUser(c.userId), text: c.text, at: c.at, replyCount: c.replyCount };
+    }),
+  };
+}
+
+/** 휴지통으로 · 복구 · 영구 삭제 → null when done, else the server's sentence. */
+export async function changeManageComments(action: "trash" | "restore" | "delete", ids: string[]): Promise<string | null> {
+  const r = action === "delete" ? await api("DELETE", "/api/manage/comments", { ids }) : await api("POST", `/api/manage/comments/${action}`, { ids });
+  return r.ok ? null : r.error ?? "바꾸지 못했어요.";
+}
+
+export type MyPostCommentRow = { id: string; postId: string; postTitle: string; userId: string; text: string; at: string };
+/** 댓글 모음: others' comments on my posts, newest first, 20 a page. */
+export async function loadMyPostComments(cursor: string | null): Promise<{ items: MyPostCommentRow[]; nextCursor: string | null } | { error: string }> {
+  type Item = { id: string; postId: string; postTitle: string; userId: string; nickname: string | null; text: string; at: string };
+  const r = await api<Item[]>("GET", `/api/me/comments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
+  if (!r.ok) return { error: r.error ?? "댓글을 불러오지 못했어요." };
+  return {
+    items: r.data.map((c) => { knowUser(c.userId, c.nickname); return { id: c.id, postId: c.postId, postTitle: c.postTitle, userId: screenUser(c.userId), text: c.text, at: c.at }; }),
+    nextCursor: r.nextCursor ?? null,
+  };
+}
+
+// ---- 링크 카드 (POST /api/link-preview, #342, 2-7) ----
+
+export type LinkPreviewData = { title: string | null; description: string | null; image: string | null; siteName: string | null };
+/** The card the server read for an address, or null when it could not (blocked, timeout, not HTML) or the call failed. */
+export async function loadLinkPreview(url: string): Promise<LinkPreviewData | null> {
+  const r = await api<LinkPreviewData | { status: "unavailable" }>("POST", "/api/link-preview", { url });
+  if (!r.ok || "status" in r.data) return null;
+  return r.data;
 }

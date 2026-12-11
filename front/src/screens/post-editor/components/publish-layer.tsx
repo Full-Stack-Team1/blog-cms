@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, CircleHelp, ChevronUp } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { DEFAULT_OPTIONS, endTagOnEnter, NO_CATEGORY, NO_TOPIC, parseTags, TAG_MAX, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
+import { DEFAULT_OPTIONS, endTagOnEnter, NO_CATEGORY, NO_TOPIC, parseTags, PROTECTED_PASSWORD, TAG_MAX, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
 import { TOPICS } from "@/utils/post-editor-config";
 import { myCategoryTree } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
@@ -14,6 +14,7 @@ const VISIBILITY = [
   { value: "neighbor", label: "이웃공개", hint: "내 이웃만 이 글을 볼 수 있습니다." },
   { value: "mutual", label: "서로이웃공개", hint: "서로이웃만 이 글을 볼 수 있습니다." },
   { value: "private", label: "비공개", hint: "이 글을 나만 볼 수 있습니다." },
+  { value: "protected", label: "보호", hint: "비밀번호를 아는 사람만 본문을 볼 수 있습니다." },
 ] as const;
 const OPTIONS = [
   { key: "comment", label: "댓글허용" }, { key: "like", label: "공감허용" }, { key: "search", label: "검색허용", help: "검색 허용 도움말" },
@@ -28,6 +29,7 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
   const [topic, setTopic] = useState(start.topic ?? NO_TOPIC);
   const [picked, setPicked] = useState(topic);
   const [visibility, setVisibility] = useState<string>(start.visibility);
+  const [password, setPassword] = useState("");
   const [folded, setFolded] = useState(false);
   const [options, setOptions] = useState<PublishOptions>(start.options ?? DEFAULT_OPTIONS);
   const [tags, setTags] = useState(start.tags);
@@ -79,6 +81,7 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
             {VISIBILITY.map((v) => <label key={v.value} className="pe-radio"><input type="radio" name="pe-visibility" checked={visibility === v.value} onChange={() => setVisibility(v.value)} /> {v.label}</label>)}
           </div>
           <p className="pe-publish-hint">{hint}</p>
+          {visibility === "protected" && <input className="pe-line-input pe-publish-password" type="password" value={password} maxLength={PROTECTED_PASSWORD.max} autoComplete="new-password" placeholder={`비밀번호 ${PROTECTED_PASSWORD.min}~${PROTECTED_PASSWORD.max}자 (고칠 때 비우면 그대로)`} aria-label="보호 글 비밀번호" onChange={(e) => setPassword(e.target.value)} />}
         </div>
       </div>
       <div className="pe-publish-row">
@@ -112,7 +115,7 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
       </div>
       <div className="pe-publish-bottom">
         <label className="pe-check"><input type="checkbox" /> 공지사항으로 등록</label>
-        <button type="button" className="pe-publish-confirm" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags), options })}>발행</button>
+        <button type="button" className="pe-publish-confirm" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags), options, password })}>발행</button>
       </div>
     </div>
   );

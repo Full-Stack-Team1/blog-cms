@@ -20,7 +20,7 @@ export function ChatRoomList({ rooms, look, onOpen, emptyText }: {
         return (
           <li key={r.id} className={r.unread ? "is-unread" : undefined}>
             <button type="button" onClick={() => onOpen(r.id)} aria-label={label}>
-              <img className="bl-avatar is-dm" src={u.avatar} alt="" />
+              <img className="bl-avatar is-dm" src={u.avatar} alt="" loading="lazy" />
               {look === "box" ? (
                 <>
                   <span className="bl-chat-list-text"><b>{u.name}</b><small>{r.preview}</small></span>

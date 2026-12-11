@@ -3,3 +3,22 @@
 
 # 로그인 JWT 서명 키(32자 이상의 아무도 모르는 임의 문자열). backend/src/routes/auth-session.ts
 JWT_SECRET=
+
+# Google 로그인(OAuth 클라이언트). 없으면 Google 로그인만 꺼진다. backend/src/routes/auth.ts
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# 장소 검색(서버 전용). 없으면 검색이 503. backend/src/routes/places.ts
+NAVER_SEARCH_CLIENT_ID=
+NAVER_SEARCH_CLIENT_SECRET=
+GOOGLE_PLACES_API_KEY=
+
+# 지도(브라우저로 보내는 키. 각 콘솔의 허용 주소에 사이트 주소를 등록한다)
+NAVER_MAP_CLIENT_ID=
+GOOGLE_MAPS_BROWSER_KEY=
+ODSAY_URI_KEY=
+
+# 길찾기(서버 전용): 네이버 자동차(위 NAVER_MAP_CLIENT_ID와 한 쌍), TMAP 도보, Google 경로
+NAVER_MAP_CLIENT_SECRET=
+TMAP_APP_KEY=
+GOOGLE_ROUTES_API_KEY=

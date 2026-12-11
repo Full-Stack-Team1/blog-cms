@@ -4,6 +4,7 @@ import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParam
 import BlogApp from "@/screens/blog";
 import LoginScreen from "@/screens/login";
 import OnboardingScreen from "@/screens/onboarding";
+import { GuestPostPage } from "@/screens/guest-post";
 import { PrivacyScreen, TermsScreen } from "@/screens/legal";
 import { BlogStateProvider } from "@/contexts/blog-state";
 import { ChatStateProvider } from "@/contexts/chat-context";
@@ -22,6 +23,7 @@ const PostEditor = lazy(() => import("@/screens/post-editor"));
  * `vite` dev without VITE_AUTH_MODE=api keeps the dummy account so the screens can be tried without the server.
  */
 const NOTICE_REFRESH_MS = 60_000;
+const GUEST_POST = new RegExp(`^${blogHref.feed}/p/([^/]+)/?$`);
 
 function SignedIn({ children }: { children: ReactNode }) {
   const local = usesLocalAuth();
@@ -42,6 +44,9 @@ function SignedIn({ children }: { children: ReactNode }) {
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [local, state]);
   if (state === "wait") return null;
+  // Signed out, one post can still be read: /blog/p/<id or slug> shows only that post (search results, shared links, #357).
+  const guestPost = state === "out" ? GUEST_POST.exec(where.pathname) : null;
+  if (guestPost) return <GuestPostPage id={decodeURIComponent(guestPost[1])} next={where.pathname + where.search} />;
   if (state === "out") return <Navigate to={`${blogHref.login}?${new URLSearchParams({ next: where.pathname + where.search })}`} replace />;
   return <>{children}</>;
 }

@@ -9,7 +9,7 @@ import {
 
 // Only features both Naver and Tistory have are kept (user decision 2026-11-20; the comparison is in button_action.md section 7).
 import type { JSONContent } from "@tiptap/core";
-export type BlockType = "text" | "quotation" | "divider" | "image" | "code" | "table" | "place" | "file";
+export type BlockType = "text" | "quotation" | "divider" | "image" | "code" | "table" | "place" | "file" | "oglink";
 export type Align = "left" | "center" | "right";
 export type Arrange = "small" | "doc" | "side";
 
@@ -36,6 +36,8 @@ export type Block = {
   doc?: JSONContent;
   /** A 장소 block's place from the search (GET /api/places/search); variant is its map type (image·text). */
   place?: { id: string; name: string; address: string; lat: number; lng: number; provider: "naver" | "google" };
+  /** A 링크 카드 block: the address and what the server read from it (POST /api/link-preview). */
+  link?: { url: string; title?: string | null; description?: string | null; image?: string | null; siteName?: string | null };
 };
 export type Look = { format: string; font: string; size: string; align: string; lineHeight: string; list: string; fontColor: string; bgColor: string };
 export const START_LOOK: Look = { format: "본문", font: "나눔고딕", size: "15", align: "left", lineHeight: "180%", list: "목록해제", fontColor: "", bgColor: "" };
@@ -111,6 +113,7 @@ export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
     { kind: "menu", menu: "textArrange", tip: "문단 내 배치 열기", icon: AlignLeft },
   ],
   divider: [align3],
+  oglink: [align3],
   image: [
     align3, sep, { kind: "action", key: "replace", tip: "사진 교체", icon: RefreshCw, text: "교체" },
     sep, { kind: "action", key: "photoEdit", tip: "사진 편집", icon: Pencil, text: "편집" },

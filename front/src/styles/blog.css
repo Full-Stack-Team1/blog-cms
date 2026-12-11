@@ -175,7 +175,11 @@
 .bl-cover-buttons > * { display: inline-flex; align-items: center; justify-content: center; gap: var(--pe-s6); height: var(--bl-cover-btn-h); border-radius: var(--pe-radius-md); background: var(--bl-glass); color: var(--bl-on-cover); font-size: var(--bl-fs-body); }
 .bl .bl-cover-buttons > button { color: var(--bl-on-cover); background: var(--bl-glass); border-radius: var(--pe-radius-md); }
 .bl-board { display: flex; align-items: center; justify-content: space-between; height: var(--bl-board-h); padding: 0 var(--bl-side); border-top: var(--pe-s6) solid var(--pe-hover-bg); }
-.bl .bl-board-name { display: inline-flex; align-items: center; gap: var(--pe-s6); font-size: var(--bl-fs-board); font-weight: var(--pe-fw-bold); color: var(--pe-ink); }
+.bl .bl-board-name { display: inline-flex; align-items: center; gap: var(--pe-s6); white-space: nowrap; font-size: var(--bl-fs-board); font-weight: var(--pe-fw-bold); color: var(--pe-ink); }
+/* 방명록 · 정렬 ⌄ · 보기 3개 on the right; nothing wraps so the phone row stays one line. */
+.bl-board-tools { display: flex; align-items: center; margin-left: auto; white-space: nowrap; }
+.bl-board-tools .bl-board-guestbook { margin-right: var(--pe-s6); }
+.bl .bl-board-sort { height: var(--bl-icon-hit); margin-right: var(--pe-s4); padding: 0; border: 0; background: transparent; color: var(--pe-muted); font-size: var(--bl-fs-meta); cursor: pointer; }
 .bl-view-switch { display: flex; gap: var(--pe-s4); }
 .bl .bl-view-switch button { display: grid; place-items: center; width: var(--bl-icon-hit); height: var(--bl-icon-hit); color: var(--pe-disabled); }
 .bl .bl-view-switch button.is-on { color: var(--pe-ink); }
@@ -253,7 +257,7 @@
 .bl-edit-top h1 { font-size: var(--bl-fs-board); font-weight: var(--pe-fw-bold); }
 .bl .bl-edit-top button { font-size: var(--bl-fs-board); }
 .bl-edit-cover { display: grid; gap: var(--pe-s20); padding: var(--pe-s10) var(--bl-side) var(--pe-s29); background-color: var(--pe-thumb-bg); background-position: center; background-size: cover; color: var(--bl-on-cover); }
-.bl-edit-cover-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pe-s6); }
+.bl-edit-cover-buttons { display: grid; grid-template-columns: 1fr; gap: var(--pe-s6); }
 .bl .bl-edit-cover-buttons button { display: inline-flex; align-items: center; justify-content: center; gap: var(--pe-s8); height: calc(var(--bl-cover-btn-h) + var(--pe-s4)); border-radius: var(--pe-radius-md); background: var(--bl-shade); color: var(--bl-on-cover); font-size: var(--bl-fs-body); }
 .bl .bl-edit-title { margin-top: var(--pe-s40); padding: var(--pe-s8); border: 1px solid var(--bl-glass); font-size: var(--bl-fs-cover); font-weight: var(--pe-fw-bold); line-height: var(--pe-lh-label); color: var(--bl-on-cover); }
 .bl-edit-profile { display: flex; align-items: center; gap: var(--pe-s14); }
@@ -285,9 +289,6 @@
 .bl-edit-check { padding: var(--pe-s3); border-radius: var(--pe-radius-round); background: var(--pe-green); color: var(--pe-on-primary); }
 .bl .bl-edit-view li button { width: 100%; height: calc(var(--bl-board-h) - var(--pe-s10)); padding-left: var(--pe-s40); text-align: left; color: var(--pe-text); }
 .bl .bl-edit-view li button[aria-checked="true"] { color: var(--pe-ink); font-weight: var(--pe-fw-bold); }
-.bl-edit-bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--pe-z-float); display: grid; grid-template-columns: 1fr 1fr; height: calc(var(--bl-tabs-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--pe-border); background: var(--pe-surface); }
-.bl .bl-edit-bottom button { display: grid; place-items: center; color: var(--pe-ink); }
-.bl .bl-edit-bottom button + button { border-left: 1px solid var(--pe-line); }
 
 /* Stats (photo mine 9~14) */
 .bl .bl-tabs-line.is-stats button[aria-selected="true"] { color: var(--bm-accent); }
@@ -406,7 +407,6 @@
 .bl-side.is-closed .bl-side-top { flex-direction: column; margin: calc(var(--pe-s29) * -1) 0 0; }
 .bl.is-wide .bl-subpage, .bl.is-wide .bl-edit { max-width: var(--bl-wide-post); margin: 0 auto; min-height: 0; }
 .bl-wide-subhead { display: flex; align-items: center; justify-content: space-between; padding: var(--bl-wide-head-pad) 0 var(--pe-s24); }
-.bl.is-wide .bl-edit-bottom { position: static; }
 .bl:is(.is-wide, .is-portal) .bl-dim { align-items: center; }
 .bl:is(.is-wide, .is-portal) .bl-sheet { width: var(--bl-dialog-w); border-radius: var(--bl-sheet-radius); }
 .bl:is(.is-wide, .is-portal) .bl-action-sheet { width: var(--bl-dialog-w); margin: 0; }
@@ -758,3 +758,33 @@
 .pl-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pe-s6); }
 .pl-step-head small, .pl-step-sub { color: var(--pe-muted); }
 .pl-line-chip { display: inline-block; margin-right: var(--pe-s4); padding: 0 var(--pe-s6); border-radius: var(--pe-radius-xs); background: var(--line-bg, var(--pe-green)); color: var(--line-ink, var(--pe-on-primary)); font-size: var(--bl-fs-meta); }
+
+/* 보호 글 (#254): title, then a lock, one line and the password box in the middle of the page. */
+.bl-protected-form { display: grid; justify-items: center; gap: var(--pe-s12); padding: var(--pe-s40) var(--bl-side); color: var(--pe-muted); text-align: center; }
+.bl-protected-form > p { margin: 0; font-size: var(--bl-fs-body); }
+.bl .bl-comment-form.is-protected { width: min(100%, var(--bl-protected-w)); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-sm); padding: var(--pe-s6) var(--pe-s6) var(--pe-s6) var(--pe-s12); }
+.bl .bl-comment-form.is-protected input { flex: 1; min-width: 0; font-size: var(--bl-fs-body); }
+.bl-protected-error { margin: 0; color: var(--pe-error); font-size: var(--bl-fs-body); }
+
+/* 수정 이력 (#332): ⋯ → 수정 이력. A list of earlier versions, one version's body, and 이 판으로 되돌리기. */
+.bl-revisions { overflow: hidden; }
+.bl-revisions .bl-sheet-head h2 { flex: 1; margin-left: var(--pe-s8); }
+.bl-revisions-list { overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.bl-revisions-list li + li { border-top: 1px solid var(--pe-line); }
+.bl .bl-revisions-list button { display: grid; justify-items: start; gap: var(--pe-s4); width: 100%; padding: var(--pe-s12) var(--pe-s16); text-align: left; }
+.bl-revisions-list b { color: var(--pe-ink); font-size: var(--bl-fs-body); }
+.bl-revisions-list time { color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bl-revisions-view { overflow-y: auto; padding: var(--pe-s16) 0; }
+.bl-revisions-view h3 { margin: 0 var(--pe-s16) var(--pe-s12); font-size: var(--bl-fs-title); }
+.bl-revisions-view .bl-post-body { padding: 0 var(--pe-s16); }
+.bl .bl-revisions-restore { margin: var(--pe-s12) var(--pe-s16) calc(var(--pe-s16) + env(safe-area-inset-bottom)); height: var(--bl-input-h); border-radius: var(--pe-radius-lg); background: var(--pe-green); color: var(--pe-on-primary); font-size: var(--bl-fs-body); font-weight: var(--pe-fw-bold); }
+.bl .bl-revisions-restore:disabled { opacity: var(--pe-disabled-opacity); }
+
+/* 링크 카드 (oglink, 2-7, #342): picture on the left, title · description · site on the right. Editor, preview and post page. */
+.bl-link-card { display: flex; gap: var(--pe-s12); align-items: stretch; margin: var(--pe-s12) 0; border: 1px solid var(--pe-line); border-radius: var(--pe-radius-lg); overflow: hidden; color: inherit; text-decoration: none; background: var(--pe-surface); }
+.bl-link-card-image { flex: none; width: var(--bl-link-card-image); min-height: var(--bl-link-card-image); object-fit: cover; }
+.bl-link-card-image.is-empty { display: grid; place-items: center; color: var(--pe-muted); background: var(--pe-line); }
+.bl-link-card-text { display: grid; align-content: center; gap: var(--pe-s4); min-width: 0; padding: var(--pe-s12) var(--pe-s12) var(--pe-s12) 0; }
+.bl-link-card-text b { overflow: hidden; color: var(--pe-ink); text-overflow: ellipsis; white-space: nowrap; }
+.bl-link-card-desc { display: -webkit-box; overflow: hidden; color: var(--pe-muted); font-size: var(--bl-fs-small); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bl-link-card-text small { color: var(--pe-muted); font-size: var(--bl-fs-small); }

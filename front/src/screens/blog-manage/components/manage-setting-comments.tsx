@@ -1,9 +1,13 @@
 // 댓글·방명록 설정 (Tistory /manage/setting/comments, measured 2026-11-20): who may comment, guestbook on/off and who may write,
 // 스팸 댓글 휴지통 보내기, and 스팸필터: four columns (IP · 사이트 · 본문 · 이름) each with an input + "+" and its list.
+// 스팸 댓글 휴지통 보내기 is saved on the server (PATCH /api/blog/settings { comments: { spamToTrash } }, #329); 댓글·방명록 작성
+// 권한과 스팸필터 칸은 서버 자리가 아직 없어 이 탭에서만 바뀐다(스팸필터 API는 #329 ②).
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { COMMENT_SETTING } from "@/dummy/blog-manage";
+import { useBlogCtx } from "@/contexts/blog-context";
+import { saveSettingsThen, useBlogSettings } from "@/utils/blog-settings";
 import { ManageHead } from "./manage-head";
 import { ManageSave } from "./manage-save";
 import { ManageSelect } from "./manage-select";
@@ -20,7 +24,9 @@ const FILTERS = [
 type FilterKey = (typeof FILTERS)[number]["key"];
 
 export function ManageSettingComments() {
+  const { b } = useBlogCtx();
   const [v, setV] = useState({ ...COMMENT_SETTING });
+  useBlogSettings((s) => { if (s.comments) setV((x) => ({ ...x, spamToTrash: s.comments.spamToTrash ? USE[0] : USE[1] })); });
   const [dirty, setDirty] = useState({ who: false, spam: false, filter: false });
   const [lists, setLists] = useState<Record<FilterKey, string[]>>({ ip: [], site: [], body: [], name: [] });
   const [inputs, setInputs] = useState<Record<FilterKey, string>>({ ip: "", site: "", body: "", name: "" });
@@ -36,8 +42,9 @@ export function ManageSettingComments() {
     <section className="bm-page">
       <ManageHead title="댓글·방명록 설정" />
       <div className="bm-box">
-        <div className="bm-form"><div className="bm-sentence">댓글 작성은 <ManageSelect label="댓글 작성 권한" value={v.comment} options={WHO} onChange={(x) => set("comment", x, "who")} /> 가능합니다.</div></div>
-        <div className="bm-form is-line">
+        {/* 댓글 작성 "로그인한 사용자만 · 비로그인 사용자도"는 뺐다: 로그인해야 블로그를 볼 수 있어 의미가 없다(2026-12-09 배분, 공동규칙 4절).
+            누가 댓글을 쓸 수 있는지는 설정 → 댓글·안부글 권한의 "댓글 쓰기"(commentAudience)에서 정한다. */}
+        <div className="bm-form">
           <div className="bm-sentence">방명록 작성을 <ManageSelect label="방명록 허용" value={v.guestbook} options={ALLOW} onChange={(x) => set("guestbook", x, "who")} /> 합니다.</div>
           {v.guestbook === "허용" && <div className="bm-sentence is-sub">방명록 작성은 <ManageSelect label="방명록 작성 권한" value={v.guestbookWho} options={WHO} onChange={(x) => set("guestbookWho", x, "who")} /> 가능합니다.</div>}
         </div>
@@ -50,7 +57,7 @@ export function ManageSettingComments() {
           <div className="bm-sentence">스팸 댓글 휴지통 보내기를 <ManageSelect label="스팸 댓글 휴지통 보내기" value={v.spamToTrash} options={USE} onChange={(x) => set("spamToTrash", x, "spam")} /></div>
           <small>이 기능을 사용하면 스팸 댓글을 자동으로 댓글 휴지통으로 보냅니다. 댓글 휴지통 속 댓글은 블로그 관리자가 직접 삭제 혹은 복구할 수 있습니다.</small>
         </div>
-        <ManageSave local dirty={dirty.spam} onSave={() => setDirty((d) => ({ ...d, spam: false }))} />
+        <ManageSave dirty={dirty.spam} onSave={() => saveSettingsThen({ comments: { spamToTrash: v.spamToTrash === USE[0] } }, () => setDirty((d) => ({ ...d, spam: false })), b.say)} />
       </div>
 
       <ManageHead title="스팸필터" />

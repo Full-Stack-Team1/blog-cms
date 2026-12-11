@@ -1,0 +1,102 @@
+/* Tailwind + shadcn/ui (team rule 1, #128): screens move over one by one, starting with the operator pages.
+   No preflight, so screens not moved yet keep their look. Utilities are !important (`important` below) so the old
+   element rules in globals.css (button, input, a …) cannot override them, without moving those rules into a layer.
+   Classes are generated only from the @source folders below
+   (the shared shadcn parts now; each moved screen adds its folder). Colours come from tokens.css (--op-*). */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none) important;
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@source "../components/ui";
+
+/* The app's dark switch is <html data-theme="dark"> (contexts/theme.tsx), not a .dark class. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --font-sans: var(--op-font);
+  --color-background: var(--op-background);
+  --color-foreground: var(--op-foreground);
+  --color-card: var(--op-card);
+  --color-card-foreground: var(--op-foreground);
+  --color-popover: var(--op-popover);
+  --color-popover-foreground: var(--op-foreground);
+  --color-primary: var(--op-primary);
+  --color-primary-foreground: var(--op-primary-foreground);
+  --color-secondary: var(--op-secondary);
+  --color-secondary-foreground: var(--op-foreground);
+  --color-muted: var(--op-muted);
+  --color-muted-foreground: var(--op-muted-foreground);
+  --color-accent: var(--op-accent);
+  --color-accent-foreground: var(--op-accent-foreground);
+  --color-destructive: var(--op-destructive);
+  --color-border: var(--op-border);
+  --color-input: var(--op-input);
+  --color-ring: var(--op-ring);
+  --color-brand-50: var(--op-brand-soft);
+  --color-brand-100: var(--op-brand-soft);
+  --color-brand-200: var(--op-brand-mid);
+  --color-brand-300: var(--op-brand-mid);
+  --color-brand-400: var(--op-brand);
+  --color-brand-500: var(--op-brand);
+  --color-brand-600: var(--op-brand-strong);
+  --color-brand-700: var(--op-brand-strong);
+  --color-brand-800: var(--op-brand-strong);
+  --color-ink-600: var(--op-ink-soft);
+  --color-ink-700: var(--op-ink-soft);
+  --color-ink-800: var(--op-ink);
+  --color-ink-900: var(--op-ink);
+  --color-green-50: var(--op-ok-soft);
+  --color-green-500: var(--op-ok);
+  --color-green-600: var(--op-ok);
+  --color-amber-50: var(--op-warn-soft);
+  --color-amber-500: var(--op-warn);
+  --color-amber-700: var(--op-warn);
+  --color-amber-800: var(--op-warn);
+  --color-red-50: var(--op-danger-soft);
+  --color-red-300: var(--op-danger-mid);
+  --color-red-500: var(--op-destructive);
+  --color-red-600: var(--op-destructive);
+  /* Widths of popups on narrow screens (dialog, side sheet), as named sizes instead of bracket values. */
+  --container-op-content: var(--op-content-w);
+  --container-op-dialog: var(--op-dialog-max);
+  --container-op-sheet: var(--op-sheet-max);
+  --spacing-op-popup: var(--op-popup-max-h);
+  --ease-op-out: var(--op-ease-out);
+  --shadow-op: var(--op-shadow);
+  --radius-sm: var(--op-radius-sm);
+  --radius-md: var(--op-radius-md);
+  --radius-lg: var(--op-radius);
+  --radius-xl: var(--op-radius-xl);
+  --radius-2xl: var(--op-radius-2xl);
+}
+
+/* What preflight would do, limited to moved screens (inside .op-root, and .op-portal for popups): solid zero borders so `border` utilities work. */
+@layer base {
+  .op-root,
+  .op-root *,
+  .op-root ::before,
+  .op-root ::after,
+  .op-portal,
+  .op-portal * {
+    border: 0 solid var(--op-border);
+    outline-color: color-mix(in srgb, var(--op-ring) 50%, transparent);
+  }
+  .op-root {
+    min-height: 100dvh;
+    background: var(--op-secondary);
+    color: var(--op-foreground);
+    font-family: var(--op-font);
+  }
+  .op-root h1,
+  .op-root h2,
+  .op-root h3,
+  .op-root p {
+    margin: 0;
+  }
+  .op-root ul,
+  .op-root ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
