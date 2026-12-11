@@ -48,3 +48,10 @@ textarea.bs-input.is-tall { min-height: var(--bs-textarea-h); }
 
 /* Home edit and neighbour lists inside settings: the phone screens stretched to the body width */
 .bs-main .bl-edit, .bs-main .bl-subpage { max-width: none; margin: var(--pe-s16) 0 0; min-height: 0; }
+
+/* 차단된 글목록 (#398): 안내 한 줄, 줄마다 쓴 사람 · 글 제목 · 댓글 · 시각·걸린 필터, 아래 이전·다음. */
+.bs-hint { display: block; margin: 0 0 var(--pe-s12); color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bs-hint a { display: inline; color: var(--pe-ink); text-decoration: underline; }
+.bs-list li.bs-blocked > div { display: grid; gap: var(--pe-s4); min-width: 0; }
+.bs-list li.bs-blocked p { margin: 0; color: var(--pe-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bs-pager { display: flex; align-items: center; justify-content: center; gap: var(--pe-s12); padding: var(--pe-s16) 0; }
