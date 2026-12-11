@@ -920,8 +920,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - 기타 설정: RSS(전체 공개 · 부분 공개, 10~50개), 표시 시간(시간대).
 - API: `PATCH /api/blog { title, nickname, intro, image }`(8-6 홈편집·8-15 블로그 정보와 같은 API), `PATCH /api/blog/settings { address, rss, timezone }`.
 - **서버 연결됨(#231):** 블로그 이름 · 닉네임 · 설명 → `PATCH /api/blog { title, nickname, intro }`, 표시 시간 → `PATCH /api/blog/settings { timezone }`. 블로그 사진 · 포스트 주소 · RSS는 서버에 칸이 없어 이 탭에서만 바뀐다(포스트 주소 상자는 "이 탭에서만 바뀌었어요…", 기타 설정 상자는 표시 시간만 저장).
-- **아이콘 · 파비콘 [불러오기] (2026-11-25 추가):** 3-1 업로드 API로 올린 뒤 `PATCH /api/blog { icon, favicon }`(사진 id). 담당: 박세웅
   - (#376, 2026-12-11) 블로그 사진은 `PATCH /api/blog { image }`, 아이콘·파비콘은 `{ icon, favicon }`로 저장한다. 값은 내 사진 id 또는 `null`, `GET /api/blog`에 같은 이름으로 나온다. 블로그 초기화 때는 네 사진 칸도 비운다.
+- **아이콘 · 파비콘 [불러오기] (2026-11-25 추가):** 3-1 업로드 API로 올린 뒤 `PATCH /api/blog { icon, favicon }`(사진 id). 담당: 박세웅
 - **미정(팀장 결정 필요, 2026-11-25):** [도메인 연결하기]는 운영 도메인이 정해진 뒤, 데이터 관리하기(블로그 폐쇄 · 백업)는 만들지 여부와 범위가 정해진 뒤 API를 적는다.
 
 **팀블로그** (`teamblog`)

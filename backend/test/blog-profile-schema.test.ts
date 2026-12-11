@@ -107,6 +107,9 @@ describe("profile photos (#376)", () => {
     for (const column of ["avatar_media_id", "cover_media_id", "icon_media_id", "favicon_media_id"]) {
       expect(USED_BY_PROFILE).toContain(`EXISTS (SELECT 1 FROM blog_profiles bp WHERE bp.${column} = m.id)`);
     }
+    // 식 전체를 괄호로: AND로 붙여 써도 OR가 새지 않게(#376 정민성 리뷰)
+    expect(USED_BY_PROFILE.startsWith("(EXISTS ") && USED_BY_PROFILE.endsWith(")")).toBe(true);
+    expect(USED_BY_PROFILE.split(" OR ")).toHaveLength(4);
     const sql = cleanupSql(USED_BY_PROFILE);
     for (const s of [sql.clearMark, sql.mark, sql.deleteExpired]) expect(s).toContain(`NOT (${USED_BY_PROFILE})`);
   });
