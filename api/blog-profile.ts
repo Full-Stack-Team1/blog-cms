@@ -15,7 +15,8 @@ export type BlogView = "grid" | "list" | "card";
  * `title` is the saved blog name, or "<닉네임>님의 블로그" when the owner never named the blog (null without a nickname too).
  * image (프로필 사진, 8-5's "avatar"), cover, icon and favicon are photo ids (draw them with /api/media/<id>) or null (#376).
  * phone, sections and defaultView are the 홈편집 boxes (#390): phone is null unless the owner made it public and shows
- * the intro section. Other 8-5 boxes (neighborCount, views) are added to this answer by their own work later.
+ * the intro section. neighborCount and categoryDisplay come from the neighbors and blog settings (#400); read-only here.
+ * The views (todayViews, totalViews) are added by the stats work later.
  */
 export interface BlogProfile {
   userId: string;
@@ -30,6 +31,18 @@ export interface BlogProfile {
   /** Both sections, always in this order (intro, popular); all visible until first saved. */
   sections: BlogSection[];
   defaultView: BlogView;
+  /** People who added this blog's owner as a neighbor (서로이웃 counts once), like the stats 구독자 count. */
+  neighborCount: number;
+  categoryDisplay: CategoryDisplay;
+}
+
+/**
+ * 카테고리 표시 설정 (#400): show category names up to nameLength characters, and post counts only when showCount.
+ * The owner saves them with PATCH /api/blog/settings { category }; never saved: 27 and true.
+ */
+export interface CategoryDisplay {
+  nameLength: number;
+  showCount: boolean;
 }
 
 /**

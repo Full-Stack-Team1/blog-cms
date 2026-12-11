@@ -8,10 +8,12 @@ import { resetStatements } from "../src/routes/blog-reset-schema";
 import {
   BlogProfilePatch,
   HOME_SELECT,
+  INFO_SELECT,
   INTRO_MAX,
   PHOTO_SELECT,
   TITLE_MAX,
   checkPhone,
+  readCategoryDisplay,
   readSections,
   USED_BY_PROFILE,
   applyPatch,
@@ -34,15 +36,15 @@ const refused = (body: unknown) => {
 
 const noPhotos = { image: null, cover: null, icon: null, favicon: null };
 /** #390 columns as a user with no blog_profiles row reads them (LEFT JOIN). */
-const noHome = { phone: null, phonePublic: null, sections: null, defaultView: null };
+const noHome = { phone: null, phonePublic: null, sections: null, defaultView: null, neighborCount: 0, settings: null };
 const fresh: ProfileRow = { id: "u1", nickname: "하나", title: null, intro: null, revision: null, ...noPhotos, ...noHome };
 const saved: ProfileRow = {
   id: "u1", nickname: "하나", title: "하나의 기록", intro: "안녕하세요", revision: 3, ...noPhotos,
-  phone: null, phonePublic: 0, sections: null, defaultView: "card",
+  phone: null, phonePublic: 0, sections: null, defaultView: "card", neighborCount: 0, settings: null,
 };
 /** What the answer shows for #390 boxes never saved. */
 const ALL_SHOWN = [{ key: "intro", visible: true }, { key: "popular", visible: true }];
-const homeAnswer = { phone: null, sections: ALL_SHOWN, defaultView: "card" };
+const homeAnswer = { phone: null, sections: ALL_SHOWN, defaultView: "card", neighborCount: 0, categoryDisplay: { nameLength: 27, showCount: true } };
 const P1 = "0b8c2a4e-5f6d-4e7a-9b1c-2d3e4f5a6b7c";
 const P2 = "1c9d3b5f-6a7e-4f8b-8c2d-3e4f5a6b7c8d";
 
@@ -276,5 +278,37 @@ describe("홈편집 전화번호·영역·기본 보기 (#390)", () => {
 
   it("reads the #390 columns under the answer's names", () => {
     expect(HOME_SELECT).toBe("p.phone, p.phone_public AS phonePublic, p.sections, p.default_view AS defaultView");
+  });
+});
+
+describe("블로그 정보: 이웃 수·카테고리 표시 설정 (#400)", () => {
+  it("counts the people who added the owner and reads both from the profile statement", () => {
+    expect(INFO_SELECT).toContain("(SELECT count(*) FROM neighbors n WHERE n.target_id = u.id) AS neighborCount");
+    expect(INFO_SELECT).toContain("(SELECT s.settings FROM blog_settings s WHERE s.user_id = u.id) AS settings");
+    expect(toBlogProfile({ ...saved, neighborCount: 3 }).neighborCount).toBe(3);
+    expect(toMyBlogProfile({ ...saved, neighborCount: 2 }).neighborCount).toBe(2);
+  });
+
+  it("categoryDisplay: the owner's nameLength·showCount, the settings screen's start (27, true) until saved", () => {
+    expect(readCategoryDisplay(null)).toEqual({ nameLength: 27, showCount: true });
+    expect(readCategoryDisplay(JSON.stringify({ category: { nameLength: 10, showCount: false, showNew: false, newDays: 1 } }))).toEqual({
+      nameLength: 10,
+      showCount: false,
+    });
+    // Only some category boxes saved, or only other sections: the rest take the start values.
+    expect(readCategoryDisplay(JSON.stringify({ category: { showCount: false } }))).toEqual({ nameLength: 27, showCount: false });
+    expect(readCategoryDisplay(JSON.stringify({ timezone: "UTC", comments: { spamToTrash: false } }))).toEqual({ nameLength: 27, showCount: true });
+    expect(readCategoryDisplay("not json")).toEqual({ nameLength: 27, showCount: true });
+    expect(toBlogProfile({ ...saved, settings: JSON.stringify({ category: { nameLength: 5 } }) }).categoryDisplay).toEqual({ nameLength: 5, showCount: true });
+  });
+
+  it("PATCH /api/blog cannot change them (unknown boxes)", () => {
+    expect(refused({ neighborCount: 1 })).toBe(true);
+    expect(refused({ categoryDisplay: { nameLength: 10, showCount: true } })).toBe(true);
+  });
+
+  it("a PATCH keeps them as read", () => {
+    const row = { ...saved, neighborCount: 4, settings: JSON.stringify({ category: { nameLength: 9 } }) };
+    expect(applyPatch(row, { intro: "x" })).toMatchObject({ neighborCount: 4, settings: row.settings });
   });
 });
