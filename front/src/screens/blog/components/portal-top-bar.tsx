@@ -9,15 +9,17 @@ import { icon } from "@/ui/theme";
 import { ME, NOTICES } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { useUser } from "@/contexts/blog-context";
+import { OperatorModeLink } from "@/components/blog/operator-mode-link";
 import { BlogMenuButtons } from "@/components/blog/blog-menu-buttons";
 import { GuestLoginLink } from "@/components/blog/guest-login";
 import { isGuest } from "@/utils/server-data";
 
-export type PortalTab = "home" | "topic" | "monthly";
+export type PortalTab = "home" | "topic" | "monthly" | "issue";
 const TABS: { key: PortalTab; label: string; href: string }[] = [
   { key: "home", label: "블로그 홈", href: blogHref.feed },
   { key: "topic", label: "주제별 보기", href: blogHref.explore },
   { key: "monthly", label: "이달의 블로그", href: blogHref.monthly },
+  { key: "issue", label: "blog's issue", href: blogHref.issue() },
 ];
 const SCOPES = ["글", "블로그", "별명·아이디"] as const;
 
@@ -52,6 +54,7 @@ export function PortalTopBar({ current }: { current: PortalTab | null }) {
           <button type="submit" aria-label="검색"><Search size={icon.xl} aria-hidden /></button>
         </form>
         <div className="bp-top-right">
+          <OperatorModeLink />
           <div className="bp-me">
             <button type="button" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(!menu)}>
               <img className="bl-avatar" src={me.avatar} alt="" />

@@ -8,12 +8,17 @@ import { useChatCtx } from "@/contexts/chat-context";
 import { ChatRoomList } from "./chat-room-list";
 import { ChatRoom } from "./chat-room";
 import { ChatNew } from "./chat-new";
+import { OperatorNotesRoom, OperatorNotesRow } from "./operator-notes";
 
 export function ChatPanel() {
   const chat = useChatCtx();
   const { open, close } = chat;
   // Nothing is drawn until the box is first opened; after that it stays so it can animate closed.
   const [seen, setSeen] = useState(open);
+  // 메시지 목록 맨 위 "운영자" 대화(운영자 쪽지, 읽기만)를 연 상태.
+  const [notes, setNotes] = useState(false);
+  // 다른 대화방·새 메시지로 가면 닫는다(목록으로 돌아왔을 때 운영자 대화가 다시 뜨지 않게).
+  useEffect(() => { if (chat.view !== "list") setNotes(false); }, [chat.view]);
   if (open && !seen) setSeen(true);
   useEffect(() => {
     if (!open) return;
@@ -26,7 +31,7 @@ export function ChatPanel() {
   }, [open, close]);
   return (
     <div id="bl-chat-panel" className={`bl-chat-panel${open ? " is-open" : ""}`} role="dialog" aria-label="메시지" aria-hidden={!open} inert={!open}>
-      {!seen ? null : chat.view === "room" && chat.room ? <ChatRoom onClose={close} /> : chat.view === "new" ? <ChatNew onClose={close} /> : (
+      {!seen ? null : notes && chat.view === "list" ? <OperatorNotesRoom onBack={() => setNotes(false)} onClose={close} /> : chat.view === "room" && chat.room ? <ChatRoom onClose={close} /> : chat.view === "new" ? <ChatNew onClose={close} /> : (
         <section className="bl-chat-home">
           <header className="bl-chat-head">
             <h2>메시지</h2>
@@ -34,6 +39,7 @@ export function ChatPanel() {
             <button type="button" className="bl-icon-button" aria-label="대화 상자 닫기" onClick={close}><X size={icon.xl} aria-hidden /></button>
           </header>
           <div className="bl-chat-scroll">
+            <OperatorNotesRow look="box" onOpen={() => setNotes(true)} />
             <ChatRoomList rooms={chat.summaries} look="box" onOpen={chat.openRoom} emptyText="아직 나눈 대화가 없어요. 글 아래 종이비행기로 대화를 시작해 보세요." />
           </div>
         </section>

@@ -5,6 +5,9 @@ import { FEATURED, ME, POSTS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { useUser } from "@/contexts/blog-context";
 
+/** Is there a 오늘의 블로그 post to show (operator picks, #434; none picked or all gone → the band may go). */
+export const hasFeatured = () => FEATURED.some((id) => POSTS.some((x) => x.id === id && x.visibility === "public"));
+
 export function FeaturedBlog() {
   const [i, setI] = useState(0);
   const p = POSTS.find((x) => x.id === FEATURED[i] && x.visibility === "public");

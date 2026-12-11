@@ -30,6 +30,11 @@ export function memo<T>(key: string, ttlMs: number, load: () => Promise<T>, now 
   return value;
 }
 
+/** Drops one key, so the next read loads again (이달의 블로그 선정을 저장한 뒤, #430). Other instances keep theirs until it expires. */
+export function forgetMemo(key: string): void {
+  store.delete(key);
+}
+
 /** Empties the cache (tests). */
 export function clearMemo(): void {
   store.clear();

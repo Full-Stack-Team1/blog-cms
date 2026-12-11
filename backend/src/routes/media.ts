@@ -15,11 +15,13 @@ const fileNotFound = () => new ApiError(404, "NOT_FOUND", "파일을 찾을 수 
 
 /**
  * "This photo is used outside posts" as an SQL expression on media m: one of the four photo boxes of a blog profile
- * (프로필 사진·커버·아이콘·파비콘, #376, 0017 — one EXISTS per column so each uses its index). Such a photo is everyone's.
+ * (프로필 사진·커버·아이콘·파비콘, #376, 0017 — one EXISTS per column so each uses its index), or the site's share image
+ * (운영자 사이트 정보, site_settings.share_image_id), which search engines and messengers must be able to fetch.
+ * Such a photo is everyone's.
  * The clean-up job (media-cleanup.ts, #201) uses this same expression: a new feature that keeps photos outside posts
  * MUST add its table here in the same PR, or the job deletes those photos after 7 days.
  */
-export const USED_OUTSIDE_POSTS = USED_BY_PROFILE;
+export const USED_OUTSIDE_POSTS = `(${USED_BY_PROFILE} OR EXISTS (SELECT 1 FROM site_settings s WHERE s.share_image_id = m.id))`;
 
 /** The photo:<id> and file:<id> of a body, each once (bodyMedia in posts-schema.ts). */
 export interface BodyMedia {

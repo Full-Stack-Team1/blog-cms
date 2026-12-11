@@ -9,7 +9,12 @@ import type { PostSlug } from "@api/seo";
 import { optionalUser } from "../http/auth";
 import { ApiError } from "../http/errors";
 import { ok } from "../http/response";
-import { KEY, OPEN_POST, SITE_NAME, SITEMAP_MAX, describe, escapeHtml, postMetaTags, postUrlOf, type PageRow } from "./seo-schema";
+import { KEY, OPEN_POST, SITE_NAME, SITEMAP_MAX, describe, escapeHtml, homeMetaTags, postMetaTags, postUrlOf, type PageRow } from "./seo-schema";
+import { loadSiteSettings } from "./site-settings";
+import { SITE_DEFAULTS } from "./site-settings-schema";
+
+/** 사이트 정보 for a page's tags; a failed read keeps the defaults so the page itself still opens. */
+const siteSettings = () => loadSiteSettings().catch(() => SITE_DEFAULTS);
 
 export const postSlugRouter = Router();
 
@@ -44,6 +49,7 @@ export async function postPageHtml(request: Request, key: string): Promise<Respo
   const page = await env.ASSETS.fetch(request);
   const type = page.headers.get("content-type") ?? "";
   if (!page.ok || !type.includes("text/html")) return page;
+  const settings = siteSettings();
   const row = await env.DB.prepare(
     `SELECT p.id, p.slug, p.title, substr(p.plain_text, 1, 300) AS excerpt, p.cover_photo_id AS cover, u.nickname, p.published_at, p.allow_search
        FROM posts p LEFT JOIN users u ON u.id = p.author_id
@@ -53,12 +59,29 @@ export async function postPageHtml(request: Request, key: string): Promise<Respo
     .bind(key, key)
     .first<PageRow>();
   if (!row) return page;
+  const { shareImageId } = await settings;
   const title = `${row.title || "제목 없음"} - ${row.nickname ?? SITE_NAME}`;
   const description = describe(row.excerpt);
   return new HTMLRewriter()
     .on("title", { element: (el) => void el.setInnerContent(title) })
     .on('meta[name="description"]', { element: (el) => void (description && el.setAttribute("content", description)) })
-    .on("head", { element: (el) => void el.append(`  ${postMetaTags(new URL(request.url).origin, row)}\n  `, { html: true }) })
+    .on("head", { element: (el) => void el.append(`  ${postMetaTags(new URL(request.url).origin, row, shareImageId)}\n  `, { html: true }) })
+    .transform(page);
+}
+
+/**
+ * GET / and /blog: index.html with 운영자 사이트 정보's description and share image (0036) as the page's description and
+ * Open Graph tags. Signed out, /blog then goes to the sign-in screen, but a crawler or a link preview has already read these.
+ */
+export async function homePageHtml(request: Request): Promise<Response> {
+  const page = await env.ASSETS.fetch(request);
+  const type = page.headers.get("content-type") ?? "";
+  if (!page.ok || !type.includes("text/html")) return page;
+  const { siteDescription, shareImageId } = await siteSettings();
+  const description = describe(siteDescription);
+  return new HTMLRewriter()
+    .on('meta[name="description"]', { element: (el) => void el.setAttribute("content", description) })
+    .on("head", { element: (el) => void el.append(`  ${homeMetaTags(new URL(request.url).origin, description, shareImageId)}\n  `, { html: true }) })
     .transform(page);
 }
 

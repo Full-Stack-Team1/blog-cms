@@ -5,10 +5,12 @@ import { Send, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { badgeText } from "@/dummy/chat";
 import { useChatCtx } from "@/contexts/chat-context";
+import { useMyNotes } from "@/utils/my-notes";
 
 export function ChatLauncher() {
   const chat = useChatCtx();
-  const n = chat.unreadTotal;
+  // 안 읽은 운영자 쪽지도 같이 센다(메시지 목록 맨 위 "운영자" 대화).
+  const n = chat.unreadTotal + useMyNotes().unread;
   const label = chat.open ? "대화 상자 닫기" : n ? `메시지, 안 읽은 메시지 ${n}개` : "메시지";
   return (
     <button type="button" className={`bl-chat-launcher${chat.open ? " is-open" : ""}`} aria-label={label} aria-expanded={chat.open} aria-controls="bl-chat-panel" onClick={chat.toggle}>

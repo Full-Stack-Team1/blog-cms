@@ -6,7 +6,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { isImageFile, NEW_POST_START, NO_CATEGORY, NO_TOPIC, NOT_IMAGE, tagsText, usePostEditor, type PublishOptions, type PublishStart, type Published, PROTECTED_PASSWORD } from "@/hooks/use-post-editor";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { currentDraft, draftPublished, forgetDraft, loadDrafts, openDraft, saveDraft } from "@/utils/drafts";
+import { currentDraft, draftPublished, draftScheduled, forgetDraft, loadDrafts, openDraft, saveDraft } from "@/utils/drafts";
+import { scheduleText } from "@/utils/schedule";
 import { categoryIdOf, categoryLabel, loadForEdit, publishPost, updatePost, uploadFile, uploadPhoto, type EditablePost } from "@/utils/server-data";
 import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
@@ -54,7 +55,8 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
     : NEW_POST_START;
   // What the 발행 window last showed: closing and reopening it (or 취소 on the phone) keeps the choices made.
   const [kept, setKept] = useState<PublishStart | null>(null);
-  const windowStart = kept ?? publishStart;
+  // 예약 발행 (#428): only a new post or a draft can be scheduled, and a scheduled draft reopens the window on its time.
+  const windowStart: PublishStart = { ...(kept ?? publishStart), schedulable: !editId && !usesLocalAuth(), publishAt: editId ? null : currentDraft()?.publishAt ?? null };
   // load and say are new functions each render; the post is read once per ?edit= id.
   const fill = useRef(editor);
   fill.current = editor;
@@ -149,9 +151,17 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
         });
         return;
       }
-      editor.say("발행하는 중이에요…");
-      void publishPost(title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic), coverPhotoId, ...secret }, currentDraft()).then((r) => {
+      const publishAt = p.publishAt ?? null;
+      editor.say(publishAt ? "예약하는 중이에요…" : "발행하는 중이에요…");
+      void publishPost(title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic), coverPhotoId, ...secret, ...(publishAt ? { publishAt } : {}) }, currentDraft()).then((r) => {
         if ("error" in r) { editor.say(r.error); return; }
+        // 예약: the post stays here as the scheduled draft (button_action.md 1-3 "예약 발행 화면").
+        if (r.publishAt) {
+          editor.setPopup(null);
+          void draftScheduled(r.id, r.revision, r.publishAt);
+          editor.say(`${scheduleText(r.publishAt)}에 발행하도록 예약했어요. 임시저장 글에서 보거나 취소할 수 있어요.`);
+          return;
+        }
         void draftPublished();
         navigate(blogHref.post(r.id), { replace: true });
       });

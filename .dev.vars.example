@@ -22,3 +22,9 @@ ODSAY_URI_KEY=
 NAVER_MAP_CLIENT_SECRET=
 TMAP_APP_KEY=
 GOOGLE_ROUTES_API_KEY=
+
+# 운영 홈 지표(backend/src/routes/admin-metrics.ts). 없으면 Cloudflare 칸만 비고 나머지는 동작한다.
+# Cloudflare 계정 ID(대시보드 Workers 화면 오른쪽 Account ID).
+CF_ACCOUNT_ID=
+# API 토큰: 권한 Account > Account Analytics > Read 와 Account > Workers Scripts > Read 만 준다(읽기 전용).
+CF_API_TOKEN=

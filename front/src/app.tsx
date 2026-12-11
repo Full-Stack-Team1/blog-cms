@@ -17,6 +17,8 @@ import { isServerId, loadBlog, loadGuestHome, loadNotices, loadSession, myName, 
 
 // The writing screen carries the TipTap editor, so it loads only when opened.
 const PostEditor = lazy(() => import("@/screens/post-editor"));
+// 운영자 모드 (#128): large and only the operator opens it, so it loads on its own too.
+const OperatorApp = lazy(() => import("@/screens/operator"));
 
 /**
  * The blog and the editor need a signed-in account (GET /api/me): signed out → /login?next=<this address>.
@@ -80,6 +82,7 @@ export function App() {
         <Route path={blogHref.terms} element={<TermsScreen />} />
         <Route path={blogHref.privacy} element={<PrivacyScreen />} />
         <Route path={blogHref.write} element={<SignedIn><Suspense fallback={null}><PostEditor author={usesLocalAuth() ? USERS[ME].name : myName()} /></Suspense></SignedIn>} />
+        <Route path={`${blogHref.operator}/*`} element={<SignedIn><Suspense fallback={null}><OperatorApp /></Suspense></SignedIn>} />
         {/* Likes, bookmarks, the folded sidebar and open conversations stay while moving between /blog pages. */}
         <Route element={<SignedIn><BlogStateProvider><ChatStateProvider><Outlet /></ChatStateProvider></BlogStateProvider></SignedIn>}>
           <Route path={`${blogHref.feed}/*`} element={<BlogPage />} />

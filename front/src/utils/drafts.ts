@@ -4,12 +4,13 @@ import { useSyncExternalStore } from "react";
 import { api } from "./api";
 
 type Doc = { type: string; text?: string; attrs?: { src?: string }; content?: Doc[] };
-export type DraftItem = { id: string; title: string; savedAt: string };
+/** publishAt: when the draft is scheduled (예약 발행, #428), else null. */
+export type DraftItem = { id: string; title: string; savedAt: string; publishAt?: string | null };
 
 let count = 0;
 let list: DraftItem[] = [];
-/** The draft in the editor now (its id and the revision the next save sends as If-Match). */
-let current: { id: string; revision: number } | null = null;
+/** The draft in the editor now (its id, the revision the next save sends as If-Match, and its schedule). */
+let current: { id: string; revision: number; publishAt?: string | null } | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
 const changed = () => { version += 1; listeners.forEach((f) => f()); };
@@ -49,10 +50,30 @@ export async function saveDraft(title: string, doc: Doc): Promise<string | null>
 
 /** 임시저장 글 → 불러오기 (GET /api/posts/drafts/:id). */
 export async function openDraft(id: string): Promise<{ title: string; doc: Doc } | null> {
-  const r = await api<{ title: string; doc: Doc }>("GET", `/api/posts/drafts/${encodeURIComponent(id)}`);
+  const r = await api<{ title: string; doc: Doc; publishAt?: string | null }>("GET", `/api/posts/drafts/${encodeURIComponent(id)}`);
   if (!r.ok) return null;
-  current = { id, revision: r.revision ?? 1 };
+  current = { id, revision: r.revision ?? 1, publishAt: r.data.publishAt ?? null };
   return r.data;
+}
+
+/** After [예약 발행]: the editor keeps the scheduled draft (its new revision), so 저장 overwrites it and 발행 changes or ends the schedule. */
+export async function draftScheduled(id: string, revision: number, publishAt: string): Promise<void> {
+  current = { id, revision, publishAt };
+  await loadDrafts();
+}
+
+/**
+ * 임시저장 글 → [예약 취소] (#428): reads the draft's revision, then DELETE /api/posts/:id/schedule with it as If-Match.
+ * The draft stays, unscheduled. null when done, else the server's sentence (404 when it was published or canceled meanwhile).
+ */
+export async function cancelSchedule(id: string): Promise<string | null> {
+  const d = await api("GET", `/api/posts/drafts/${encodeURIComponent(id)}`);
+  if (!d.ok) { await loadDrafts(); return d.error ?? "예약된 글을 찾을 수 없어요."; }
+  const revision = d.revision ?? 1;
+  const r = await api("DELETE", `/api/posts/${encodeURIComponent(id)}/schedule`, undefined, { "If-Match": String(revision) });
+  if (r.ok && current?.id === id) current = { id, revision: r.revision ?? revision + 1, publishAt: null };
+  await loadDrafts();
+  return r.ok ? null : r.error ?? "예약을 취소하지 못했어요.";
 }
 
 /** 편집 → 삭제 (DELETE /api/posts/drafts/:id, permanent). */

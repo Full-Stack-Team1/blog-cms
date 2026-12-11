@@ -8,9 +8,8 @@ import {
   REASON_LABELS,
   REPORT_PAGE_SIZE,
   ReportListQuery,
+  KIND_TYPES,
   ResolveBody,
-  isOpenTarget,
-  notOpenYet,
   ownTarget,
   parseReportId,
   reportTargetNotFound,
@@ -30,6 +29,11 @@ const row = (i: number): ReportRow => ({
   resolved_at: null,
   resolve_reason: null,
   created_at: `2026-12-08T10:${String(59 - (i % 60)).padStart(2, "0")}:00.000Z`,
+  reporter_name: "가",
+  owner_id: "b",
+  owner_name: "나",
+  preview: "제목",
+  room_id: null,
 });
 
 describe("신고하기 입력", () => {
@@ -89,21 +93,16 @@ describe("신고하기 입력", () => {
 });
 
 describe("받는 대상", () => {
-  it("글·댓글을 받고, 대화는 아직 받지 않는다", () => {
-    expect(isOpenTarget("post")).toBe(true);
-    expect(isOpenTarget("comment")).toBe(true);
-    expect(isOpenTarget("dm_room")).toBe(false);
-    expect(isOpenTarget("dm_message")).toBe(false);
+  it("목록 탭: 대화는 대화방·메시지 신고를 함께", () => {
+    expect(KIND_TYPES).toEqual({ post: ["post"], comment: ["comment"], dm: ["dm_room", "dm_message"] });
+    expect(ReportListQuery.safeParse({ kind: "dm" }).success).toBe(true);
+    expect(ReportListQuery.safeParse({ kind: "chat" }).success).toBe(false);
   });
 
-  it("대화는 400과 안내 문구", () => {
-    const dm = notOpenYet("dm_message");
-    expect(dm.status).toBe(400);
-    expect(dm.message).toBe("대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.");
-    expect(notOpenYet("dm_room").message).toBe("대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.");
-  });
-
-  it("찾을 수 없음·내 것 문구는 글·댓글 따로", () => {
+  it("찾을 수 없음·내 것 문구는 대상마다 따로", () => {
+    expect(reportTargetNotFound("dm_room").message).toBe("신고할 대화방을 찾을 수 없어요.");
+    expect(reportTargetNotFound("dm_message").message).toBe("신고할 메시지를 찾을 수 없어요.");
+    expect(ownTarget("dm_message").message).toBe("내가 보낸 메시지는 신고할 수 없어요.");
     expect(reportTargetNotFound("post").status).toBe(404);
     expect(reportTargetNotFound("post").message).toBe("신고할 글을 찾을 수 없어요.");
     expect(reportTargetNotFound("comment").status).toBe(404);
@@ -143,7 +142,10 @@ describe("관리자", () => {
     const rows = Array.from({ length: REPORT_PAGE_SIZE + 1 }, (_, i) => row(i));
     const page = toReportPage(rows);
     expect(page.items).toHaveLength(REPORT_PAGE_SIZE);
-    expect(page.items[0]).toMatchObject({ targetType: "post", targetId: "p1", reason: "abuse", status: "pending", resolvedBy: null });
+    expect(page.items[0]).toMatchObject({
+      targetType: "post", targetId: "p1", reason: "abuse", status: "pending", resolvedBy: null,
+      reporterName: "가", ownerId: "b", ownerName: "나", preview: "제목", roomId: null,
+    });
     const last = rows[REPORT_PAGE_SIZE - 1];
     expect(decodeCursor(page.nextCursor ?? undefined)).toEqual({ at: last.created_at, id: last.id });
     expect(toReportPage(rows.slice(0, REPORT_PAGE_SIZE)).nextCursor).toBeNull();

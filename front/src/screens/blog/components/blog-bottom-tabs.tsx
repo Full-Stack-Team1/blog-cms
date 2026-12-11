@@ -1,5 +1,6 @@
 // The 5 bottom tabs on phones (photo post 1 · mine 1): home, explore (a magnifier, user 2026-11-21), write (+), messages, my blog (avatar).
 // The 4th tab was 🔔 알림; it became the 종이비행기 1:1 메시지 tab and the bell moved to the top bar, left of log out (user 2026-12-08).
+import { useMyNotes } from "@/utils/my-notes";
 import { Link } from "react-router-dom";
 import { House, Search, Send, SquarePlus } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -15,7 +16,8 @@ const STROKE = 2, STROKE_ON = 2.6;
 export function BlogBottomTabs({ route }: { route: BlogRoute }) {
   const me = useUser(ME);
   const chat = useChatCtx();
-  const unread = chat.unreadTotal;
+  // 안 읽은 운영자 쪽지(메시지 목록 맨 위 "운영자" 대화)도 같이 센다.
+  const unread = chat.unreadTotal + useMyNotes().unread;
   const at = (screen: BlogRoute["screen"]) => route.screen === screen;
   const mine = route.screen === "blog" && route.owner === ME;
   return (

@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { DEFAULT_OPTIONS, endTagOnEnter, NO_TOPIC, parseTags, PROTECTED_PASSWORD, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
-import { TOPICS } from "@/utils/post-editor-config";
+import { shownTopicColumns, useHomeLayout } from "@/utils/home-layout";
 import { ATTACH_WIDTH } from "@/dummy/post-editor";
 import { editorCategories } from "./publish-layer";
+import { pickPublishAt, scheduleBounds, startScheduleInput } from "@/utils/schedule";
 
 const VISIBILITY = [
   { value: "public", label: "전체", hint: "모든 사람이 이 글을 볼 수 있습니다." },
@@ -27,12 +28,18 @@ const INNER_OPTIONS = OPTIONS.filter((o) => o !== EXTERNAL);
 export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; start: PublishStart; onKeep?: (now: PublishStart) => void }) {
   const [page, setPage] = useState<"main" | "settings" | "topic" | "category">("main");
   const [topic, setTopic] = useState(start.topic ?? NO_TOPIC);
+  // 운영자가 숨긴 주제는 고를 수 없다(#433).
+  const topics = shownTopicColumns(useHomeLayout()).flat();
   const [visibility, setVisibility] = useState<string>(start.visibility);
   const [password, setPassword] = useState("");
   const [options, setOptions] = useState<PublishOptions>(start.options ?? DEFAULT_OPTIONS);
   const [keepDefault, setKeepDefault] = useState(false);
   const [notice, setNotice] = useState(false);
   const [tags, setTags] = useState(start.tags);
+  // 발행 시간 (#428), as in the PC window.
+  const [when, setWhen] = useState<"now" | "reserve">(start.publishAt ? "reserve" : "now");
+  const [at, setAt] = useState(() => startScheduleInput(start.publishAt));
+  const reserve = Boolean(start.schedulable) && when === "reserve";
   const categories = editorCategories(start.category);
   const [category, setCategory] = useState<string>(start.category ?? categories[0]);
   useEffect(() => { onKeep?.({ visibility, tags, category, options, topic }); }, [visibility, tags, category, options, topic, onKeep]);
@@ -66,7 +73,7 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
           </div>
         ) : (
           <div className="pe-m-rows">
-            {[NO_TOPIC, ...TOPICS.flat()].map((t) => (
+            {[NO_TOPIC, ...topics].map((t) => (
               <label key={t} className="pe-m-row"><span>{t}</span><input type="radio" name="pe-m-topic" checked={topic === t} onChange={() => { setTopic(t); setPage("main"); }} /></label>
             ))}
           </div>
@@ -110,9 +117,24 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
             <strong>태그 편집</strong>
             <input className="pe-m-tag" value={tags} placeholder="#태그 입력" aria-label="태그" onChange={(e) => setTags(e.target.value)} onKeyDown={(e) => endTagOnEnter(e, setTags)} />
           </label>
+          {start.schedulable && (
+            <div className="pe-m-row is-block">
+              <strong>발행 시간</strong>
+              <div className="pe-m-segment is-two" role="radiogroup" aria-label="발행 시간">
+                {(["now", "reserve"] as const).map((w) => (
+                  <button key={w} type="button" role="radio" aria-checked={when === w} className={when === w ? "is-selected" : ""} onClick={() => setWhen(w)}>{w === "now" ? "현재" : "예약"}</button>
+                ))}
+              </div>
+              {reserve && <input className="pe-line-input pe-publish-when" type="datetime-local" aria-label="예약 날짜와 시각" value={at} {...scheduleBounds()} onChange={(e) => setAt(e.target.value)} />}
+            </div>
+          )}
           {toggle("공지사항으로 등록", notice, setNotice)}
         </div>
-        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags), options, password })}>발행</button>
+        <button type="button" className="pe-m-publish" onClick={() => {
+          const picked = pickPublishAt(reserve, at);
+          if ("error" in picked) { s.say(picked.error); return; }
+          s.publish({ category, topic, visibility, tags: parseTags(tags), options, password, publishAt: picked.publishAt });
+        }}>{reserve ? "예약 발행" : "발행"}</button>
       </div>
     </div>
   );

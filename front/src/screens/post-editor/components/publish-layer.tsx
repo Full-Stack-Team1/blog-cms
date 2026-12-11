@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import { ChevronDown, CircleHelp, ChevronUp } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { DEFAULT_OPTIONS, endTagOnEnter, NO_CATEGORY, NO_TOPIC, parseTags, PROTECTED_PASSWORD, TAG_MAX, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
-import { TOPICS } from "@/utils/post-editor-config";
+import { shownTopicColumns, useHomeLayout } from "@/utils/home-layout";
 import { myCategoryTree } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { EDITOR_CATEGORIES } from "@/dummy/post-editor";
+import { pickPublishAt, scheduleBounds, startScheduleInput } from "@/utils/schedule";
 
 const VISIBILITY = [
   { value: "public", label: "전체공개", hint: "모든 사람이 이 글을 볼 수 있습니다." },
@@ -23,6 +24,8 @@ const OPTIONS = [
 /** start: where the window opens; onKeep hears every change so closing and reopening keeps the choices (button_action.md 1-3). */
 export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: PublishStart; onKeep?: (now: PublishStart) => void }) {
   const [screen, setScreen] = useState<"main" | "topic">("main");
+  // 운영자가 숨긴 주제는 고를 수 없다(#433).
+  const topicColumns = shownTopicColumns(useHomeLayout());
   const categories = editorCategories(start.category);
   const [category, setCategory] = useState<string>(start.category ?? categories[0]);
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -33,7 +36,10 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
   const [folded, setFolded] = useState(false);
   const [options, setOptions] = useState<PublishOptions>(start.options ?? DEFAULT_OPTIONS);
   const [tags, setTags] = useState(start.tags);
-  const [when, setWhen] = useState<"now" | "reserve">("now");
+  // 발행 시간 (#428): [예약] shows the date·time box; a scheduled draft opens on its own time.
+  const [when, setWhen] = useState<"now" | "reserve">(start.publishAt ? "reserve" : "now");
+  const [at, setAt] = useState(() => startScheduleInput(start.publishAt));
+  const reserve = Boolean(start.schedulable) && when === "reserve";
   useEffect(() => { onKeep?.({ visibility, tags, category, options, topic }); }, [visibility, tags, category, options, topic, onKeep]);
   if (screen === "topic") {
     return (
@@ -41,7 +47,7 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
         <strong className="pe-publish-heading">주제 설정</strong>
         <p className="pe-publish-guide">주제를 선택하면 내블로그와 블로그 홈에서 주제별로 글을 볼 수 있습니다.<br />주제를 선택하지 않아도 ‘블로그 홈 &gt; 주제별 글보기 &gt; 전체’에서 볼 수 있습니다.</p>
         <div className="pe-topic-grid">
-          {TOPICS.map((col, c) => (
+          {topicColumns.map((col, c) => (
             <ul key={c}>
               {c === 0 && <li className="pe-topic-head">엔터테인먼트·예술</li>}
               {col.map((t) => <li key={t}><label className="pe-radio"><input type="radio" name="pe-topic" checked={picked === t} onChange={() => setPicked(t)} /> {t}</label></li>)}
@@ -106,16 +112,25 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
         <span className="pe-publish-label">태그 편집</span>
         <input className="pe-tag-input" value={tags} placeholder={`태그 입력 (최대 ${TAG_MAX}개)`} aria-label="태그" onChange={(e) => setTags(e.target.value)} onKeyDown={(e) => endTagOnEnter(e, setTags)} />
       </div>
-      <div className="pe-publish-row">
-        <span className="pe-publish-label">발행 시간</span>
-        <div className="pe-radio-row">
-          <label className="pe-radio"><input type="radio" name="pe-when" checked={when === "now"} onChange={() => setWhen("now")} /> 현재</label>
-          <label className="pe-radio"><input type="radio" name="pe-when" checked={when === "reserve"} onChange={() => setWhen("reserve")} /> 예약</label>
+      {start.schedulable && (
+        <div className="pe-publish-row">
+          <span className="pe-publish-label">발행 시간</span>
+          <div>
+            <div className="pe-radio-row">
+              <label className="pe-radio"><input type="radio" name="pe-when" checked={when === "now"} onChange={() => setWhen("now")} /> 현재</label>
+              <label className="pe-radio"><input type="radio" name="pe-when" checked={when === "reserve"} onChange={() => setWhen("reserve")} /> 예약</label>
+            </div>
+            {reserve && <input className="pe-line-input pe-publish-when" type="datetime-local" aria-label="예약 날짜와 시각" value={at} {...scheduleBounds()} onChange={(e) => setAt(e.target.value)} />}
+          </div>
         </div>
-      </div>
+      )}
       <div className="pe-publish-bottom">
         <label className="pe-check"><input type="checkbox" /> 공지사항으로 등록</label>
-        <button type="button" className="pe-publish-confirm" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags), options, password })}>발행</button>
+        <button type="button" className="pe-publish-confirm" onClick={() => {
+          const picked = pickPublishAt(reserve, at);
+          if ("error" in picked) { s.say(picked.error); return; }
+          s.publish({ category, topic, visibility, tags: parseTags(tags), options, password, publishAt: picked.publishAt });
+        }}>{reserve ? "예약 발행" : "발행"}</button>
       </div>
     </div>
   );

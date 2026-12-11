@@ -2,6 +2,7 @@
 import { env } from "cloudflare:workers";
 import { deleteExpiredKeys } from "./http/idempotency";
 import { cleanUpMedia } from "./media-cleanup";
+import { deleteOldApiErrors } from "./routes/admin-metrics";
 import { USED_OUTSIDE_POSTS } from "./routes/media";
 import { publishDuePosts } from "./scheduled-publish";
 
@@ -19,6 +20,11 @@ export const scheduled: ExportedHandlerScheduledHandler = async (controller, _en
   ctx.waitUntil(
     deleteExpiredKeys(env.DB).then((deleted) => {
       console.log(`idempotency_keys: deleted ${deleted} expired rows`);
+    }),
+  );
+  ctx.waitUntil(
+    deleteOldApiErrors(env.DB).then((deleted) => {
+      console.log(`api_errors: deleted ${deleted} old rows`);
     }),
   );
   // 버려진 사진·파일 정리(#201): 7일 넘게 어느 글에도 안 쓰인 media 줄과 R2 파일.

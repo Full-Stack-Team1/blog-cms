@@ -1,6 +1,7 @@
 // 이용약관·개인정보 처리방침 (/terms, /privacy). Written for this blog: what it really stores (#86 users table, the session
 // cookie, posts·photos·comments), where (Cloudflare Workers·D1·R2), and the 30-day trash. A team-project draft: the
-// operator contact is filled in before the service opens to the public.
+// operator contact (머리말·9조) comes from the operator's [사이트 정보] (utils/site-settings.ts, privacyDoc below).
+import type { SiteSettings } from "@/utils/site-settings";
 export interface LegalSection { heading: string; items: readonly string[] }
 export interface LegalDoc { title: string; effective: string; intro: string; sections: readonly LegalSection[] }
 
@@ -60,6 +61,7 @@ export const TERMS: LegalDoc = {
   ],
 };
 
+/** 개인정보 처리방침의 머리말과 9조는 운영자 [사이트 정보] 값으로 채운다(privacyDoc). 나머지는 이 문구 그대로. */
 export const PRIVACY: LegalDoc = {
   title: "개인정보 처리방침",
   effective: LEGAL_EFFECTIVE,
@@ -106,3 +108,27 @@ export const PRIVACY: LegalDoc = {
     { heading: "10. 변경", items: ["이 방침을 바꿀 때는 시행 7일 전부터 서비스 화면에 알립니다."] },
   ],
 };
+
+export const PRIVACY_CONTACT_HEADING = "9. 개인정보 보호책임자와 문의";
+/** 문의 이메일을 아직 정하지 않았을 때 9조에 남는 문구. */
+export const PRIVACY_EMAIL_PENDING = "문의처: 서비스 공개 전에 운영팀 이메일을 이곳에 적습니다.";
+
+/** 받침이 있으면 "은", 없으면 "는"(한글이 아니면 "은(는)"). */
+function topic(word: string): string {
+  const c = word.trim().slice(-1).charCodeAt(0);
+  if (c < 0xac00 || c > 0xd7a3) return "은(는)";
+  return (c - 0xac00) % 28 ? "은" : "는";
+}
+
+/** 운영자가 정한 운영 주체·보호책임자·문의 이메일을 넣은 처리방침. */
+export function privacyDoc(s: Pick<SiteSettings, "operatorName" | "privacyOfficer" | "privacyEmail">): LegalDoc {
+  return {
+    ...PRIVACY,
+    intro: `${s.operatorName}${topic(s.operatorName)} 회원의 개인정보를 서비스에 꼭 필요한 만큼만 모으고, 아래와 같이 처리합니다.`,
+    sections: PRIVACY.sections.map((sec) =>
+      sec.heading === PRIVACY_CONTACT_HEADING
+        ? { ...sec, items: [`개인정보 보호책임자: ${s.privacyOfficer}`, s.privacyEmail ? `문의처: ${s.privacyEmail}` : PRIVACY_EMAIL_PENDING] }
+        : sec,
+    ),
+  };
+}
