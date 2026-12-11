@@ -1,5 +1,6 @@
 // Top of the wide blog home (measured on the live Naver blog home 2026-11-20):
 // row 1 = logo, [글 ▾ | query] 🔍, profile name ▾, 🔔, theme, log out and ☰ (blog menu); row 2 = 블로그 홈 · 주제별 보기 · 이달의 블로그 (chosen one underlined).
+// Signed out (#417): the logo, the tabs and [로그인] only.
 // Naver-only services (integrated search, chat, notes, app grid, official blogs, challenges, blog market) were left out.
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
@@ -9,6 +10,8 @@ import { ME, NOTICES } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { useUser } from "@/contexts/blog-context";
 import { BlogMenuButtons } from "@/components/blog/blog-menu-buttons";
+import { GuestLoginLink } from "@/components/blog/guest-login";
+import { isGuest } from "@/utils/server-data";
 
 export type PortalTab = "home" | "topic" | "monthly";
 const TABS: { key: PortalTab; label: string; href: string }[] = [
@@ -25,6 +28,17 @@ export function PortalTopBar({ current }: { current: PortalTab | null }) {
   const [scope, setScope] = useState<(typeof SCOPES)[number]>("글");
   const [menu, setMenu] = useState(false);
   const unread = NOTICES.some((n) => !n.read);
+  if (isGuest()) return (
+    <header className="bp-top">
+      <div className="bp-top-row">
+        <Link className="bp-logo" to={blogHref.feed} aria-label="blog 첫 화면" data-guest-ok><span className="bp-logo-mark" aria-hidden>b</span>blog</Link>
+        <div className="bp-top-right"><GuestLoginLink className="bp-login" /></div>
+      </div>
+      <nav className="bp-tabs" aria-label="블로그 메뉴">
+        {TABS.map((t) => <Link key={t.key} to={t.href} aria-current={current === t.key ? "page" : undefined}>{t.label}</Link>)}
+      </nav>
+    </header>
+  );
   return (
     <header className="bp-top">
       <div className="bp-top-row">

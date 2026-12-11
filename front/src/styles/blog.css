@@ -480,7 +480,12 @@
 .bp-pages { display: flex; justify-content: center; gap: var(--pe-s4); margin-top: var(--pe-s24); }
 .bl .bp-pages button { min-width: var(--bl-chip-h); height: var(--bl-chip-h); color: var(--pe-label); font-size: var(--bl-fs-meta); }
 .bl .bp-pages button[aria-current="page"] { border: 1px solid var(--pe-border); color: var(--pe-ink); font-weight: var(--pe-fw-bold); }
-.bp-popular { margin-top: var(--pe-s40); }
+.bp-neighbor { margin-top: var(--pe-s40); }
+/* Signed out (#417): the sign-in prompt in 이웃새글 and the side box, and the [로그인] button (top bar too). */
+.bp-guest { display: grid; justify-items: center; gap: var(--pe-s16); padding: var(--pe-s40) var(--pe-s20); color: var(--pe-text); font-size: var(--bl-fs-body); text-align: center; }
+.bp-guest p { margin: 0; line-height: var(--pe-lh-body); }
+.bp-card.bp-guest { padding: var(--pe-s24) var(--pe-s20); }
+.bp-login { display: inline-flex; align-items: center; justify-content: center; min-width: var(--bp-login-w); height: var(--bp-btn-h); padding: 0 var(--pe-s16); border-radius: var(--pe-radius-sm); background: var(--pe-green); color: var(--pe-on-primary); font-size: var(--bl-fs-body); font-weight: var(--pe-fw-bold); }
 .bp-popular li { border-bottom: 1px solid var(--pe-line); }
 .bp-popular a { display: flex; align-items: center; gap: var(--pe-s16); padding: var(--pe-s14) 0; }
 .bp-popular i { width: var(--pe-s29); color: var(--pe-disabled); font-size: var(--bp-rank-fs); font-style: italic; font-weight: var(--pe-fw-light); }
