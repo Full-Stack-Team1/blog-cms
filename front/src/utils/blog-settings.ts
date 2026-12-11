@@ -10,7 +10,9 @@ export type SidebarSetting = {
 };
 export type BlogLink = { url: string; name: string };
 /** 댓글 설정 (#329): spam to the trash, and who may comment (public · neighbor · mutual · none). */
-export type CommentSettings = { spamToTrash: boolean; commentAudience: "public" | "neighbor" | "mutual" | "none" };
+export type CommentAudience = "public" | "neighbor" | "mutual" | "none";
+/** guestbookAudience = who may write in my 방명록 (none = 방명록 비허용, 2026-12-11). */
+export type CommentSettings = { spamToTrash: boolean; commentAudience: CommentAudience; guestbookAudience: CommentAudience };
 
 export type BlogSettings = {
   sidebarModules: string[];

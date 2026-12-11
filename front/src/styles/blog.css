@@ -722,6 +722,15 @@
 .bl-rich-hr { width: 100%; border: 0; border-top: 1px solid var(--pe-line); }
 .bl-rich-code { overflow: auto; padding: var(--pe-s12); background: var(--pe-hover-bg); font-family: var(--pe-font-mono); white-space: pre-wrap; }
 .bl-rich-table { border-collapse: collapse; }
+.bl-rich-table.is-full { width: 100%; }
+.bl-rich-image { max-width: 100%; height: auto; }
+.bl-rich-image.is-small { max-width: 50%; }
+.bl-rich-image.is-inline { width: auto; height: var(--pe-inline-photo-h); vertical-align: middle; }
+/* 정렬 of photo·table·code·quote·map·file·link card blocks (attrs.align); text keeps textAlign. */
+.bl-rich-align { display: flex; flex-direction: column; align-items: flex-start; }
+.bl-rich-align > * { max-width: 100%; }
+.bl-rich-align.is-center { align-items: center; text-align: center; }
+.bl-rich-align.is-right { align-items: flex-end; text-align: right; }
 .bl-rich-table td, .bl-rich-table th { padding: var(--pe-s6) var(--pe-s12); border: 1px solid var(--pe-line); }
 .bl-rich-place { display: flex; align-items: center; gap: var(--pe-s4); color: var(--pe-muted); }
 

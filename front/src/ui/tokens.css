@@ -244,6 +244,8 @@
   /* Spacing steps */
   --pe-s3: 3px;
   --pe-s4: 4px;
+  /* 사진 "글자처럼 변환": as tall as a line of text (2-7). */
+  --pe-inline-photo-h: 1.6em;
   --pe-s5: 5px;
   --pe-s6: 6px;
   --pe-s7: 7px;

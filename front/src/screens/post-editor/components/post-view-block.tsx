@@ -34,7 +34,7 @@ export function PostViewBlock({ block, cover }: { block: Block; cover: boolean }
       return <pre className={`pe-code pe-code-view is-${block.variant}`}><code>{block.text}</code></pre>;
     case "table":
       return (
-        <div className={`pe-table-wrap is-view is-${block.variant}`}>
+        <div className={`pe-table-wrap is-view is-${block.variant}${block.arrange === "small" ? " is-fit" : ""}`}>
           <table className="pe-table"><tbody>{block.rows.map((row, r) => <tr key={r}>{row.map((cell, c) => <td key={c}>{cell}</td>)}</tr>)}</tbody></table>
         </div>
       );

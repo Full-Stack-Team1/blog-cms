@@ -1,5 +1,5 @@
-// 카테고리 관리 (Tistory /manage/category, measured 2026-11-20): note + "자세히 보기", "8 / 500", [전체 펼치기] [전체 접기];
-// "분류 전체보기" then one row per category with its post count; hovering a row shows [추가] [수정] [관리] [이동] [삭제]
+// 카테고리 관리 (Tistory /manage/category, measured 2026-11-20): note, "8 / 500", [전체 펼치기] [전체 접기];
+// "분류 전체보기" then one row per category with its post count; hovering a row shows [추가] [수정] [이동] [삭제]
 // (삭제 is grey while the category still has posts). Rows can be dragged to reorder. "+ 카테고리 추가" and [변경사항 저장] below,
 // then 카테고리 설정 (name length, post count, new-post mark and its days).
 import { useState } from "react";
@@ -18,7 +18,7 @@ import { categoryIdOf, myCategoryTree, saveCategories } from "@/utils/server-dat
 
 type Cat = { id: string; name: string; children: string[] };
 const SHOW = ["표시합니다", "표시하지 않습니다"] as const;
-const NOT_YET = "카테고리별 관리(주제 연결·공개 설정)는 아직 만들지 않았어요 (button_action.md 8-13)";
+// 카테고리별 [관리](주제 연결·공개 설정)와 [자세히 보기] 도움말은 뺐다(2026-12-11 팀장 결정: 과제 명세에 없음).
 
 export function ManageCategory() {
   const { b } = useBlogCtx();
@@ -64,7 +64,7 @@ export function ManageCategory() {
       <ManageHead title="카테고리 관리" />
       <div className="bm-box">
         <div className="bm-box-note is-split">
-          <p>카테고리 순서를 변경하고 주제 연결을 설정할 수 있습니다. <button type="button" className="bm-link" onClick={() => b.say("도움말은 서비스 공지 페이지로 가요. 아직 만들지 않았어요")}>자세히 보기</button><small>드래그 앤 드롭으로 카테고리 순서를 변경할 수 있습니다.</small></p>
+          <p>카테고리 순서와 이름을 바꿀 수 있습니다.<small>드래그 앤 드롭으로 카테고리 순서를 변경할 수 있습니다.</small></p>
           <span className="bm-count"><b>{total}</b> / {CATEGORY_MAX}</span>
           <button type="button" className="bm-box-button" onClick={() => setOpen(true)}>전체 펼치기</button>
           <button type="button" className="bm-box-button" onClick={() => setOpen(false)}>전체 접기</button>
@@ -82,7 +82,6 @@ export function ManageCategory() {
                   <span className="bm-tree-actions">
                     <button type="button" className="bm-box-button" onClick={() => setEditing({ id: c.id, mode: "child", text: "" })}>추가</button>
                     <button type="button" className="bm-box-button" onClick={() => setEditing({ id: c.id, mode: "rename", text: c.name })}>수정</button>
-                    <button type="button" className="bm-box-button" onClick={() => b.say(NOT_YET)}>관리</button>
                     <button type="button" className="bm-box-button" onClick={() => b.say("행을 끌어서 원하는 위치로 옮겨 주세요")}>이동</button>
                     <button type="button" className="bm-box-button" disabled={count(c.name) > 0} onClick={() => change((cs) => cs.filter((x) => x.id !== c.id))}>삭제</button>
                   </span>

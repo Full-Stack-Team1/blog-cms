@@ -62,7 +62,7 @@ export function BlockBody({ s, block, first }: { s: PostEditorState; block: Bloc
       );
     case "table":
       return (
-        <div className={`pe-table-wrap is-${block.variant}`}>
+        <div className={`pe-table-wrap is-${block.variant}${block.arrange === "small" ? " is-fit" : ""}`}>
           <table className="pe-table">
             <tbody>
               {block.rows.map((row, r) => (
