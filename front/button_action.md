@@ -668,6 +668,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - (#376, 박세웅 2026-12-11) 서버에 있는 칸: `{ userId, title, nickname, intro, image, cover, icon, favicon }`. 프로필 사진은 저장(`PATCH /api/blog`)과 같은 이름 `image`(예전 `avatar`, 팀장님 2026-12-11)이고, 사진 칸은 모두 사진 id 또는 `null`이다(`/api/media/<id>`로 그림). 프로필에 쓴 사진은 누구나 볼 수 있다.
   - (#390, 박세웅 2026-12-11) 더한 칸: `phone`(주인이 공개로 켜고 소개 영역이 보이기일 때만 번호, 아니면 `null`), `sections: [{ key, visible }]`(`intro`·`popular` 순서, 저장 전 모두 `true`), `defaultView`(`grid`·`list`·`card`, 저장 전 `card`). 화면은 처음 그릴 때 `defaultView`로 보기를 고르고, `visible`이 `false`인 영역은 그리지 않는다.
   - (#400, 박세웅 2026-12-11) 더한 칸: `neighborCount`(이 블로그 주인을 이웃으로 추가한 사람 수. 이웃목록 "나를 추가한"·통계 구독자 수와 같은 기준, 서로이웃도 1명), `categoryDisplay: { nameLength, showCount }`(주인의 카테고리 설정, 저장 전 27·`true`). 로그인 없이도 같은 값이다. 커버의 "n명의 이웃"은 `neighborCount`, 카테고리 창은 이름을 `nameLength`자까지 보이고 `showCount`가 `false`면 글 수를 숨긴다.
+  - **화면(#410, 최성원 2026-12-11):** 커버 "n명의 이웃" = `neighborCount`. 카테고리 창은 이름을 `nameLength`자까지 자르고(전체 이름은 마우스를 올리면 보임) `showCount`가 `false`면 전체글·카테고리 글 수를 모두 숨긴다. 전체글(카테고리·태그를 고르지 않음) 목록 위에 **소개**(소개 글, 공개 전화번호를 누르면 전화 걸기)와 **인기글**(볼 수 있는 글 중 공감 많은 순 5개, 공감 0개는 빼고, 없으면 영역 없음)을 그리고, `sections`에서 숨긴 영역은 그리지 않는다. 목록 보기는 처음 그릴 때 `defaultView`이고, 게시판 줄의 보기 버튼은 이번에만 바꾼다. vite dev(서버 없음)는 예시 값(이웃 수·카테고리 설정 27자·글 수 보임, 영역 모두 보임).
   - **화면(#395, 2026-12-11):** 블로그 커버 배경은 `cover`, 프로필 사진은 `image`로 그리고, 비어 있으면 기본 그림을 쓴다(내 블로그·남의 블로그 같음). 그 블로그(홈·방명록·글)를 보는 동안 브라우저 탭 아이콘은 `favicon`(비어 있으면 사이트 기본)이다.
   - `GET /api/blogs/:userId/categories` → `[{ id, parentId, name, count, hasNew }]`(남이 보면 그 사람이 읽을 수 있는 글만 센다, 8-1)
   - (#73) 화면 순서(위 단 → 그 하위)로 펼친 목록. `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수, `hasNew`는 그중 그 블로그 주인의 `category.newDays`일(1~7, 저장한 적 없으면 3일) 안에 발행한 글이 있으면 `true`, `category.showNew`가 `false`면 모두 `false`(#100). 로그인 없어도 된다.
@@ -695,7 +696,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **뺀 것:** 사용자 결정으로 글감과 클립은 뺐다. 커버 스타일 · 소개의 주소 검색 · 맨 아래 영역 추가(+) · 순서 바꾸기(⇅)도 뺐다(2026-12-11 팀장 결정: 과제 명세의 필수·선택 어디에도 없음).
 - **[적용]:** `PATCH /api/blog { title, nickname, intro, image, cover, phone, sections: [{ key, visible }], defaultView }`(보낸 칸만 바꾼다, `Idempotency-Key`·`If-Match`). 블로그 이름·별명·소개·사진은 8-13 블로그 설정, 8-15 블로그 정보와 **같은 API 하나**로 저장한다(2026-11-25 정리, 예전 `PATCH /api/blogs/me`는 쓰지 않는다). 담당: 박세웅(프로필)
   - 커버와 프로필 사진은 3-1과 같은 업로드 API를 쓴다.
-  - **지금(2026-12-11):** [적용] → 블로그 이름 · 별명 · 소개 글을 `PATCH /api/blog { title, nickname, intro }`로 저장하고("홈을 저장했어요.") 블로그로 돌아간다. 이름이나 별명이 비면 막는다("블로그 이름을 입력해 주세요." / "별명을 입력해 주세요."). 전화번호 · 보이기/숨기기 · 기본 뷰는 서버에 칸이 없어 이 탭에서만 바뀐다.
+  - **지금(2026-12-11):** [적용] → 블로그 이름 · 별명 · 소개 글을 `PATCH /api/blog { title, nickname, intro }`로 저장하고("홈을 저장했어요.") 블로그로 돌아간다. 이름이나 별명이 비면 막는다("블로그 이름을 입력해 주세요." / "별명을 입력해 주세요."). 전화번호 · 보이기/숨기기 · 기본 뷰도 같은 요청으로 저장한다(아래 #410).
   - **사진(#395, 최성원 2026-12-11):** [이미지 변경](커버)과 프로필 사진의 카메라 단추 → 파일 고르기 → 이 탭에서 미리보기. [적용] 때 고른 사진을 `POST /api/media/images`로 올리고 받은 id를 같은 `PATCH /api/blog { title, nickname, intro, image, cover }`에 넣는다(고른 사진만 보낸다). 올리기에 실패하면 서버 문구를 띄우고 저장하지 않는다.
   - (#376, 박세웅 2026-12-11) `image`·`cover`는 `POST /api/media/images`로 올린 **내 사진 id**(빼려면 `null`). 남의 사진·없는 id·파일은 400 "사진을 찾을 수 없어요. 다시 올려 주세요.". 프로필에 쓰는 동안은 정리 작업(3-1)이 지우지 않는다.
   - (#390, 박세웅 2026-12-11) 전화번호·보이기/숨기기·기본 뷰:
@@ -705,6 +706,10 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
     - `sections: [{ key, visible }]`: `key`는 `intro`(소개)·`popular`(인기글/대표글). 바꿀 영역만 보내도 된다. 같은 `key` 두 번·모르는 `key`·빈 배열은 400.
     - `defaultView`: `grid`·`list`·`card`(저장 전 `card`). 다른 값은 400 "기본 보기는 grid·list·card 중 하나로 보내 주세요."
     - 내 것을 읽는 `GET /api/blog`에는 `phone`·`phonePublic`·`sections`·`defaultView`가 모두 온다. 블로그 초기화는 이 칸들을 지우지 않는다.
+  - **화면(#410, 최성원 2026-12-11):** 홈편집을 열면 `GET /api/blog`의 전화번호·공개 여부·보이기/숨기기·기본 뷰로 채운다. [적용]은 `PATCH /api/blog`에 `sections`(두 영역 모두)·`defaultView`를 늘 보내고, 전화번호가 바뀌었으면 `phone`(비우면 `null`로 번호·공개·동의를 지움)을 보낸다.
+    - 새 번호를 넣으면 "개인정보 수집 및 이용에 동의합니다." 체크가 나오고, 체크하지 않고 [적용]하면 "전화번호를 저장하려면 개인정보 수집 및 이용에 동의해 주세요."로 막는다(서버와 같은 문구). 체크하면 `phoneConsent: true`를 같이 보낸다.
+    - "전화번호를 블로그에 공개" 체크 = `phonePublic`(번호 칸이 비면 꺼지고 보내지 않음). 서버가 막으면(형식 등) 그 칸의 문구를 띄우고 머문다.
+    - 기본 뷰는 [적용] 때 저장하고 지금 보기도 그 보기로 바꾼다(전에는 고르자마자 지금 보기만 바뀜).
 - **개인정보:** 전화번호는 개인정보라 "개인정보 수집 및 이용 안내" 동의를 받은 뒤 저장한다. 공개 화면에는 사용자가 켠 것만 보인다.
 
 ### 8-7. 이웃목록
