@@ -1,4 +1,4 @@
--- Migration number: 0019 	 2026-12-11
+-- Migration number: 0034 	 2026-12-11
 -- 팀블로그 (button_action.md 8-13 팀블로그, 팀장 2026-12-11): people the blog owner invited to the blog's team.
 -- One row per (blog, person). The owner is not a row. status: invited (waiting for an answer) → active (accepted). Declining,
 -- leaving, removing and cancelling delete the row. blog_id and user_id are users ids (0010); no foreign keys

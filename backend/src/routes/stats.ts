@@ -78,7 +78,7 @@ statsRouter.get("/summary", async (_req, res) => {
       `SELECT p.id, p.title, p.cover_photo_id AS cover, substr(p.plain_text, 1, ${EXCERPT}) AS excerpt, p.visibility
          FROM posts p WHERE p.author_id = ? AND p.kind = 'post' AND ${LIVE_POST} ORDER BY p.published_at DESC, p.id DESC LIMIT ?`,
     ).bind(me, RECENT_POSTS),
-    // 디바이스 (0018): reads that say PC or 모바일, last 7 days.
+    // 디바이스 (0033): reads that say PC or 모바일, last 7 days.
     env.DB.prepare("SELECT device, count(*) AS n FROM post_reads WHERE blog_id = ? AND created_at >= ? GROUP BY device").bind(me, week),
   ]);
   const byDay = new Map((daily.results as { day: string; views: number; visitors: number }[]).map((r) => [r.day, r]));

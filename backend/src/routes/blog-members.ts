@@ -1,6 +1,6 @@
 // 팀블로그 API (button_action.md 8-13 팀블로그, 팀장 2026-12-11). Types in /api/blog-members.ts.
 // teamRouter is mounted at /api/blog/members (my blog's team: list, invite, change role, remove) and myTeamsRouter at
-// /api/me/teams (invitations to me and teams I am in: accept, decline or leave). blog_members (0019).
+// /api/me/teams (invitations to me and teams I am in: accept, decline or leave). blog_members (0034).
 import { Router } from "express";
 import { env } from "cloudflare:workers";
 import type { TeamMember, TeamRemoved } from "@api/blog-members";
