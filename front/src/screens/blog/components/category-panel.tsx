@@ -1,5 +1,6 @@
 // Categories (photo mine 3·7): X, "카테고리", ⚙, all posts n, posts per category, and an N mark if a post is under a day old.
 // On someone else's blog only public posts count. Both ☰ and "게시판 ⌄" open this panel. The blog's tags (server) follow below.
+// The owner's 카테고리 설정 (GET /api/blogs/:id categoryDisplay, #400): names up to nameLength characters, counts only when showCount.
 import { Link } from "react-router-dom";
 import { useEffect } from "react";
 import { Settings, X } from "lucide-react";
@@ -8,6 +9,7 @@ import { CATEGORIES, ME } from "@/dummy/blog";
 import { blogPosts } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx } from "@/contexts/blog-context";
+import { useCategoryDisplay } from "@/hooks/use-category-display";
 import { TagList, useBlogTags } from "@/components/blog/tag-list";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -21,6 +23,7 @@ export function CategoryPanel({ owner, current }: { owner: string; current: stri
     return () => window.removeEventListener("keydown", onKey);
   }, [b]);
   const all = blogPosts(owner, ME);
+  const { shortName, showCount } = useCategoryDisplay(owner);
   const tags = useBlogTags(owner, all.length);
   const isNew = (cat: string) => all.some((p) => p.category === cat && Date.now() - new Date(p.at).getTime() < DAY_MS);
   return (
@@ -33,13 +36,13 @@ export function CategoryPanel({ owner, current }: { owner: string; current: stri
         </header>
         <ul className="bl-categories">
           <li className="is-all">
-            <Link to={blogHref.blog(owner)} aria-current={!current ? "page" : undefined} onClick={close}><span>전체글</span><span>{all.length}</span></Link>
+            <Link to={blogHref.blog(owner)} aria-current={!current ? "page" : undefined} onClick={close}><span>전체글</span>{showCount && <span>{all.length}</span>}</Link>
           </li>
           {(CATEGORIES[owner] ?? []).map((cat) => (
             <li key={cat}>
               <Link to={blogHref.blog(owner, cat)} aria-current={current === cat ? "page" : undefined} onClick={close}>
-                <span>{cat}{isNew(cat) && <i className="bl-new" aria-label="새 글">N</i>}</span>
-                <span>{all.filter((p) => p.category === cat).length}</span>
+                <span title={cat}>{shortName(cat)}{isNew(cat) && <i className="bl-new" aria-label="새 글">N</i>}</span>
+                {showCount && <span>{all.filter((p) => p.category === cat).length}</span>}
               </Link>
             </li>
           ))}

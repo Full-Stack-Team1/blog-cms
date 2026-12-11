@@ -8,6 +8,12 @@ export type BlogUser = {
   id: string; name: string; blogTitle: string; avatar: string; intro: string;
   /** Saved blog photos as /api/media/<id> (#376, button_action.md 8-5), absent when the blog has none: avatar then shows DEFAULT_AVATAR. */
   image?: string; cover?: string; icon?: string; favicon?: string;
+  /** From GET /api/blogs/:id (#390·#400, 8-5); absent for the dummy users, which then use the defaults. */
+  phone?: string | null;
+  sections?: { intro: boolean; popular: boolean };
+  defaultView?: "grid" | "list" | "card";
+  neighborCount?: number;
+  categoryDisplay?: { nameLength: number; showCount: boolean };
 };
 export type BlogComment = { id: string; postId: string; userId: string; text: string; at: string; likes: number; replies: BlogComment[] };
 /** A file attached to a post (서버 글만): downloaded from /api/media/<id>/download. */

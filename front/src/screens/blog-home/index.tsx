@@ -2,6 +2,7 @@
 // Phone: cover + "게시판 ⌄" + 3 views (photo mine 1·2). Wide: a centred title head + list, like Tistory.
 // ?tag= (사이드바·카테고리 창의 태그) shows only the posts with that tag, as the server lists them.
 // ?sort=oldest (정렬 ⌄, 과제 명세 (1)-필수1) lists them oldest first; the server gives the order (8-5).
+// 전체글 shows the owner's 소개 and 인기글 above the list unless 홈편집 hid them, and the list opens in the owner's 기본 뷰 (#410).
 import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronLeft, LayoutList, Menu, ScanSearch } from "lucide-react";
@@ -19,6 +20,7 @@ import { SortSwitch } from "./components/sort-switch";
 import { PostGrid } from "@/components/blog/post-grid";
 import { PostRows } from "@/components/blog/post-rows";
 import { PostCards } from "./components/post-cards";
+import { BlogSections } from "./components/blog-sections";
 
 export function BlogHome({ owner, category }: { owner: string; category: string | null }) {
   const { b, phone } = useBlogCtx();
@@ -50,6 +52,9 @@ export function BlogHome({ owner, category }: { owner: string; category: string 
     ? (order ?? []).flatMap((id) => byId.get(id) ?? [])
     : sort === "oldest" ? [...all].reverse() : all;
   const heading = tag ? `#${tag}` : category;
+  // The list opens in the owner's 기본 뷰 (GET /api/blogs/:id defaultView); ViewSwitch changes it for this visit only.
+  const { setView } = b;
+  useEffect(() => { if (u.defaultView) setView(u.defaultView); }, [owner, u.defaultView, setView]);
   // The top bar turns white with the blog name once the cover has scrolled away (사진 mine 2).
   const [solid, setSolid] = useState(false);
   useEffect(() => {
@@ -77,6 +82,7 @@ export function BlogHome({ owner, category }: { owner: string; category: string 
           <p>{u.blogTitle}</p>
         </header>
       )}
+      {!heading && <BlogSections owner={owner} />}
       <div className="bl-board">
         <button type="button" className="bl-board-name" onClick={() => b.setSheet({ kind: "category" })}>
           {heading ?? "전체글"} <ChevronDown size={icon.lg} aria-hidden />

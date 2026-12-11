@@ -9,6 +9,7 @@ import { blogPosts } from "@/utils/blog-view";
 import { blogHref, type BlogRoute } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { TagList, useBlogTags } from "@/components/blog/tag-list";
+import { useCategoryDisplay } from "@/hooks/use-category-display";
 
 const MENU = [
   { label: "홈", href: blogHref.feed, screen: "feed" },
@@ -35,6 +36,8 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
   const today = owner === ME ? DAILY_VIEWS[DAILY_VIEWS.length - 1] : 0;
   const yesterday = owner === ME ? DAILY_VIEWS[DAILY_VIEWS.length - 2] : 0;
   const { b } = useBlogCtx();
+  // The owner's 카테고리 설정 and neighbour count (#410), as the phone's category panel and cover show them.
+  const { shortName, showCount } = useCategoryDisplay(owner);
   if (!b.sideOpen) {
     return (
       <aside className="bl-side is-closed" aria-label="블로그 사이드바">
@@ -49,6 +52,7 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
         <img className="bl-avatar is-side" src={u.avatar} alt="" />
         <b>{u.blogTitle}</b>
         <small>{u.name}</small>
+        {u.neighborCount !== undefined && <small>{u.neighborCount}명의 이웃</small>}
       </Link>
       <dl className="bl-side-count">
         <div><dt>전체</dt><dd>{owner === ME ? DAILY_VIEWS.reduce((s, n) => s + n, 0) : posts.length}</dd></div>
@@ -60,10 +64,10 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
         <input value={q} aria-label="블로그 검색" onChange={(e) => setQ(e.target.value)} />
       </form>
       <nav aria-label="분류">
-        <Link className="bl-side-title" to={blogHref.blog(owner)} aria-current={route.screen === "blog" && !current ? "page" : undefined}>분류 전체보기 <small>({posts.length})</small></Link>
+        <Link className="bl-side-title" to={blogHref.blog(owner)} aria-current={route.screen === "blog" && !current ? "page" : undefined}>분류 전체보기{showCount && <> <small>({posts.length})</small></>}</Link>
         <ul className="bl-side-list">
           {(CATEGORIES[owner] ?? []).map((c) => (
-            <li key={c}><Link to={blogHref.blog(owner, c)} aria-current={current === c ? "page" : undefined}>{c} <small>({posts.filter((p) => p.category === c).length})</small></Link></li>
+            <li key={c}><Link to={blogHref.blog(owner, c)} aria-current={current === c ? "page" : undefined} title={c}>{shortName(c)}{showCount && <> <small>({posts.filter((p) => p.category === c).length})</small></>}</Link></li>
           ))}
         </ul>
       </nav>
