@@ -3,7 +3,7 @@
 // my dummy posts are replaced by my real posts, and comments of real posts come from the server. Screens that are not
 // connected yet (피드·이웃·통계 …) keep their dummy data. `useServerData()` re-renders a screen when this data changes.
 import { useSyncExternalStore } from "react";
-import { CATEGORIES, COMMENTS, DAILY_VIEWS, DAILY_VISITORS, HOT_TOPICS, INFLOW_CHANNELS, INFLOW_KEYWORDS, ME, MONTHLY_BLOGS, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, setToday, USERS, VISIT_SPLIT, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
+import { CATEGORIES, COMMENTS, DAILY_VIEWS, DEFAULT_AVATAR, DAILY_VISITORS, HOT_TOPICS, INFLOW_CHANNELS, INFLOW_KEYWORDS, ME, MONTHLY_BLOGS, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, setToday, USERS, VISIT_SPLIT, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
 import { INFLOW_DETAIL, REFERRERS } from "@/dummy/blog-manage";
 import { api, type ApiResult } from "@/utils/api";
 import type { JSONContent } from "@tiptap/core";
@@ -36,7 +36,7 @@ export const myName = () => me?.nickname ?? me?.loginId ?? "나";
 export function knowUser(id: string, nickname: string | null) {
   if (id === me?.id || USERS[id]) return;
   const name = nickname ?? "알 수 없음";
-  USERS[id] = { id, name, blogTitle: `${name}님의 블로그`, avatar: USERS[ME].avatar, intro: "" };
+  USERS[id] = { id, name, blogTitle: `${name}님의 블로그`, avatar: DEFAULT_AVATAR, intro: "" };
 }
 /** Server user id → the id the screens use (ME for me). */
 export const screenUser = (id: string) => (id === me?.id ? ME : id);
@@ -668,25 +668,49 @@ export async function saveCategories(tree: { id?: string; name: string; children
   return null;
 }
 
-type Profile = { userId: string; title: string | null; nickname: string | null; intro: string };
-/** 블로그 이름·별명·소개 (GET /api/blogs/:id). */
+/** The four blog photos (#376): photo ids, null when empty. */
+export type ProfilePhotos = { image: string | null; cover: string | null; icon: string | null; favicon: string | null };
+type Profile = { userId: string; title: string | null; nickname: string | null; intro: string } & Partial<ProfilePhotos>;
+/** Where a saved photo is drawn from (GET /api/media/:id). */
+export const mediaUrl = (id: string) => `/api/media/${encodeURIComponent(id)}`;
+const photoUrl = (id: string | null | undefined) => (id ? mediaUrl(id) : undefined);
+/** 블로그 이름·별명·소개와 사진 네 칸 (GET /api/blogs/:id, 8-5). */
 export async function loadProfile(userId: string): Promise<void> {
   const r = await api<Profile>("GET", `/api/blogs/${encodeURIComponent(userId)}`);
   if (!r.ok) return;
   const key = screenUser(userId);
   const name = r.data.nickname ?? USERS[key]?.name ?? "알 수 없음";
-  USERS[key] = { ...(USERS[key] ?? { id: key, avatar: USERS[ME].avatar }), id: key, name, blogTitle: r.data.title ?? `${name}님의 블로그`, intro: r.data.intro };
+  const image = photoUrl(r.data.image);
+  USERS[key] = {
+    ...(USERS[key] ?? { id: key, avatar: DEFAULT_AVATAR }), id: key, name, blogTitle: r.data.title ?? `${name}님의 블로그`, intro: r.data.intro,
+    avatar: image ?? DEFAULT_AVATAR, image, cover: photoUrl(r.data.cover), icon: photoUrl(r.data.icon), favicon: photoUrl(r.data.favicon),
+  };
   changed();
 }
 
 /** 블로그 정보 저장 (PATCH /api/blog, If-Match from GET /api/blog). */
-export async function saveMyProfile(patch: { title?: string; nickname?: string; intro?: string }): Promise<string | null> {
+export async function saveMyProfile(patch: { title?: string; nickname?: string; intro?: string } & Partial<ProfilePhotos>): Promise<string | null> {
   const cur = await api("GET", "/api/blog");
   if (!cur.ok) return cur.error ?? "블로그 정보를 불러오지 못했어요.";
   const r = await api("PATCH", "/api/blog", patch, { "If-Match": String(cur.revision ?? 1) });
   if (!r.ok) return r.error ?? "블로그 정보를 저장하지 못했어요.";
   if (me) { if (patch.nickname) me = { ...me, nickname: patch.nickname }; await loadProfile(me.id); }
   return null;
+}
+
+/**
+ * Upload the blog photos the user picked (POST /api/media/images, one by one) for saveMyProfile (#395).
+ * Returns their ids, or the server's sentence when one fails (then nothing is saved).
+ */
+export async function uploadProfilePhotos(files: Partial<Record<keyof ProfilePhotos, File>>): Promise<Partial<ProfilePhotos> | string> {
+  const ids: Partial<ProfilePhotos> = {};
+  for (const [key, file] of Object.entries(files) as [keyof ProfilePhotos, File | undefined][]) {
+    if (!file) continue;
+    const r = await uploadPhoto(file);
+    if ("error" in r) return r.error;
+    ids[key] = r.id;
+  }
+  return ids;
 }
 
 /** 글 삭제 = 휴지통 (DELETE /api/posts { ids }). */

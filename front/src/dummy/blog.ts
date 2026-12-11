@@ -4,7 +4,11 @@
 import type { JSONContent } from "@tiptap/core";
 
 export type Visibility = "public" | "private";
-export type BlogUser = { id: string; name: string; blogTitle: string; avatar: string; intro: string };
+export type BlogUser = {
+  id: string; name: string; blogTitle: string; avatar: string; intro: string;
+  /** Saved blog photos as /api/media/<id> (#376, button_action.md 8-5), absent when the blog has none: avatar then shows DEFAULT_AVATAR. */
+  image?: string; cover?: string; icon?: string; favicon?: string;
+};
 export type BlogComment = { id: string; postId: string; userId: string; text: string; at: string; likes: number; replies: BlogComment[] };
 /** A file attached to a post (서버 글만): downloaded from /api/media/<id>/download. */
 export type PostFile = { id: string; name: string; size: number };
@@ -26,6 +30,8 @@ export const ME = "me";
 const photo = (n: string) => `/dummy/photo-${n}.svg`;
 /** Cover picture of my blog (the 홈편집 default). */
 export const COVER = "/dummy/cover-me.svg";
+/** Profile picture of a blog that has not saved one (#395). */
+export const DEFAULT_AVATAR = "/dummy/avatar-me.svg";
 
 export const USERS: Record<string, BlogUser> = {
   me: { id: ME, name: "나", blogTitle: "나의 블로그", avatar: "/dummy/avatar-me.svg", intro: "일상과 여행을 기록하는 블로그" },
