@@ -37,11 +37,25 @@ export interface StatsSummary {
   channels: { name: StatsChannel; percent: number }[];
   /** Search words in the address of the search page readers came from, last 7 days (10 at most). */
   keywords: { word: string; count: number }[];
+  /** 방문 통계의 검색 · SNS · 기타 · 디바이스 표, last 7 days (2026-12-11). */
+  inflow: StatsInflow;
   /** My 4 newest published posts, private ones too. */
   recent: { postId: string; title: string; photo: string | null; excerpt: string; visibility: PostVisibility }[];
 }
 
 export type StatsChannel = "검색" | "SNS" | "기타";
+
+/**
+ * Reads of the last 7 days by where they came from: every search and SNS name is listed (0 when none), in this order.
+ * other = 직접 유입 (no outside page) · 기타 유입 (any other site). device = PC · 모바일 in percent (adding up to 100, all 0
+ * when no read says its device; reads before 0018 do not).
+ */
+export interface StatsInflow {
+  search: { name: string; count: number }[];
+  sns: { name: string; count: number }[];
+  other: { name: "직접 유입" | "기타 유입"; count: number }[];
+  device: { name: "PC" | "모바일"; percent: number }[];
+}
 export type StatsMetric = "views" | "visitors";
 export type StatsPeriod = "day" | "week" | "month";
 

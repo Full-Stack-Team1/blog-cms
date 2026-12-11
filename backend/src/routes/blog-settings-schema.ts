@@ -47,6 +47,7 @@ export const DEFAULT_SETTINGS: BlogSettings = {
     spamToTrash: true,
     commentAudience: "public",
     // [자리] guestbook
+    guestbookAudience: "public",
   },
   // [자리] category
   category: { nameLength: 27, showCount: true, showNew: true, newDays: 3 },
@@ -103,6 +104,7 @@ export const SettingsPatch = z
         spamToTrash: z.boolean({ error: "사용(true)·사용 안 함(false)으로 보내 주세요." }),
         commentAudience: choice(["public", "neighbor", "mutual", "none"]),
         // [자리] guestbook
+        guestbookAudience: choice(["public", "neighbor", "mutual", "none"]),
       })
       .partial(),
     // [자리] category
