@@ -31,6 +31,12 @@ describe("지우는 순서", () => {
   });
 });
 
+it("블로그 프로필 사진 네 칸을 비움(#376)", () => {
+  expect(resetStatements(new Set())).toContain(
+    "UPDATE blog_profiles SET avatar_media_id = NULL, cover_media_id = NULL, icon_media_id = NULL, favicon_media_id = NULL WHERE user_id = ?1",
+  );
+});
+
 it("R2는 1000개씩", () => {
   expect(chunks(Array.from({ length: 2001 }, (_, i) => i)).map((c) => c.length)).toEqual([1000, 1000, 1]);
 });
