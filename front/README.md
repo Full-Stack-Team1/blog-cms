@@ -4,7 +4,7 @@ Full Stack Team1의 **블로그 및 콘텐츠 관리 시스템 프론트엔드**
 
 | 폴더 | 내용 | 기술 |
 | --- | --- | --- |
-| `front/` | 화면(블로그·글쓰기 편집기·블로그 관리·설정·북마크). 지금은 **더미 데이터**로 동작하고 서버와 연결하지 않았습니다 | React 19 + Vite + react-router |
+| `front/` | 화면(블로그·글쓰기 편집기(TipTap)·블로그 관리·설정·북마크·1:1 대화·방명록). 배포본은 **서버 API**(`/api/…`)로 동작합니다 | React 19 + Vite + react-router, TipTap, Tailwind CSS v4 + shadcn/ui(차차 전환) |
 
 ## front 실행
 
@@ -19,17 +19,29 @@ pnpm test       # 화면 테스트 (하드코딩 검사 포함)
 pnpm build      # 배포용 빌드 (front/dist)
 ```
 
+### 화면만 볼 때와 서버까지 볼 때
+
+| 방법 | 주소 | 로그인·데이터 |
+| --- | --- | --- |
+| `front`에서 `pnpm dev` | http://localhost:5173 | **화면 전용 로그인**(`src/utils/local-auth.ts`): 회원가입·로그인이 늘 성공하고 계정은 브라우저에만 남습니다. 서버가 없어도 되는 화면 작업용이며, 서버가 필요한 부분은 `src/dummy/` 예시 데이터를 씁니다. 배포 빌드에서는 쓰이지 않습니다 |
+| `front`에서 `pnpm build` → `backend`에서 `pnpm dev` | http://localhost:8787/blog | 실제 서버 API와 로컬 D1·R2(내 컴퓨터). 이메일 회원가입·로그인, 글 저장·발행 등 서버 동작을 확인할 때 씁니다. 장소·지도·길찾기는 `/.dev.vars`에 키가 있어야 합니다(`/.dev.vars.example`) |
+
+- `pnpm dev`에서 `VITE_AUTH_MODE=api`로 실행하면 화면 전용 로그인을 끄지만, Vite에는 `/api` 중계 설정이 없어 서버 응답을 받으려면 위 두 번째 방법을 씁니다.
+
 ## 주소
 
 | 주소 | 화면 |
 | --- | --- |
 | `/blog` | 블로그 첫 화면 (넓은 화면: 블로그 홈 · 휴대폰: 홈 피드) |
-| `/blog/explore` · `/blog/notice` · `/blog/monthly` · `/blog/bookmarks` | 주제별 보기(검색) · 알림 · 이달의 블로그 · 북마크 |
-| `/blog/me` · `/blog/u/:id` · `/blog/p/:id` | 내 블로그 · 남의 블로그 · 글 보기(과제 명세에 따라 글 보기는 슬러그 주소 `/blog/p/:slug`로 바뀜) |
-| `/blog/me/stats` · `/blog/me/neighbors` · `/blog/me/comments` | 통계 · 이웃 · 내 댓글 |
+| `/blog/explore` · `/blog/notice` · `/blog/monthly` · `/blog/bookmarks` · `/blog/messages` | 주제별 보기(검색) · 알림 · 이달의 블로그 · 북마크 · 1:1 대화 |
+| `/blog/me` · `/blog/u/:id` · `/blog/p/:id` | 내 블로그 · 남의 블로그 · 글 보기(과제 명세에 따라 글 보기는 슬러그 주소 `/blog/p/:slug`로 바뀜, 아직 `:id`) |
+| `/blog/me/guestbook` · `/blog/u/:id/guestbook` | 방명록 |
+| `/blog/me/stats` · `/blog/me/stats/detail` · `/blog/me/neighbors` · `/blog/me/comments` · `/blog/me/edit` | 통계 · 통계 자세히 · 이웃 · 내 글에 달린 댓글 · 블로그 홈 편집 |
 | `/blog/manage/...` | 블로그 관리 (티스토리 관리 화면 기준) |
 | `/blog/me/settings/...` | 설정 (네이버 블로그 관리 기준) |
-| `/blog/write` | 글쓰기 편집기 (네이버 블로그 작성기 기준) |
+| `/blog/write` | 글쓰기 편집기 (네이버 블로그 작성기 기준, 로그인 필요). `?id=`는 글 고치기 |
+| `/login` · `/login?mode=signup` | 로그인 · 회원가입(같은 카드에서 바뀜, Google 로그인 버튼 포함) |
+| `/onboarding` · `/terms` · `/privacy` | 회원가입 직후 사용법 안내(슬라이드 4장) · 이용약관 · 개인정보 처리방침 |
 
 주소 목록은 `front/src/utils/blog-routes.ts`가 기준입니다. 화면 안에 주소 문자열을 직접 쓰지 말고 `blogHref`를 씁니다.
 
@@ -43,31 +55,50 @@ front/
 ├── src/
 │   ├── main.tsx, app.tsx   # 시작 파일, 주소 → 화면 연결
 │   ├── screens/<화면>/      # 화면 하나 = index.tsx, 그 화면 전용 부품은 components/
-│   ├── components/         # 여러 화면이 같이 쓰는 부품(blog/, ☰ 메뉴)
+│   ├── components/         # 여러 화면이 같이 쓰는 부품(blog/, chat/ 1:1 대화, map/ 장소 지도·길찾기, ☰ 메뉴), ui/ = shadcn/ui 부품(Tailwind)
 │   ├── contexts/ hooks/    # 공유 상태(테마·블로그 상태), 훅(use-*.ts)
-│   ├── dummy/              # 더미 데이터는 전부 여기(기능별 한 파일)
-│   ├── utils/              # 주소·보기 규칙 같은 순수 도우미
-│   ├── ui/                 # 공통 부품(Dialog·IconButton·Segmented), tokens.css(디자인 토큰), theme.ts
-│   └── styles/             # 화면 스타일(값은 tokens.css의 var(--…)만)
+│   ├── dummy/              # 화면 전용 모드(pnpm dev)의 예시 데이터는 전부 여기(기능별 한 파일)
+│   ├── utils/              # 서버 호출(api.ts·server-data.ts), 주소·보기 규칙, TipTap 본문(editor-doc.ts·rich-doc.ts), 지도 SDK·길찾기
+│   ├── ui/                 # 공통 부품(Dialog·IconButton·Segmented), tokens.css(디자인 토큰), theme.ts, lib/cn.ts(Tailwind 클래스 합치기)
+│   └── styles/             # 화면 스타일(값은 tokens.css의 var(--…)만), tailwind.css(Tailwind 설정)
 └── test/                   # 화면 테스트(vitest + jsdom)
 ```
 
-## 과제 명세로 프론트가 할 일 (2026-12-03)
+## Tailwind CSS + shadcn/ui (#128)
 
-[공동작업규칙 1절 "과제 명세"](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md)의 필수 항목 중 화면 몫입니다. 서버 API는 백엔드가 만들고, 화면은 프론트가 바꿉니다. 자세한 방법은 `button_action.md`의 해당 절에 있습니다.
+화면 스타일은 Tailwind CSS v4 + shadcn/ui로 화면 단위로 차차 옮긴다(공동작업규칙 1절). 운영자 페이지를 먼저 만들고, 기존 블로그 화면은 고칠 때 옮긴다.
 
-| 할 일 | 명세 | `button_action.md` |
+- **설정:** `src/styles/tailwind.css`(main.tsx에서 globals.css 다음에 따로 불러옴 → 기존 CSS는 Tailwind를 거치지 않는다), Vite 플러그인 `@tailwindcss/vite`.
+- **기존 화면 보호:** 초기화 CSS(preflight)는 넣지 않는다. 클래스는 `@source`로 적은 폴더(지금은 `src/components/ui`)에서만 만든다. 옮긴 화면은 그 폴더를 `@source`에 더하고, 바깥 요소에 `op-root` 클래스를 붙인다(테두리·여백 초기화가 그 안에서만 적용). 팝업(포털)은 `op-portal`.
+- **우선순위:** Tailwind 클래스는 `!important`로 만든다(`important`). globals.css의 옛 요소 규칙(button·input·a …)이 덮지 못하게 하기 위해서다.
+- **색·크기:** `@theme`의 색·둥글기는 `tokens.css`의 `--op-*`(→ `--dl-*` 기본 색)에 연결돼 라이트·다크를 그대로 따른다. `brand-*` = 블로그 강조색, `ink-*` = 본문 글자색. 임의 값(`w-[123px]`, `bg-[#fff]`)은 쓰지 않는다 — `test/no-hardcoded.test.ts`가 막는다. 새 값은 tokens.css와 tailwind.css `@theme`에 이름을 붙여 넣는다.
+- **부품:** `src/components/ui/`(button, dialog, table, tabs, select …). 클래스 합치기는 `cn()`(`src/ui/lib/cn.ts`).
+
+## 과제 명세로 프론트가 할 일 (2026-12-10 상태)
+
+[공동작업규칙 1절 "과제 명세"](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md)의 화면 몫입니다. 2026-12-09부터 화면 작업은 모두 최성원이 맡습니다(공동작업규칙 4절). 자세한 방법은 `button_action.md`의 해당 절에 있습니다.
+
+| 할 일 | 명세 | 상태 | `button_action.md` |
+| --- | --- | --- | --- |
+| 글쓰기 편집기를 **TipTap**으로 바꾸기(툴바·블록 모양 유지, 무료 확장만) | (1)-필수2 | 완료(#300) | 0-1, 2-2, 6 |
+| 로그인 화면에 **이메일(아이디)·비밀번호** 로그인과 **회원가입**(`/login?mode=signup`). Google 로그인 버튼 포함. 로그인 상태는 서버의 JWT 쿠키로만 관리 | (2)-필수1 | 완료 | 0, 9 |
+| 글 관리 목록 **정렬**(최신순·오래된순)·페이지 나누기 | (1)-필수1 | 완료 | 8-13 |
+| 블로그 글 목록 **정렬 선택**(최신순·오래된순, 주소 `?sort=oldest`) | (1)-필수1 | 완료(#326) | 8-5 |
+| 댓글 ⋮ **[신고]**, 답글(대댓글 `parentId`) | (2)-필수2 | 완료 | 8-3 |
+| 사진 **`loading="lazy"`** | (3)-필수1 | 일부 — 글 목록·카드·글 본문 사진에 적용. 나머지 `<img>`는 확인 필요 | 6 |
+| 글 보기 주소를 **슬러그**로(`utils/blog-routes.ts`) | (3)-필수2 | **남음** — 아직 `/blog/p/:id`. (3) 항목은 2026-12-09 팀장 결정으로 뒤로 미룸(빼는 것 아님) | 8-0, 1-3 |
+| 마크다운 미리보기 | (1)-선택1 | 완료(글쓰기 1행 "마크다운" 창, `markdown-layer.tsx`) | 2-2b |
+| 관리자 화면(신고 처리·역할 변경) | (2)-선택1 | 남음(2026-12-09 팀장 결정으로 운영자 화면은 뒤로 미룸) | — |
+
+## 아직 연결되지 않은 버튼
+
+누르면 "아직 연결되지 않았어요 (button_action.md 절번호)"가 뜹니다(2026-12-10 `main` 기준).
+
+| 화면 | 버튼 | 절 |
 | --- | --- | --- |
-| 글쓰기 편집기를 **TipTap**으로 바꾸기. 툴바·블록 모양은 지금 그대로, 본문 편집·저장 형식만 TipTap(무료 확장만) | (1)-필수2 | 0-1, 2-2, 6 |
-| 로그인 화면(`/login`)에 **이메일·비밀번호 입력**을 더하고 **회원가입 화면**(`/signup`) 만들기. Google 버튼은 #45. 로그인 상태는 서버가 JWT 쿠키로 관리하므로 화면에서 토큰을 저장하지 않음 | (2)-필수1 | 0, 9 |
-| 글 목록(블로그 글 목록·글 관리)에 **정렬 선택** 더하기, 페이지 나누기 | (1)-필수1 | 8-5, 8-13 |
-| 댓글 줄에 **[신고]** 더하기, [답글]을 실제 답글(대댓글)로 연결 | (2)-필수2 | 8-3 |
-| 사진에 **`loading="lazy"`**(첫 화면 맨 위 사진 제외) | (3)-필수1 | 6 |
-| 글 보기 주소를 **슬러그**로(`utils/blog-routes.ts`) | (3)-필수2 | 8-0, 1-3 |
+| 블로그 홈 편집 `/blog/me/edit` | 커버 스타일, 프로필 사진 변경, 주소 검색, 영역 추가, 영역 순서 바꾸기 | 8-6 |
+| 글쓰기 | 링크 카드 미리보기(서버 `POST /api/link-preview`가 아직 `main`에 없음, 정민성) | 2-7 |
+| 글쓰기 사진 | 대표 사진 지정, 사진 편집 저장·클립 | 3-1, 3-2 |
+| 글쓰기 속성 막대 | 일부 버튼 | 2 |
 
-- 선택 항목(마크다운 미리보기, 관리자 페이지, Lighthouse 보고)은 필수를 끝낸 뒤 합니다.
-
-## 지금 연결되지 않은 것
-
-- 로그인·로그아웃, 글 저장·발행, 사진 업로드, 통계 등 서버가 필요한 동작은 모두 연결 전입니다. 버튼을 누르면 "아직 연결되지 않았어요" 같은 안내가 뜹니다. 할 일은 `front/button_action.md`에 버튼별로 적어 두었습니다.
-- 화면 테마(라이트/다크)는 화면 안에서만 바뀝니다. 팀 규칙상 브라우저 저장소를 쓰지 않으므로 새로고침하면 라이트로 돌아갑니다. 계정 저장은 백엔드 연결 후에 합니다.
+- 화면 테마(라이트/다크)는 로그인하면 계정에 저장됩니다(`PATCH /api/me`). 화면 전용 모드(`pnpm dev`)에서는 새로고침하면 라이트로 돌아갑니다.

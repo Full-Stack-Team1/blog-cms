@@ -31,8 +31,8 @@ function pageBody(page: ManagePage) {
     case "templates": return <ManageSimpleList title="서식 관리" noun="서식" kind="template" items={MANAGE_TEMPLATES} />;
     case "category": return <ManageCategory />;
     case "setting/contents": return <ManageSettingContents />;
-    case "comments": return <ManageComments kind="comments" trash={false} />;
-    case "comments/trash": return <ManageComments kind="comments" trash />;
+    case "comments": return <ManageComments trash={false} />;
+    case "comments/trash": return <ManageComments trash />;
     case "guestbook": return <ManageGuestbook trash={false} />;
     case "guestbook/trash": return <ManageGuestbook trash />;
     case "setting/comments": return <ManageSettingComments />;

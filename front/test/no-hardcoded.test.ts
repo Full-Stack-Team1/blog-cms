@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 const root = join(__dirname, "..");
 // Comments are blanked (line numbers kept) so prose about sizes is not checked.
-// globals.css and every stylesheet it imports (editor, post view, blog, 관리, 설정, 로그인, 온보딩).
-const css = ["globals.css", "post-editor-fonts.css", "post-editor.css", "post-editor-phone.css", "post-view.css", "blog.css", "blog-manage.css", "blog-settings.css", "login.css", "onboarding.css"].map((f) => readFileSync(join(root, "src/styles", f), "utf8")).join("\n")
+// globals.css and every stylesheet it imports (editor, post view, blog, 관리, 설정, 로그인, 온보딩, Tailwind).
+const css = ["globals.css", "post-editor-fonts.css", "post-editor.css", "post-editor-phone.css", "post-view.css", "blog.css", "blog-manage.css", "blog-settings.css", "login.css", "onboarding.css", "tailwind.css"].map((f) => readFileSync(join(root, "src/styles", f), "utf8")).join("\n")
   .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
   .split("\n");
 const files = (dir: string): string[] =>
@@ -39,6 +39,20 @@ describe("components use tokens", () => {
       .filter((f) => !allowed.some((a) => f.replace(/\\/g, "/").endsWith(a)))
       .flatMap((f) => readFileSync(f, "utf8").split("\n").map((t, i) => ({ f, i: i + 1, t })))
       .filter(({ t }) => /["'`]#[0-9a-fA-F]{3,8}["'`]|\b\d+px\b/.test(t) && !/^\s*(\/\/|\*)/.test(t));
+    expect(bad.map(({ f, i, t }) => `${f}:${i}: ${t.trim()}`)).toEqual([]);
+  });
+});
+
+// Tailwind + shadcn/ui (team rule 1, #128): no arbitrary values with literal sizes or colours in class names
+// (w-[123px], bg-[#fff], top-[3rem]). Brackets that only name tokens or keywords are fine: h-[calc(100%-var(--op-hair-1))],
+// grid-cols-[auto_1fr], data-[size=sm]:… . New sizes and colours go into tokens.css and the @theme block of tailwind.css.
+describe("Tailwind classes use tokens", () => {
+  it("no arbitrary px/rem/em/vh/vw sizes or colour literals inside [...]", () => {
+    const bad = files(join(root, "src"))
+      .filter((f) => f.endsWith(".tsx"))
+      .flatMap((f) => readFileSync(f, "utf8").split("\n").map((t, i) => ({ f, i: i + 1, t })))
+      .filter(({ t }) => !/^\s*(\/\/|\*)/.test(t))
+      .filter(({ t }) => (t.match(/[\w-]+-\[[^\]\s"'`]*\]/g) ?? []).some((c) => /\d*\.?\d+(px|rem|em|vh|vw|dvh)\b|#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/.test(c)));
     expect(bad.map(({ f, i, t }) => `${f}:${i}: ${t.trim()}`)).toEqual([]);
   });
 });

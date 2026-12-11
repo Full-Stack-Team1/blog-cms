@@ -244,6 +244,8 @@
   /* Spacing steps */
   --pe-s3: 3px;
   --pe-s4: 4px;
+  /* 사진 "글자처럼 변환": as tall as a line of text (2-7). */
+  --pe-inline-photo-h: 1.6em;
   --pe-s5: 5px;
   --pe-s6: 6px;
   --pe-s7: 7px;
@@ -629,6 +631,8 @@
   --bs-control-w: 416px;
   --bs-input-h: 48px;
   --bs-confirm-w: 360px; /* 블로그 초기화 확인 문구 칸 */
+  --bl-protected-w: 360px;
+  --bl-link-card-image: 120px; /* 링크 카드 사진 폭 */
   --bs-textarea-h: 160px;
   --bs-button-h: 40px;
   --bs-save-w: 120px;
@@ -747,4 +751,55 @@
 /* 이용약관 · 개인정보 처리방침 pages. */
 :root {
   --lgl-w: 48rem;
+}
+/* Tailwind + shadcn/ui colour roles (team rule 1, #128; styles/tailwind.css): shadcn's roles mapped onto the base palette
+   (--dl-*), so moved screens follow the light/dark switch. "brand" is this blog's accent, "ink" its body text. */
+:root {
+  --op-background: var(--dl-bg);
+  --op-foreground: var(--dl-body);
+  --op-card: var(--dl-bg);
+  --op-popover: var(--dl-bg);
+  --op-primary: var(--dl-primary-bg);
+  --op-primary-foreground: var(--dl-primary-ink);
+  --op-secondary: var(--dl-surface);
+  --op-muted: var(--dl-chip);
+  --op-muted-foreground: var(--dl-muted);
+  --op-accent: color-mix(in srgb, var(--dl-accent) 12%, var(--dl-bg));
+  --op-accent-foreground: var(--dl-body);
+  --op-destructive: var(--pe-error);
+  --op-border: var(--dl-line);
+  --op-input: var(--dl-timeline);
+  --op-ring: var(--dl-accent);
+  --op-brand: var(--dl-accent);
+  --op-brand-soft: color-mix(in srgb, var(--dl-accent) 10%, var(--dl-bg));
+  --op-brand-mid: color-mix(in srgb, var(--dl-accent) 35%, var(--dl-bg));
+  --op-brand-strong: color-mix(in srgb, var(--dl-accent) 80%, var(--dl-body));
+  --op-ink: var(--dl-body);
+  --op-ink-soft: var(--dl-ink);
+  --op-ok: #16a34a;
+  --op-ok-soft: color-mix(in srgb, var(--op-ok) 12%, var(--dl-bg));
+  --op-warn: #d97706;
+  --op-warn-soft: color-mix(in srgb, var(--op-warn) 12%, var(--dl-bg));
+  --op-danger-soft: color-mix(in srgb, var(--pe-error) 10%, var(--dl-bg));
+  --op-danger-mid: color-mix(in srgb, var(--pe-error) 45%, var(--dl-bg));
+  --op-radius: 0.75rem;
+  --op-radius-sm: calc(var(--op-radius) - 0.25rem);
+  --op-radius-md: calc(var(--op-radius) - 0.125rem);
+  --op-radius-xl: calc(var(--op-radius) + 0.25rem);
+  --op-radius-2xl: calc(var(--op-radius) + 0.5rem);
+  --op-font: var(--pe-font-ui);
+  --op-header-h: 4rem;
+  --op-content-w: 80rem;
+  --op-hair-1: 1px;
+  --op-hair-2: 2px;
+  --op-dialog-max: 92vw;
+  --op-sheet-max: 88vw;
+  --op-popup-max-h: calc(100dvh - 2rem);
+  --op-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --op-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.14);
+}
+[data-theme="dark"] {
+  --op-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.5);
+  --op-ok: #4ade80;
+  --op-warn: #fbbf24;
 }

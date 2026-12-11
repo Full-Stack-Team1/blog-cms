@@ -90,7 +90,7 @@ export function PortalSide() {
             return (
               <li key={u.id}>
                 <Link to={blogHref.blog(u.id)}>
-                  <img className="bl-avatar is-row" src={u.avatar} alt="" />
+                  <img className="bl-avatar is-row" src={u.avatar} alt="" loading="lazy" />
                   <span><b>{u.blogTitle}</b><small>{u.intro}</small></span>
                 </Link>
                 <button type="button" className={`bp-follow${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => b.follow(u.id)}>{on ? "이웃" : <><Plus size={icon.sm} aria-hidden /> 이웃추가</>}</button>
@@ -106,7 +106,7 @@ export function PortalSide() {
           {monthly.map((u) => (
             <li key={u.id}>
               <Link to={blogHref.blog(u.id)}>
-                <img className="bl-avatar is-cover" src={u.avatar} alt="" />
+                <img className="bl-avatar is-cover" src={u.avatar} alt="" loading="lazy" />
                 <b>{u.blogTitle}</b>
               </Link>
             </li>

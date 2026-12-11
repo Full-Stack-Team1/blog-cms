@@ -8,7 +8,7 @@ import { PostShareCard } from "./post-share-card";
 export function ChatMessageBubble({ m, mine, other, read }: { m: Annotated<ChatMessage>; mine: boolean; other: BlogUser; read: boolean }) {
   return (
     <div className={`bl-chat-line${mine ? " is-mine" : ""}${m.groupStart ? " is-start" : ""}`}>
-      {!mine && (m.groupStart ? <img className="bl-avatar is-comment" src={other.avatar} alt="" /> : <span className="bl-chat-gap" aria-hidden />)}
+      {!mine && (m.groupStart ? <img className="bl-avatar is-comment" src={other.avatar} alt="" loading="lazy" /> : <span className="bl-chat-gap" aria-hidden />)}
       <div className="bl-chat-stack">
         {!mine && m.groupStart && <b className="bl-chat-name">{other.name}</b>}
         <div className="bl-chat-row">
