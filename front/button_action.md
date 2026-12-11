@@ -606,8 +606,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **창:** "댓글 n" · [글보기] · 목록 · 답글은 회색 들여쓰기 · ↑ 첫 댓글로 이동 · 입력 + [등록](빈 칸이면 비활성).
 - **API:**
   - `GET /api/posts/:id/comments`
-  - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지). 글 주인과(답글이면 답한 댓글의 작성자도) 🔔 알림 "님이 댓글을 남겼어요."를 받는다. 내가 쓴 것은 나에게 알리지 않는다. 답한 댓글의 작성자가 그 글을 이제 읽을 수 없으면(비공개로 바뀜, 이웃을 끊은 이웃공개 글 등) 알리지 않는다(#322)
-  - `POST/DELETE /api/comments/:id/like` → `{ liked, likeCount }`(#261, `Idempotency-Key` 필요). 화면의 ♡(공감 n)가 이 주소를 부르고, 응답의 `liked`·`likeCount`로 버튼을 다시 그린다. 이미 누른 것을 또 누르거나 안 누른 것을 취소해도 200 그대로. 목록의 댓글·답글마다 `likeCount`·`liked`가 온다(비로그인 `liked: false`, "삭제된 댓글이에요." 줄은 0). 지운 댓글·읽을 수 없는 글의 댓글은 404 "댓글을 찾을 수 없어요."
+  - `POST /api/posts/:id/comments { text, parentId? }`(3000자까지). 글 주인과(답글이면 답한 댓글의 작성자도) 🔔 알림 "님이 댓글을 남겼어요."를 받는다. 내가 쓴 것은 나에게 알리지 않는다. 답한 댓글의 작성자가 그 글을 이제 읽을 수 없으면(비공개로 바뀜, 이웃을 끊은 이웃공개 글 등) 알리지 않는다(#322)
+  - `POST/DELETE /api/comments/:id/like` → `{ liked, likeCount }`(#261, `Idempotency-Key` 필요). 화면의 ♡(공감 n)가 이 주소를 부르고, 응답의 `liked`·`likeCount`로 버튼을 다시 그린다. 이미 누른 것을 또 누르거나 안 누른 것을 취소해도 200 그대로. 목록의 댓글·답글마다 `likeCount`·`liked`가 온다(비로그인 `liked: false`, "삭제된 댓글이에요." 줄은 0). 지운 댓글·읽을 수 없는 글의 댓글은 404 "댓글을 찾을 수 없어요."
   - `PATCH /api/comments/:id`(작성자만), `DELETE /api/comments/:id`(작성자·글 주인·관리자, 과제 명세 필수 작성자·관리자 권한 구분)
   - 댓글 신고 `POST /api/reports { targetType: "comment", targetId, reason }`(과제 명세 필수, 8-4 글 신고와 같은 API). 화면의 댓글 줄에 [신고]를 더한다
 - **표:** `comments(id, post_id, user_id, parent_id NULL, text, created_at, updated_at, deleted_at NULL, deleted_by NULL)`(`backend/migrations/0013_comments.sql`)
@@ -666,6 +666,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **API:**
   - `GET /api/blogs/:userId` → `{ title, nickname, image, cover, intro, neighborCount, todayViews, totalViews, defaultView }`
   - (#376, 박세웅 2026-12-11) 서버에 있는 칸: `{ userId, title, nickname, intro, image, cover, icon, favicon }`. 프로필 사진은 저장(`PATCH /api/blog`)과 같은 이름 `image`(예전 `avatar`, 팀장님 2026-12-11)이고, 사진 칸은 모두 사진 id 또는 `null`이다(`/api/media/<id>`로 그림). 프로필에 쓴 사진은 누구나 볼 수 있다.
+  - (#390, 박세웅 2026-12-11) 더한 칸: `phone`(주인이 공개로 켜고 소개 영역이 보이기일 때만 번호, 아니면 `null`), `sections: [{ key, visible }]`(`intro`·`popular` 순서, 저장 전 모두 `true`), `defaultView`(`grid`·`list`·`card`, 저장 전 `card`). 화면은 처음 그릴 때 `defaultView`로 보기를 고르고, `visible`이 `false`인 영역은 그리지 않는다.
+  - (#400, 박세웅 2026-12-11) 더한 칸: `neighborCount`(이 블로그 주인을 이웃으로 추가한 사람 수. 이웃목록 "나를 추가한"·통계 구독자 수와 같은 기준, 서로이웃도 1명), `categoryDisplay: { nameLength, showCount }`(주인의 카테고리 설정, 저장 전 27·`true`). 로그인 없이도 같은 값이다. 커버의 "n명의 이웃"은 `neighborCount`, 카테고리 창은 이름을 `nameLength`자까지 보이고 `showCount`가 `false`면 글 수를 숨긴다.
   - **화면(#395, 2026-12-11):** 블로그 커버 배경은 `cover`, 프로필 사진은 `image`로 그리고, 비어 있으면 기본 그림을 쓴다(내 블로그·남의 블로그 같음). 그 블로그(홈·방명록·글)를 보는 동안 브라우저 탭 아이콘은 `favicon`(비어 있으면 사이트 기본)이다.
   - `GET /api/blogs/:userId/categories` → `[{ id, parentId, name, count, hasNew }]`(남이 보면 그 사람이 읽을 수 있는 글만 센다, 8-1)
   - (#73) 화면 순서(위 단 → 그 하위)로 펼친 목록. `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수, `hasNew`는 그중 그 블로그 주인의 `category.newDays`일(1~7, 저장한 적 없으면 3일) 안에 발행한 글이 있으면 `true`, `category.showNew`가 `false`면 모두 `false`(#100). 로그인 없어도 된다.
@@ -696,6 +698,13 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - **지금(2026-12-11):** [적용] → 블로그 이름 · 별명 · 소개 글을 `PATCH /api/blog { title, nickname, intro }`로 저장하고("홈을 저장했어요.") 블로그로 돌아간다. 이름이나 별명이 비면 막는다("블로그 이름을 입력해 주세요." / "별명을 입력해 주세요."). 전화번호 · 보이기/숨기기 · 기본 뷰는 서버에 칸이 없어 이 탭에서만 바뀐다.
   - **사진(#395, 최성원 2026-12-11):** [이미지 변경](커버)과 프로필 사진의 카메라 단추 → 파일 고르기 → 이 탭에서 미리보기. [적용] 때 고른 사진을 `POST /api/media/images`로 올리고 받은 id를 같은 `PATCH /api/blog { title, nickname, intro, image, cover }`에 넣는다(고른 사진만 보낸다). 올리기에 실패하면 서버 문구를 띄우고 저장하지 않는다.
   - (#376, 박세웅 2026-12-11) `image`·`cover`는 `POST /api/media/images`로 올린 **내 사진 id**(빼려면 `null`). 남의 사진·없는 id·파일은 400 "사진을 찾을 수 없어요. 다시 올려 주세요.". 프로필에 쓰는 동안은 정리 작업(3-1)이 지우지 않는다.
+  - (#390, 박세웅 2026-12-11) 전화번호·보이기/숨기기·기본 뷰:
+    - `phone`: 글자 또는 `null`(지우기). 숫자·하이픈·띄어쓰기와 맨 앞 `+`만, 숫자 8~15개, 20자까지(넘으면 400 "전화번호 형식이 맞지 않아요."). 쓴 모양 그대로 저장한다.
+    - `phoneConsent: true`: 번호를 저장하는 요청에 꼭 같이 보낸다("개인정보 수집 및 이용 안내" 동의). 없으면 400 "전화번호를 저장하려면 개인정보 수집 및 이용에 동의해 주세요." 서버는 동의 시각을 남긴다. `phone: null`이면 번호·공개·동의 시각을 모두 비운다.
+    - `phonePublic`: `true`·`false`, 처음 `false`. 번호 없이 켜면 400 "저장된 전화번호가 없어요." 남이 보는 `GET /api/blogs/:userId`는 공개이고 소개 영역이 보이기일 때만 번호를 준다.
+    - `sections: [{ key, visible }]`: `key`는 `intro`(소개)·`popular`(인기글/대표글). 바꿀 영역만 보내도 된다. 같은 `key` 두 번·모르는 `key`·빈 배열은 400.
+    - `defaultView`: `grid`·`list`·`card`(저장 전 `card`). 다른 값은 400 "기본 보기는 grid·list·card 중 하나로 보내 주세요."
+    - 내 것을 읽는 `GET /api/blog`에는 `phone`·`phonePublic`·`sections`·`defaultView`가 모두 온다. 블로그 초기화는 이 칸들을 지우지 않는다.
 - **개인정보:** 전화번호는 개인정보라 "개인정보 수집 및 이용 안내" 동의를 받은 뒤 저장한다. 공개 화면에는 사용자가 켠 것만 보인다.
 
 ### 8-7. 이웃목록
@@ -872,6 +881,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **카테고리 설정:** 이름 표시 글자 수, 글 수 표시, 새 글 표시와 기간(1~7일) → `PATCH /api/blog/settings { category: {...} }`.
   - (#100) `category: { nameLength, showCount, showNew, newDays }`. `nameLength` 1~40(카테고리 이름 최대 40자), `showCount`·`showNew`는 `true`·`false`, `newDays` 1~7 정수. 보낸 칸만 바뀐다. 저장한 적 없으면 화면 기본값 `{ nameLength: 27, showCount: true, showNew: true, newDays: 3 }`.
   - `showNew`·`newDays`는 블로그 카테고리 목록 `hasNew`(8-5)에 바로 쓰인다. `nameLength`·`showCount`는 화면이 그릴 때 쓰는 값인데, 남의 블로그 화면은 `GET /api/blog/settings`(본인만)를 못 읽으므로 블로그 정보 API(`GET /api/blogs/:userId`)에 표시 설정을 넣을 때 같이 정한다.
+  - (#400, 박세웅 2026-12-11) 남의 블로그 화면은 `GET /api/blogs/:userId`의 `categoryDisplay: { nameLength, showCount }`로 읽는다. 저장은 지금처럼 `PATCH /api/blog/settings { category }`다.
 
 **콘텐츠 설정** (`setting/contents`)
 - 기본 글 상태(공개 · 보호 · 비공개), 단락 앞뒤 공백(사용 · 사용 안 함), CCL(표시 · 표시 안 함). → `PATCH /api/blog/settings { contents }`. (CCL "표시합니다"를 고른 뒤 나오는 세부 항목은 실측하지 않음.)

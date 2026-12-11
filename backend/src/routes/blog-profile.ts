@@ -12,13 +12,13 @@ import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { clearedSessionCookie } from "./auth-jwt";
 import {
-  BlogProfilePatch, FIRST_REVISION, PHOTO_SELECT, applyPatch, blogNotFound, sentPhotoIds, toBlogProfile, toMyBlogProfile,
-  type ProfileRow,
+  BlogProfilePatch, FIRST_REVISION, HOME_SELECT, INFO_SELECT, PHOTO_SELECT, applyPatch, blogNotFound, checkPhone, sentPhotoIds, toBlogProfile,
+  toMyBlogProfile, type ProfileRow,
 } from "./blog-profile-schema";
 import { photoGone } from "./posts-schema";
 import { parseBlogUserId } from "./tags-schema";
 
-const PROFILE = `SELECT u.id, u.nickname, p.title, p.intro, p.revision, ${PHOTO_SELECT}
+const PROFILE = `SELECT u.id, u.nickname, p.title, p.intro, p.revision, ${PHOTO_SELECT}, ${HOME_SELECT}, ${INFO_SELECT}
   FROM users u LEFT JOIN blog_profiles p ON p.user_id = u.id
  WHERE u.id = ?`;
 
@@ -28,6 +28,12 @@ const PROFILE = `SELECT u.id, u.nickname, p.title, p.intro, p.revision, ${PHOTO_
  * and undoes the batch (400). Values: me, the ids as JSON, how many.
  */
 const PHOTOS_MINE = `(SELECT count(*) FROM media WHERE owner_id = ? AND kind = 'IMAGE' AND id IN (SELECT value FROM json_each(?))) = ?`;
+
+/**
+ * phone_consented_at after a PATCH (#390): now when a phone is saved (the body carried phoneConsent: true, checkPhone),
+ * NULL when the phone is deleted, otherwise unchanged. Values: 1 if a phone is saved, the next phone.
+ */
+const CONSENTED = `CASE WHEN ? = 1 THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') WHEN ? IS NULL THEN NULL ELSE phone_consented_at END`;
 
 const loadProfile = (userId: string) => env.DB.prepare(PROFILE).bind(userId).first<ProfileRow>();
 
@@ -41,7 +47,7 @@ async function loadMine(res: Response, userId: string): Promise<ProfileRow> {
 
 export const blogProfileRouter = Router({ mergeParams: true });
 
-/** 블로그 주인 영역 (8-5): anyone's blog name·별명·소개. No sign-in needed. */
+/** 블로그 주인 영역 (8-5): anyone's blog name·별명·소개·사진, public phone·sections·defaultView (#390), 이웃 수·카테고리 표시 (#400). No sign-in needed. */
 blogProfileRouter.get("/", async (req, res) => {
   const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
   const row = await loadProfile(userId);
@@ -71,6 +77,9 @@ myBlogProfileRouter.patch("/", idempotent, async (req, res) => {
   if (currentRevision !== expected) throw revisionConflict(currentRevision);
 
   const next = applyPatch(current, patch);
+  checkPhone(patch, next);
+  const consent = [typeof patch.phone === "string" ? 1 : 0, next.phone] as const;
+  const home = [next.phone, next.phonePublic ?? 0, next.sections, next.defaultView] as const;
   const photos = sentPhotoIds(patch);
   const photosMine = [me, JSON.stringify(photos), photos.length] as const;
   const writes: D1PreparedStatement[] = [];
@@ -82,15 +91,23 @@ myBlogProfileRouter.patch("/", idempotent, async (req, res) => {
   writes.push(
     current.revision === null
       ? env.DB.prepare(
-          `INSERT INTO blog_profiles (user_id, title, intro, revision, avatar_media_id, cover_media_id, icon_media_id, favicon_media_id)
-           SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${PHOTOS_MINE}
+          `INSERT INTO blog_profiles (user_id, title, intro, revision, avatar_media_id, cover_media_id, icon_media_id, favicon_media_id,
+                                     phone, phone_public, sections, default_view, phone_consented_at)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 1 THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') END
+            WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${PHOTOS_MINE}
            ON CONFLICT(user_id) DO NOTHING`,
-        ).bind(me, next.title, next.intro ?? "", expected + 1, next.image, next.cover, next.icon, next.favicon, me, ...photosMine)
+        ).bind(
+          me, next.title, next.intro ?? "", expected + 1, next.image, next.cover, next.icon, next.favicon, ...home, consent[0], me,
+          ...photosMine,
+        )
       : env.DB.prepare(
           `UPDATE blog_profiles SET title = ?, intro = ?, avatar_media_id = ?, cover_media_id = ?, icon_media_id = ?, favicon_media_id = ?,
+                  phone = ?, phone_public = ?, sections = ?, default_view = ?, phone_consented_at = ${CONSENTED},
                   revision = revision + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
             WHERE user_id = ? AND revision = ? AND ${PHOTOS_MINE}`,
-        ).bind(next.title, next.intro ?? "", next.image, next.cover, next.icon, next.favicon, me, expected, ...photosMine),
+        ).bind(
+          next.title, next.intro ?? "", next.image, next.cover, next.icon, next.favicon, ...home, ...consent, me, expected, ...photosMine,
+        ),
   );
 
   if (await saveOnce(res, writes, toMyBlogProfile(next), { revision: expected + 1 })) return;
