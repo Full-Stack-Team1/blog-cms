@@ -30,7 +30,7 @@ export function ManageMobile() {
         <div className="bm-phone-preview" aria-label="모바일웹 미리보기">
           <div className="bm-phone-cover"><b>{me.blogTitle}</b><small>{me.intro}</small></div>
           <p className="bm-phone-title">인기글</p>
-          <ul>{popular.map((p) => <li key={p.id}><span>{p.title}</span>{p.photos[0] && <img src={p.photos[0]} alt="" />}</li>)}</ul>
+          <ul>{popular.map((p) => <li key={p.id}><span>{p.title}</span>{p.photos[0] && <img src={p.photos[0]} alt="" loading="lazy" />}</li>)}</ul>
         </div>
         <ManageSave dirty={dirty} onSave={save} />
       </div>

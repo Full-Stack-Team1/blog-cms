@@ -8,6 +8,7 @@ import { MapPin } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { FONT_FAMILY } from "@/utils/post-editor-config";
 import { PlaceDirections } from "@/components/map/place-directions";
+import { LinkCard } from "./link-card";
 import { cleanNode, FONT_NAME, SAFE_HREF } from "@/utils/rich-doc";
 
 type Align = CSSProperties["textAlign"];
@@ -49,18 +50,19 @@ function draw(node: JSONContent, key: string, title: string): ReactNode {
     case "blockquote": return <blockquote key={key} className={`bl-rich-quote is-${a.variant ?? "default"}`}>{kids()}</blockquote>;
     case "horizontalRule": return <hr key={key} className={`bl-rich-hr is-${a.variant ?? "default"}`} />;
     case "codeBlock": return <pre key={key} className="bl-rich-code"><code>{(node.content ?? []).map((c) => c.text ?? "").join("")}</code></pre>;
-    case "table": return <table key={key} className="bl-rich-table"><tbody>{kids()}</tbody></table>;
+    case "table": return <table key={key} className={`bl-rich-table${a.width === "full" ? " is-full" : ""}`}><tbody>{kids()}</tbody></table>;
     case "tableRow": return <tr key={key}>{kids()}</tr>;
     case "tableHeader": return <th key={key} colSpan={a.colspan} rowSpan={a.rowspan} style={{ background: a.cellBg }}>{kids()}</th>;
     case "tableCell": return <td key={key} colSpan={a.colspan} rowSpan={a.rowspan} style={{ background: a.cellBg }}>{kids()}</td>;
     case "image": return typeof a.src === "string" && a.src.startsWith("photo:")
-      ? <img key={key} src={`/api/media/${encodeURIComponent(a.src.slice(6))}`} alt={a.alt || `${title} 사진`} loading="lazy" />
+      ? <img key={key} className={`bl-rich-image is-${a.arrange ?? "doc"}`} src={`/api/media/${encodeURIComponent(a.src.slice(6))}`} alt={a.alt || `${title} 사진`} loading="lazy" />
       : null;
     case "place": {
       const line = <p className="bl-rich-place"><MapPin size={icon.sm} aria-hidden /> <b>{a.name}</b>{a.address ? ` · ${a.address}` : ""}</p>;
       if (a.mapType === "text" || typeof a.lat !== "number" || typeof a.lng !== "number") return <div key={key}>{line}</div>;
       return <figure key={key} className="bl-rich-map"><PlaceDirections place={{ name: a.name ?? "장소", address: a.address ?? "", lat: a.lat, lng: a.lng, provider: a.provider === "google" ? "google" : "naver" }} />{line}</figure>;
     }
+    case "oglink": return typeof a.url === "string" ? <LinkCard key={key} link={{ url: a.url, title: a.title, description: a.description, image: a.image, siteName: a.siteName }} /> : null;
     case "file": return null;
     default: return <>{kids()}</>;
   }
@@ -69,5 +71,14 @@ function draw(node: JSONContent, key: string, title: string): ReactNode {
 /** The document, cleaned to what the server allows before drawing (a post saved before the rules changed draws safely too). */
 export function RichDocView({ doc, title = "글", className = "bl-rich" }: { doc: JSONContent; title?: string; className?: string }) {
   const clean = cleanNode(doc)[0] ?? { type: "doc" };
-  return <div className={className}>{(clean.content ?? []).map((n, i) => draw(n, String(i), title))}</div>;
+  return (
+    <div className={className}>
+      {(clean.content ?? []).map((n, i) => {
+        const drawn = draw(n, String(i), title);
+        // Blocks other than text carry the editor's 정렬 as attrs.align (paragraphs use textAlign instead).
+        const align = n.attrs?.align;
+        return drawn && (align === "center" || align === "right") ? <div key={i} className={`bl-rich-align is-${align}`}>{drawn}</div> : drawn;
+      })}
+    </div>
+  );
 }

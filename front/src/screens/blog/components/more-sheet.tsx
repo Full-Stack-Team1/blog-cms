@@ -1,10 +1,11 @@
 // The options ⋯ opens at the bottom (photo post 6). Others' posts: hide this recommendation, stop recommending this blog, report (red), cancel.
-// My posts: edit, delete, cancel (not in the photos; built in the same look).
+// My posts: edit, 수정 이력 (#332), delete, cancel (not in the photos; built in the same look).
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { POSTS, ME } from "@/dummy/blog";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { ReportDialog } from "@/components/blog/report-dialog";
+import { RevisionsDialog } from "@/components/blog/revisions-dialog";
 import { blogHref } from "@/utils/blog-routes";
 import { deletePosts, isServerId } from "@/utils/server-data";
 
@@ -14,15 +15,19 @@ export function MoreSheet({ postId }: { postId: string }) {
   const close = () => b.setSheet(null);
   // 신고하기 swaps the menu for the report dialog (D12; server: POST /api/reports { targetType: "post" }).
   const [report, setReport] = useState(false);
+  // 수정 이력 swaps the menu for the history dialog the same way.
+  const [history, setHistory] = useState(false);
   const navigate = useNavigate();
   if (!post) return null;
   if (report) return <ReportDialog target="post" targetId={postId} onClose={close} onSent={() => b.hide(postId)} />;
+  if (history) return <RevisionsDialog postId={postId} onClose={close} />;
   const mine = post.userId === ME;
   const pick = (fn: () => void, keep = false) => () => { fn(); if (!keep) close(); };
   const items = mine
     ? [
       // 수정하기: the editor opens with this post (GET /api/posts/:id?for=edit, saves with PATCH).
       { label: "수정하기", run: () => (isServerId(post.id) ? navigate(`${blogHref.write}?edit=${post.id}`) : b.say("예시 글은 고칠 수 없어요.")) },
+      { label: "수정 이력", keep: isServerId(post.id), run: () => (isServerId(post.id) ? setHistory(true) : b.say("예시 글은 수정 이력이 없어요.")) },
       // 삭제하기: to the trash (DELETE /api/posts), then back to my blog.
       { label: "삭제하기", danger: true, run: () => {
         if (!isServerId(post.id)) { b.say("예시 글은 지울 수 없어요."); return; }

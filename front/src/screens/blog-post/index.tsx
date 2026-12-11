@@ -10,14 +10,33 @@ import { blogPosts, canRead, dotDateTime, fileSize } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
-import { isServerId, loadComments, loadPost, recordRead, useServerData } from "@/utils/server-data";
+import { isServerId, loadComments, loadPost, postIdOfSlug, PROTECTED, recordRead, useServerData } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
 import { RichDocView } from "@/components/blog/rich-doc-view";
+import { ProtectedGate } from "./components/protected-gate";
 
-export function BlogPostPage({ id }: { id: string }) {
+/**
+ * /blog/p/<id or slug> (#353). An id opens at once; on the server a slug (sitemap.xml, shared links) is first turned
+ * into its post id, and the address keeps the slug. A slug no post has shows the same "no post" line as a missing id.
+ */
+export function BlogPostPage({ id: key }: { id: string }) {
+  const direct = isServerId(key) || usesLocalAuth();
+  const [found, setFound] = useState<{ key: string; id: string | null } | null>(null);
+  useEffect(() => {
+    if (direct) return;
+    let live = true;
+    postIdOfSlug(key).then((id) => { if (live) setFound({ key, id }); });
+    return () => { live = false; };
+  }, [key, direct]);
+  if (direct) return <PostView id={key} />;
+  if (found?.key !== key) return <p className="bl-empty is-page">불러오는 중이에요…</p>;
+  return <PostView id={found.id ?? key} />;
+}
+
+function PostView({ id }: { id: string }) {
   const { phone } = useBlogCtx();
   const goBack = useGoBack(blogHref.feed);
   useServerData();
@@ -55,6 +74,9 @@ export function BlogPostPage({ id }: { id: string }) {
   }, [phone, id, visit, hash]);
 
   if (loading && !post) return <p className="bl-empty is-page">불러오는 중이에요…</p>;
+  // 보호 글 of someone else (#254): its title and a password box until it is opened.
+  const locked = PROTECTED.get(id);
+  if (locked && !post) return <ProtectedGate id={id} title={locked.title} publishedAt={locked.publishedAt} />;
   if (!canRead(post, ME)) return <p className="bl-empty is-page">글이 없거나 비공개 글이에요.</p>;
   const others = blogPosts(post.userId, ME, post.category).filter((p) => p.id !== post.id);
   // Pictures go between paragraphs: one after each paragraph until they run out, the rest at the end.
@@ -80,9 +102,9 @@ export function BlogPostPage({ id }: { id: string }) {
         </p>
       </header>
       {post.doc ? <RichDocView doc={post.doc} title={post.title} className="bl-post-body bl-rich" /> : <div className="bl-post-body">
-        {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part) => part.kind === "text"
+        {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part, i) => part.kind === "text"
           ? <p key={part.key}>{part.text}</p>
-          : <img key={part.key} src={part.src} alt={`${post.title} 사진`} />)}
+          : <img key={part.key} src={part.src} alt={`${post.title} 사진`} loading={i === 0 ? undefined : "lazy"} />)}
       </div>}
       {post.files && post.files.length > 0 && (
         <section className="bl-post-files" aria-label="첨부파일">
@@ -101,7 +123,7 @@ export function BlogPostPage({ id }: { id: string }) {
         </section>
       )}
       <Link className="bl-author-card" to={blogHref.blog(post.userId)}>
-        <img className="bl-avatar is-cover" src={author.avatar} alt="" />
+        <img className="bl-avatar is-cover" src={author.avatar} alt="" loading="lazy" />
         <span><b>{author.name}</b><small>{author.intro}</small></span>
       </Link>
       {!phone && <section className="bl-post-comments" id={COMMENTS_ID} aria-label="댓글"><CommentList postId={post.id} /></section>}

@@ -48,4 +48,3 @@ textarea.bs-input.is-tall { min-height: var(--bs-textarea-h); }
 
 /* Home edit and neighbour lists inside settings: the phone screens stretched to the body width */
 .bs-main .bl-edit, .bs-main .bl-subpage { max-width: none; margin: var(--pe-s16) 0 0; min-height: 0; }
-.bs-main .bl-edit-bottom { position: static; }

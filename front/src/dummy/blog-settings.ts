@@ -25,7 +25,7 @@ export const SETTING_FORMS: Record<"font" | "share" | "block" | "comment-auth", 
   ] },
   "comment-auth": { title: "댓글·안부글 권한", rows: [
     { kind: "select", key: "comment", label: "댓글 쓰기", options: ["전체공개", "이웃", "서로이웃", "사용 안 함"], value: "전체공개", help: "글에 댓글을 쓸 수 있는 사람입니다." },
-    { kind: "select", key: "guest", label: "안부글 쓰기", options: ["전체공개", "이웃", "서로이웃", "사용 안 함"], value: "이웃", help: "내 블로그에 안부글을 남길 수 있는 사람입니다." },
+    { kind: "select", key: "guest", label: "안부글 쓰기", options: ["전체공개", "이웃", "서로이웃", "사용 안 함"], value: "전체공개", help: "내 블로그에 안부글을 남길 수 있는 사람입니다." },
   ] },
 };
 
