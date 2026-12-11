@@ -276,11 +276,11 @@ import type { DraftSaved } from "@api/posts";
 
 ### 블로그 프로필 (`src/routes/blog-profile.ts`, `blog-profile-schema.ts`, 박세웅)
 
-명세 (2)-필수1 "프로필 수정", `button_action.md` 8-5·8-6·8-13·8-15, #108·#376·#390. 블로그 이름·별명·소개, 프로필 사진·커버·아이콘·파비콘, 홈편집의 전화번호·보이기/숨기기·기본 보기를 보고 고칩니다.
+명세 (2)-필수1 "프로필 수정", `button_action.md` 8-5·8-6·8-13·8-15, #108·#376·#390·#400. 블로그 이름·별명·소개, 프로필 사진·커버·아이콘·파비콘, 홈편집의 전화번호·보이기/숨기기·기본 보기를 보고 고치고, 블로그 커버·카테고리 창이 쓰는 이웃 수·카테고리 표시 설정을 함께 줍니다.
 
 | API | 본문 | 응답 `data` |
 | --- | --- | --- |
-| `GET /api/blogs/:userId` | — | 200 `BlogProfile` `{ userId, title, nickname, intro, image, cover, icon, favicon, phone, sections, defaultView }`. 로그인 안 해도 됩니다. 없는 사용자 404 "블로그를 찾을 수 없습니다." |
+| `GET /api/blogs/:userId` | — | 200 `BlogProfile` `{ userId, title, nickname, intro, image, cover, icon, favicon, phone, sections, defaultView, neighborCount, categoryDisplay }`. 로그인 안 해도 됩니다. 없는 사용자 404 "블로그를 찾을 수 없습니다." |
 | `GET /api/blog` | — | 200 `MyBlogProfile`(위 + `titleSaved`·`phonePublic`, `phone`은 공개 여부와 관계없이 내 번호) + `revision`. 로그인 필요 |
 | `PATCH /api/blog` | `{ title?, nickname?, intro?, image?, cover?, icon?, favicon?, phone?, phoneConsent?, phonePublic?, sections?, defaultView? }` | 200 `MyBlogProfile` + 새 `revision`. `Idempotency-Key`·`If-Match` 필수 |
 
@@ -297,10 +297,11 @@ import type { DraftSaved } from "@api/posts";
   - 남이 보는 `GET /api/blogs/:userId`의 `phone`은 공개로 켰고 소개 영역(`intro`)이 보이기일 때만 번호, 아니면 `null`입니다. `phonePublic`은 주지 않습니다.
 - **영역 보이기/숨기기(#390):** `sections: [{ key, visible }]`, `key`는 `intro`(소개)·`popular`(인기글/대표글)입니다. 보낸 영역만 바뀌고, 응답은 항상 두 영역을 `intro`·`popular` 순서로 줍니다(저장 전 모두 `true`). 같은 `key` 두 번·모르는 `key`·빈 배열·`visible`이 참/거짓이 아님·다른 칸(`order` 등)은 400입니다. 숨긴 영역의 글은 응답에서 지우지 않고 화면이 그리지 않습니다(전화번호만 서버가 뺌).
 - **기본 보기(#390):** `defaultView`는 `grid`·`list`·`card`(저장 전 `card`, 화면 기본값과 같음), 다른 값은 400(`fields`에 "기본 보기는 grid·list·card 중 하나로 보내 주세요.").
+- **이웃 수·카테고리 표시 설정(#400, 읽기만):** `neighborCount`는 이 블로그 주인을 이웃으로 추가한 사람 수(`neighbors`의 `target_id` 줄 수)로, 이웃목록 "나를 추가한"·통계 구독자 수와 같은 기준입니다(서로이웃도 1명). `categoryDisplay: { nameLength, showCount }`는 주인의 블로그 설정 `category`(`blog-settings-schema.ts`의 `withDefaults`, 저장 전 27·`true`)이고, 바꾸는 곳은 지금처럼 `PATCH /api/blog/settings { category }`입니다. 둘 다 로그인 없이 같은 값이고 프로필을 읽는 문장 하나에서 함께 읽습니다. `PATCH /api/blog`로 보내면 모르는 칸 400입니다.
 - 주소(`address`)·커버 스타일·영역 순서는 2026-12-11 팀장 결정으로 만들지 않습니다(보내면 모르는 칸 400).
 - **동시 수정:** `revision`은 네 사진 칸까지 모든 칸을 함께 지킵니다. 처음 저장 전에는 1이고, 옛 `If-Match`는 409(`latestRevision`)입니다. 닉네임(`users`)과 이름·소개(`blog_profiles`)는 한 묶음으로 저장되어, 409·실패면 둘 다 안 바뀝니다. 같은 `Idempotency-Key`를 다시 보내면 첫 응답을 그대로 돌려줍니다.
 - 본인 것만 고칩니다(주소·본문의 사용자 id를 받지 않고 로그인한 사람만). 주소의 사용자 id가 형식에 안 맞으면 400 "사용자 id가 올바르지 않습니다."
-- 라우터는 각 주소 자체(`/`)만 받아 `/api/blogs/:userId/posts`·`/tags`·`/categories`와 `/api/blog/settings` 등 다른 영역과 겹치지 않습니다. 8-5의 나머지 칸(`neighborCount`·`todayViews`·`totalViews`)은 각 담당 작업에서 `BlogProfile`에 더합니다. 8-5 예시의 `avatar`는 보내는 이름과 같게 `image`입니다(#376).
+- 라우터는 각 주소 자체(`/`)만 받아 `/api/blogs/:userId/posts`·`/tags`·`/categories`와 `/api/blog/settings` 등 다른 영역과 겹치지 않습니다. 8-5의 나머지 칸(`todayViews`·`totalViews`)은 통계 작업에서 `BlogProfile`에 더합니다. 8-5 예시의 `avatar`는 보내는 이름과 같게 `image`입니다(#376).
 - 표는 `migrations/0014_blog_profiles.sql`(`blog_profiles`, 사용자마다 한 줄)·`0017_blog_profiles_media.sql`(사진 네 칸)·`0018_blog_profiles_home.sql`(`phone`·`phone_public`·`phone_consented_at`·`sections`·`default_view`), 타입은 `/api/blog-profile.ts`입니다.
 <!-- [자리] post (글·임시저장) -->
 
