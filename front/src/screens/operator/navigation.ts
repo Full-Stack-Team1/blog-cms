@@ -24,18 +24,7 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
     ],
   },
   // 활동 등급(활동 현황·등급 관리·활동 점수 설정)은 뺐다(#431): 가져온 코드의 출석·등급·포인트 화면이고 블로그에는 그 기능이 없다
-  {
-    // 홈 노출
-    label: "홈 노출",
-    items: [
-      // 홈 노출 자리
-      { href: "/moderator/home-slots", label: "홈 노출 자리" },
-      // 노출 상태
-      { href: "/moderator/home-status", label: "노출 상태" },
-      // 배지·스킨
-      { href: "/moderator/rewards", label: "배지·스킨" },
-    ],
-  },
+  // 홈 노출(홈 노출 자리·노출 상태·배지·스킨)도 뺐다(#432): 가져온 코드의 광고·결제·포인트몰 화면이고 블로그에는 그 기능이 없다
   {
     label: "콘텐츠",
     items: [
@@ -62,15 +51,13 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
 
 /**
  * 설계서 7장 "옛 주소로 들어오면 새 주소로 보낸다(한동안)". 옛 주소 → 새 주소.
- * 출석(attendance)·회원 등급(member-grades)은 화면을 지워서(#431) 넘기지 않는다(운영 홈으로 간다).
+ * 출석(attendance)·회원 등급(member-grades)은 화면을 지워서(#431), 광고(ad-products)·결제(payments)·포인트몰(point-shop)도
+ * 지워서(#432) 넘기지 않는다(운영 홈으로 간다).
  */
 export const OLD_OPERATOR_PATHS: Record<string, string> = {
   jobs: "posts",
   interviews: "scheduled",
   employers: "monthly-blogs",
-  "ad-products": "home-slots",
-  payments: "home-status",
-  "point-shop": "rewards",
   "community-boards": "topics",
   reviews: "comments",
   crawler: "import",

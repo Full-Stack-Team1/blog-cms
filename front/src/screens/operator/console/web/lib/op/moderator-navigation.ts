@@ -29,14 +29,6 @@ export const MODERATOR_NAV_ITEMS: NavEntry[] = [
     ],
   },
   {
-    label: "광고·결제",
-    items: [
-      { href: "/moderator/home-slots", label: "광고 상품" },
-      { href: "/moderator/home-status", label: "결제 관리" },
-      { href: "/moderator/rewards" as Route, label: "포인트몰" },
-    ],
-  },
-  {
     label: "콘텐츠",
     items: [
       { href: "/moderator/content" as Route, label: "게시물" },

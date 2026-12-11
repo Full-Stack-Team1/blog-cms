@@ -207,12 +207,9 @@ export function ModeratorShell({ children }: { children: ReactNode }) {
     tab = "users";
   } else if (path.startsWith("/moderator/comments")) {
     tab = "reviews";
-  } else if (path.startsWith("/moderator/home-slots")) {
-    tab = "adProducts";
   } else if (
     path.startsWith("/moderator/monthly-blogs") ||
     path.startsWith("/moderator/messages") ||
-    path.startsWith("/moderator/home-status") ||
     path.startsWith("/moderator/content") ||
     path.startsWith("/moderator/support") ||
     path.startsWith("/moderator/banned-words")
