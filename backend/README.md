@@ -271,21 +271,24 @@ import type { DraftSaved } from "@api/posts";
 
 ### 블로그 프로필 (`src/routes/blog-profile.ts`, `blog-profile-schema.ts`, 박세웅)
 
-명세 (2)-필수1 "프로필 수정", `button_action.md` 8-5·8-6·8-15, #108. 블로그 이름·별명·소개를 보고 고칩니다.
+명세 (2)-필수1 "프로필 수정", `button_action.md` 8-5·8-6·8-13·8-15, #108·#376. 블로그 이름·별명·소개와 프로필 사진·커버·아이콘·파비콘을 보고 고칩니다.
 
 | API | 본문 | 응답 `data` |
 | --- | --- | --- |
-| `GET /api/blogs/:userId` | — | 200 `BlogProfile` `{ userId, title, nickname, intro }`. 로그인 안 해도 됩니다. 없는 사용자 404 "블로그를 찾을 수 없습니다." |
+| `GET /api/blogs/:userId` | — | 200 `BlogProfile` `{ userId, title, nickname, intro, image, cover, icon, favicon }`. 로그인 안 해도 됩니다. 없는 사용자 404 "블로그를 찾을 수 없습니다." |
 | `GET /api/blog` | — | 200 `MyBlogProfile`(위 + `titleSaved`) + `revision`. 로그인 필요 |
-| `PATCH /api/blog` | `{ title?, nickname?, intro? }` | 200 `MyBlogProfile` + 새 `revision`. `Idempotency-Key`·`If-Match` 필수 |
+| `PATCH /api/blog` | `{ title?, nickname?, intro?, image?, cover?, icon?, favicon? }` | 200 `MyBlogProfile` + 새 `revision`. `Idempotency-Key`·`If-Match` 필수 |
 
 - **별명은 `users.nickname` 한 곳입니다.** `PATCH /api/blog { nickname }`은 가입 때 정한 닉네임을 바꾸므로 `GET /api/me`·댓글 작성자 이름도 함께 바뀝니다. 검사는 회원가입과 같은 `auth-schema.ts`의 `Nickname`(앞뒤 공백 지운 뒤 2~10자)입니다.
 - **블로그 이름을 정한 적 없으면** `title`은 화면 커버 문구와 같은 `"<닉네임>님의 블로그"`(닉네임도 없으면 `null`), `titleSaved: false`입니다. 편집 화면은 `titleSaved`가 `false`면 칸을 비워 두면 됩니다(기본 문구를 그대로 저장하면 닉네임을 바꿔도 이름이 안 따라감).
 - **보낸 칸만 바꿉니다.** 앞뒤 공백을 지우고 `title` 1~25자, `intro` 0~200자(빈 글 허용), 글자 단위로 세서 이모지도 1자입니다. 빈 본문·모르는 칸·글자 아닌 값은 400입니다. 블로그 이름을 다시 "정하지 않음"으로 되돌리는 값은 아직 없습니다.
-- **동시 수정:** `revision`은 세 칸을 함께 지킵니다. 처음 저장 전에는 1이고, 옛 `If-Match`는 409(`latestRevision`)입니다. 닉네임(`users`)과 이름·소개(`blog_profiles`)는 한 묶음으로 저장되어, 409·실패면 둘 다 안 바뀝니다. 같은 `Idempotency-Key`를 다시 보내면 첫 응답을 그대로 돌려줍니다.
+- **사진 네 칸(#376):** `image`(프로필 사진 = 블로그 설정의 블로그 사진)·`cover`(커버)·`icon`·`favicon`은 사진 id(`POST /api/media/images`의 `id`) 또는 `null`(빼기)입니다. 응답도 같은 이름에 id 또는 `null`이고, 화면은 `/api/media/<id>`로 그립니다. **내가 올린 사진(`IMAGE`)만** 받습니다: 남의 사진·없는 id·파일은 모두 400 "사진을 찾을 수 없어요. 다시 올려 주세요."(글 저장과 같은 문구), id 모양이 아니면 다른 입력 오류처럼 400 "입력값을 확인해 주세요."(`fields`에 그 칸과 "사진 id 형식이 맞지 않아요.") 확인은 `blog_profiles` 쓰기 문장 안에서 해서, 그 사이에 정리 작업이 사진을 지우면 저장이 안 되고 400입니다.
+  - 프로필에 쓴 사진은 `media.ts`의 `USED_OUTSIDE_POSTS`에 들어가 **누구나 볼 수 있고 정리 작업(#201)이 지우지 않습니다.** 바꾸거나 뺀 옛 사진은 글에도 안 쓰였으면 7일 뒤 지워집니다.
+  - 표는 `0017_blog_profiles_media.sql`(`avatar_media_id`·`cover_media_id`·`icon_media_id`·`favicon_media_id`, 칸마다 인덱스). 블로그 초기화는 내 사진을 모두 지우므로 네 칸도 비웁니다.
+- **동시 수정:** `revision`은 네 사진 칸까지 모든 칸을 함께 지킵니다. 처음 저장 전에는 1이고, 옛 `If-Match`는 409(`latestRevision`)입니다. 닉네임(`users`)과 이름·소개(`blog_profiles`)는 한 묶음으로 저장되어, 409·실패면 둘 다 안 바뀝니다. 같은 `Idempotency-Key`를 다시 보내면 첫 응답을 그대로 돌려줍니다.
 - 본인 것만 고칩니다(주소·본문의 사용자 id를 받지 않고 로그인한 사람만). 주소의 사용자 id가 형식에 안 맞으면 400 "사용자 id가 올바르지 않습니다."
-- 라우터는 각 주소 자체(`/`)만 받아 `/api/blogs/:userId/posts`·`/tags`·`/categories`와 `/api/blog/settings` 등 다른 영역과 겹치지 않습니다. 8-5의 나머지 칸(`avatar`·`cover`·`neighborCount`·`todayViews`·`totalViews`·`defaultView`)은 각 담당 작업에서 `BlogProfile`에 더합니다. 프로필 사진은 이 뒤 새 이슈입니다.
-- 표는 `migrations/0014_blog_profiles.sql`(`blog_profiles`, 사용자마다 한 줄), 타입은 `/api/blog-profile.ts`입니다.
+- 라우터는 각 주소 자체(`/`)만 받아 `/api/blogs/:userId/posts`·`/tags`·`/categories`와 `/api/blog/settings` 등 다른 영역과 겹치지 않습니다. 8-5의 나머지 칸(`neighborCount`·`todayViews`·`totalViews`·`defaultView`)은 각 담당 작업에서 `BlogProfile`에 더합니다. 8-5 예시의 `avatar`는 보내는 이름과 같게 `image`입니다(#376).
+- 표는 `migrations/0014_blog_profiles.sql`(`blog_profiles`, 사용자마다 한 줄)·`0017_blog_profiles_media.sql`(사진 네 칸), 타입은 `/api/blog-profile.ts`입니다.
 <!-- [자리] post (글·임시저장) -->
 
 ### 글·임시저장 (`src/routes/posts.ts`, `post-document.ts`, `posts-schema.ts`, 최성원 — #31 인계)
@@ -444,7 +447,7 @@ import type { DraftSaved } from "@api/posts";
 - **요금제:** 10MB 가까운 사진 올리기는 Express 밖에서도 CPU 27~146ms(보통 ~70ms)라 무료 플랜 한도(요청당 10ms)를 넘습니다. **운영은 Workers 유료 플랜(월 5달러, 요청당 CPU 기본 30초)으로 가정**하고, 배포 전에 팀장님이 요금제만 바꿉니다(2026-12-07). 측정값은 PR #129.
 - 저장 위치는 서버가 정합니다: `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 표는 `migrations/0005_media.sql`(`media`), 타입은 `/api/media.ts`입니다.
 - **글에 사진 묶기(#136):** 임시저장·발행·고치기 때 본문 `photo:<id>`로 `post_media`(`migrations/0006_post_media.sql`)를 갈아끼웁니다(`media.ts`의 `replaceMediaWrites`, 태그와 같은 방식, 사진·파일 id는 한 번씩). 마지막 글 쓰기가 `MEDIA_OK`(본문 사진·파일이 모두 내 것인지)를 카테고리 확인과 함께 보고, 아니면 묶음 전체가 되돌려져 400 "사진을 찾을 수 없어요." 같은 사진을 여러 글에 쓸 수 있어 `media.post_id`는 쓰지 않습니다.
-- **보기 권한(#136):** ① 글 밖에서 쓰는 사진(`USED_OUTSIDE_POSTS`, 지금은 0 — 박세웅 프로필 사진 이슈에서 표를 더함) → 누구나, ② 글에 쓰인 사진 → 그 글 중 하나라도 읽을 수 있는 사람(이웃공개·서로이웃공개 글은 `neighborReadableSql`로 이웃 규칙, #245 — 파일 내려받기도 같음), ③ 안 쓰인 사진 → 누구나. 판단은 `media-image.ts`의 `photoAccess`(테스트). 주인·이웃만 보는 사진은 `private, no-store`.
+- **보기 권한(#136):** ① 글 밖에서 쓰는 사진(`USED_OUTSIDE_POSTS` = 블로그 프로필의 사진 네 칸, #376) → 누구나, ② 글에 쓰인 사진 → 그 글 중 하나라도 읽을 수 있는 사람(이웃공개·서로이웃공개 글은 `neighborReadableSql`로 이웃 규칙, #245 — 파일 내려받기도 같음), ③ 안 쓰인 사진 → 누구나. 판단은 `media-image.ts`의 `photoAccess`(테스트). 주인·이웃만 보는 사진은 `private, no-store`.
 - **파일 올리기·내려받기(#149, 3-5):** `POST /api/media/files`(multipart `file`, `Idempotency-Key`) → 201 `{ id, fileName, bytes }`, `GET /api/media/:id/download`. 사진과 같은 입구·같은 Express 밖 경로(`media-upload.ts`). 10MB, 실행 파일은 확장자와 앞부분 바이트(`MZ`·`ELF`·Mach-O)로 거부(`media-file.ts`의 순수 함수, 테스트). `mime`은 `application/octet-stream` 고정, 내용은 그대로 저장.
 - 본문 `file:<id>`도 `post_media`에 묶고 마지막 쓰기에서 "모두 내 파일"을 확인합니다(`MEDIA_OK`, 사진·파일을 함께 보고 아니면 400). 내려받기는 글에 쓰인 파일이면 그 글을 읽을 수 있는 사람, **안 쓰인 파일은 주인만**, 그 밖은 404. `Content-Disposition: attachment; filename*=UTF-8''…`.
 - **정리 작업(#201, `src/media-cleanup.ts`):** 매시 정각 예약 작업(`scheduled.ts`)이 ① 다시 쓰이게 된 줄의 `media.unused_since`(0008)를 비우고 ② 처음 안 쓰인 줄에 지금 시각을 적고 ③ 7일 지난 줄을 오래된 순으로 500개까지 D1에서 지운 뒤(`DELETE … RETURNING storage_key`, 한 문장이라 그 사이 글이 묶으면 안 지움) R2에서 지웁니다. "안 쓰임" = `post_media` 줄 없음 + 수정 이력(`post_revisions.doc`)에 `photo:<id>`·`file:<id>`로 없음(#374, `REVISION_MEDIA_IDS`) + `USED_OUTSIDE_POSTS`가 거짓. 휴지통 글의 이력도 남아 있어 그 사진은 안 지우고, 이력이 지워지는 블로그 초기화(또는 글마다 50판을 넘김) 뒤 다음 정리부터 대상이 됩니다. 임시저장·휴지통 글의 사진은 줄이 남아 안 지웁니다. 편집 사본(`edited_from`)이 남은 원본은 남기고, 사본을 지운 실행에서 한 번 더 돌아 원본을 지웁니다. 남으면 다음 정각에 이어서, 지운 수는 로그 `media: deleted N unused rows`. R2 지우기가 실패하면 줄 없는 파일만 남습니다(로그).
@@ -698,7 +701,7 @@ import type { DraftSaved } from "@api/posts";
 | 요청 | 하는 일 |
 | --- | --- |
 | `GET /api/blogs/:userId/guestbook?cursor=` | 누구나. 지우지 않은 방명록 최신순 20개(`nextCursor`). 줄마다 `canDelete`(쓴 사람·블로그 주인). 없는 블로그 404 |
-| `POST /api/blogs/:userId/guestbook` | 로그인·`Idempotency-Key`, `{ text }`(앞뒤 공백 자르고 1~1000자) → 쓴 줄 |
+| `POST /api/blogs/:userId/guestbook` | 로그인·`Idempotency-Key`, `{ text }`(앞뒤 공백 자르고 1~1000자) → 쓴 줄. 블로그 주인의 `comments.guestbookAudience`(public 누구나 · neighbor 쓰는 사람이 주인을 이웃 추가 · mutual 서로 · none 아무도, 처음 public)를 통과해야 함(아니면 403 "블로그 주인이 방명록 쓰기를 허용한 사람만 쓸 수 있어요."). 주인은 언제나 |
 | `DELETE /api/blogs/:userId/guestbook/:id` | 쓴 사람이나 블로그 주인(아니면 403) → 주인의 방명록 휴지통으로 |
 | `GET /api/manage/guestbook?trash=1&q=&cursor=` | 내 블로그의 방명록 관리·휴지통, `q`는 본문 찾기(대소문자 무시) |
 | `POST /api/manage/guestbook/trash` · `/restore`, `DELETE /api/manage/guestbook` | `{ ids }`(1~100) → `{ changed }`. 영구 삭제는 휴지통에 있는 것만. 내 블로그 것이 아니거나 그 상태가 아닌 id는 건너뜀 |
@@ -716,6 +719,7 @@ import type { DraftSaved } from "@api/posts";
 - 지우는 것: 내 글(임시저장·휴지통 포함)과 그 태그·사진 연결·댓글·알림, 내가 올린 사진·동영상·파일(D1 줄과 R2 파일), 카테고리, 블로그 설정(처음 값으로). `post_likes`·`bookmarks`·`post_reads`·`comment_likes`는 표가 있을 때만 내 글 것을 지웁니다(아직 다른 PR에 있는 표라서).
 - 남는 것: 계정·별명·블로그 이름·소개, 내가 남의 글에 쓴 댓글·공감·북마크, 신고 기록.
 - D1은 한 묶음(batch)이라 전부 지워지거나 하나도 안 지워집니다. R2 파일은 그 뒤에 1000개씩 지우고, 실패하면 기록만 남깁니다(가리키는 줄은 이미 없음).
+- 블로그 프로필의 사진 네 칸(`image`·`cover`·`icon`·`favicon`)은 `NULL`로 비웁니다(가리키던 사진이 지워지므로, #376).
 
 ### 통계 (`src/routes/stats.ts`, `stats-schema.ts`, 최성원)
 
@@ -724,10 +728,27 @@ import type { DraftSaved } from "@api/posts";
 | 요청 | 하는 일 |
 | --- | --- |
 | `POST /api/posts/:id/read` | 글 보기 때 읽음 기록. `Idempotency-Key`, 본문 `{ referrer? }` → `{ counted }`. 내 글·30분 안에 같은 사람이 같은 글은 안 셈(동시에 여러 번 와도 한 줄). 못 읽는 글 404 |
-| `GET /api/stats/summary` | 블로그관리 홈: 오늘·어제·누적 조회수/방문자, 구독자, 30일, 최근 7일 인기글 9개·유입 채널 %·키워드 10개, 최근 글 4개 |
+| `GET /api/stats/summary` | 블로그관리 홈: 오늘·어제·누적 조회수/방문자, 구독자, 30일, 최근 7일 인기글 9개·유입 채널 %·키워드 10개, 최근 글 4개. `inflow`(방문 통계의 표, 최근 7일): 검색·SNS 이름별 수(0도 나옴), 기타 = 직접 유입 · 기타 유입, 디바이스 = PC · 모바일 %(기록된 읽기만, 합 100) |
 | `GET /api/stats?metric=views\|visitors&period=day\|week\|month&to=&count=` | 기간마다 `{ label, total, follower, mutual, other }`(피이웃·서로이웃·기타). count 1~60(기본 21), 주는 월요일부터, 오늘 이후 400 |
 | `GET /api/stats/referrers?days=&sort=latest\|count` | 유입 경로 `{ url, count, lastAt }` 50개까지, days 1~30(기본 3) |
 
 - 방문자는 한 사람이 하루 한 번. 누적 방문자는 (사람, 날)의 수.
 - `referrer`는 이 사이트가 아닌 http(s) 주소만 남깁니다(아이디·비밀번호 부분은 지움, 500자까지). 검색 사이트(구글·네이버·다음·빙 등)면 "검색", SNS면 "SNS", 나머지·없음은 "기타". 키워드는 검색 사이트 주소의 `q`·`query` 등.
 - `0026`·`0027`은 글 공감·북마크 PR이 쓰고 있어서 `0028`입니다.
+- 디바이스(`0033_post_reads_device.sql`, 2026-12-11): 읽을 때 User-Agent에 Mobi·Android·iPhone·iPad·iPod가 있으면 `mobile`, 아니면 `pc`, 없으면 NULL. `post_reads`(0028) 뒤 번호라 빈 DB에서도 순서대로 만들어집니다.
+
+### 팀블로그 (`src/routes/blog-members.ts`, `blog-members-schema.ts`, 최성원)
+
+타입은 `/api/blog-members.ts`, 표는 `migrations/0034_blog_members.sql`(`blog_members`, 블로그 주인이 초대한 사람 한 줄씩, 주인은 줄 없음). 모두 로그인 필요.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/blog/members` | 내 블로그 팀: 소유자 → 활동 중 → 초대 중(각각 오래된 순). 줄마다 `{ userId, nickname, loginId, role: owner·manager·editor, status: invited·active, posts, invitedAt, joinedAt }` |
+| `POST /api/blog/members/invite` | `Idempotency-Key`, `{ loginId, role? }`(아이디는 소문자로, 권한 기본 editor) → 201 초대 줄. 없는 아이디 404, 나 자신 400, 이미 초대·팀원 409, 초대 중 포함 20명 넘으면 409 |
+| `PATCH /api/blog/members/:userId` | `{ role: manager·editor }` → 바뀐 줄. 내 팀에 없으면 404 |
+| `DELETE /api/blog/members/:userId` | 팀원 내보내기·초대 취소 → `{ removed: true }` |
+| `GET /api/me/teams` | 나를 초대했거나 내가 들어간 팀(초대 먼저) `{ blogId, title, ownerNickname, role, status, invitedAt, joinedAt }` |
+| `POST /api/me/teams/:blogId/accept` | 초대 수락 → active. 초대가 없으면 404 |
+| `DELETE /api/me/teams/:blogId` | 초대 거절·팀 나가기 → `{ removed: true }` |
+
+- 권한은 팀 목록의 표시입니다. 팀원이 주인 블로그에 글을 쓰는 기능은 없습니다(2026-12-11 범위).

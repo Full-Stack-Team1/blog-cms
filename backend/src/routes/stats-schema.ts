@@ -1,5 +1,5 @@
 // 통계 inputs, days and sorting of referrers (button_action.md 8-8). No Workers imports, so it is unit-tested.
-import type { StatsChannel, StatsMetric, StatsPeriod } from "@api/stats";
+import type { StatsChannel, StatsInflow, StatsMetric, StatsPeriod } from "@api/stats";
 import { ApiError } from "../http/errors";
 
 /** A second read of the same post by the same person within this time is not counted again. */
@@ -54,6 +54,55 @@ const SEARCH_HOSTS = ["google.", "naver.com", "daum.net", "bing.com", "yahoo.", 
 const SNS_HOSTS = ["facebook.com", "instagram.com", "twitter.com", "x.com", "t.co", "kakao.com", "band.us", "threads.net", "youtube.com", "tiktok.com", "linkedin.com"];
 const hostOf = (url: string) => { try { return new URL(url).hostname.toLowerCase(); } catch { return ""; } };
 const has = (host: string, names: string[]) => names.some((n) => (n.endsWith(".") ? host.includes(n) : host === n || host.endsWith(`.${n}`)));
+
+/** 검색 · SNS names for the inflow table, host part → name. The last one of each list catches the rest. */
+const SEARCH_NAMES: [string, string][] = [
+  ["naver.com", "네이버 검색"], ["daum.net", "다음 검색"], ["google.", "구글 검색"], ["zum.com", "줌 검색"], ["bing.com", "빙 검색"], ["yahoo.", "야후 검색"],
+];
+const SNS_NAMES: [string, string][] = [
+  ["story.kakao.com", "카카오스토리"], ["kakao.com", "카카오톡"], ["facebook.com", "페이스북"], ["twitter.com", "트위터"], ["x.com", "트위터"], ["t.co", "트위터"],
+  ["youtube.com", "유튜브"], ["instagram.com", "인스타그램"],
+];
+export const SEARCH_LIST = [...new Set(SEARCH_NAMES.map(([, n]) => n)), "기타 검색"];
+export const SNS_LIST = [...new Set(SNS_NAMES.map(([, n]) => n)), "기타 SNS"];
+
+/** PC or 모바일 from the User-Agent; null when there is none. */
+export function deviceOf(userAgent: string | undefined | null): "pc" | "mobile" | null {
+  if (!userAgent) return null;
+  return /Mobi|Android|iPhone|iPad|iPod/i.test(userAgent) ? "mobile" : "pc";
+}
+
+/** Rows of (referrer, reads) and (device, reads) → the inflow table. */
+export function toInflow(
+  refs: { referrer: string | null; n: number }[],
+  devices: { device: string | null; n: number }[],
+): StatsInflow {
+  const search = new Map(SEARCH_LIST.map((n) => [n, 0]));
+  const sns = new Map(SNS_LIST.map((n) => [n, 0]));
+  let direct = 0, otherSite = 0;
+  for (const row of refs) {
+    const channel = channelOf(row.referrer);
+    const host = row.referrer ? hostOf(row.referrer) : "";
+    if (channel === "검색") {
+      const name = SEARCH_NAMES.find(([h]) => has(host, [h]))?.[1] ?? "기타 검색";
+      search.set(name, (search.get(name) ?? 0) + row.n);
+    } else if (channel === "SNS") {
+      const name = SNS_NAMES.find(([h]) => has(host, [h]))?.[1] ?? "기타 SNS";
+      sns.set(name, (sns.get(name) ?? 0) + row.n);
+    } else if (row.referrer) otherSite += row.n;
+    else direct += row.n;
+  }
+  const pc = devices.filter((d) => d.device === "pc").reduce((a, d) => a + d.n, 0);
+  const mobile = devices.filter((d) => d.device === "mobile").reduce((a, d) => a + d.n, 0);
+  const total = pc + mobile;
+  const pcPercent = total ? Math.round((pc * 1000) / total) / 10 : 0;
+  return {
+    search: [...search].map(([name, count]) => ({ name, count })),
+    sns: [...sns].map(([name, count]) => ({ name, count })),
+    other: [{ name: "직접 유입", count: direct }, { name: "기타 유입", count: otherSite }],
+    device: [{ name: "PC", percent: pcPercent }, { name: "모바일", percent: total ? Math.round((100 - pcPercent) * 10) / 10 : 0 }],
+  };
+}
 
 /** Where a read came from. No referrer (typed address, bookmarks, this site) is 기타. */
 export function channelOf(referrer: string | null): StatsChannel {

@@ -90,7 +90,7 @@ describe("다른 담당의 설정 칸 보존 (리뷰 #51 의견 1)", () => {
     // comments became a known section in #329; an old key inside it (login) is still kept, and missing ones are filled.
     const saved = withDefaults({ address: { city: "서울" }, comments: { login: "로그인한 사용자만" }, menu: ["홈"] } as unknown as SavedSettings);
     expect(saved.address).toEqual({ city: "서울" });
-    expect(saved.comments).toEqual({ spamToTrash: true, commentAudience: "public", login: "로그인한 사용자만" });
+    expect(saved.comments).toEqual({ spamToTrash: true, commentAudience: "public", guestbookAudience: "public", login: "로그인한 사용자만" });
     expect(saved.menu).toEqual(["홈"]);
     expect(saved.font).toEqual(DEFAULT_SETTINGS.font);
   });
@@ -158,16 +158,19 @@ describe("화면에 갈 오류 문구는 한국어 (리뷰 #55 의견 2)", () =>
 
 describe("댓글 설정 (#329, 8-13·8-15)", () => {
   it("저장한 적 없으면 스팸 휴지통 켬·전체공개, 일부만 저장했으면 나머지는 처음 값", () => {
-    expect(withDefaults(null).comments).toEqual({ spamToTrash: true, commentAudience: "public" });
-    expect(withDefaults({ comments: { commentAudience: "none" } } as SavedSettings).comments).toEqual({ spamToTrash: true, commentAudience: "none" });
+    expect(withDefaults(null).comments).toEqual({ spamToTrash: true, commentAudience: "public", guestbookAudience: "public" });
+    expect(withDefaults({ comments: { commentAudience: "none" } } as SavedSettings).comments).toEqual({ spamToTrash: true, commentAudience: "none", guestbookAudience: "public" });
   });
   it("PATCH는 보낸 칸만 바꾸고 다른 칸은 남긴다", () => {
     const next = applyPatch(withDefaults({ comments: { commentAudience: "mutual" } } as SavedSettings), parseInput(SettingsPatch, { comments: { spamToTrash: false } }));
-    expect(next.comments).toEqual({ spamToTrash: false, commentAudience: "mutual" });
+    expect(next.comments).toEqual({ spamToTrash: false, commentAudience: "mutual", guestbookAudience: "public" });
+    expect(applyPatch(next, parseInput(SettingsPatch, { comments: { guestbookAudience: "none" } })).comments.guestbookAudience).toBe("none");
   });
   it("네 가지 값과 참거짓만, login 칸·화면 글자는 400", () => {
     for (const audience of ["public", "neighbor", "mutual", "none"]) expect(ok(SettingsPatch, { comments: { commentAudience: audience } })).toBe(true);
     expect(ok(SettingsPatch, { comments: { spamToTrash: true, commentAudience: "none" } })).toBe(true);
+    for (const audience of ["public", "neighbor", "mutual", "none"]) expect(ok(SettingsPatch, { comments: { guestbookAudience: audience } })).toBe(true);
+    expect(ok(SettingsPatch, { comments: { guestbookAudience: "everyone" } })).toBe(false);
     for (const bad of [{ commentAudience: "전체공개" }, { commentAudience: "PUBLIC" }, { commentAudience: null }, { spamToTrash: "사용" }, { spamToTrash: 1 }, { login: "로그인한 사용자만" }]) {
       expect(ok(SettingsPatch, { comments: bad })).toBe(false);
     }
