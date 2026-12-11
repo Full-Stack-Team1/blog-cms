@@ -8,10 +8,11 @@ import { USERS } from "../src/dummy/blog";
 import { loadProfile, saveMyProfile } from "../src/utils/server-data";
 import BlogApp from "../src/screens/blog";
 
-vi.mock("@/hooks/use-phone-layout", () => ({ usePhoneLayout: () => true }));
+const layout = vi.hoisted(() => ({ phone: true }));
+vi.mock("@/hooks/use-phone-layout", () => ({ usePhoneLayout: () => layout.phone }));
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const hana = { ...USERS.hana };
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); USERS.hana = { ...hana }; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); USERS.hana = { ...hana }; layout.phone = true; });
 
 describe("블로그 정보 새 칸", () => {
   it("GET /api/blogs/:id의 전화번호·영역·기본 보기·이웃 수·카테고리 표시를 사용자 정보로 옮긴다", async () => {
@@ -63,5 +64,16 @@ describe("블로그 정보 새 칸", () => {
     const dialog = screen.getByRole("dialog", { name: "카테고리" });
     expect(dialog.querySelector('[title="국내여행"]')?.textContent).toBe("국내");
     expect(dialog.textContent).not.toMatch(/\d/);
+  });
+
+  it("넓은 화면 사이드바도 카테고리 설정(글자 수·글 수)과 이웃 수를 따른다", () => {
+    layout.phone = false;
+    USERS.hana = { ...hana, neighborCount: 4, categoryDisplay: { nameLength: 2, showCount: false } };
+    render(<BlogApp slug={["u", "hana"]} category={null} />);
+    const side = screen.getByRole("complementary", { name: "블로그 사이드바" });
+    expect(side.textContent).toContain("4명의 이웃");
+    const nav = screen.getByRole("navigation", { name: "분류" });
+    expect(nav.querySelector('[title="국내여행"]')?.textContent).toBe("국내");
+    expect(nav.textContent).not.toMatch(/\d/);
   });
 });

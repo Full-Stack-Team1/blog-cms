@@ -6,10 +6,10 @@ import { useEffect } from "react";
 import { Settings, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { CATEGORIES, ME } from "@/dummy/blog";
-import { CATEGORY_SETTING } from "@/dummy/blog-manage";
 import { blogPosts } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
-import { useBlogCtx, useUser } from "@/contexts/blog-context";
+import { useBlogCtx } from "@/contexts/blog-context";
+import { useCategoryDisplay } from "@/hooks/use-category-display";
 import { TagList, useBlogTags } from "@/components/blog/tag-list";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -23,8 +23,7 @@ export function CategoryPanel({ owner, current }: { owner: string; current: stri
     return () => window.removeEventListener("keydown", onKey);
   }, [b]);
   const all = blogPosts(owner, ME);
-  const { nameLength, showCount } = useUser(owner).categoryDisplay ?? CATEGORY_SETTING;
-  const shortName = (name: string) => Array.from(name).slice(0, nameLength).join("");
+  const { shortName, showCount } = useCategoryDisplay(owner);
   const tags = useBlogTags(owner, all.length);
   const isNew = (cat: string) => all.some((p) => p.category === cat && Date.now() - new Date(p.at).getTime() < DAY_MS);
   return (
