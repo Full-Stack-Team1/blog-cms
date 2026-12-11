@@ -798,6 +798,29 @@
   --op-sheet-max: 88vw;
   --op-popup-max-h: calc(100dvh - 2rem);
   --op-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --op-dur-base: 200ms;
+  /* Operator console sizes that are not on the Tailwind scale (used as w-(--op-…), max-h-(--op-…)). */
+  --op-glitch-shift: 0.15em;
+  --op-sheet-shadow: 0 -0.5rem 2.5rem rgba(0, 0, 0, 0.18);
+  --op-spotlight-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.58);
+  --op-h-50: 50vh;
+  --op-h-60: 60vh;
+  --op-h-65: 65vh;
+  --op-h-70: 70vh;
+  --op-h-80: 80vh;
+  --op-h-90: 90vh;
+  --op-h-dialog: calc(100vh - 6rem);
+  --op-h-chat: calc(100dvh - 8rem);
+  --op-h-below-bar: calc(100dvh - 3.5rem);
+  --op-h-below-bar-md: calc(100dvh - 4rem);
+  --op-w-screen-gap: calc(100vw - 2rem);
+  --op-w-popover-sm: min(18rem, calc(100vw - 2rem));
+  --op-w-popover-md: min(28rem, calc(100vw - 2rem));
+  --op-w-wide-dialog: min(94vw, 56.25rem);
+  --op-w-toast: min(60vw, 15rem);
+  --op-bottom-nav-clear: calc(4.5rem + env(safe-area-inset-bottom));
+  --op-grid-row-side: 1fr auto 7rem;
+  --op-grid-main-side: minmax(0, 1fr) 20rem;
   --op-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.14);
 }
 [data-theme="dark"] {

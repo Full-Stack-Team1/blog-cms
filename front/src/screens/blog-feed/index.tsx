@@ -10,6 +10,7 @@ import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { FeedCard } from "./components/feed-card";
 import { FeedHotTopic } from "./components/feed-hot-topic";
+import { OperatorModeLink } from "@/components/blog/operator-mode-link";
 import { BlogMenuButtons } from "@/components/blog/blog-menu-buttons";
 import { GuestLoginLink } from "@/components/blog/guest-login";
 import { isGuest } from "@/utils/server-data";
@@ -40,6 +41,7 @@ export function BlogFeed() {
               </ul>
             )}
           </div>
+          <OperatorModeLink />
           <Link className="bl-top-icon" to={blogHref.explore} aria-label="검색"><Search size={icon.xl} aria-hidden /></Link>
           {isGuest() ? <GuestLoginLink className="bp-login" /> : <BlogMenuButtons />}
         </header>

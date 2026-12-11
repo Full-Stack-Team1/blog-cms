@@ -8,6 +8,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @source "../components/ui";
+@source "../screens/operator";
 
 /* The app's dark switch is <html data-theme="dark"> (contexts/theme.tsx), not a .dark class. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -70,14 +71,15 @@
   --radius-2xl: var(--op-radius-2xl);
 }
 
-/* What preflight would do, limited to moved screens (inside .op-root, and .op-portal for popups): solid zero borders so `border` utilities work. */
+/* What preflight would do, limited to moved screens (inside .op-root, and Base UI popups, which render into <body>
+   under [data-base-ui-portal]): solid zero borders so `border` utilities work, and links/lists without the blog's look. */
 @layer base {
   .op-root,
   .op-root *,
   .op-root ::before,
   .op-root ::after,
-  .op-portal,
-  .op-portal * {
+  [data-base-ui-portal],
+  [data-base-ui-portal] * {
     border: 0 solid var(--op-border);
     outline-color: color-mix(in srgb, var(--op-ring) 50%, transparent);
   }
@@ -93,10 +95,53 @@
   .op-root p {
     margin: 0;
   }
+  [data-base-ui-portal] {
+    color: var(--op-foreground);
+    font-family: var(--op-font);
+  }
   .op-root ul,
-  .op-root ol {
+  .op-root ol,
+  [data-base-ui-portal] ul,
+  [data-base-ui-portal] ol {
     margin: 0;
     padding: 0;
     list-style: none;
   }
+}
+
+/* Outside the layer on purpose: globals.css colours every link (unlayered `a`), which a layered rule cannot beat. */
+.op-root a,
+[data-base-ui-portal] a {
+  color: inherit;
+}
+
+/* The operator console's screens also read their original colour names straight from CSS (var(--text-default) …).
+   Inside the console they point at the same --op-* tokens, so the blog theme and dark mode carry over. */
+.op-root {
+  --white: var(--op-card);
+  --ink-900: var(--op-ink);
+  --red-300: var(--op-danger-mid);
+  --red-500: var(--op-destructive);
+  --red-600: var(--op-destructive);
+  --amber-500: var(--op-warn);
+  --green-500: var(--op-ok);
+  --text-strong: var(--op-foreground);
+  --text-default: var(--op-foreground);
+  --text-muted: var(--op-muted-foreground);
+  --text-subtle: var(--op-muted-foreground);
+  --text-on-dark-muted: var(--op-muted-foreground);
+  --surface-card: var(--op-card);
+  --border-default: var(--op-border);
+  --border-strong: var(--op-input);
+  --status-success-fg: var(--op-ok);
+  --status-success-bg: var(--op-ok-soft);
+  --status-pending-fg: var(--op-warn);
+  --status-pending-bg: var(--op-warn-soft);
+  --status-danger-fg: var(--op-destructive);
+  --status-danger-bg: var(--op-danger-soft);
+  --overlay-scrim: color-mix(in srgb, var(--op-ink) 55%, transparent);
+  --shadow-card: var(--op-shadow);
+  --shadow-primary: var(--op-shadow);
+  --ease-out: var(--op-ease-out);
+  --dur-base: var(--op-dur-base);
 }

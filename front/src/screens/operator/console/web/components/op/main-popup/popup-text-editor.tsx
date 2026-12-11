@@ -1,0 +1,215 @@
+// @ts-nocheck -- 가져온 코드(프론트만, #128). 원래 서버의 데이터 타입은 가져오지 않아서, 블로그에 맞게 고칠 때까지
+// 타입 검사를 끈다(규칙 5: any 금지). 고친 파일은 이 줄을 지운다.
+// [원본] 원래 기능: 원래 운영자 화면의 console/web/components/op/main-popup/popup-text-editor.tsx (설명 주석 없음)
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { FontSize, TextStyle } from "@/screens/operator/shims/tiptap";
+import {
+  type Editor,
+  EditorContent,
+  type JSONContent,
+  useEditor,
+} from "@/screens/operator/shims/tiptap";
+import StarterKit from "@/screens/operator/shims/tiptap";
+import {
+  Bold,
+  Italic,
+  Link,
+  List,
+  ListOrdered,
+  Strikethrough,
+} from "lucide-react";
+import { useState } from "react";
+
+const FONT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 40, 48] as const;
+const SCHEME_PATTERN = /^[a-z][\w+.-]*:/i;
+const TOGGLES = [
+  [
+    "굵게",
+    Bold,
+    "bold",
+    (editor: Editor) => editor.chain().focus().toggleBold().run(),
+  ],
+  [
+    "기울임",
+    Italic,
+    "italic",
+    (editor: Editor) => editor.chain().focus().toggleItalic().run(),
+  ],
+  [
+    "취소선",
+    Strikethrough,
+    "strike",
+    (editor: Editor) => editor.chain().focus().toggleStrike().run(),
+  ],
+  [
+    "글머리 목록",
+    List,
+    "bulletList",
+    (editor: Editor) => editor.chain().focus().toggleBulletList().run(),
+  ],
+  [
+    "번호 목록",
+    ListOrdered,
+    "orderedList",
+    (editor: Editor) => editor.chain().focus().toggleOrderedList().run(),
+  ],
+] as const;
+
+function LinkButton({ editor }: { editor: Editor }) {
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState("");
+  return (
+    <Popover
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
+          setUrl(
+            (editor.getAttributes("link").href as string | undefined) ?? ""
+          );
+        }
+      }}
+      open={open}
+    >
+      <PopoverTrigger
+        render={
+          <Button
+            aria-label="링크"
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <Link />
+          </Button>
+        }
+      />
+      <PopoverContent align="start" className="w-72">
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = url.trim();
+            const chain = editor.chain().focus().extendMarkRange("link");
+            if (value) {
+              chain
+                .setLink({
+                  href: SCHEME_PATTERN.test(value) ? value : `https://${value}`,
+                })
+                .run();
+            } else {
+              chain.unsetLink().run();
+            }
+            setOpen(false);
+          }}
+        >
+          <Input
+            aria-label="링크 URL"
+            onChange={(event) => setUrl(event.target.value)}
+            placeholder="example.com"
+            value={url}
+          />
+          <Button type="submit">적용</Button>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+const extensions = [
+  StarterKit.configure({
+    link: {
+      HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" },
+      openOnClick: false,
+    },
+  }),
+  TextStyle,
+  FontSize,
+];
+
+export function PopupTextEditor({
+  onChange,
+  value,
+}: {
+  onChange: (value: JSONContent) => void;
+  value: JSONContent;
+}) {
+  const editor = useEditor({
+    content: value,
+    editorProps: {
+      attributes: {
+        class:
+          "min-h-full w-full bg-background p-4 text-foreground outline-none [&_a]:text-primary [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5",
+      },
+    },
+    extensions,
+    immediatelyRender: false,
+    onUpdate: ({ editor: current }) => {
+      onChange(current.getJSON());
+    },
+  });
+  return (
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-md border bg-background">
+      {editor ? (
+        <div className="flex flex-wrap items-center gap-1 border-b p-1.5">
+          {TOGGLES.map(([label, Icon, active, run]) => (
+            <Button
+              aria-label={label}
+              aria-pressed={editor.isActive(active)}
+              key={label}
+              onClick={() => run(editor)}
+              size="icon-sm"
+              type="button"
+              variant={editor.isActive(active) ? "secondary" : "ghost"}
+            >
+              <Icon />
+            </Button>
+          ))}
+          <LinkButton editor={editor} />
+          <select
+            aria-label="글자 크기"
+            className="h-8 rounded-md border bg-background px-2 text-sm"
+            defaultValue="16"
+            onChange={(event) =>
+              editor
+                .chain()
+                .focus()
+                .setFontSize(`${event.target.value}px`)
+                .run()
+            }
+          >
+            {FONT_SIZES.map((size) => (
+              <option key={size} value={size}>
+                {size}px
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+      <EditorContent
+        className="min-h-0 flex-1 overflow-y-auto"
+        editor={editor}
+      />
+    </div>
+  );
+}
+
+export function PopupTextViewer({ document }: { document: JSONContent }) {
+  const editor = useEditor({
+    content: document,
+    editable: false,
+    editorProps: {
+      attributes: {
+        class:
+          "h-full overflow-y-auto bg-background p-4 text-foreground [&_a]:text-primary [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5",
+      },
+    },
+    extensions,
+    immediatelyRender: false,
+  });
+  return <EditorContent className="h-full overflow-y-auto" editor={editor} />;
+}

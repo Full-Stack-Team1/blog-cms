@@ -397,4 +397,4 @@ adminDmRouter.delete("/rooms/:id", idempotent, async (req, res) => {
   pushRoomUpdated(room.a_id, room.b_id);
 });
 
-export { adminLog, adminRoom };
+export { adminLog, adminRoom, pushRoomUpdated };

@@ -579,6 +579,8 @@
 .bl .bl-dm-list button { display: flex; align-items: center; gap: var(--pe-s12); width: 100%; padding: var(--pe-s8) var(--pe-s16); text-align: left; }
 .bl .bl-dm-list button:hover { background: var(--pe-hover-bg); }
 .bl-avatar.is-dm { flex: none; width: var(--bl-avatar-dm); height: var(--bl-avatar-dm); }
+.bl-operator-avatar { display: inline-flex; align-items: center; justify-content: center; background: var(--dl-accent); color: var(--pe-on-dark); }
+.bl .bl-dm-list button > .bl-operator-avatar, .bl .bl-chat-list button > .bl-operator-avatar { flex: none; display: inline-flex; }
 .bl-dm-list button > span { flex: 1; min-width: 0; display: grid; gap: var(--pe-s4); }
 .bl-dm-list b { color: var(--pe-ink); font-size: var(--bl-fs-name); font-weight: normal; }
 .bl-dm-list small { display: flex; gap: var(--pe-s4); min-width: 0; color: var(--pe-muted); font-size: var(--bl-fs-meta); white-space: nowrap; }
@@ -635,6 +637,11 @@
 .bl-chat-line.is-mine .bl-chat-bubble { background: var(--dl-accent); color: var(--pe-on-dark); }
 .bl-chat-meta { flex: none; display: grid; justify-items: end; color: var(--pe-muted); font-size: var(--bl-fs-small); white-space: nowrap; }
 .bl-chat-line:not(.is-mine) .bl-chat-meta { justify-items: start; }
+/* 상대 메시지 하나 신고: 올리거나 포커스할 때만 보이고, 마우스가 없는 화면은 늘 보인다. */
+.bl-chat-report { flex: none; align-self: center; padding: 0 var(--pe-s4); border: 0; background: none; color: var(--pe-muted); font-size: var(--bl-fs-small); cursor: pointer; opacity: 0; }
+.bl-chat-report:hover { color: var(--pe-error); text-decoration: underline; }
+.bl-chat-line:hover .bl-chat-report, .bl-chat-report:focus-visible { opacity: 1; }
+@media (hover: none) { .bl-chat-report { opacity: 1; } }
 .bl-chat-read { color: var(--dl-accent); }
 /* 글 카드 (R5, 3-3). */
 .bl-chat-card { display: grid; width: calc(var(--bl-chat-w) * 0.62); max-width: 100%; overflow: hidden; border: 1px solid var(--pe-line); border-radius: var(--pe-s16); background: var(--pe-surface); color: var(--pe-ink); text-align: left; }
@@ -780,6 +787,10 @@
 .pl-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pe-s6); }
 .pl-step-head small, .pl-step-sub { color: var(--pe-muted); }
 .pl-line-chip { display: inline-block; margin-right: var(--pe-s4); padding: 0 var(--pe-s6); border-radius: var(--pe-radius-xs); background: var(--line-bg, var(--pe-green)); color: var(--line-ink, var(--pe-on-primary)); font-size: var(--bl-fs-meta); }
+
+/* [운영자 모드] next to my name (operator account only, operator-mode-link.tsx). */
+.bl-operator-link { display: inline-flex; flex: none; align-items: center; gap: var(--pe-s4); height: var(--bl-chip-h); padding: 0 var(--pe-s12); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); color: var(--pe-text); font-size: var(--bl-fs-meta); font-weight: var(--pe-fw-bold); white-space: nowrap; }
+.bl-operator-link:hover { background: var(--pe-hover-bg); }
 
 /* 보호 글 (#254): title, then a lock, one line and the password box in the middle of the page. */
 .bl-protected-form { display: grid; justify-items: center; gap: var(--pe-s12); padding: var(--pe-s40) var(--bl-side); color: var(--pe-muted); text-align: center; }

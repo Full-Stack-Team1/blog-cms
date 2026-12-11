@@ -62,6 +62,9 @@ export const mapRoute = {
   opacity: 0.85,
 } as const;
 
+/** Default colours a new home banner starts with in the operator console (#128). They are saved into the
+ *  banner as hex (the colour picker needs hex), so they live here rather than as CSS variables. */
+export const OPERATOR_AD_BANNER_COLORS = { background: "#1f2937", text: "#ffffff" } as const;
 /** 사진 편집 (3-2) colours drawn into the saved photo: 액자, 서명, 글자 꾸밈 samples. They are part of the picture, so they do not follow the theme. */
 export const photoColor = {
   white: "#ffffff", black: "#000000", ink: "#111111", gray: "#333333",

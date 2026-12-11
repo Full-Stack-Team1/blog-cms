@@ -1,4 +1,4 @@
-// 대화방 (docs/dm-chat-design.md 3-2): back · the other person's photo and name · ⋯ (차단 / 신고 / 나가기) · close,
+// 대화방 (docs/dm-chat-design.md 3-2): back · the other person's photo and name · ⋯ (차단 / 대화방 신고 / 나가기) · close,
 // then the messages and the send box. Enter sends, Shift+Enter breaks the line, Enter while composing Korean is ignored.
 // The post waiting to go (D2) sits above the send box. Blocked rooms (R1, 4-4) say why instead of the send box.
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
@@ -42,7 +42,8 @@ function RoomView({ room, onClose }: { room: ChatRoomSeed; onClose?: () => void 
   const pending = chat.pendingPost ? POSTS.find((p) => p.id === chat.pendingPost) : undefined;
   const { ref, onScroll } = useChatMessageScroll(room.id, lines.length);
   const [menu, setMenu] = useState(false);
-  const [report, setReport] = useState(false);
+  // 신고 대상: 대화방 전체(⋯ 메뉴) 또는 상대가 보낸 메시지 하나(말풍선 옆 신고).
+  const [report, setReport] = useState<{ target: "dm_room" | "dm_message"; id: string } | null>(null);
   const closeMenu = useCallback(() => setMenu(false), []);
   const menuRef = useOutsideClose<HTMLDivElement>(menu, closeMenu);
   const draft = chat.drafts[room.id] ?? "";
@@ -81,7 +82,7 @@ function RoomView({ room, onClose }: { room: ChatRoomSeed; onClose?: () => void 
                   })}>{blockedBy === "me" ? "차단 풀기" : "차단하기"}</button>
                 </li>
               )}
-              <li role="none"><button type="button" role="menuitem" className="is-danger" onClick={pick(() => setReport(true))}>신고하기</button></li>
+              <li role="none"><button type="button" role="menuitem" className="is-danger" onClick={pick(() => setReport({ target: "dm_room", id: room.id }))}>대화방 신고하기</button></li>
               <li role="none"><button type="button" role="menuitem" onClick={pick(() => { chat.hide(room.id); b.say("대화방을 나갔어요. 상대가 새 메시지를 보내면 다시 보여요."); })}>나가기</button></li>
             </ul>
           )}
@@ -95,7 +96,7 @@ function RoomView({ room, onClose }: { room: ChatRoomSeed; onClose?: () => void 
           {lines.map((m) => (
             <li key={m.id} className="bl-chat-item">
               {m.dateLabel && <p className="bl-chat-date"><span>{m.dateLabel}</span></p>}
-              <ChatMessageBubble m={m} mine={m.senderId === ME} other={other} read={m.id === readId} />
+              <ChatMessageBubble m={m} mine={m.senderId === ME} other={other} read={m.id === readId} onReport={(id) => setReport({ target: "dm_message", id })} />
             </li>
           ))}
         </ol>
@@ -126,7 +127,7 @@ function RoomView({ room, onClose }: { room: ChatRoomSeed; onClose?: () => void 
           {draft.length >= COUNT_FROM && <p className="bl-chat-count" aria-live="polite">{draft.length}/{MESSAGE_MAX}</p>}
         </form>
       )}
-      {report && <ReportDialog target="dm_room" targetId={room.id} onClose={() => setReport(false)} />}
+      {report && <ReportDialog target={report.target} targetId={report.id} onClose={() => setReport(null)} />}
     </section>
   );
 }

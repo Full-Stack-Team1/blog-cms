@@ -76,6 +76,8 @@ export const blogHref = {
   /** 블로그 관리 pages; no argument is 블로그관리 홈. */
   manage: (page: ManagePage = "") => `${BASE}/manage${page ? `/${page}` : ""}`,
   comments: `${BASE}/me/comments`,
+  /** 운영자 모드 (admin accounts only, utils/operator.ts; docs/operator-design.md). */
+  operator: "/moderator",
   /** Sign-in screen (e-mail and password, Google); outside /blog so it opens without the blog's bars. */
   login: "/login",
   /** Slides shown once right after sign-up. */

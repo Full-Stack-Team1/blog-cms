@@ -4,7 +4,7 @@ import { httpServerHandler } from "cloudflare:node";
 import { app } from "./app";
 import { handleUpload, isUploadPath } from "./routes/media-upload";
 import { scheduled } from "./scheduled";
-import { postPageHtml, robots, sitemap } from "./routes/seo";
+import { homePageHtml, postPageHtml, robots, sitemap } from "./routes/seo";
 import { postKey } from "./routes/seo-schema";
 import { DM_SOCKET_PATH, handleDmSocket } from "./realtime/socket";
 
@@ -30,6 +30,7 @@ export default {
     if (request.method === "GET") {
       if (pathname === "/sitemap.xml") return sitemap(request);
       if (pathname === "/robots.txt") return robots(request);
+      if (pathname === "/" || pathname === "/blog") return homePageHtml(request);
       const key = postKey(pathname);
       if (key) return postPageHtml(request, key);
       if (pathname.startsWith("/blog/p/")) return env.ASSETS.fetch(request);

@@ -30,7 +30,7 @@ export function AuthForm({ mode, next }: { mode: AuthMode; next: string | null }
   const label = isSignUp ? "회원가입" : "로그인";
 
   async function send(): Promise<SignInResult> {
-    if (usesLocalAuth()) return isSignUp ? localSignUp({ nickname, loginId, email }) : localSignIn(loginId);
+    if (usesLocalAuth()) return isSignUp ? localSignUp({ nickname, loginId, email }) : localSignIn(loginId, password);
     return isSignUp ? signUpWithEmail({ nickname, loginId, email, password }) : signInWithEmail(loginId, password);
   }
 
