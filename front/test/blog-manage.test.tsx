@@ -20,7 +20,7 @@ describe("책갈피(북마크)", () => {
   it("글의 책갈피를 누르면 북마크되고, ☰ 북마크 화면(/blog/bookmarks)에 그 글만 모인다. 다시 누르면 빠진다", () => {
     const { rerender } = render(<BlogApp slug={["me"]} category={null} />);
     const first = [...mine].sort((a, b) => b.at.localeCompare(a.at))[0];
-    const card = screen.getByRole("link", { name: new RegExp(first.title) }).closest("li")!;
+    const card = screen.getAllByRole("link", { name: new RegExp(first.title) }).map((a) => a.closest("li")!).find((li) => li.closest(".bl-sections") === null)!;
     fireEvent.click(within(card).getByRole("button", { name: "북마크" }));
     expect(within(card).getByRole("button", { name: "북마크 해제" }).getAttribute("aria-pressed")).toBe("true");
     rerender(<BlogApp slug={["bookmarks"]} category={null} />);

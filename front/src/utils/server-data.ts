@@ -670,7 +670,21 @@ export async function saveCategories(tree: { id?: string; name: string; children
 
 /** The four blog photos (#376): photo ids, null when empty. */
 export type ProfilePhotos = { image: string | null; cover: string | null; icon: string | null; favicon: string | null };
-type Profile = { userId: string; title: string | null; nickname: string | null; intro: string } & Partial<ProfilePhotos>;
+type BlogSection = { key: "intro" | "popular"; visible: boolean };
+type BlogView = "grid" | "list" | "card";
+/** GET /api/blogs/:id (server api/blog-profile.ts BlogProfile). */
+type Profile = {
+  userId: string; title: string | null; nickname: string | null; intro: string;
+  phone?: string | null; sections?: BlogSection[]; defaultView?: BlogView;
+  neighborCount?: number; categoryDisplay?: { nameLength: number; showCount: boolean };
+} & Partial<ProfilePhotos>;
+/** GET /api/blog: mine, with the saved phone whatever its public flag. */
+export type MyBlogProfile = Profile & { titleSaved: boolean; phonePublic: boolean };
+/** sections [{ key, visible }] → { intro, popular } (a missing one is shown, as the server's default). */
+const shownSections = (list: BlogSection[] | undefined) => ({
+  intro: list?.find((x) => x.key === "intro")?.visible ?? true,
+  popular: list?.find((x) => x.key === "popular")?.visible ?? true,
+});
 /** Where a saved photo is drawn from (GET /api/media/:id). */
 export const mediaUrl = (id: string) => `/api/media/${encodeURIComponent(id)}`;
 const photoUrl = (id: string | null | undefined) => (id ? mediaUrl(id) : undefined);
@@ -684,16 +698,27 @@ export async function loadProfile(userId: string): Promise<void> {
   USERS[key] = {
     ...(USERS[key] ?? { id: key, avatar: DEFAULT_AVATAR }), id: key, name, blogTitle: r.data.title ?? `${name}님의 블로그`, intro: r.data.intro,
     avatar: image ?? DEFAULT_AVATAR, image, cover: photoUrl(r.data.cover), icon: photoUrl(r.data.icon), favicon: photoUrl(r.data.favicon),
+    phone: r.data.phone ?? null, sections: shownSections(r.data.sections), defaultView: r.data.defaultView,
+    neighborCount: r.data.neighborCount, categoryDisplay: r.data.categoryDisplay,
   };
   changed();
 }
 
+/** 홈편집이 여는 내 블로그 정보 (GET /api/blog, #390): 공개 여부와 관계없이 저장한 전화번호와 공개 여부까지. null when it failed. */
+export async function loadMyBlog(): Promise<MyBlogProfile | null> {
+  const r = await api<MyBlogProfile>("GET", "/api/blog");
+  return r.ok && r.data ? r.data : null;
+}
+
+/** 홈편집 [적용]에서 사진 말고 더 보내는 칸 (#390). */
+export type HomeEditPatch = { phone?: string | null; phoneConsent?: boolean; phonePublic?: boolean; sections?: BlogSection[]; defaultView?: BlogView };
+
 /** 블로그 정보 저장 (PATCH /api/blog, If-Match from GET /api/blog). */
-export async function saveMyProfile(patch: { title?: string; nickname?: string; intro?: string } & Partial<ProfilePhotos>): Promise<string | null> {
+export async function saveMyProfile(patch: { title?: string; nickname?: string; intro?: string } & Partial<ProfilePhotos> & HomeEditPatch): Promise<string | null> {
   const cur = await api("GET", "/api/blog");
   if (!cur.ok) return cur.error ?? "블로그 정보를 불러오지 못했어요.";
   const r = await api("PATCH", "/api/blog", patch, { "If-Match": String(cur.revision ?? 1) });
-  if (!r.ok) return r.error ?? "블로그 정보를 저장하지 못했어요.";
+  if (!r.ok) return r.fields[0]?.message ?? r.error ?? "블로그 정보를 저장하지 못했어요.";
   if (me) { if (patch.nickname) me = { ...me, nickname: patch.nickname }; await loadProfile(me.id); }
   return null;
 }
