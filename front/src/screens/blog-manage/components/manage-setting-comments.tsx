@@ -1,14 +1,15 @@
 // 댓글·방명록 설정 (Tistory /manage/setting/comments, measured 2026-11-20): who may comment, guestbook on/off and who may write,
 // 스팸 댓글 휴지통 보내기, and 스팸필터: four columns (IP · 사이트 · 본문 · 이름) each with an input + "+" and its list.
 // 스팸 댓글 휴지통 보내기 and 방명록 작성 (허용 + 누가: 전체공개·이웃·서로이웃, 비허용 = none) are saved on the server
-// (PATCH /api/blog/settings { comments: { spamToTrash, guestbookAudience } }, #329, 2026-12-11). 스팸필터 칸은 서버 자리가
-// 아직 없어 이 탭에서만 바뀐다(스팸필터 API는 #375).
+// (PATCH /api/blog/settings { comments: { spamToTrash, guestbookAudience } }, #329, 2026-12-11). 스팸필터 4칸은
+// GET·PUT /api/blog/spam-filters(#375)로 읽고 통째로 저장한다(#398). 설정 → 차단 설정의 차단할 단어·사용자와 같은 본문·이름 칸이다.
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { COMMENT_SETTING } from "@/dummy/blog-manage";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { saveSettingsThen, useBlogSettings, type CommentAudience } from "@/utils/blog-settings";
+import { saveSpamFilters, useSpamFilters } from "@/utils/spam-filters";
 import { ManageHead } from "./manage-head";
 import { ManageSave } from "./manage-save";
 import { ManageSelect } from "./manage-select";
@@ -39,10 +40,17 @@ export function ManageSettingComments() {
   const [dirty, setDirty] = useState({ who: false, spam: false, filter: false });
   const [lists, setLists] = useState<Record<FilterKey, string[]>>({ ip: [], site: [], body: [], name: [] });
   const [inputs, setInputs] = useState<Record<FilterKey, string>>({ ip: "", site: "", body: "", name: "" });
+  useSpamFilters(setLists);
+  const saveFilters = () =>
+    void saveSpamFilters(lists).then((err) => {
+      if (err) { b.say(err); return; }
+      setDirty((d) => ({ ...d, filter: false }));
+      b.say("스팸필터를 저장했어요.");
+    });
   const set = (k: keyof typeof v, value: string, group: keyof typeof dirty) => { setV((s) => ({ ...s, [k]: value })); setDirty((d) => ({ ...d, [group]: true })); };
   const add = (k: FilterKey) => {
     const text = inputs[k].trim();
-    if (!text || lists[k].includes(text)) return;
+    if (!text || lists[k].some((x) => x.toLowerCase() === text.toLowerCase())) return;
     setLists((l) => ({ ...l, [k]: [...l[k], text] }));
     setInputs((i) => ({ ...i, [k]: "" }));
     setDirty((d) => ({ ...d, filter: true }));
@@ -90,7 +98,7 @@ export function ManageSettingComments() {
             ))}
           </div>
         </div>
-        <ManageSave local dirty={dirty.filter} onSave={() => setDirty((d) => ({ ...d, filter: false }))} />
+        <ManageSave dirty={dirty.filter} onSave={saveFilters} />
       </div>
     </section>
   );
