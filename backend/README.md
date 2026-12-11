@@ -390,7 +390,7 @@ import type { DraftSaved } from "@api/posts";
 - **주소:** `openableUrl` — http·https, 포트 80·443, `user:pass@`·`localhost`·`.local`·`.internal` 거절.
 - **IP:** Workers에는 DNS 조회 함수가 없어 DoH(`cloudflare-dns.com/dns-query`, A·AAAA)로 조회하고, 답한 주소가 **전부** 공개(`isPublicIp`)일 때만 접속. IP 주소 그대로면 조회 없이 같은 판정.
 - **가져오기:** `redirect: "manual"`로 3번까지(#307: Workers는 `"error"` 미지원), 전체 5초(`AbortController`), 앞 64KB만 스트림으로 읽기, `text/html`만.
-- **뽑기:** `extractPreview` — og 태그 → `<title>`·description, `cleanText`로 글자만(100·300·100자), 이미지는 http·https 절대 주소로.
+- **뽑기:** `extractPreview` — og 태그 → `<title>`·description, `cleanText`로 글자만(100·300·100, 본문 `oglink` 검사와 같은 UTF-16 단위로 세고 이모지는 반으로 안 자름), 이미지는 http·https 절대 주소로.
 - **횟수:** `/wrangler.jsonc` `ratelimits`의 `LINK_PREVIEW_RATE_LIMITER`(키 `link-preview:<사용자 id>`, 1분 20번, 넘으면 429).
 - **본문:** `post-document.ts`에 `oglink` 노드(`url` 필수·`title`·`description`·`image`·`siteName`·`align`, 안에 내용 없음). 저장 때 모양만 보고 다시 가져오지 않으며, 제목·설명은 `plain_text`(검색)에 들어갑니다.
 - 한계: DoH 조회와 실제 접속 사이에 DNS 답이 바뀌는 경우(DNS rebinding)는 막지 못합니다. Cloudflare Workers의 `fetch`는 사설망에 닿지 않아 실제 위험은 작습니다.
