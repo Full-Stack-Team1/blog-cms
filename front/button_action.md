@@ -400,7 +400,7 @@ CREATE TABLE idempotency_keys (
   - `fileName`은 multipart의 파일 이름(1~180자). 저장 위치에는 위처럼 정리한 이름만 쓴다.
   - `GET /api/media/:id`는 판별해 둔 `Content-Type`, `X-Content-Type-Options: nosniff`로 준다.
   - **글에 사진 묶기(#136):** 임시저장·발행·고치기 때마다 본문 `photo:<id>` 목록으로 그 글의 `post_media`(글·사진 한 쌍씩)를 갈아끼운다. 같은 사진을 여러 글에 쓸 수 있다. 본문에서 사진을 빼면 그 글의 줄만 사라지고, 글을 휴지통에 보내도 줄은 남는다(되살리면 그대로). 임시저장 글을 영구 삭제하면 줄도 지운다.
-  - **보기 권한(#136, 박세웅과 맞춤):** ① 글 밖에서 쓰는 사진(블로그 프로필 사진·커버 등)은 누구나 → ② 글에 쓰인 사진은 그 글 중 하나라도 보는 사람이 읽을 수 있으면(공개 발행 글은 누구나, 이웃공개·서로이웃공개 글은 그 글을 읽을 수 있는 이웃(#245), 비공개·임시저장·휴지통 글은 주인만) → ③ 아직 어느 글에도 안 쓰인 사진은 누구나(id는 무작위 UUID). 그 밖은 404. 누구나 보는 사진은 `public, max-age=31536000, immutable`(사진은 바뀌지 않고 바꾸면 새 id), 주인·이웃만 보는 사진은 `private, no-store`. ①은 그 사진을 저장할 표가 생기면(박세웅 프로필 사진 이슈) 더한다.
+  - **보기 권한(#136, 박세웅과 맞춤):** ① 글 밖에서 쓰는 사진(블로그 프로필 사진·커버 등)은 누구나 → ② 글에 쓰인 사진은 그 글 중 하나라도 보는 사람이 읽을 수 있으면(공개 발행 글은 누구나, 이웃공개·서로이웃공개 글은 그 글을 읽을 수 있는 이웃(#245), 비공개·임시저장·휴지통 글은 주인만) → ③ 아직 어느 글에도 안 쓰인 사진은 누구나(id는 무작위 UUID). 그 밖은 404. 누구나 보는 사진은 `public, max-age=31536000, immutable`(사진은 바뀌지 않고 바꾸면 새 id), 주인·이웃만 보는 사진은 `private, no-store`. ①은 블로그 프로필의 사진 네 칸(프로필 사진·커버·아이콘·파비콘, #376)이다.
   - **정리 작업:** 어느 글에도 안 쓰인(`post_media` 줄 없음·글 밖 사용 없음) 사진·동영상·파일을 **안 쓰인 지 7일** 뒤 지운다(#201, 매시 정각). 7일은 올린 날이 아니라 정리 작업이 처음 "안 쓰임"을 본 때(`media.unused_since`)부터 세고, 다시 글에 넣으면 표시가 풀린다. 임시저장 글·휴지통 글의 사진은 줄이 남아 있어 안 지운다. 편집 사본이 남은 원본은 안 지우고, 마지막 사본이 지워지면 원본도 같은 실행에서 지운다. ①의 사진(글 밖 사용)은 `USED_OUTSIDE_POSTS`로 빼므로, **프로필 사진처럼 글 밖에서 사진을 쓰는 기능은 같은 PR에서 그 표를 `USED_OUTSIDE_POSTS`에 더해야 한다**(안 더하면 7일 뒤 지워짐).
   - **CPU 시간·요금제(#129, 팀장님 2026-12-07):** 실제 Cloudflare Worker(무료 플랜)에서 재 보니 10MB 가까운 사진 올리기가 업로드를 Express 밖으로 뺀 뒤에도 CPU 27~146ms(보통 ~70ms)로 무료 한도(요청당 10ms)를 넘는다(수십 KB 사진은 2~8ms). 그래서 **운영은 Workers 유료 플랜(월 5달러, 요청당 CPU 기본 30초)으로 가정**하고, 배포 전에 팀장님이 요금제만 유료로 바꾼다. 측정값은 PR #129 검증 절(로컬 `pnpm dev`는 이 제한이 없음).
 - **화면 연결:** `document-toolbar.tsx`의 `pickImages`에서 업로드 → 받은 id로 `src: "photo:<id>"`. 미리보기는 `GET /api/media/:id`로 그린다.
@@ -655,6 +655,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 고른 보기는 지금 탭 안에서만 기억한다. 홈편집의 기본 뷰 타입(8-6)으로 저장한다.
 - **API:**
   - `GET /api/blogs/:userId` → `{ title, nickname, avatar, cover, intro, neighborCount, todayViews, totalViews, defaultView }`
+  - (#376, 박세웅 2026-12-11) 서버에 있는 칸: `{ userId, title, nickname, intro, image, cover, icon, favicon }`. 프로필 사진은 위 `avatar` 대신 보내는 이름과 같은 `image`이고, 사진 칸은 모두 사진 id 또는 `null`이다(`/api/media/<id>`로 그림). 프로필에 쓴 사진은 누구나 볼 수 있다.
   - `GET /api/blogs/:userId/categories` → `[{ id, parentId, name, count, hasNew }]`(남이 보면 그 사람이 읽을 수 있는 글만 센다, 8-1)
   - (#73) 화면 순서(위 단 → 그 하위)로 펼친 목록. `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수, `hasNew`는 그중 그 블로그 주인의 `category.newDays`일(1~7, 저장한 적 없으면 3일) 안에 발행한 글이 있으면 `true`, `category.showNew`가 `false`면 모두 `false`(#100). 로그인 없어도 된다.
   - `GET /api/blogs/:userId/posts?category=&sort=&cursor=` → 글 목록(8-1 공개 규칙). **페이지 나누기와 정렬 `sort`(최신순 `latest` 기본·오래된순 `oldest` 등)는 과제 명세 필수**다. 화면에 정렬 선택을 더한다(정민성·프론트)
@@ -680,6 +681,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **뺀 것:** 사용자 결정으로 글감과 클립은 뺐다.
 - **[적용]:** `PATCH /api/blog { title, nickname, intro, image, cover, phone, address, sections: [{ key, visible, order }], defaultView }`(보낸 칸만 바꾼다, `Idempotency-Key`·`If-Match`). 블로그 이름·별명·소개·사진은 8-13 블로그 설정, 8-15 블로그 정보와 **같은 API 하나**로 저장한다(2026-11-25 정리, 예전 `PATCH /api/blogs/me`는 쓰지 않는다). 담당: 박세웅(프로필)
   - 커버와 프로필 사진은 3-1과 같은 업로드 API를 쓴다.
+  - (#376, 박세웅 2026-12-11) `image`·`cover`는 `POST /api/media/images`로 올린 **내 사진 id**(빼려면 `null`). 남의 사진·없는 id·파일은 400 "사진을 찾을 수 없어요. 다시 올려 주세요.". 프로필에 쓰는 동안은 정리 작업(3-1)이 지우지 않는다.
 - **미정(팀장 결정 필요, 2026-11-25):**
   - [커버 스타일]: 고르는 화면(스타일 목록)이 아직 없다. 스타일 종류가 정해지면 `PATCH /api/blog { coverStyle }`을 더한다.
   - 소개의 [주소 검색]: 주소를 찾는 방법(외부 주소 검색 서비스)이 정해지지 않았다. 정해지기 전에는 주소를 직접 입력한다.
@@ -919,6 +921,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - API: `PATCH /api/blog { title, nickname, intro, image }`(8-6 홈편집·8-15 블로그 정보와 같은 API), `PATCH /api/blog/settings { address, rss, timezone }`.
 - **서버 연결됨(#231):** 블로그 이름 · 닉네임 · 설명 → `PATCH /api/blog { title, nickname, intro }`, 표시 시간 → `PATCH /api/blog/settings { timezone }`. 블로그 사진 · 포스트 주소 · RSS는 서버에 칸이 없어 이 탭에서만 바뀐다(포스트 주소 상자는 "이 탭에서만 바뀌었어요…", 기타 설정 상자는 표시 시간만 저장).
 - **아이콘 · 파비콘 [불러오기] (2026-11-25 추가):** 3-1 업로드 API로 올린 뒤 `PATCH /api/blog { icon, favicon }`(사진 id). 담당: 박세웅
+  - (#376, 2026-12-11) 블로그 사진은 `PATCH /api/blog { image }`, 아이콘·파비콘은 `{ icon, favicon }`로 저장한다. 값은 내 사진 id 또는 `null`, `GET /api/blog`에 같은 이름으로 나온다. 블로그 초기화 때는 네 사진 칸도 비운다.
 - **미정(팀장 결정 필요, 2026-11-25):** [도메인 연결하기]는 운영 도메인이 정해진 뒤, 데이터 관리하기(블로그 폐쇄 · 백업)는 만들지 여부와 범위가 정해진 뒤 API를 적는다.
 
 **팀블로그** (`teamblog`)
