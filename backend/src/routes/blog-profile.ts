@@ -12,13 +12,22 @@ import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { clearedSessionCookie } from "./auth-jwt";
 import {
-  BlogProfilePatch, FIRST_REVISION, applyPatch, blogNotFound, toBlogProfile, toMyBlogProfile, type ProfileRow,
+  BlogProfilePatch, FIRST_REVISION, PHOTO_SELECT, applyPatch, blogNotFound, sentPhotoIds, toBlogProfile, toMyBlogProfile,
+  type ProfileRow,
 } from "./blog-profile-schema";
+import { photoGone } from "./posts-schema";
 import { parseBlogUserId } from "./tags-schema";
 
-const PROFILE = `SELECT u.id, u.nickname, p.title, p.intro, p.revision
+const PROFILE = `SELECT u.id, u.nickname, p.title, p.intro, p.revision, ${PHOTO_SELECT}
   FROM users u LEFT JOIN blog_profiles p ON p.user_id = u.id
  WHERE u.id = ?`;
+
+/**
+ * "Every photo id this PATCH sets is an IMAGE I uploaded" (#376), like MEDIA_OK of saving a post: part of the guarded
+ * blog_profiles write, so a photo that is not mine, or that the clean-up job (#201) deleted a moment ago, leaves 0 rows
+ * and undoes the batch (400). Values: me, the ids as JSON, how many.
+ */
+const PHOTOS_MINE = `(SELECT count(*) FROM media WHERE owner_id = ? AND kind = 'IMAGE' AND id IN (SELECT value FROM json_each(?))) = ?`;
 
 const loadProfile = (userId: string) => env.DB.prepare(PROFILE).bind(userId).first<ProfileRow>();
 
@@ -62,6 +71,8 @@ myBlogProfileRouter.patch("/", idempotent, async (req, res) => {
   if (currentRevision !== expected) throw revisionConflict(currentRevision);
 
   const next = applyPatch(current, patch);
+  const photos = sentPhotoIds(patch);
+  const photosMine = [me, JSON.stringify(photos), photos.length] as const;
   const writes: D1PreparedStatement[] = [];
   if (patch.nickname !== undefined) {
     writes.push(
@@ -71,18 +82,23 @@ myBlogProfileRouter.patch("/", idempotent, async (req, res) => {
   writes.push(
     current.revision === null
       ? env.DB.prepare(
-          `INSERT INTO blog_profiles (user_id, title, intro, revision)
-           SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)
+          `INSERT INTO blog_profiles (user_id, title, intro, revision, avatar_media_id, cover_media_id, icon_media_id, favicon_media_id)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND ${PHOTOS_MINE}
            ON CONFLICT(user_id) DO NOTHING`,
-        ).bind(me, next.title, next.intro ?? "", expected + 1, me)
+        ).bind(me, next.title, next.intro ?? "", expected + 1, next.image, next.cover, next.icon, next.favicon, me, ...photosMine)
       : env.DB.prepare(
-          `UPDATE blog_profiles SET title = ?, intro = ?, revision = revision + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-            WHERE user_id = ? AND revision = ?`,
-        ).bind(next.title, next.intro ?? "", me, expected),
+          `UPDATE blog_profiles SET title = ?, intro = ?, avatar_media_id = ?, cover_media_id = ?, icon_media_id = ?, favicon_media_id = ?,
+                  revision = revision + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            WHERE user_id = ? AND revision = ? AND ${PHOTOS_MINE}`,
+        ).bind(next.title, next.intro ?? "", next.image, next.cover, next.icon, next.favicon, me, expected, ...photosMine),
   );
 
   if (await saveOnce(res, writes, toMyBlogProfile(next), { revision: expected + 1 })) return;
-  // Someone saved between our read and write (or the account was deleted meanwhile).
+  // A photo that is not mine (or is gone) → 400; otherwise someone saved between our read and write (or the account went).
+  if (photos.length > 0) {
+    const mine = await env.DB.prepare(`SELECT ${PHOTOS_MINE} AS ok`).bind(...photosMine).first<{ ok: number }>();
+    if (!mine?.ok) throw photoGone();
+  }
   const latest = await loadMine(res, me);
   throw revisionConflict(latest.revision ?? FIRST_REVISION);
 });

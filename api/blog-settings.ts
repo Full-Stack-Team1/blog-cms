@@ -71,6 +71,9 @@ export interface CommentSetting {
   spamToTrash: boolean;
   /** public: anyone signed in; neighbor: who added me; mutual: both added; none: nobody. I can always write on my own posts. */
   commentAudience: CommentAudience;
+  // [자리] guestbook
+  /** 방명록 · 안부글 쓰기 (8-13 방명록 허용·작성 권한, 8-15 안부글 쓰기): the same four choices; none = 방명록을 받지 않음. I can always write on my own. */
+  guestbookAudience: CommentAudience;
 }
 
 /** GET /api/blog/settings → data (revision comes with it). Unsaved parts hold the screens' starting values. */

@@ -12,9 +12,9 @@ import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { canRead, neighborColumns, parsePostId, postNotFound, type NeighborFlags } from "./posts-schema";
 import {
-  addDays, cleanReferrer, dayStartUtc, daysUntil, kstDay, KST_DAY_SQL, parseReferrerQuery, parseStatsQuery, periodLabels,
+  addDays, cleanReferrer, dayStartUtc, daysUntil, deviceOf, kstDay, KST_DAY_SQL, parseReferrerQuery, parseStatsQuery, periodLabels,
   periodLabelSql, POPULAR_MAX, READ_AGAIN_MINUTES, RECENT_DAYS, RECENT_POSTS, REFERRER_ROWS_MAX, REFERRERS_MAX, SUMMARY_DAYS,
-  toChannels, toKeywords,
+  toChannels, toInflow, toKeywords,
 } from "./stats-schema";
 
 const LIVE_POST = "p.status = 'PUBLISHED' AND p.deleted_at IS NULL";
@@ -37,10 +37,10 @@ postReadRouter.post("/:id/read", idempotent, async (req, res) => {
     const since = new Date(Date.now() - READ_AGAIN_MINUTES * 60_000).toISOString();
     // One statement, so two reads at once still make one row.
     const r = await env.DB.prepare(
-      `INSERT INTO post_reads (post_id, blog_id, viewer_id, referrer)
-       SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM post_reads WHERE viewer_id = ? AND post_id = ? AND created_at > ?)`,
+      `INSERT INTO post_reads (post_id, blog_id, viewer_id, referrer, device)
+       SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM post_reads WHERE viewer_id = ? AND post_id = ? AND created_at > ?)`,
     )
-      .bind(id, post.author_id, me, cleanReferrer(referrer, req.get("host") ?? ""), me, id, since)
+      .bind(id, post.author_id, me, cleanReferrer(referrer, req.get("host") ?? ""), deviceOf(req.get("user-agent")), me, id, since)
       .run();
     counted = (r.meta.changes ?? 0) > 0;
   }
@@ -56,7 +56,7 @@ statsRouter.get("/summary", async (_req, res) => {
   const today = kstDay(new Date());
   const days = daysUntil(today, SUMMARY_DAYS);
   const week = dayStartUtc(addDays(today, -RECENT_DAYS + 1));
-  const [daily, totals, subscribers, popular, referrers, recent] = await env.DB.batch([
+  const [daily, totals, subscribers, popular, referrers, recent, devices] = await env.DB.batch([
     env.DB.prepare(
       `SELECT ${KST_DAY_SQL} AS day, count(*) AS views, count(DISTINCT viewer_id) AS visitors
          FROM post_reads WHERE blog_id = ? AND created_at >= ? GROUP BY day`,
@@ -78,6 +78,8 @@ statsRouter.get("/summary", async (_req, res) => {
       `SELECT p.id, p.title, p.cover_photo_id AS cover, substr(p.plain_text, 1, ${EXCERPT}) AS excerpt, p.visibility
          FROM posts p WHERE p.author_id = ? AND p.kind = 'post' AND ${LIVE_POST} ORDER BY p.published_at DESC, p.id DESC LIMIT ?`,
     ).bind(me, RECENT_POSTS),
+    // 디바이스 (0033): reads that say PC or 모바일, last 7 days.
+    env.DB.prepare("SELECT device, count(*) AS n FROM post_reads WHERE blog_id = ? AND created_at >= ? GROUP BY device").bind(me, week),
   ]);
   const byDay = new Map((daily.results as { day: string; views: number; visitors: number }[]).map((r) => [r.day, r]));
   const series = days.map((date) => ({ date, views: byDay.get(date)?.views ?? 0, visitors: byDay.get(date)?.visitors ?? 0 }));
@@ -93,6 +95,7 @@ statsRouter.get("/summary", async (_req, res) => {
     popular: (popular.results as { post_id: string; title: string; reads: number }[]).map((r) => ({ postId: r.post_id, title: r.title, reads: r.reads })),
     channels: toChannels(refRows),
     keywords: toKeywords(refRows),
+    inflow: toInflow(refRows, devices.results as { device: string | null; n: number }[]),
     recent: (recent.results as { id: string; title: string; cover: string | null; excerpt: string; visibility: PostVisibility }[]).map((r) => ({
       postId: r.id, title: r.title, photo: r.cover ? `/api/media/${r.cover}` : null, excerpt: r.excerpt, visibility: r.visibility,
     })),

@@ -1,5 +1,6 @@
 // 방명록 inputs and answers (button_action.md 8-13). No Workers imports, so it is unit-tested.
 import { z } from "zod";
+import type { CommentAudience } from "@api/blog-settings";
 import type { GuestbookEntry, ManageGuestbookEntry } from "@api/guestbook";
 import { encodeCursor } from "../http/cursor";
 import { ApiError } from "../http/errors";
@@ -11,6 +12,24 @@ const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const characters = (value: string) => [...value].length;
 
 export const guestbookNotFound = () => new ApiError(404, "NOT_FOUND", "방명록 글을 찾을 수 없습니다.");
+export const guestbookClosed = () => new ApiError(403, "FORBIDDEN", "블로그 주인이 방명록 쓰기를 허용한 사람만 쓸 수 있어요.");
+
+/**
+ * 방명록 쓰기 권한 (8-13 방명록 허용·작성 권한, 8-15 안부글 쓰기): the owner's guestbookAudience. The owner can always
+ * write; viewerFollows = the writer added the owner, ownerFollows = the owner added the writer.
+ */
+export function canWriteGuestbook(
+  audience: CommentAudience,
+  writer: string,
+  blogId: string,
+  flags: { viewerFollows: boolean; ownerFollows: boolean },
+): boolean {
+  if (writer === blogId) return true;
+  if (audience === "public") return true;
+  if (audience === "neighbor") return flags.viewerFollows;
+  if (audience === "mutual") return flags.viewerFollows && flags.ownerFollows;
+  return false;
+}
 
 export const GuestbookBody = z.strictObject({
   text: z
