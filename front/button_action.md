@@ -654,8 +654,8 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - 카드: 사진 + 제목 + 내용 3줄 뒤 …
   - 고른 보기는 지금 탭 안에서만 기억한다. 홈편집의 기본 뷰 타입(8-6)으로 저장한다.
 - **API:**
-  - `GET /api/blogs/:userId` → `{ title, nickname, avatar, cover, intro, neighborCount, todayViews, totalViews, defaultView }`
-  - (#376, 박세웅 2026-12-11) 서버에 있는 칸: `{ userId, title, nickname, intro, image, cover, icon, favicon }`. 프로필 사진은 위 `avatar` 대신 보내는 이름과 같은 `image`이고, 사진 칸은 모두 사진 id 또는 `null`이다(`/api/media/<id>`로 그림). 프로필에 쓴 사진은 누구나 볼 수 있다.
+  - `GET /api/blogs/:userId` → `{ title, nickname, image, cover, intro, neighborCount, todayViews, totalViews, defaultView }`
+  - (#376, 박세웅 2026-12-11) 서버에 있는 칸: `{ userId, title, nickname, intro, image, cover, icon, favicon }`. 프로필 사진은 저장(`PATCH /api/blog`)과 같은 이름 `image`(예전 `avatar`, 팀장님 2026-12-11)이고, 사진 칸은 모두 사진 id 또는 `null`이다(`/api/media/<id>`로 그림). 프로필에 쓴 사진은 누구나 볼 수 있다.
   - `GET /api/blogs/:userId/categories` → `[{ id, parentId, name, count, hasNew }]`(남이 보면 그 사람이 읽을 수 있는 글만 센다, 8-1)
   - (#73) 화면 순서(위 단 → 그 하위)로 펼친 목록. `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수, `hasNew`는 그중 그 블로그 주인의 `category.newDays`일(1~7, 저장한 적 없으면 3일) 안에 발행한 글이 있으면 `true`, `category.showNew`가 `false`면 모두 `false`(#100). 로그인 없어도 된다.
   - `GET /api/blogs/:userId/posts?category=&sort=&cursor=` → 글 목록(8-1 공개 규칙). **페이지 나누기와 정렬 `sort`(최신순 `latest` 기본·오래된순 `oldest` 등)는 과제 명세 필수**다. 화면에 정렬 선택을 더한다(정민성·프론트)
