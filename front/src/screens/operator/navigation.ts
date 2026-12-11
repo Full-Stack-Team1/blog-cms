@@ -19,10 +19,8 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
       { href: "/moderator/messages", label: "쪽지" },
       // 예약 발행: 회원들이 걸어 둔 예약 글을 보고 사유를 적어 취소한다(scheduled/page.tsx)
       { href: "/moderator/scheduled", label: "예약 발행" },
-      // 이달의 블로그
+      // 이달의 블로그: 운영자가 달마다 직접 고른다(#430). 팀블로그 초대는 뺐다(회원끼리 블로그 관리 → 팀블로그에서 한다)
       { href: "/moderator/monthly-blogs", label: "이달의 블로그" },
-      // 팀블로그 초대
-      { href: "/moderator/team-invites", label: "팀블로그 초대" },
     ],
   },
   {

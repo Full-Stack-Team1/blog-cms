@@ -28,8 +28,9 @@ export interface MonthlyPhoto {
 }
 
 /**
- * GET /api/home/monthly-blogs?month=YYYY-MM (default: this month in Korea) → data: MonthlyBlog[]. The blogs that published
- * the most public posts in that month (Korean time), 8 at most. Months not like YYYY-MM are 400.
+ * GET /api/home/monthly-blogs?month=YYYY-MM (default: this month in Korea) → data: MonthlyBlog[]. The blogs an operator picked
+ * for that month, in their order (#430, api/admin-monthly.ts); a month with no picks shows the blogs that published the most
+ * public posts in it (Korean time), 8 at most. Months not like YYYY-MM are 400.
  */
 export interface MonthlyBlog {
   userId: string;

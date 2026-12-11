@@ -70,6 +70,23 @@ homeRouter.get("/monthly-blogs", async (req, res) => {
 
 async function loadMonthlyBlogs(month: string) {
   const [from, to] = monthRangeUtc(month);
+  // 운영자가 고른 달(#430, monthly_blog_picks 0039)은 고른 순서 그대로, 아니면 그 달 공개 글이 많은 순(자동).
+  const { results: picked } = await env.DB.prepare(
+    `SELECT k.user_id, u.nickname, u.login_id, b.title, b.intro,
+            (SELECT count(*) FROM posts p WHERE p.author_id = k.user_id AND ${PUBLIC_BY_ID} AND p.published_at >= ? AND p.published_at < ?) AS month_posts,
+            (SELECT count(*) FROM posts p WHERE p.author_id = k.user_id AND ${PUBLIC_BY_ID}) AS post_count
+       FROM monthly_blog_picks k JOIN users u ON u.id = k.user_id LEFT JOIN blog_profiles b ON b.user_id = k.user_id
+      WHERE k.month = ? ORDER BY k.position LIMIT ?`,
+  )
+    .bind(from, to, month, MONTHLY_MAX)
+    .all<MonthlyRow>();
+  const blogs = picked.length > 0 ? picked : await autoMonthlyBlogs(from, to);
+  if (blogs.length === 0) return [];
+  return withMonthlyPhotos(blogs);
+}
+
+/** 자동: the blogs that published the most public posts in [from, to). */
+async function autoMonthlyBlogs(from: string, to: string) {
   const { results: blogs } = await env.DB.prepare(
     `WITH m AS (
        SELECT p.author_id, count(*) AS n, max(p.published_at) AS last FROM posts p
@@ -82,7 +99,10 @@ async function loadMonthlyBlogs(month: string) {
   )
     .bind(from, to, MONTHLY_MAX)
     .all<MonthlyRow>();
-  if (blogs.length === 0) return [];
+  return blogs;
+}
+
+async function withMonthlyPhotos(blogs: MonthlyRow[]) {
   const ids = blogs.map((b) => b.user_id);
   const { results: photos } = await env.DB.prepare(
     `SELECT author_id, id, cover FROM (

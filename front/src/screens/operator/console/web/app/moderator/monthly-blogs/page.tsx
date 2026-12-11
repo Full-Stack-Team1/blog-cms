@@ -1,329 +1,178 @@
-// @ts-nocheck -- 가져온 코드(프론트만, #128). 원래 서버의 데이터 타입은 가져오지 않아서, 블로그에 맞게 고칠 때까지
-// 타입 검사를 끈다(규칙 5: any 금지). 고친 파일은 이 줄을 지운다.
-// [원본] 원래 기능: 원래 운영자 화면의 console/web/app/moderator/monthly-blogs/page.tsx (설명 주석 없음)
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+// 이달의 블로그 (#430, button_action.md 10-2). 운영자가 달마다 블로그 첫 화면·이달의 블로그에 보일 블로그를 모든 계정 중에서
+// 직접 고른다(최대 8개, 순서대로). 고른 것이 없는 달은 공개 글이 많은 순으로 자동이다. 가져온 코드의 "업소 관리"를 바꿨다.
+// 서버 GET·PUT /api/admin/monthly-blogs(utils/admin-monthly.ts), 계정 검색은 GET /api/admin/users?q=(utils/admin-users.ts).
+import { type FormEvent, useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useMutation, useQuery, useQueryClient } from "@/screens/operator/shims/react-query";
-import { Trash2 } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
-import { ChatAttachmentPreview } from "@/screens/operator/console/web/components/op/chat-attachment-preview";
 import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
-import {
-  formatBusinessStartDate,
-  formatDateTime,
-  formatNullable,
-} from "@/screens/operator/console/web/lib/op-format";
-import { getBiznumStatusLabel } from "@/screens/operator/console/web/lib/op-options";
-import { orpc } from "@/screens/operator/shims/orpc";
+import { type AdminUser, loadAdminUsers, userName } from "@/utils/admin-users";
+import { MONTHLY_PICK_MAX, type MonthlyPick, loadMonthlyPicks, pickBlogName, saveMonthlyPicks, thisMonthKst } from "@/utils/admin-monthly";
 
-// 업소 인증 상태 필터. "all"은 서버에 status 미전달(전체 조회)로 매핑한다.
-type EmployerFilter = "all" | "pending" | "verified" | "rejected" | "none";
-type VerificationStatus =
-  | "none"
-  | "pending"
-  | "verified"
-  | "rejected"
-  | "changes_unsubmitted";
+/** 검색 결과 계정을 고른 목록의 줄로(블로그 이름·글 수는 저장하면 서버 값으로 채워진다). */
+const fromUser = (u: AdminUser): MonthlyPick => ({ userId: u.id, nickname: u.nickname, loginId: u.loginId, blogTitle: null, postCount: -1 });
 
-const EMPLOYER_FILTERS: { value: EmployerFilter; label: string }[] = [
-  { value: "all", label: "전체" },
-  { value: "pending", label: "대기" },
-  { value: "verified", label: "승인" },
-  { value: "rejected", label: "반려" },
-  { value: "none", label: "미제출" },
-];
+export default function ModeratorMonthlyBlogsPage() {
+  const [month, setMonth] = useState(thisMonthKst);
+  const [saved, setSaved] = useState<MonthlyPick[] | null>(null);
+  const [picks, setPicks] = useState<MonthlyPick[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<{ items: AdminUser[]; total: number } | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
-const VERIFICATION_BADGE: Record<
-  VerificationStatus,
-  {
-    label: string;
-    variant: "success" | "warning" | "destructive" | "secondary";
-  }
-> = {
-  changes_unsubmitted: { label: "변경사항 미제출", variant: "warning" },
-  none: { label: "미제출", variant: "secondary" },
-  pending: { label: "승인 대기", variant: "warning" },
-  verified: { label: "승인 완료", variant: "success" },
-  rejected: { label: "반려", variant: "destructive" },
-};
+  useEffect(() => {
+    let on = true;
+    setSaved(null);
+    setStatus(null);
+    void loadMonthlyPicks(month).then((r) => {
+      if (!on) return;
+      setError(r.ok ? null : r.error);
+      const list = r.ok ? r.data.picks : [];
+      setSaved(list);
+      setPicks(list);
+    });
+    return () => {
+      on = false;
+    };
+  }, [month]);
 
-// 한 화면에 담는 업소 수. 받은 건수가 이 값보다 적으면 마지막 페이지로 본다
-// (전체 건수 집계 쿼리를 따로 돌리지 않기 위한 선택).
-const PAGE_SIZE = 20;
+  const loading = saved === null;
+  const changed = !loading && picks.map((p) => p.userId).join(",") !== saved.map((p) => p.userId).join(",");
+  const full = picks.length >= MONTHLY_PICK_MAX;
+  const picked = new Set(picks.map((p) => p.userId));
 
-export default function ModeratorEmployersPage() {
-  const queryClient = useQueryClient();
-  const [filter, setFilter] = useState<EmployerFilter>("pending");
-  const [page, setPage] = useState(0);
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const employersQuery = useQuery(
-    orpc.op.moderation.listEmployers.queryOptions({
-      input: {
-        limit: PAGE_SIZE,
-        offset: page * PAGE_SIZE,
-        status: filter === "all" ? undefined : filter,
-      },
-    })
-  );
-  const decide = useMutation(
-    orpc.op.moderation.setEmployerVerificationStatus.mutationOptions({
-      onSuccess: async (_result, variables) => {
-        toast.success("처리했어요.");
-        // 처리한 업소의 반려 사유 입력값은 지운다 — 남겨두면 다음에 같은 업소를
-        // 다시 열었을 때 이미 처리한 사유가 그대로 남아 있다.
-        setNotes((prev) => {
-          const { [variables.organizationId]: _removed, ...rest } = prev;
-          return rest;
-        });
-        // 입력 키 전체(상태 필터·페이지 무관)를 함께 무효화한다.
-        await queryClient.invalidateQueries({
-          queryKey: orpc.op.moderation.listEmployers.key(),
-        });
-      },
-      onError: (error) => toast.error(error.message),
-    })
-  );
-  const [pendingDeleteDocumentId, setPendingDeleteDocumentId] = useState<
-    string | null
-  >(null);
-  const deleteDocument = useMutation(
-    orpc.op.moderation.deleteBusinessDocument.mutationOptions({
-      onSuccess: async () => {
-        toast.success("서류를 삭제했어요.");
-        await queryClient.invalidateQueries({
-          queryKey: orpc.op.moderation.listEmployers.key(),
-        });
-      },
-      onError: (error) => toast.error(error.message),
-    })
-  );
-  const employers = employersQuery.data ?? [];
-  const hasNextPage = employers.length === PAGE_SIZE;
+  const move = (i: number, by: number) =>
+    setPicks((list) => {
+      const next = [...list];
+      const [row] = next.splice(i, 1);
+      next.splice(i + by, 0, row);
+      return next;
+    });
+  const search = (e: FormEvent) => {
+    e.preventDefault();
+    void loadAdminUsers(q, 1).then((r) => {
+      setSearchError(r.ok ? null : r.error);
+      setFound(r.ok ? { items: r.data.items, total: r.data.total } : null);
+    });
+  };
+  const save = () => {
+    setSaving(true);
+    void saveMonthlyPicks(
+      month,
+      picks.map((p) => p.userId),
+    ).then((r) => {
+      setSaving(false);
+      if (!r.ok) {
+        setStatus(r.error);
+        return;
+      }
+      setSaved(r.data.picks);
+      setPicks(r.data.picks);
+      setStatus(r.data.picks.length ? "저장했어요. 블로그 첫 화면에는 1분 안에 보여요." : "선정을 지웠어요. 이 달은 자동으로 보여요.");
+    });
+  };
 
   return (
-    <div className="mx-auto flex w-full flex-col gap-4 px-5 py-6 md:px-6">
-      <h1 className="m-0 font-extrabold text-2xl">업소 관리</h1>
-      <Tabs
-        onValueChange={(value) => {
-          setFilter(value as EmployerFilter);
-          setPage(0);
-        }}
-        value={filter}
-      >
-        <TabsList className="max-w-full flex-wrap">
-          {EMPLOYER_FILTERS.map((option) => (
-            <TabsTrigger key={option.value} value={option.value}>
-              {option.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-      {employers.length === 0 ? (
-        <EmptyState
-          description="선택한 상태에 해당하는 업소가 없어요."
-          title="표시할 업소가 없어요"
-        />
-      ) : null}
-      {employers.map((employer) => {
-        const badge = VERIFICATION_BADGE[employer.verificationStatus];
-        // 반려는 다른 조치와 동일하게 사유 2자 이상을 강제한다("반려 시 필수" 안내와 일치).
-        const rejectNote = (notes[employer.organizationId] ?? "").trim();
-        const canReject = rejectNote.length >= 2;
-        return (
-          <Card key={employer.organizationId}>
-            <CardHeader className="gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <CardTitle>{employer.displayName}</CardTitle>
-                <Badge className="ml-auto" variant={badge.variant}>
-                  {badge.label}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <p className="m-0 text-muted-foreground text-sm">
-                {employer.ownerEmail}
-                {employer.businessRegistrationNumber
-                  ? ` · 사업자 ${employer.businessRegistrationNumber}`
-                  : ""}
-              </p>
-              <p className="m-0 text-muted-foreground text-sm">
-                대표자 {formatNullable(employer.representativeName)} · 개업일자{" "}
-                {formatNullable(
-                  formatBusinessStartDate(employer.businessStartDate)
-                )}
-              </p>
-              {/* 제출 시점 국세청 대조 결과. 미확인은 국세청 키 미설정·장애로 판정을
-                  못 한 제출이라 운영자가 사업자등록증을 직접 봐야 한다. */}
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge
-                  variant={employer.biznumCheckedAt ? "success" : "warning"}
-                >
-                  {employer.biznumCheckedAt
-                    ? "국세청 확인 완료"
-                    : "국세청 미확인"}
-                </Badge>
-                <span className="text-muted-foreground text-sm">
-                  {employer.biznumCheckedAt
-                    ? `${getBiznumStatusLabel(employer.biznumStatusCode)} · ${formatDateTime(employer.biznumCheckedAt)}`
-                    : "국세청 대조를 하지 못했어요. 사업자등록증을 수동으로 확인해 주세요."}
-                </span>
-              </div>
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-medium text-sm">사업자 인증 서류</h3>
-                  <Badge variant="secondary">
-                    {employer.businessDocuments.length}개
-                  </Badge>
-                </div>
-                {employer.businessDocuments.length > 0 ? (
-                  <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {employer.businessDocuments.map((document) => (
-                      <li className="min-w-0" key={document.id}>
-                        <ChatAttachmentPreview
-                          actions={
-                            <Button
-                              aria-label={`${document.fileName} 삭제`}
-                              className="size-8 rounded-full bg-background/80 text-muted-foreground hover:text-destructive"
-                              disabled={deleteDocument.isPending}
-                              onClick={() =>
-                                setPendingDeleteDocumentId(document.id)
-                              }
-                              size="icon"
-                              type="button"
-                              variant="ghost"
-                            >
-                              <Trash2 aria-hidden />
-                            </Button>
-                          }
-                          attachment={document}
-                          downloadUrl={`${document.objectUrl}?download=1`}
-                          mine={false}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="rounded-lg border border-dashed p-4 text-center text-muted-foreground text-sm">
-                    제출된 사업자 인증 서류가 없습니다.
-                  </p>
-                )}
-              </div>
-              {employer.verificationNote ? (
-                <p className="m-0 text-muted-foreground text-sm">
-                  반려 사유: {employer.verificationNote}
-                </p>
-              ) : null}
-              <Input
-                onChange={(event) =>
-                  setNotes((prev) => ({
-                    ...prev,
-                    [employer.organizationId]: event.target.value,
-                  }))
-                }
-                placeholder="반려 사유(반려 시 필수)"
-                value={notes[employer.organizationId] ?? ""}
-              />
-              <div className="flex gap-2">
-                <Button
-                  disabled={decide.isPending}
-                  onClick={() =>
-                    decide.mutate({
-                      organizationId: employer.organizationId,
-                      reason: "서류 확인 완료",
-                      status: "verified",
-                    })
-                  }
-                >
-                  승인
-                </Button>
-                <Button
-                  disabled={decide.isPending || !canReject}
-                  onClick={() =>
-                    decide.mutate({
-                      organizationId: employer.organizationId,
-                      reason: rejectNote,
-                      status: "rejected",
-                    })
-                  }
-                  variant="secondary"
-                >
-                  반려
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        );
-      })}
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          disabled={page === 0}
-          onClick={() => setPage((prev) => Math.max(0, prev - 1))}
-          variant="outline"
-        >
-          이전
-        </Button>
-        <span className="text-muted-foreground text-sm">{page + 1} 페이지</span>
-        <Button
-          disabled={!hasNextPage}
-          onClick={() => setPage((prev) => prev + 1)}
-          variant="outline"
-        >
-          다음
-        </Button>
+    <div className="flex flex-col gap-4 px-6 pt-3 pb-6">
+      <div>
+        <h2 className="font-extrabold text-xl">이달의 블로그</h2>
+        <p className="mt-1 text-muted-foreground text-xs">
+          블로그 첫 화면과 이달의 블로그에 보일 블로그를 모든 계정 중에서 골라요. 최대 {MONTHLY_PICK_MAX}개, 고른 순서대로 보여요. 고르지 않은
+          달은 그 달 공개 글이 많은 순으로 자동으로 보여요.
+        </p>
       </div>
-      <AlertDialog
-        onOpenChange={(open) => {
-          if (!open) {
-            setPendingDeleteDocumentId(null);
-          }
-        }}
-        open={pendingDeleteDocumentId !== null}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>이 서류를 삭제하시겠습니까?</AlertDialogTitle>
-            <AlertDialogDescription>
-              파일이 저장소에서 함께 제거되며 되돌릴 수 없습니다. 업소 인증
-              상태는 바뀌지 않습니다 — 판정이 필요하면 반려를 사용하세요.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>취소</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (pendingDeleteDocumentId) {
-                  deleteDocument.mutate({
-                    documentId: pendingDeleteDocumentId,
-                  });
-                }
-                setPendingDeleteDocumentId(null);
-              }}
-              variant="destructive"
-            >
-              삭제
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm">
+          달
+          <Input aria-label="달" className="w-40" onChange={(e) => e.target.value && setMonth(e.target.value)} type="month" value={month} />
+        </label>
+        {!loading ? (
+          <Badge variant="secondary">{saved.length ? `고른 ${saved.length}개가 이 순서대로 보여요` : "고른 블로그가 없어 이 달은 공개 글이 많은 순으로 자동으로 보여요"}</Badge>
+        ) : null}
+        <div className="ml-auto flex gap-2">
+          <Button disabled={!changed || saving} onClick={() => setPicks(saved ?? [])} size="sm" variant="outline">
+            되돌리기
+          </Button>
+          <Button disabled={!changed || saving} onClick={save} size="sm">
+            {saving ? "저장하는 중…" : "저장"}
+          </Button>
+        </div>
+      </div>
+      {status ? <p className="m-0 rounded-md border bg-muted/40 px-3 py-2 text-sm" role="status">{status}</p> : null}
+
+      <section aria-label="고른 블로그" className="flex flex-col gap-2">
+        <h3 className="font-bold text-sm">
+          고른 블로그 {picks.length}/{MONTHLY_PICK_MAX}
+        </h3>
+        {loading ? (
+          <p className="py-6 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
+        ) : error ? (
+          <EmptyState description={error} title="이달의 블로그를 불러오지 못했어요" />
+        ) : picks.length === 0 ? (
+          <EmptyState description="아래에서 계정을 찾아 추가하세요." title="고른 블로그가 없어요" />
+        ) : (
+          <ol className="m-0 flex list-none flex-col gap-2 p-0">
+            {picks.map((p, i) => (
+              <li className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2" key={p.userId}>
+                <span className="w-6 text-center font-bold text-sm">{i + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 truncate font-semibold text-sm">{pickBlogName(p)}</p>
+                  <p className="m-0 truncate text-muted-foreground text-xs">
+                    {p.nickname ?? "닉네임 없음"} · {p.loginId ?? "아이디 없음"} · {p.postCount < 0 ? "새로 추가(저장 전)" : `공개 글 ${p.postCount}개`}
+                  </p>
+                </div>
+                <Button aria-label={`${pickBlogName(p)} 위로`} disabled={i === 0} onClick={() => move(i, -1)} size="icon" variant="ghost">
+                  <ArrowUp />
+                </Button>
+                <Button aria-label={`${pickBlogName(p)} 아래로`} disabled={i === picks.length - 1} onClick={() => move(i, 1)} size="icon" variant="ghost">
+                  <ArrowDown />
+                </Button>
+                <Button aria-label={`${pickBlogName(p)} 빼기`} onClick={() => setPicks((list) => list.filter((x) => x.userId !== p.userId))} size="icon" variant="ghost">
+                  <X />
+                </Button>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section aria-label="계정 찾기" className="flex flex-col gap-2">
+        <h3 className="font-bold text-sm">계정 찾아 추가</h3>
+        <form className="flex gap-2" onSubmit={search}>
+          <Input aria-label="계정 검색" maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder="아이디·닉네임·이메일 일부 (비우면 최근 가입 순)" value={q} />
+          <Button size="sm" type="submit" variant="outline">
+            검색
+          </Button>
+        </form>
+        {searchError ? <p className="m-0 text-destructive text-sm">{searchError}</p> : null}
+        {found ? (
+          found.items.length === 0 ? (
+            <p className="m-0 py-4 text-center text-muted-foreground text-sm">찾는 계정이 없어요.</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {found.items.map((u) => (
+                <li className="flex items-center gap-3 rounded-lg border px-3 py-2" key={u.id}>
+                  <div className="min-w-0 flex-1">
+                    <p className="m-0 truncate text-sm">{userName(u)}</p>
+                    <p className="m-0 truncate text-muted-foreground text-xs">{u.loginId ?? "아이디 없음"} · {u.email}</p>
+                  </div>
+                  <Button disabled={picked.has(u.id) || full || loading} onClick={() => setPicks((list) => [...list, fromUser(u)])} size="sm" variant="outline">
+                    {picked.has(u.id) ? "추가됨" : "추가"}
+                  </Button>
+                </li>
+              ))}
+              {found.total > found.items.length ? (
+                <li className="text-center text-muted-foreground text-xs">{found.total}개 중 {found.items.length}개만 보여요. 검색어를 더 적어 주세요.</li>
+              ) : null}
+            </ul>
+          )
+        ) : null}
+      </section>
     </div>
   );
 }
