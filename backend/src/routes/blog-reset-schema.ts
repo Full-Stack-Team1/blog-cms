@@ -45,6 +45,8 @@ export function resetStatements(present: ReadonlySet<string>): string[] {
     "DELETE FROM blog_settings WHERE user_id = ?1",
     // 발행 기본값(0009): blog_settings처럼 처음 상태로(팀장님 #335 결정).
     "DELETE FROM user_publish_defaults WHERE user_id = ?1",
+    // 스팸 필터(#329 ②, 0016): 블로그 설정처럼 처음 상태로(팀장님 2026-12-11 결정).
+    "DELETE FROM comment_spam_filters WHERE user_id = ?1",
   ];
 }
 
