@@ -54,6 +54,7 @@
 .pe .pe-m-segment button { height: var(--pe-m-segment-h); border-left: 1px solid var(--pe-line); color: var(--pe-text); font-size: var(--pe-m-fs-label); }
 .pe .pe-m-segment button:first-child { border-left: 0; }
 .pe .pe-m-segment button.is-selected { background: var(--pe-green); color: var(--pe-on-primary); }
+.pe-m-segment.is-two { grid-template-columns: repeat(2, 1fr); }
 .pe .pe-m-switch { appearance: none; position: relative; flex: none; width: var(--pe-m-switch-w); height: var(--pe-m-switch-h); border-radius: var(--pe-m-switch-h); background: var(--pe-border); cursor: pointer; transition: background var(--pe-rotate-time); }
 .pe-m-switch::after { content: ""; position: absolute; top: 50%; left: calc((var(--pe-m-switch-h) - var(--pe-m-switch-knob)) / 2); width: var(--pe-m-switch-knob); height: var(--pe-m-switch-knob); border-radius: var(--pe-radius-round); background: var(--pe-surface); transform: translateY(-50%); transition: left var(--pe-rotate-time); }
 .pe .pe-m-switch:checked { background: var(--pe-green); }

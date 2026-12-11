@@ -8,6 +8,7 @@ import { DEFAULT_OPTIONS, endTagOnEnter, NO_TOPIC, parseTags, PROTECTED_PASSWORD
 import { TOPICS } from "@/utils/post-editor-config";
 import { ATTACH_WIDTH } from "@/dummy/post-editor";
 import { editorCategories } from "./publish-layer";
+import { pickPublishAt, scheduleBounds, startScheduleInput } from "@/utils/schedule";
 
 const VISIBILITY = [
   { value: "public", label: "전체", hint: "모든 사람이 이 글을 볼 수 있습니다." },
@@ -33,6 +34,10 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
   const [keepDefault, setKeepDefault] = useState(false);
   const [notice, setNotice] = useState(false);
   const [tags, setTags] = useState(start.tags);
+  // 발행 시간 (#428), as in the PC window.
+  const [when, setWhen] = useState<"now" | "reserve">(start.publishAt ? "reserve" : "now");
+  const [at, setAt] = useState(() => startScheduleInput(start.publishAt));
+  const reserve = Boolean(start.schedulable) && when === "reserve";
   const categories = editorCategories(start.category);
   const [category, setCategory] = useState<string>(start.category ?? categories[0]);
   useEffect(() => { onKeep?.({ visibility, tags, category, options, topic }); }, [visibility, tags, category, options, topic, onKeep]);
@@ -110,9 +115,24 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
             <strong>태그 편집</strong>
             <input className="pe-m-tag" value={tags} placeholder="#태그 입력" aria-label="태그" onChange={(e) => setTags(e.target.value)} onKeyDown={(e) => endTagOnEnter(e, setTags)} />
           </label>
+          {start.schedulable && (
+            <div className="pe-m-row is-block">
+              <strong>발행 시간</strong>
+              <div className="pe-m-segment is-two" role="radiogroup" aria-label="발행 시간">
+                {(["now", "reserve"] as const).map((w) => (
+                  <button key={w} type="button" role="radio" aria-checked={when === w} className={when === w ? "is-selected" : ""} onClick={() => setWhen(w)}>{w === "now" ? "현재" : "예약"}</button>
+                ))}
+              </div>
+              {reserve && <input className="pe-line-input pe-publish-when" type="datetime-local" aria-label="예약 날짜와 시각" value={at} {...scheduleBounds()} onChange={(e) => setAt(e.target.value)} />}
+            </div>
+          )}
           {toggle("공지사항으로 등록", notice, setNotice)}
         </div>
-        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags), options, password })}>발행</button>
+        <button type="button" className="pe-m-publish" onClick={() => {
+          const picked = pickPublishAt(reserve, at);
+          if ("error" in picked) { s.say(picked.error); return; }
+          s.publish({ category, topic, visibility, tags: parseTags(tags), options, password, publishAt: picked.publishAt });
+        }}>{reserve ? "예약 발행" : "발행"}</button>
       </div>
     </div>
   );
