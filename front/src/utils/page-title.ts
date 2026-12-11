@@ -14,7 +14,7 @@ const BLOG_FALLBACK = "블로그";
 const NAMES = {
   feed: "블로그 홈", explore: "주제별 보기", notice: "알림", monthly: "이달의 블로그", bookmarks: "북마크",
   edit: "홈편집", neighbors: "이웃목록", stats: "통계", statsDetail: "통계", comments: "내 댓글",
-  messages: "대화", issue: "blog's issue",
+  messages: "대화", issue: "blog's issue", support: "문의하기",
 } as const;
 
 /** 블로그 관리 pages, named as in the 관리 menu (manage-sidebar.tsx). "" is 블로그관리 홈. */

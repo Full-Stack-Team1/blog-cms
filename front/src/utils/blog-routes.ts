@@ -7,6 +7,7 @@ export type BlogRoute =
   | { screen: "post"; id: string }
   | { screen: "guestbook"; owner: string }
   | { screen: "issue"; id: string | null }
+  | { screen: "support"; id: string | null }
   | { screen: "edit" } | { screen: "neighbors" } | { screen: "stats" } | { screen: "statsDetail" } | { screen: "comments" }
   | { screen: "manage"; page: ManagePage }
   | { screen: "settings"; page: SettingPage };
@@ -38,6 +39,8 @@ export function parseBlogPath(slug: string[], category: string | null = null): B
   if ((a === "explore" || a === "notice" || a === "messages" || a === "monthly" || a === "bookmarks") && !b) return { screen: a };
   // blog's issue (#433): the list, or one post.
   if (a === "issue" && !c) return { screen: "issue", id: b ?? null };
+  // 문의하기 (#435): my questions, or one conversation.
+  if (a === "support" && !c) return { screen: "support", id: b ?? null };
   if (a === "me" && !b) return { screen: "blog", owner: ME, category };
   if (a === "me" && b === "guestbook" && !c) return { screen: "guestbook", owner: ME };
   if (a === "u" && b && c === "guestbook" && slug.length === 3) return { screen: "guestbook", owner: b };
@@ -62,6 +65,8 @@ export const blogHref = {
   monthly: `${BASE}/monthly`,
   /** blog's issue (#433): no id is the list. */
   issue: (id?: string) => `${BASE}/issue${id ? `/${encodeURIComponent(id)}` : ""}`,
+  /** 문의하기 (#435): no id is my list. */
+  support: (id?: string) => `${BASE}/support${id ? `/${encodeURIComponent(id)}` : ""}`,
   /** My bookmarked posts (☰ 북마크). */
   bookmarks: `${BASE}/bookmarks`,
   write: `${BASE}/write`,

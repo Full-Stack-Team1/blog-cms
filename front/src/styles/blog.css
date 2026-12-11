@@ -491,6 +491,40 @@
 .bp-issue-line em { flex: none; color: var(--pe-green); font-style: normal; font-weight: var(--pe-fw-bold); }
 .bp-issue-line span { overflow: hidden; flex: 1; white-space: nowrap; text-overflow: ellipsis; }
 .bi-pin { display: inline-flex; align-items: center; gap: var(--pe-s4); margin-right: var(--pe-s8); color: var(--pe-green); font-size: var(--bl-fs-small); vertical-align: middle; }
+/* 문의하기 (#435, /blog/support). */
+.bs-head { display: flex; align-items: center; gap: var(--pe-s12); margin-bottom: var(--pe-s16); }
+.bs-lead { flex: 1; margin: 0; color: var(--pe-muted); font-size: var(--bl-fs-body); }
+.bl .bs-primary, .bl .bs-new button[type="submit"] { height: var(--bp-btn-h); padding: 0 var(--pe-s16); border-radius: var(--pe-radius-sm); background: var(--pe-green); color: var(--pe-on-primary); font-weight: var(--pe-fw-bold); }
+.bl .bs-new button:disabled { background: var(--pe-disabled); color: var(--pe-on-dark); }
+.bl .bs-ghost { height: var(--bp-btn-h); padding: 0 var(--pe-s16); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-sm); color: var(--pe-text); }
+.bs-new { display: grid; gap: var(--pe-s8); margin-bottom: var(--pe-s20); padding: var(--pe-s16); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-md); }
+.bl .bs-new input, .bl .bs-new textarea { width: 100%; padding: var(--pe-s8) var(--pe-s12); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-sm); background: transparent; color: var(--pe-text); font: inherit; font-size: var(--bl-fs-body); }
+.bl .bs-new textarea { resize: vertical; }
+.bs-actions { display: flex; justify-content: flex-end; gap: var(--pe-s8); }
+.bs-error { margin: var(--pe-s8) 0 0; color: var(--pe-error); font-size: var(--bl-fs-meta); }
+.bs-list { border-top: 1px solid var(--pe-line); }
+.bs-list li { border-bottom: 1px solid var(--pe-line); }
+.bs-list a { display: grid; gap: var(--pe-s4); padding: var(--pe-s14) var(--pe-s4); }
+.bs-list b { overflow: hidden; font-size: var(--bl-fs-board); white-space: nowrap; text-overflow: ellipsis; }
+.bs-list small { display: flex; align-items: center; gap: var(--pe-s6); color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bs-status { font-weight: var(--pe-fw-bold); }
+.bs-status.is-answered { color: var(--pe-green); }
+.bs-new-badge { padding: 0 var(--pe-s6); border-radius: var(--pe-radius-sm); background: var(--pe-green); color: var(--pe-on-primary); font-style: normal; }
+.bs-thread-head { display: flex; align-items: center; gap: var(--pe-s12); padding: var(--pe-s8) var(--pe-s4) var(--pe-s16); border-bottom: 1px solid var(--pe-line); }
+.bs-thread-head h2 { flex: 1; font-size: var(--bl-fs-board); font-weight: var(--pe-fw-bold); }
+.bs-thread-head .bs-status { font-size: var(--bl-fs-small); }
+.bs-chat { display: flex; flex-direction: column; gap: var(--pe-s12); padding: var(--pe-s16) var(--pe-s4); }
+.bs-chat li { display: grid; gap: var(--pe-s4); max-width: 80%; }
+.bs-chat li.is-me { align-self: flex-end; justify-items: end; }
+.bs-chat li.is-staff { align-self: flex-start; }
+.bs-chat b { font-size: var(--bl-fs-small); }
+.bs-chat p { margin: 0; padding: var(--pe-s10) var(--pe-s14); border-radius: var(--pe-radius-md); background: var(--pe-surface); border: 1px solid var(--pe-line); font-size: var(--bl-fs-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bs-chat li.is-me p { background: var(--pe-green); border-color: transparent; color: var(--pe-on-primary); }
+.bs-chat small { color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bs-closed { display: grid; justify-items: center; gap: var(--pe-s12); padding: var(--pe-s20) 0; color: var(--pe-muted); font-size: var(--bl-fs-meta); }
+.bs-closed p { margin: 0; }
+.bs-closed .bs-new { justify-self: stretch; }
+.bp-page > .lgl-footer { margin-top: var(--pe-s40); }
 /* blog's issue (#433, /blog/issue). */
 .bi-lead { margin: 0 0 var(--pe-s16); color: var(--pe-muted); font-size: var(--bl-fs-body); }
 .bi-list { border-top: 1px solid var(--pe-line); }

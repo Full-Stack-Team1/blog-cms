@@ -39,6 +39,7 @@ import { NoticePage } from "@/screens/blog-notice";
 import { MessagesPage } from "@/screens/blog-messages";
 import { MonthlyPage } from "@/screens/blog-monthly";
 import { IssuePageScreen } from "@/screens/blog-issue";
+import { SupportPageScreen } from "@/screens/blog-support";
 import { BookmarksPage } from "@/screens/blog-bookmarks";
 import { GuestbookPage } from "@/screens/blog-guestbook";
 import { CommentSheet } from "./components/comment-sheet";
@@ -50,7 +51,7 @@ const NOTICE_MS = 2600;
 /** Full-screen settings pages have their own top bar and no bottom tabs, as in the app. */
 const NO_TABS = new Set(["edit", "neighbors", "stats", "statsDetail", "comments", "manage", "settings"]);
 /** Wide screens show these like the Naver blog home (top bar, no personal-blog sidebar). */
-const PORTAL = { feed: "home", explore: "topic", notice: "home", messages: null, monthly: "monthly", issue: "issue", bookmarks: null } as const;
+const PORTAL = { feed: "home", explore: "topic", notice: "home", messages: null, monthly: "monthly", issue: "issue", support: null, bookmarks: null } as const;
 
 export default function BlogApp({ slug, category, me = "나" }: { slug: string[]; category: string | null; me?: string }) {
   const route = parseBlogPath(slug, category);
@@ -107,6 +108,7 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
       case "messages": return <MessagesPage />;
       case "monthly": return <MonthlyPage />;
       case "issue": return <IssuePageScreen id={route.id} />;
+      case "support": return <SupportPageScreen id={route.id} />;
       case "bookmarks": return <BookmarksPage />;
       case "manage": case "settings": return null;
     }

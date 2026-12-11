@@ -1,593 +1,142 @@
-// @ts-nocheck -- 가져온 코드(프론트만, #128). 원래 서버의 데이터 타입은 가져오지 않아서, 블로그에 맞게 고칠 때까지
-// 타입 검사를 끈다(규칙 5: any 금지). 고친 파일은 이 줄을 지운다.
-// [원본] 원래 기능: 운영자 고객센터 — 1:1 문의 답변 큐와 FAQ 관리를 탭 2개로 묶는다.
-// 답변을 보내면 서버가 isStaff/inquiryStatus를 갱신하므로 화면에서 상태를 만지지 않는다.
-
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+// 고객센터 (#435, button_action.md 10-9). 회원 문의(/blog/support)를 상태별로 보고, 대화를 열어 답하고, 닫거나 다시 연다.
+// 가져온 코드의 "고객센터"(1:1 문의 · FAQ 탭)와 "문의 채팅"(채팅 콘솔) 두 화면을 이 하나로 묶었다(FAQ는 블로그에 없어 뺐다).
+// 서버 /api/admin/support(utils/support.ts). 열어 둔 동안 10초마다 목록과 연 대화를 다시 읽는다.
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@/components/ui/toggle-group";
-import { useMutation, useQuery, useQueryClient } from "@/screens/operator/shims/react-query";
-import { useState } from "react";
-import { toast } from "sonner";
-import { CommunityPostEditor } from "@/screens/operator/console/web/components/op/community-editor";
-import { PostBodyViewer } from "@/screens/operator/console/web/components/op/community-post-detail-parts";
-import { Avatar } from "@/screens/operator/console/web/components/op/ds";
 import { EmptyState } from "@/screens/operator/console/web/components/op/empty-state";
-import { communityBodyText } from "@/screens/operator/console/web/lib/op/public-community";
 import {
-  INQUIRY_STATUS_LABELS,
-  type InquiryStatus,
-  SUPPORT_CATEGORIES,
-  SUPPORT_CATEGORY_LABELS,
-  type SupportCategory,
-} from "@/screens/operator/console/web/lib/op/support";
-import { formatDateTime } from "@/screens/operator/console/web/lib/op-format";
-import { orpc } from "@/screens/operator/shims/orpc";
+  ADMIN_STATUS_LABELS, SUPPORT_BODY_MAX, SUPPORT_POLL_MS, type AdminSupportPage, type SupportStatus, type SupportThreadDetail,
+  loadAdminThread, loadAdminThreads, sendStaffMessage, setThreadStatus, supportTime,
+} from "@/utils/support";
 
-const FAQ_QUESTION_MIN = 2;
+type Filter = SupportStatus | "all";
+const FILTERS: Filter[] = ["open", "answered", "closed", "all"];
 
 export default function ModeratorSupportPage() {
-  return (
-    <div className="mx-auto flex w-full flex-col gap-4 px-5 py-6 md:px-6">
-      <h1 className="m-0 font-extrabold text-2xl">고객센터 관리</h1>
-      <Tabs defaultValue="inquiries">
-        <TabsList className="max-w-full flex-wrap">
-          <TabsTrigger value="inquiries">문의 답변</TabsTrigger>
-          <TabsTrigger value="faq">FAQ 관리</TabsTrigger>
-        </TabsList>
-        <TabsContent value="inquiries">
-          <InquiryQueue />
-        </TabsContent>
-        <TabsContent value="faq">
-          <FaqManager />
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
-}
-
-function useInvalidateSupport() {
-  const queryClient = useQueryClient();
-
-  return () =>
-    queryClient.invalidateQueries({ queryKey: orpc.op.support.key() });
-}
-
-function ListSkeleton() {
-  return (
-    <div className="flex flex-col gap-2">
-      <Skeleton className="h-24 w-full" />
-      <Skeleton className="h-24 w-full" />
-      <Skeleton className="h-24 w-full" />
-    </div>
-  );
-}
-
-function InquiryQueue() {
-  const invalidate = useInvalidateSupport();
+  const [filter, setFilter] = useState<Filter>("open");
+  const [page, setPage] = useState(1);
+  const [list, setList] = useState<AdminSupportPage | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-
-  const inquiriesQuery = useQuery(
-    orpc.op.support.listInquiriesByAdmin.queryOptions({ input: {} })
-  );
-  const items = inquiriesQuery.data?.items ?? [];
-
-  return (
-    <div className="flex flex-col gap-3 pt-4">
-      {inquiriesQuery.isPending ? <ListSkeleton /> : null}
-
-      {!inquiriesQuery.isPending && items.length === 0 ? (
-        <EmptyState
-          description="새 1:1 문의가 들어오면 이곳에서 바로 답변할 수 있어요."
-          title="접수된 문의가 없어요"
-        />
-      ) : null}
-
-      {items.map((item) => (
-        <Card key={item.id}>
-          <CardHeader className="flex min-w-0 flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">
-                {SUPPORT_CATEGORY_LABELS[item.category]}
-              </Badge>
-              <Badge
-                variant={item.inquiryStatus === "open" ? "default" : "outline"}
-              >
-                {INQUIRY_STATUS_LABELS[item.inquiryStatus]}
-              </Badge>
-              <span className="text-muted-foreground text-xs">
-                {formatDateTime(item.lastMessageAt)}
-              </span>
-            </div>
-            <CardTitle className="truncate">{item.title}</CardTitle>
-          </CardHeader>
-          <CardContent className="flex min-w-0 flex-col gap-3">
-            {/* 본문은 Tiptap JSON이라 발췌 평문만 뽑아 미리보기한다(JSON 블롭 노출 방지). */}
-            <p className="m-0 line-clamp-3 whitespace-pre-wrap text-muted-foreground text-sm">
-              {communityBodyText(item.body)}
-            </p>
-            <Button
-              className="self-start"
-              onClick={() => setOpenId(openId === item.id ? null : item.id)}
-              size="sm"
-              variant="outline"
-            >
-              {openId === item.id ? "접기" : "대화 열기"}
-            </Button>
-            {openId === item.id ? (
-              <InquiryThread
-                inquiryId={item.id}
-                inquiryStatus={item.inquiryStatus}
-                onChanged={invalidate}
-              />
-            ) : null}
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function InquiryThread({
-  inquiryId,
-  inquiryStatus,
-  onChanged,
-}: {
-  inquiryId: string;
-  inquiryStatus: InquiryStatus;
-  onChanged: () => Promise<void>;
-}) {
+  const [thread, setThread] = useState<SupportThreadDetail | null>(null);
   const [reply, setReply] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
 
-  const threadQuery = useQuery(
-    orpc.op.support.getInquiry.queryOptions({ input: { inquiryId } })
-  );
+  const readList = useCallback(() => {
+    void loadAdminThreads(filter, page).then((r) => { setError(r.ok ? null : r.error); if (r.ok) setList(r.data); });
+  }, [filter, page]);
+  const readThread = useCallback(() => {
+    if (openId) void loadAdminThread(openId).then((r) => { if (r.ok) setThread(r.data); else setStatus(r.error); });
+  }, [openId]);
+  useEffect(() => {
+    readList();
+    readThread();
+    const timer = setInterval(() => { if (document.visibilityState === "visible") { readList(); readThread(); } }, SUPPORT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [readList, readThread]);
 
-  const replyMutation = useMutation(
-    orpc.op.support.createInquiryMessage.mutationOptions({
-      onError: (error) => toast.error(error.message),
-      onSuccess: async () => {
-        toast.success("답변을 보냈어요.");
-        setReply("");
-        await onChanged();
-      },
-    })
-  );
-
-  // 종료는 운영자만 한다. 서버가 answered 이후에만 받으므로 버튼도 그때만 띄운다.
-  const closeMutation = useMutation(
-    orpc.op.support.closeInquiry.mutationOptions({
-      onError: (error) => toast.error(error.message),
-      onSuccess: async () => {
-        toast.success("문의를 종료했어요.");
-        await onChanged();
-      },
-    })
-  );
-
-  if (threadQuery.isPending) {
-    return <Skeleton className="h-24 w-full" />;
-  }
-
-  return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <Separator />
-      {/* 원문 문의 본문은 Tiptap 리치 텍스트(이미지 포함)라 뷰어로 렌더한다. 카드
-          미리보기(communityBodyText)는 평문 발췌라 첨부 이미지가 빠져, 여기서만 원문을 본다. */}
-      {threadQuery.data ? (
-        <div className="flex min-w-0 gap-3">
-          <Avatar
-            fallbackIcon="user"
-            name={threadQuery.data.inquiry.authorName}
-            size="sm"
-            src={threadQuery.data.inquiry.authorImage ?? undefined}
-          />
-          <div className="min-w-0 flex-1">
-            <p className="mt-0 mb-1 font-semibold text-sm">
-              {threadQuery.data.inquiry.authorName}
-            </p>
-            <PostBodyViewer body={threadQuery.data.inquiry.body} />
-          </div>
-        </div>
-      ) : null}
-      {(threadQuery.data?.messages ?? []).map((message) => (
-        <div className="flex min-w-0 gap-3" key={message.id}>
-          <Avatar
-            fallbackIcon="user"
-            name={message.authorName}
-            size="sm"
-            src={message.authorImage ?? undefined}
-          />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-sm">
-                {message.authorName}
-              </span>
-              <Badge variant={message.isStaff ? "default" : "outline"}>
-                {message.isStaff ? "운영자" : "회원"}
-              </Badge>
-              <span className="text-muted-foreground text-xs">
-                {formatDateTime(message.createdAt)}
-              </span>
-            </div>
-            <p className="m-0 whitespace-pre-wrap text-sm">{message.body}</p>
-          </div>
-        </div>
-      ))}
-
-      {inquiryStatus === "closed" ? (
-        <p className="m-0 text-muted-foreground text-sm">
-          종료된 문의라 답변을 남길 수 없어요.
-        </p>
-      ) : (
-        <>
-          <Textarea
-            className="min-h-24"
-            onChange={(event) => setReply(event.target.value)}
-            placeholder="답변을 입력하세요"
-            value={reply}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={reply.trim().length === 0 || replyMutation.isPending}
-              onClick={() =>
-                replyMutation.mutate({ body: reply.trim(), inquiryId })
-              }
-              size="sm"
-            >
-              답변 보내기
-            </Button>
-            {inquiryStatus === "answered" ? (
-              <Button
-                disabled={closeMutation.isPending}
-                onClick={() => closeMutation.mutate({ inquiryId })}
-                size="sm"
-                variant="outline"
-              >
-                문의 종료
-              </Button>
-            ) : null}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function FaqManager() {
-  const invalidate = useInvalidateSupport();
-  const [category, setCategory] = useState<SupportCategory>("account");
-  const [question, setQuestion] = useState("");
-  // 인라인 수정 중인 FAQ id(없으면 null). 한 번에 한 행만 편집한다.
-  const [editingId, setEditingId] = useState<string | null>(null);
-  // answer는 제출용 Tiptap JSON 문자열이라 빈 문서도 40자쯤 된다 — 비어있음 판정에
-  // 쓰면 등록 버튼이 항상 열린다. 판정은 에디터가 같이 주는 text·hasImage로만 한다
-  // (이미지만 넣은 답변도 유효하므로 텍스트 길이 단독 게이트는 쓰지 않는다).
-  const [answer, setAnswer] = useState("");
-  const [answerText, setAnswerText] = useState("");
-  const [answerHasImage, setAnswerHasImage] = useState(false);
-  // 에디터는 마운트 후 비제어라 등록 성공 시 state만 비워서는 본문이 남는다. key를 올려
-  // 강제 리마운트시켜 빈 문서로 되돌린다.
-  const [editorKey, setEditorKey] = useState(0);
-
-  // 운영자 목록은 비공개 초안까지 본다. 감추면 다시 공개로 되돌릴 진입점이 사라진다.
-  const faqQuery = useQuery(
-    orpc.op.support.listFaq.queryOptions({
-      input: { includeUnpublished: true },
-    })
-  );
-  const items = faqQuery.data?.items ?? [];
-
-  const createFaq = useMutation(
-    orpc.op.support.createFaq.mutationOptions({
-      onError: (error) => toast.error(error.message),
-      onSuccess: async () => {
-        toast.success("FAQ를 등록했어요.");
-        setQuestion("");
-        setAnswer("");
-        setAnswerText("");
-        setAnswerHasImage(false);
-        setEditorKey((previous) => previous + 1);
-        await invalidate();
-      },
-    })
-  );
-
-  const setPublished = useMutation(
-    orpc.op.support.setFaqPublished.mutationOptions({
-      onError: (error) => toast.error(error.message),
-      onSuccess: async () => {
-        toast.success("공개 상태를 바꿨어요.");
-        await invalidate();
-      },
-    })
-  );
-
-  const removeFaq = useMutation(
-    orpc.op.support.removeFaq.mutationOptions({
-      onError: (error) => toast.error(error.message),
-      onSuccess: async () => {
-        toast.success("FAQ를 삭제했어요.");
-        await invalidate();
-      },
-    })
-  );
-
-  return (
-    <div className="flex flex-col gap-4 pt-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>새 FAQ 등록</CardTitle>
-        </CardHeader>
-        <CardContent className="flex min-w-0 flex-col gap-3">
-          <Label>카테고리</Label>
-          <ToggleGroup
-            aria-label="FAQ 카테고리"
-            className="w-full flex-wrap"
-            onValueChange={(value) => setCategory(value.at(-1) ?? category)}
-            value={[category]}
-          >
-            {SUPPORT_CATEGORIES.map((key) => (
-              <ToggleGroupItem key={key} value={key}>
-                {SUPPORT_CATEGORY_LABELS[key]}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <Label htmlFor="faq-question">질문</Label>
-          <Input
-            id="faq-question"
-            maxLength={300}
-            onChange={(event) => setQuestion(event.target.value)}
-            placeholder="자주 묻는 질문을 입력하세요"
-            value={question}
-          />
-          <Label>답변</Label>
-          <CommunityPostEditor
-            key={editorKey}
-            onChange={(payload) => {
-              setAnswer(payload.json);
-              setAnswerText(payload.text);
-              setAnswerHasImage(payload.hasImage);
-            }}
-            value={answer}
-          />
-          <Button
-            className="self-start"
-            disabled={
-              question.trim().length < FAQ_QUESTION_MIN ||
-              (answerText.trim().length === 0 && !answerHasImage) ||
-              createFaq.isPending
-            }
-            onClick={() =>
-              createFaq.mutate({
-                answer,
-                category,
-                question: question.trim(),
-              })
-            }
-          >
-            FAQ 등록
-          </Button>
-        </CardContent>
-      </Card>
-
-      {faqQuery.isPending ? <ListSkeleton /> : null}
-
-      {!faqQuery.isPending && items.length === 0 ? (
-        <EmptyState
-          description="위에서 첫 FAQ를 등록하면 고객센터에 바로 노출돼요."
-          title="등록된 FAQ가 없어요"
-        />
-      ) : null}
-
-      {/* 답변이 리치 텍스트가 되면서 카드마다 세로가 길어져 목록을 훑기 어려워졌다.
-          고객센터 공개 목록(support/faq-list)과 같은 아코디언으로 접어, 기본은 질문만
-          보이고 필요한 항목만 펼치게 한다. 카테고리·비공개 배지는 접힌 상태에서도
-          보여야 목록에서 상태를 판단할 수 있으므로 트리거 밖(위)에 둔다. */}
-      {items.length > 0 ? (
-        <Accordion className="flex flex-col gap-3">
-          {items.map((item) => (
-            <AccordionItem
-              className="rounded-xl border px-4 pb-1"
-              key={item.id}
-              value={item.id}
-            >
-              <div className="flex flex-wrap items-center gap-2 pt-3">
-                <Badge variant="secondary">
-                  {SUPPORT_CATEGORY_LABELS[item.category]}
-                </Badge>
-                {item.isPublished ? null : (
-                  <Badge variant="warning">비공개</Badge>
-                )}
-              </div>
-              {/* 질문 자체가 펼침 트리거다. 공개·삭제 조작은 트리거 안에 넣으면
-                  버튼이 중첩돼 접근성이 깨지므로 펼친 내용 쪽에 둔다. */}
-              <AccordionTrigger className="font-bold text-base">
-                {item.question}
-              </AccordionTrigger>
-              <AccordionContent className="flex min-w-0 flex-col gap-3">
-                {editingId === item.id ? (
-                  <FaqEditForm
-                    item={item}
-                    onCancel={() => setEditingId(null)}
-                    onSaved={async () => {
-                      setEditingId(null);
-                      await invalidate();
-                    }}
-                  />
-                ) : (
-                  <>
-                    {/* 답변은 Tiptap JSON이라 뷰어로 렌더한다. JSON이 아닌 기존 평문 행은
-                        뷰어가 whitespace-pre-wrap <p> 폴백으로 그대로 보여준다. */}
-                    <PostBodyViewer body={item.answer} />
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Label
-                        className="flex items-center gap-2"
-                        htmlFor={`faq-published-${item.id}`}
-                      >
-                        <Switch
-                          checked={item.isPublished}
-                          disabled={setPublished.isPending}
-                          id={`faq-published-${item.id}`}
-                          onCheckedChange={(checked) =>
-                            setPublished.mutate({
-                              faqId: item.id,
-                              isPublished: checked,
-                            })
-                          }
-                        />
-                        {item.isPublished ? "공개 중" : "숨김"}
-                      </Label>
-                      <Button
-                        onClick={() => setEditingId(item.id)}
-                        size="sm"
-                        variant="outline"
-                      >
-                        수정
-                      </Button>
-                      <Button
-                        disabled={removeFaq.isPending}
-                        onClick={() => removeFaq.mutate({ faqId: item.id })}
-                        size="sm"
-                        variant="destructive"
-                      >
-                        삭제
-                      </Button>
-                    </div>
-                  </>
-                )}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
-      ) : null}
-    </div>
-  );
-}
-
-// FAQ 인라인 수정 폼. 등록 폼과 같은 필드 구성(카테고리·질문·리치 답변)을 재사용하되,
-// 초기값을 기존 FAQ로 채운다. 정렬값(sortOrder)은 편집 UI에 노출하지 않고 원값을 그대로
-// 실어 보낸다 — 수정 폼에서 sortOrder를 빼먹으면 서버가 0으로 덮어써 순서가 흐트러진다.
-function FaqEditForm({
-  item,
-  onCancel,
-  onSaved,
-}: {
-  item: {
-    answer: string;
-    category: SupportCategory;
-    id: string;
-    question: string;
-    sortOrder: number;
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    if (!thread) return;
+    void sendStaffMessage(thread.id, reply).then((r) => {
+      if (!r.ok) { setStatus(r.error); return; }
+      setReply("");
+      setStatus("답변을 보냈어요.");
+      setThread({ ...thread, status: "answered", messages: [...thread.messages, r.data] });
+      readList();
+    });
   };
-  onCancel: () => void;
-  onSaved: () => Promise<void>;
-}) {
-  const [category, setCategory] = useState<SupportCategory>(item.category);
-  const [question, setQuestion] = useState(item.question);
-  // answer는 제출용 Tiptap JSON. 비어있음 판정은 에디터가 같이 주는 text·hasImage로 한다
-  // (에디터 onCreate가 마운트 즉시 기존 답변을 흘려 두 값이 채워진다).
-  const [answer, setAnswer] = useState(item.answer);
-  const [answerText, setAnswerText] = useState("");
-  const [answerHasImage, setAnswerHasImage] = useState(false);
-
-  const updateFaq = useMutation(
-    orpc.op.support.updateFaq.mutationOptions({
-      onError: (error) => toast.error(error.message),
-      onSuccess: async () => {
-        toast.success("FAQ를 수정했어요.");
-        await onSaved();
-      },
-    })
-  );
+  const toggle = () => {
+    if (!thread) return;
+    void setThreadStatus(thread.id, thread.status === "closed" ? "open" : "closed").then((r) => {
+      if (!r.ok) { setStatus(r.error); return; }
+      setThread(r.data);
+      setStatus(r.data.status === "closed" ? "문의를 닫았어요." : "문의를 다시 열었어요.");
+      readList();
+    });
+  };
+  const pages = list ? Math.max(1, Math.ceil(list.total / list.pageSize)) : 1;
+  const count = (f: Filter) => (list ? (f === "all" ? list.counts.open + list.counts.answered + list.counts.closed : list.counts[f]) : 0);
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <Label>카테고리</Label>
-      <ToggleGroup
-        aria-label="FAQ 카테고리"
-        className="w-full flex-wrap"
-        onValueChange={(value) => setCategory(value.at(-1) ?? category)}
-        value={[category]}
-      >
-        {SUPPORT_CATEGORIES.map((key) => (
-          <ToggleGroupItem key={key} value={key}>
-            {SUPPORT_CATEGORY_LABELS[key]}
-          </ToggleGroupItem>
+    <div className="flex flex-col gap-4 px-6 pt-3 pb-6">
+      <div>
+        <h2 className="font-extrabold text-xl">고객센터</h2>
+        <p className="mt-1 text-muted-foreground text-xs">회원이 블로그 홈 맨 아래 [문의하기]로 남긴 1:1 문의예요. 답하면 회원 화면의 대화에 바로 보여요.</p>
+      </div>
+      <div className="flex flex-wrap gap-1" role="tablist" aria-label="문의 상태">
+        {FILTERS.map((f) => (
+          <Button aria-selected={filter === f} key={f} onClick={() => { setFilter(f); setPage(1); }} role="tab" size="sm" variant={filter === f ? "default" : "outline"}>
+            {f === "all" ? "전체" : ADMIN_STATUS_LABELS[f]} {count(f)}
+          </Button>
         ))}
-      </ToggleGroup>
-      <Label htmlFor={`faq-edit-question-${item.id}`}>질문</Label>
-      <Input
-        id={`faq-edit-question-${item.id}`}
-        maxLength={300}
-        onChange={(event) => setQuestion(event.target.value)}
-        placeholder="자주 묻는 질문을 입력하세요"
-        value={question}
-      />
-      <Label>답변</Label>
-      <CommunityPostEditor
-        onChange={(payload) => {
-          setAnswer(payload.json);
-          setAnswerText(payload.text);
-          setAnswerHasImage(payload.hasImage);
-        }}
-        value={answer}
-      />
-      <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={
-            question.trim().length < FAQ_QUESTION_MIN ||
-            (answerText.trim().length === 0 && !answerHasImage) ||
-            updateFaq.isPending
-          }
-          onClick={() =>
-            updateFaq.mutate({
-              answer,
-              category,
-              faqId: item.id,
-              question: question.trim(),
-              sortOrder: item.sortOrder,
-            })
-          }
-          size="sm"
-        >
-          저장
-        </Button>
-        <Button
-          disabled={updateFaq.isPending}
-          onClick={onCancel}
-          size="sm"
-          variant="outline"
-        >
-          취소
-        </Button>
+      </div>
+      {status ? <p className="m-0 rounded-md border bg-muted/40 px-3 py-2 text-sm" role="status">{status}</p> : null}
+      <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section aria-label="문의 목록" className="flex flex-col gap-2">
+          {error ? <EmptyState description={error} title="문의를 불러오지 못했어요" />
+            : !list ? <p className="py-6 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
+            : list.items.length === 0 ? <EmptyState description="이 상태의 문의가 없어요." title="문의 없음" />
+            : (
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {list.items.map((t) => (
+                  <li key={t.id}>
+                    <button
+                      aria-current={openId === t.id ? "true" : undefined}
+                      className={`flex w-full flex-col gap-1 rounded-xl border px-3 py-2 text-left ${openId === t.id ? "border-primary bg-muted/40" : "bg-card"}`}
+                      onClick={() => { setOpenId(t.id); setThread(null); setStatus(null); }}
+                      type="button"
+                    >
+                      <span className="flex items-center gap-2">
+                        <b className="min-w-0 flex-1 truncate text-sm">{t.subject}</b>
+                        {t.unread && <Badge>새 문의</Badge>}
+                      </span>
+                      <span className="text-muted-foreground text-xs">{t.userName ?? "알 수 없는 회원"} · {ADMIN_STATUS_LABELS[t.status]} · {supportTime(t.lastMessageAt)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          {pages > 1 && (
+            <div className="flex justify-center gap-1">
+              {Array.from({ length: pages }, (_, n) => (
+                <Button aria-current={n + 1 === page ? "page" : undefined} key={n} onClick={() => setPage(n + 1)} size="sm" variant={n + 1 === page ? "default" : "ghost"}>{n + 1}</Button>
+              ))}
+            </div>
+          )}
+        </section>
+        <section aria-label="문의 대화" className="flex min-h-80 flex-col gap-3 rounded-xl border bg-card p-4">
+          {!openId ? <p className="m-auto text-muted-foreground text-sm">왼쪽에서 문의를 골라 주세요.</p>
+            : !thread ? <p className="m-auto text-muted-foreground text-sm">불러오는 중이에요…</p>
+            : (
+              <>
+                <header className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="m-0 truncate font-bold">{thread.subject}</h3>
+                    <p className="m-0 text-muted-foreground text-xs">{thread.userName ?? "알 수 없는 회원"} · 시작 {supportTime(thread.createdAt)}</p>
+                  </div>
+                  <Badge variant="secondary">{ADMIN_STATUS_LABELS[thread.status]}</Badge>
+                  <Button onClick={toggle} size="sm" variant="outline">{thread.status === "closed" ? "다시 열기" : "문의 닫기"}</Button>
+                </header>
+                <ol aria-label="대화" className="m-0 flex max-h-112 list-none flex-col gap-2 overflow-auto p-0">
+                  {thread.messages.map((m) => (
+                    <li className={`flex max-w-[80%] flex-col gap-1 ${m.fromStaff ? "items-end self-end" : "items-start self-start"}`} key={m.id}>
+                      <span className="text-muted-foreground text-xs">{m.fromStaff ? "운영자" : thread.userName ?? "회원"} · {supportTime(m.createdAt)}</span>
+                      <p className={`m-0 whitespace-pre-wrap rounded-xl px-3 py-2 text-sm ${m.fromStaff ? "bg-primary text-primary-foreground" : "border bg-background"}`}>{m.body}</p>
+                    </li>
+                  ))}
+                </ol>
+                {thread.status === "closed" ? <p className="m-0 text-muted-foreground text-sm">닫힌 문의예요. 답하려면 [다시 열기]를 눌러 주세요.</p> : (
+                  <form aria-label="답변" className="flex flex-col gap-2" onSubmit={send}>
+                    <Textarea aria-label="답변 입력" maxLength={SUPPORT_BODY_MAX} onChange={(e) => setReply(e.target.value)} placeholder="답변을 적어 주세요." value={reply} />
+                    <Button className="self-end" disabled={!reply.trim()} size="sm" type="submit">답변 보내기</Button>
+                  </form>
+                )}
+              </>
+            )}
+        </section>
       </div>
     </div>
   );

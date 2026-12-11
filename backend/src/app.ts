@@ -66,6 +66,7 @@ import { adminNotesRouter } from "./routes/admin-notes";
 import { adminMonthlyRouter } from "./routes/admin-monthly";
 import { adminHomeLayoutRouter } from "./routes/home-layout";
 import { adminHomePicksRouter } from "./routes/home-picks";
+import { adminSupportRouter, supportRouter } from "./routes/support";
 import { adminIssuesRouter, issuesRouter } from "./routes/issues";
 import { notesRouter } from "./routes/notes";
 
@@ -157,6 +158,8 @@ app.use("/api/admin/notes", adminNotesRouter);
 app.use("/api/admin/monthly-blogs", adminMonthlyRouter);
 app.use("/api/admin/home-layout", adminHomeLayoutRouter);
 app.use("/api/admin/home-picks", adminHomePicksRouter);
+app.use("/api/support", supportRouter);
+app.use("/api/admin/support", adminSupportRouter);
 app.use("/api/issues", issuesRouter);
 app.use("/api/admin/issues", adminIssuesRouter);
 

@@ -9,6 +9,7 @@ import { PortalHotTopic } from "./components/portal-hot-topic";
 import { PortalFocus, PortalNeighbor, PortalPopular } from "./components/portal-feed";
 import { PortalSide } from "./components/portal-side";
 import { PortalIssueLine } from "./components/portal-issue-line";
+import { LegalFooter } from "@/screens/legal/legal-footer";
 
 const BOXES: Record<Exclude<HomeSectionKey, "hot">, () => ReactNode> = {
   popular: () => <PortalPopular />,
@@ -35,6 +36,8 @@ export function BlogPortal() {
         </div>
         <PortalSide />
       </div>
+      {/* 맨 아래 푸터: 약관 · [문의하기] · 사이트 정보(#435). */}
+      <LegalFooter support />
     </div>
   );
 }

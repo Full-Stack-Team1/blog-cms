@@ -38,8 +38,8 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
       { href: "/moderator/home-picks", label: "홈 글 고르기" },
       // blog's issue: 운영자가 올리는 블로그 소식(#433)
       { href: "/moderator/issues", label: "blog's issue" },
+      // 고객센터: 회원 문의(/blog/support)에 답한다(#435). 가져온 "고객센터"와 "문의 채팅"을 하나로 묶었다
       { href: "/moderator/support", label: "고객센터" },
-      { href: "/moderator/support-chats", label: "문의 채팅" },
       { href: "/moderator/manual", label: "운영자 매뉴얼" },
       { href: "/moderator/banned-words", label: "금칙어" },
       // 댓글 관리
@@ -66,6 +66,7 @@ export const OLD_OPERATOR_PATHS: Record<string, string> = {
   topics: "home",
   reviews: "comments",
   crawler: "import",
+  "support-chats": "support",
 };
 
 export const operatorLinks = (): OperatorNavItem[] => OPERATOR_NAV.flatMap((e) => (isNavGroup(e) ? e.items : [e]));

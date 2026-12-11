@@ -15,6 +15,7 @@ import { BlogMenuButtons } from "@/components/blog/blog-menu-buttons";
 import { GuestLoginLink } from "@/components/blog/guest-login";
 import { isGuest } from "@/utils/server-data";
 import { useHomeLayout } from "@/utils/home-layout";
+import { LegalFooter } from "@/screens/legal/legal-footer";
 
 /** What "blog ⌄" lists. Not in the photos, so this is a stand-in: moving between the main places (button_action.md 8절, 확인 필요). */
 const LOGO_MENU = [
@@ -54,6 +55,8 @@ export function BlogFeed() {
       {!phone && <h1 className="bl-page-title">홈 피드</h1>}
       {items.length ? items.map(({ post, recommended }) => <FeedCard key={post.id} post={post} recommended={recommended} />)
         : <p className="bl-empty">새 글이 없어요.</p>}
+      {/* 맨 아래 푸터: 약관 · [문의하기] · 사이트 정보(#435). */}
+      <LegalFooter support />
     </div>
   );
 }
