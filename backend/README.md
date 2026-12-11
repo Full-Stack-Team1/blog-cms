@@ -211,6 +211,8 @@ import type { DraftSaved } from "@api/posts";
 | `GET /api/admin/users?q=&page=` | — | 200 `{ items, total, page, pageSize }`(`AdminUserPage`). 가입 최신순 20개씩, 줄은 `{ id, loginId, nickname, email, role, createdAt }` |
 | `PATCH /api/admin/users/:id` | `{ role }` (`"user"`·`"admin"`) | 200 바뀐 회원 한 줄(`AdminUser`). `Idempotency-Key` 필요(없으면 428) |
 | `GET /api/admin/monthly-blogs?month=YYYY-MM` | — | 200 `{ month, picks: [{ userId, nickname, loginId, blogTitle, postCount }], max }`(`AdminMonthlyPicks`, #430). 그 달 운영자가 고른 이달의 블로그, 고른 순서 |
+| `PUT /api/admin/home-layout` | `{ sections: [{ key, visible }], hiddenTopics }` | 200 `HomeLayout`(#433). key는 `hot`·`popular`·`neighbor`·`focus` 넷 다 한 번씩, 하나는 보여야 함. 숨길 주제는 글 주제 목록 안에서만(아니면 400) |
+| `POST /api/admin/issues` · `PATCH /api/admin/issues/:id` · `DELETE /api/admin/issues/:id` | `{ title, body, commentsAllowed }` | blog's issue 글 쓰기·고치기·지우기(#433, `api/issues.ts`). 지우기는 `deleted_at`만 채움 |
 | `PUT /api/admin/monthly-blogs` | `{ month, userIds }`(최대 8, 겹치면 400) | 200 바뀐 `AdminMonthlyPicks`. 그 달 선정을 통째로 바꾸고 빈 배열은 선정 해제(자동으로 돌아감). 없는 계정이 있으면 404. `Idempotency-Key` 필요 |
 
 - `q`: 아이디·닉네임·이메일 중 하나라도 들어 있으면 나옵니다(부분 일치, 대소문자 무시). 앞뒤 공백을 지우고, 비면 전체입니다. 100자까지(글 관리 검색과 같음, 넘으면 400). `%`·`_`는 글자 그대로 찾습니다.
@@ -691,7 +693,9 @@ import type { DraftSaved } from "@api/posts";
 
 | 요청 | 하는 일 |
 | --- | --- |
-| `GET /api/home/hot-topics` | 최근 30일 공개 글이 많은 글 주제 5개까지(많은 순), 주제마다 글 3개(사진 있는 글 먼저, 그다음 최신) |
+| `GET /api/home/hot-topics` | 최근 30일 공개 글이 많은 글 주제 5개까지(많은 순), 주제마다 글 3개(사진 있는 글 먼저, 그다음 최신). 운영자가 숨긴 주제(`hidden_topics` 0040)는 빠진다 |
+| `GET /api/home/layout` | 블로그 홈 영역 순서·보이기와 숨긴 주제(#433): `{ sections: [{ key, visible }], hiddenTopics }`. 정해 둔 것이 없으면 hot·popular·neighbor·focus 순서로 모두 보임 |
+| `GET /api/issues?page=` · `GET /api/issues/:id` | blog's issue 목록(10개씩)·글과 댓글(#433, `site_issues`·`site_issue_comments` 0040). 로그인 없이 읽힌다. `POST /api/issues/:id/comments`(로그인, 허용된 글만, 아니면 403) · `DELETE /api/issues/:id/comments/:commentId`(쓴 사람이나 운영자) |
 | `GET /api/home/monthly-blogs?month=YYYY-MM` | 그 달(한국 시각, 없으면 이번 달)에 운영자가 고른 블로그(`monthly_blog_picks` 0039, 고른 순서), 고른 것이 없으면 공개 글을 많이 쓴 블로그 8개까지. 블로그 이름·소개·공개 글 수·그 달 글 수·사진 있는 최신 공개 글 3장. 모양이 다르면 400 |
 
 - **캐싱(명세 (3)-필수1):** 두 목록은 누가 보든 같아서 60초 동안 Worker 메모리에 두고 다시 쓴다(`HOME_CACHE_SECONDS`, `src/http/memo.ts`, 같은 요청이 몰리면 D1을 한 번만 읽음). 새 글은 첫 화면 목록에 최대 60초 늦게 나온다. **비공개·삭제·신고 잠금은 바로 빠진다:** 답하기 전에 캐시의 글을 id로 다시 확인한다(기본 키 한 번). 그래서 브라우저 캐시(`Cache-Control`)는 쓰지 않는다. Cache API(`caches.default`)는 `*.workers.dev`에서 동작하지 않아 쓰지 않는다.
