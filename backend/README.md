@@ -138,6 +138,12 @@ postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
 curl.exe -X POST -H "content-type: application/json" -d '{\"cron\":\"0 * * * *\"}' "http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=blog-cms"
 ```
 
+정각 실행(키 정리·사진 정리 #201)까지 돌려 보려면 실행 시각을 정각으로 넘깁니다. `time`은 **밀리초**여야 합니다(초로 넘기거나 빼면 지금 시각이라 분이 0이 아니면 건너뜀, #374에서 확인).
+
+```bash
+curl -s "http://127.0.0.1:8787/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*&time=$(( $(date +%s) / 3600 * 3600 ))000"
+```
+
 ## 프론트·백엔드 공용 타입 (`/api`)
 
 저장소 맨 위 `/api` 폴더에는 프론트와 백엔드가 함께 쓰는 **요청·응답 TypeScript 타입만** 둡니다(실행 코드·비밀 값 금지, 공동작업규칙 1절).
@@ -260,7 +266,12 @@ import type { DraftSaved } from "@api/posts";
   - **영구 삭제:** 표에서 줄을 지우고, 그 댓글의 `comment_likes`와 첫 댓글이면 그 밑 답글 전부(살아 있는 것·누가 지운 것이든)와 그 좋아요도 함께 지웁니다. 그 가운데 **처리 전 신고**(`reports.status = 'pending'`)가 걸린 댓글이 있으면 409 "신고 처리 중인 댓글은 영구 삭제할 수 없어요."(관리자가 글자를 보고 판단해야 해서). 처리가 끝난 신고만 있으면 지워지고, 신고 상세는 `target: { kind: "missing" }`이 됩니다. 휴지통을 저절로 비우지는 않습니다.
 - **댓글 쓰기 권한·스팸 휴지통 설정(#329 ①):** 블로그 주인의 `blog_settings` 문서 안 `comments` 칸(`blog-settings-schema.ts`의 `[자리] comment` 줄 밑, 마이그레이션 없음). `GET/PATCH /api/blog/settings { comments: { spamToTrash, commentAudience } }`, 처음 값 `{ spamToTrash: true, commentAudience: "public" }`. 타입은 `/api/blog-settings.ts`의 `CommentSetting`.
   - **`commentAudience`:** 댓글·답글 쓰기(`POST /api/posts/:id/comments`)에서 글 주인의 설정과 쓰는 사람의 이웃 관계(`neighbors`, 조회만)를 봅니다. `public` 누구나 · `neighbor` 쓰는 사람이 글 주인을 이웃으로 추가 · `mutual` 서로 추가 · `none` 아무도. 글 주인 자신은 늘 됩니다(관리자 예외 없음). 아니면 403 "블로그 주인이 댓글 쓰기를 허용한 사람만 쓸 수 있어요."(`comments-schema.ts`의 `canWriteComment`). 기존 검사(읽을 수 없는 글 404 → 댓글을 막은 글 403 → 답글 대상이 없으면 400) 뒤에 봅니다. 고치기·지우기·좋아요·목록은 그대로입니다.
-  - **`spamToTrash`:** 저장만 합니다. 스팸 필터에 걸린 새 댓글을 휴지통으로 보내는 일은 #329 ②.
+  - **`spamToTrash`:** 켜져 있으면 아래 스팸 필터에 걸린 새 댓글·고친 댓글을 휴지통으로 보냅니다(#329 ②). 꺼져 있으면 필터를 쓰지 않습니다.
+- **스팸 필터·차단된 댓글(#329 ②):** `src/routes/spam-filters.ts`·`spam-filters-schema.ts`, 표는 `migrations/0016_comment_spam.sql`(`comment_spam_filters` 블로그 주인마다 한 줄, `comments.spam` 열 추가). 타입은 `/api/comments.ts`의 `SpamFilters`·`BlockedComment`.
+  - `GET /api/blog/spam-filters` → 200 `{ ip, site, body, name }`(저장한 적 없으면 빈 목록). `PUT` 같은 본문 → 200 저장한 값. 네 칸 모두 보내야 하고 통째로 바꿉니다(`Idempotency-Key`, 마지막 저장이 남음, If-Match 없음). 칸마다 100개, 앞뒤 공백 지움, 빈 값·같은 값(대소문자 무시) 400, 길이 `ip` 45 · `site` 200 · `body` 50 · `name` 30자(아이디 3~30자를 막을 수 있게), `ip`는 IPv4·IPv6 주소만(`z.ipv4()`·`z.ipv6()`, `/24` 범위·`abc.def` 400 "IP 주소 형식이 아니에요.").
+  - **걸리는 조건(`matchSpam`, 대소문자 무시, 방명록도 쓸 수 있게 내보냄):** `ip` = `CF-Connecting-IP`와 같음(없으면 안 걸림) · `site` = 양쪽에서 `http://`·`https://`·`www.`를 뗀 댓글 글자에 그 주소가 들어 있음 · `body` = 댓글 글자에 들어 있음 · `name` = 쓰는 사람의 별명 또는 아이디와 같음. 글 주인 자신의 댓글은 거르지 않습니다. **IP는 비교만 하고 어디에도 저장하지 않습니다.**
+  - **걸린 댓글:** 글 주인의 `spamToTrash`가 켜져 있을 때만, 저장하면서 `deleted_at` = 쓴 시각 · `deleted_by` = 글 주인 · `spam` = 걸린 칸 목록(JSON)으로 넣습니다. 알림은 만들지 않고, 쓴 사람에게는 보통 댓글처럼 201로 답합니다. **댓글 고치기(`PATCH /api/comments/:id`)도 같은 필터를 거칩니다**(#375 리뷰: 깨끗하게 쓴 뒤 고쳐서 광고를 넣는 것도 막음). 걸리면 고친 글자로 같은 세 칸을 채워 휴지통으로 보내고 쓴 사람에게는 보통처럼 200으로 답합니다. 댓글 휴지통(#266)에 나오고 복구하면 `spam`을 비웁니다.
+  - `GET /api/blog/blocked?page=` → 200 `BlockedCommentPage` `{ items, total, page, pageSize }`, 20개씩 최신순. 내 글(발행, 휴지통 아님)에 달린 댓글 가운데 `spam`이 있고 지금 내 휴지통에 있는 것. 줄 = `ManageComment` + `spam`.
 <!-- [자리] profile (프로필·멤버 — 박세웅) -->
 
 ### 블로그 프로필 (`src/routes/blog-profile.ts`, `blog-profile-schema.ts`, 박세웅)
@@ -379,7 +390,7 @@ import type { DraftSaved } from "@api/posts";
 - **주소:** `openableUrl` — http·https, 포트 80·443, `user:pass@`·`localhost`·`.local`·`.internal` 거절.
 - **IP:** Workers에는 DNS 조회 함수가 없어 DoH(`cloudflare-dns.com/dns-query`, A·AAAA)로 조회하고, 답한 주소가 **전부** 공개(`isPublicIp`)일 때만 접속. IP 주소 그대로면 조회 없이 같은 판정.
 - **가져오기:** `redirect: "manual"`로 3번까지(#307: Workers는 `"error"` 미지원), 전체 5초(`AbortController`), 앞 64KB만 스트림으로 읽기, `text/html`만.
-- **뽑기:** `extractPreview` — og 태그 → `<title>`·description, `cleanText`로 글자만(100·300·100자), 이미지는 http·https 절대 주소로.
+- **뽑기:** `extractPreview` — og 태그 → `<title>`·description, `cleanText`로 글자만(100·300·100, 본문 `oglink` 검사와 같은 UTF-16 단위로 세고 이모지는 반으로 안 자름), 이미지는 http·https 절대 주소로.
 - **횟수:** `/wrangler.jsonc` `ratelimits`의 `LINK_PREVIEW_RATE_LIMITER`(키 `link-preview:<사용자 id>`, 1분 20번, 넘으면 429).
 - **본문:** `post-document.ts`에 `oglink` 노드(`url` 필수·`title`·`description`·`image`·`siteName`·`align`, 안에 내용 없음). 저장 때 모양만 보고 다시 가져오지 않으며, 제목·설명은 `plain_text`(검색)에 들어갑니다.
 - 한계: DoH 조회와 실제 접속 사이에 DNS 답이 바뀌는 경우(DNS rebinding)는 막지 못합니다. Cloudflare Workers의 `fetch`는 사설망에 닿지 않아 실제 위험은 작습니다.
@@ -444,9 +455,9 @@ import type { DraftSaved } from "@api/posts";
 - **보기 권한(#136):** ① 글 밖에서 쓰는 사진(`USED_OUTSIDE_POSTS` = 블로그 프로필의 사진 네 칸, #376) → 누구나, ② 글에 쓰인 사진 → 그 글 중 하나라도 읽을 수 있는 사람(이웃공개·서로이웃공개 글은 `neighborReadableSql`로 이웃 규칙, #245 — 파일 내려받기도 같음), ③ 안 쓰인 사진 → 누구나. 판단은 `media-image.ts`의 `photoAccess`(테스트). 주인·이웃만 보는 사진은 `private, no-store`.
 - **파일 올리기·내려받기(#149, 3-5):** `POST /api/media/files`(multipart `file`, `Idempotency-Key`) → 201 `{ id, fileName, bytes }`, `GET /api/media/:id/download`. 사진과 같은 입구·같은 Express 밖 경로(`media-upload.ts`). 10MB, 실행 파일은 확장자와 앞부분 바이트(`MZ`·`ELF`·Mach-O)로 거부(`media-file.ts`의 순수 함수, 테스트). `mime`은 `application/octet-stream` 고정, 내용은 그대로 저장.
 - 본문 `file:<id>`도 `post_media`에 묶고 마지막 쓰기에서 "모두 내 파일"을 확인합니다(`MEDIA_OK`, 사진·파일을 함께 보고 아니면 400). 내려받기는 글에 쓰인 파일이면 그 글을 읽을 수 있는 사람, **안 쓰인 파일은 주인만**, 그 밖은 404. `Content-Disposition: attachment; filename*=UTF-8''…`.
-- **정리 작업(#201, `src/media-cleanup.ts`):** 매시 정각 예약 작업(`scheduled.ts`)이 ① 다시 쓰이게 된 줄의 `media.unused_since`(0008)를 비우고 ② 처음 안 쓰인 줄에 지금 시각을 적고 ③ 7일 지난 줄을 오래된 순으로 500개까지 D1에서 지운 뒤(`DELETE … RETURNING storage_key`, 한 문장이라 그 사이 글이 묶으면 안 지움) R2에서 지웁니다. "안 쓰임" = `post_media` 줄 없음 + `USED_OUTSIDE_POSTS`가 거짓. 임시저장·휴지통 글의 사진은 줄이 남아 안 지웁니다. 편집 사본(`edited_from`)이 남은 원본은 남기고, 사본을 지운 실행에서 한 번 더 돌아 원본을 지웁니다. 남으면 다음 정각에 이어서, 지운 수는 로그 `media: deleted N unused rows`. R2 지우기가 실패하면 줄 없는 파일만 남습니다(로그).
+- **정리 작업(#201, `src/media-cleanup.ts`):** 매시 정각 예약 작업(`scheduled.ts`)이 ① 다시 쓰이게 된 줄의 `media.unused_since`(0008)를 비우고 ② 처음 안 쓰인 줄에 지금 시각을 적고 ③ 7일 지난 줄을 오래된 순으로 500개까지 D1에서 지운 뒤(`DELETE … RETURNING storage_key`, 한 문장이라 그 사이 글이 묶으면 안 지움) R2에서 지웁니다. "안 쓰임" = `post_media` 줄 없음 + 수정 이력(`post_revisions.doc`)에 `photo:<id>`·`file:<id>`로 없음(#374, `REVISION_MEDIA_IDS`) + `USED_OUTSIDE_POSTS`가 거짓. 휴지통 글의 이력도 남아 있어 그 사진은 안 지우고, 이력이 지워지는 블로그 초기화(또는 글마다 50판을 넘김) 뒤 다음 정리부터 대상이 됩니다. 임시저장·휴지통 글의 사진은 줄이 남아 안 지웁니다. 편집 사본(`edited_from`)이 남은 원본은 남기고, 사본을 지운 실행에서 한 번 더 돌아 원본을 지웁니다. 남으면 다음 정각에 이어서, 지운 수는 로그 `media: deleted N unused rows`. R2 지우기가 실패하면 줄 없는 파일만 남습니다(로그).
   - **글 밖에서 사진을 쓰는 새 기능(프로필 사진 등)은 같은 PR에서 그 표를 `media.ts`의 `USED_OUTSIDE_POSTS`에 더해야 합니다.** 안 더하면 그 사진이 7일 뒤 지워집니다.
-  - 로컬에서 돌려 보기: `pnpm dev --test-scheduled` 후 위 Idempotency-Key 절의 `curl.exe` 요청(`0 * * * *`). 7일은 로컬 DB에서 `unused_since`를 8일 전으로 바꿔 확인합니다.
+  - 로컬에서 돌려 보기: `pnpm dev --test-scheduled` 후 위 Idempotency-Key 절의 정각 실행 요청(`time`은 밀리초). 7일은 로컬 DB에서 `unused_since`를 8일 전으로 바꿔 확인합니다.
 <!-- [자리] editor (링크 카드·장소·맞춤법) -->
 <!-- [자리] seo (SEO — 최성원) -->
 <!-- [자리] perf (성능 — 최성원) -->
@@ -712,7 +723,7 @@ import type { DraftSaved } from "@api/posts";
 | --- | --- |
 | `POST /api/blog/reset` | 로그인·`Idempotency-Key`, 본문 `{ confirm: "블로그 초기화" }`(다르면 400) → `{ posts, media, comments, categories }`(지운 수) |
 
-- 지우는 것: 내 글(임시저장·휴지통 포함)과 그 태그·사진 연결·댓글·알림, 내가 올린 사진·동영상·파일(D1 줄과 R2 파일), 카테고리, 블로그 설정(처음 값으로). `post_likes`·`bookmarks`·`post_reads`·`comment_likes`는 표가 있을 때만 내 글 것을 지웁니다(아직 다른 PR에 있는 표라서).
+- 지우는 것: 내 글(임시저장·휴지통 포함)과 그 태그·사진 연결·댓글·알림, 내가 올린 사진·동영상·파일(D1 줄과 R2 파일), 카테고리, 블로그 설정(처음 값으로), 스팸 필터(`comment_spam_filters`, #329 ②). `post_likes`·`bookmarks`·`post_reads`·`comment_likes`는 표가 있을 때만 내 글 것을 지웁니다(아직 다른 PR에 있는 표라서).
 - 남는 것: 계정·별명·블로그 이름·소개, 내가 남의 글에 쓴 댓글·공감·북마크, 신고 기록.
 - D1은 한 묶음(batch)이라 전부 지워지거나 하나도 안 지워집니다. R2 파일은 그 뒤에 1000개씩 지우고, 실패하면 기록만 남깁니다(가리키는 줄은 이미 없음).
 - 블로그 프로필의 사진 네 칸(`image`·`cover`·`icon`·`favicon`)은 `NULL`로 비웁니다(가리키던 사진이 지워지므로, #376).

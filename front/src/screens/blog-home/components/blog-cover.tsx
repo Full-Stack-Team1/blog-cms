@@ -1,5 +1,6 @@
 // The cover on top of a phone blog (photo mine 1): today n · total n, "○○님의 블로그", avatar, n neighbours, share;
 // my blog adds [홈편집], categories, comments, neighbours and stats; someone else's adds [이웃추가] and categories.
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { ChartLine, List, MessageSquareText, Plus, Settings, Share, Users } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -20,7 +21,7 @@ export function BlogCover({ owner }: { owner: string }) {
     try { await navigator.clipboard.writeText(url); b.say("블로그 주소를 복사했어요."); } catch { b.say(url); }
   };
   return (
-    <section className="bl-cover" aria-label={u.blogTitle}>
+    <section className="bl-cover" aria-label={u.blogTitle} style={u.cover ? ({ "--bl-cover-img": `url("${u.cover}")` } as CSSProperties) : undefined}>
       <p className="bl-cover-count">오늘 {mine ? today : 0} · 전체 {mine ? total : 0}</p>
       <h1 className="bl-cover-title">{u.blogTitle}</h1>
       <div className="bl-cover-profile">

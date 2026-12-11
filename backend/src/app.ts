@@ -16,6 +16,7 @@ import { adminUsersRouter } from "./routes/admin-users";
 import { commentsRouter, postCommentsRouter } from "./routes/comments";
 import { myCommentsRouter } from "./routes/my-comments";
 import { manageCommentsRouter } from "./routes/manage-comments";
+import { spamFiltersRouter } from "./routes/spam-filters";
 // [자리] profile
 import { blogProfileRouter, myBlogProfileRouter } from "./routes/blog-profile";
 // [자리] post
@@ -79,6 +80,7 @@ app.use("/api/posts/:postId/comments", postCommentsRouter);
 app.use("/api/comments", commentsRouter);
 app.use("/api/me/comments", myCommentsRouter);
 app.use("/api/manage/comments", manageCommentsRouter);
+app.use("/api/blog", spamFiltersRouter);
 // [자리] profile
 app.use("/api/blogs/:userId", blogProfileRouter);
 app.use("/api/blog", myBlogProfileRouter);

@@ -27,6 +27,7 @@ describe("지우는 순서", () => {
     expect(at("post_revisions")).toBeGreaterThan(-1);
     expect(at("post_revisions")).toBeLessThan(at("posts"));
     expect(at("user_publish_defaults")).toBeGreaterThan(-1);
+    expect(at("comment_spam_filters")).toBeGreaterThan(-1);
     expect(list.every((s) => s.includes("?1"))).toBe(true);
   });
 });
