@@ -1,8 +1,9 @@
 // 블로그 프로필 입력 검사와 응답 모양 (명세 (2)-필수1 "프로필 수정", #108). No Workers imports, so it is unit-tested.
 import { z } from "zod";
-import type { BlogProfile, BlogSection, BlogSectionKey, BlogView, MyBlogProfile } from "@api/blog-profile";
+import type { BlogProfile, CategoryDisplay, BlogSection, BlogSectionKey, BlogView, MyBlogProfile } from "@api/blog-profile";
 import { ApiError } from "../http/errors";
 import { Nickname, characters } from "./auth-schema";
+import { withDefaults, type SavedSettings } from "./blog-settings-schema";
 import { MEDIA_ID } from "./media-image";
 
 /** 블로그명 1–25자, 소개글 0–200자 (front/src/dummy/blog-settings.ts BLOG_INFO_MAX). blog_profiles checks the same numbers. */
@@ -132,10 +133,32 @@ export interface ProfileRow {
   phonePublic: number | null;
   sections: string | null;
   defaultView: string | null;
+  /** #400: how many people added this user as a neighbor, and the owner's blog_settings JSON (NULL = never saved). */
+  neighborCount: number;
+  settings: string | null;
 }
 
 /** The SELECT list for ProfileRow's #390 boxes from blog_profiles p. */
 export const HOME_SELECT = "p.phone, p.phone_public AS phonePublic, p.sections, p.default_view AS defaultView";
+
+/**
+ * #400, for users u: 이웃 수 = rows that added u (the "나를 추가한" list and the stats 구독자 count use the same rows; index
+ * neighbors_target_created), and u's blog settings for the 카테고리 표시 설정.
+ */
+export const INFO_SELECT =
+  "(SELECT count(*) FROM neighbors n WHERE n.target_id = u.id) AS neighborCount, (SELECT s.settings FROM blog_settings s WHERE s.user_id = u.id) AS settings";
+
+/** 카테고리 표시 설정 others need to draw the category menu (#400): the owner's saved values, or the settings screen's start. */
+export function readCategoryDisplay(stored: string | null): CategoryDisplay {
+  let saved: SavedSettings | null = null;
+  try {
+    saved = stored ? (JSON.parse(stored) as SavedSettings) : null;
+  } catch {
+    // blog_settings checks json_valid; a broken value would read as "never saved"
+  }
+  const { nameLength, showCount } = withDefaults(saved).category;
+  return { nameLength, showCount };
+}
 
 /** Both sections in answer order from the stored JSON; a section never saved (or unreadable JSON) is visible. */
 export function readSections(stored: string | null): BlogSection[] {
@@ -182,6 +205,8 @@ export const toBlogProfile = (row: ProfileRow): BlogProfile => ({
   phone: publicPhone(row),
   sections: readSections(row.sections),
   defaultView: readView(row.defaultView),
+  neighborCount: row.neighborCount ?? 0,
+  categoryDisplay: readCategoryDisplay(row.settings),
 });
 
 /** What others see of the phone (#390): only when the owner made it public and shows the intro section it sits in. */

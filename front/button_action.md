@@ -667,6 +667,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
   - `GET /api/blogs/:userId` → `{ title, nickname, image, cover, intro, neighborCount, todayViews, totalViews, defaultView }`
   - (#376, 박세웅 2026-12-11) 서버에 있는 칸: `{ userId, title, nickname, intro, image, cover, icon, favicon }`. 프로필 사진은 저장(`PATCH /api/blog`)과 같은 이름 `image`(예전 `avatar`, 팀장님 2026-12-11)이고, 사진 칸은 모두 사진 id 또는 `null`이다(`/api/media/<id>`로 그림). 프로필에 쓴 사진은 누구나 볼 수 있다.
   - (#390, 박세웅 2026-12-11) 더한 칸: `phone`(주인이 공개로 켜고 소개 영역이 보이기일 때만 번호, 아니면 `null`), `sections: [{ key, visible }]`(`intro`·`popular` 순서, 저장 전 모두 `true`), `defaultView`(`grid`·`list`·`card`, 저장 전 `card`). 화면은 처음 그릴 때 `defaultView`로 보기를 고르고, `visible`이 `false`인 영역은 그리지 않는다.
+  - (#400, 박세웅 2026-12-11) 더한 칸: `neighborCount`(이 블로그 주인을 이웃으로 추가한 사람 수. 이웃목록 "나를 추가한"·통계 구독자 수와 같은 기준, 서로이웃도 1명), `categoryDisplay: { nameLength, showCount }`(주인의 카테고리 설정, 저장 전 27·`true`). 로그인 없이도 같은 값이다. 커버의 "n명의 이웃"은 `neighborCount`, 카테고리 창은 이름을 `nameLength`자까지 보이고 `showCount`가 `false`면 글 수를 숨긴다.
   - `GET /api/blogs/:userId/categories` → `[{ id, parentId, name, count, hasNew }]`(남이 보면 그 사람이 읽을 수 있는 글만 센다, 8-1)
   - (#73) 화면 순서(위 단 → 그 하위)로 펼친 목록. `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수, `hasNew`는 그중 그 블로그 주인의 `category.newDays`일(1~7, 저장한 적 없으면 3일) 안에 발행한 글이 있으면 `true`, `category.showNew`가 `false`면 모두 `false`(#100). 로그인 없어도 된다.
   - `GET /api/blogs/:userId/posts?category=&sort=&cursor=` → 글 목록(8-1 공개 규칙). **페이지 나누기와 정렬 `sort`(최신순 `latest` 기본·오래된순 `oldest` 등)는 과제 명세 필수**다. 화면에 정렬 선택을 더한다(정민성·프론트)
@@ -878,6 +879,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **카테고리 설정:** 이름 표시 글자 수, 글 수 표시, 새 글 표시와 기간(1~7일) → `PATCH /api/blog/settings { category: {...} }`.
   - (#100) `category: { nameLength, showCount, showNew, newDays }`. `nameLength` 1~40(카테고리 이름 최대 40자), `showCount`·`showNew`는 `true`·`false`, `newDays` 1~7 정수. 보낸 칸만 바뀐다. 저장한 적 없으면 화면 기본값 `{ nameLength: 27, showCount: true, showNew: true, newDays: 3 }`.
   - `showNew`·`newDays`는 블로그 카테고리 목록 `hasNew`(8-5)에 바로 쓰인다. `nameLength`·`showCount`는 화면이 그릴 때 쓰는 값인데, 남의 블로그 화면은 `GET /api/blog/settings`(본인만)를 못 읽으므로 블로그 정보 API(`GET /api/blogs/:userId`)에 표시 설정을 넣을 때 같이 정한다.
+  - (#400, 박세웅 2026-12-11) 남의 블로그 화면은 `GET /api/blogs/:userId`의 `categoryDisplay: { nameLength, showCount }`로 읽는다. 저장은 지금처럼 `PATCH /api/blog/settings { category }`다.
 
 **콘텐츠 설정** (`setting/contents`)
 - 기본 글 상태(공개 · 보호 · 비공개), 단락 앞뒤 공백(사용 · 사용 안 함), CCL(표시 · 표시 안 함). → `PATCH /api/blog/settings { contents }`. (CCL "표시합니다"를 고른 뒤 나오는 세부 항목은 실측하지 않음.)

@@ -12,13 +12,13 @@ import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { clearedSessionCookie } from "./auth-jwt";
 import {
-  BlogProfilePatch, FIRST_REVISION, HOME_SELECT, PHOTO_SELECT, applyPatch, blogNotFound, checkPhone, sentPhotoIds, toBlogProfile,
+  BlogProfilePatch, FIRST_REVISION, HOME_SELECT, INFO_SELECT, PHOTO_SELECT, applyPatch, blogNotFound, checkPhone, sentPhotoIds, toBlogProfile,
   toMyBlogProfile, type ProfileRow,
 } from "./blog-profile-schema";
 import { photoGone } from "./posts-schema";
 import { parseBlogUserId } from "./tags-schema";
 
-const PROFILE = `SELECT u.id, u.nickname, p.title, p.intro, p.revision, ${PHOTO_SELECT}, ${HOME_SELECT}
+const PROFILE = `SELECT u.id, u.nickname, p.title, p.intro, p.revision, ${PHOTO_SELECT}, ${HOME_SELECT}, ${INFO_SELECT}
   FROM users u LEFT JOIN blog_profiles p ON p.user_id = u.id
  WHERE u.id = ?`;
 
@@ -47,7 +47,7 @@ async function loadMine(res: Response, userId: string): Promise<ProfileRow> {
 
 export const blogProfileRouter = Router({ mergeParams: true });
 
-/** 블로그 주인 영역 (8-5): anyone's blog name·별명·소개·사진, public phone·sections·defaultView (#390). No sign-in needed. */
+/** 블로그 주인 영역 (8-5): anyone's blog name·별명·소개·사진, public phone·sections·defaultView (#390), 이웃 수·카테고리 표시 (#400). No sign-in needed. */
 blogProfileRouter.get("/", async (req, res) => {
   const userId = parseBlogUserId(String((req.params as { userId?: string }).userId));
   const row = await loadProfile(userId);
