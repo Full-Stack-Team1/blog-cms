@@ -36,6 +36,8 @@ export function resetStatements(present: ReadonlySet<string>): string[] {
     `DELETE FROM comments WHERE post_id IN ${MY_POSTS}`,
     `DELETE FROM post_media WHERE post_id IN ${MY_POSTS} OR media_id IN (SELECT id FROM media WHERE owner_id = ?1)`,
     `DELETE FROM post_tags WHERE post_id IN ${MY_POSTS}`,
+    // 블로그 프로필 사진 네 칸(#376, 0017): 가리키는 내 사진이 아래에서 지워지므로 비운다(이름·소개는 남김).
+    "UPDATE blog_profiles SET avatar_media_id = NULL, cover_media_id = NULL, icon_media_id = NULL, favicon_media_id = NULL WHERE user_id = ?1",
     // 수정 이력(#332, 0009): 지운 글의 옛 제목·본문이 남지 않게 posts보다 먼저.
     `DELETE FROM post_revisions WHERE post_id IN ${MY_POSTS}`,
     "DELETE FROM posts WHERE author_id = ?1",
