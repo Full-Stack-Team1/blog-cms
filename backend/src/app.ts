@@ -20,7 +20,10 @@ import { spamFiltersRouter } from "./routes/spam-filters";
 // [자리] profile
 import { blogProfileRouter, myBlogProfileRouter } from "./routes/blog-profile";
 // [자리] post
-import { blogPostsRouter, managePostsRouter, postsRouter } from "./routes/posts";
+import {
+  blogPostsRouter, manageNoticesRouter, managePagesRouter, managePostsRouter, manageTemplatesRouter, postsRouter,
+} from "./routes/posts";
+import { linkPreviewRouter } from "./routes/link-preview";
 import { blogTagsRouter, tagsRouter } from "./routes/tags";
 // [자리] category
 import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
@@ -29,6 +32,7 @@ import { mediaRouter } from "./routes/media";
 // [자리] editor
 import { placesRouter } from "./routes/places";
 // [자리] seo
+import { postSlugRouter } from "./routes/seo";
 // [자리] perf
 // [자리] feed
 import { feedRouter, usersRouter } from "./routes/feed";
@@ -85,6 +89,10 @@ app.use("/api/tags", tagsRouter);
 app.use("/api/blogs/:userId/tags", blogTagsRouter);
 app.use("/api/blogs/:userId/posts", blogPostsRouter);
 app.use("/api/manage/posts", managePostsRouter);
+app.use("/api/link-preview", linkPreviewRouter);
+app.use("/api/manage/notices", manageNoticesRouter);
+app.use("/api/manage/pages", managePagesRouter);
+app.use("/api/manage/templates", manageTemplatesRouter);
 // [자리] category
 app.use("/api/categories", categoriesRouter);
 app.use("/api/blogs/:userId/categories", blogCategoriesRouter);
@@ -93,6 +101,7 @@ app.use("/api/media", mediaRouter);
 // [자리] editor
 app.use("/api/places", placesRouter);
 // [자리] seo
+app.use("/api/post-slug", postSlugRouter);
 // [자리] perf
 // [자리] feed
 app.use("/api/feed", feedRouter);

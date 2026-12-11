@@ -35,7 +35,7 @@ pnpm dev
 | `src/http/` | 공통 응답·오류·검증·요청 입구(같은 출처, 요청 수 제한), 쓰기 중복 방지(Idempotency-Key)·동시 수정(If-Match), 로그인 사용자(`auth.ts`)·다음 페이지 위치(`cursor.ts`) |
 | `../api/` (저장소 맨 위 `/api`) | 프론트·백엔드 공용 요청·응답 타입 |
 | `src/routes/` | 영역별 라우터. 입력 검사·페이지 나누기·기본값처럼 Workers 없이 돌아가는 부분은 `<영역>-schema.ts`로 나눠 단위 테스트한다 |
-| `src/scheduled.ts` | 예약 작업(Cron Triggers): 24시간 지난 Idempotency-Key 정리 |
+| `src/scheduled.ts` | 예약 작업(Cron Triggers, 5분마다): 예약 발행(`scheduled-publish.ts`, #318), 정각에 24시간 지난 Idempotency-Key 정리와 버려진 사진·파일 정리(`media-cleanup.ts`, #201) |
 | `test/` | 단위 테스트(vitest) |
 | `migrations/` | D1 마이그레이션 SQL. `pnpm exec wrangler d1 migrations create blog-cms-db <설명> --config ../wrangler.jsonc`로 만들고, **번호를 자기 번호대로 바꾼다**: `0001` 공통 기반(`0001_idempotency_keys.sql`), 정민성 `0002`~`0009`, 박세웅 `0010`~`0019`, 최성원 `0020`~(공동작업규칙 D1 절). 번호대가 다른 표끼리는 외래 키로 참조하지 않는다 |
 
@@ -132,7 +132,7 @@ postsRouter.put("/drafts/:id", idempotent, async (req, res) => {
 - `saveOnce`는 쓰기 문장들과 키 기록을 `env.DB.batch()` 한 번으로 보냅니다. **응답은 `saveOnce`가 보내므로** 따로 `ok()`를 부르지 않습니다.
 - **성공 여부는 마지막 쓰기 문장이 정합니다.** 마지막 쓰기가 줄을 하나도 바꾸지 않으면(남의 글·없는 글·오래된 revision) 키 기록이 일부러 실패해서 **같은 묶음의 앞쪽 쓰기까지 모두 되돌려집니다.** 이때 `saveOnce`는 `false`를 돌려주고 아무것도 보내지 않으니, 위 예시처럼 404·409를 직접 던집니다. 그래서 쓰기가 여러 개면(예: 글 수정 + 태그 갈아끼우기) **소유자·revision 조건이 걸린 문장을 마지막에** 둡니다.
 - 같은 요청이 동시에 여러 번 와도 저장은 한 번이고, 나머지는 처음 응답을 받습니다(응답 헤더 `Idempotent-Replayed: true`).
-- 24시간 지난 키는 매시 정각 예약 작업(`src/scheduled.ts`, `/wrangler.jsonc`의 `triggers`)이 지웁니다. 로컬에서 직접 돌려 보려면 `pnpm dev --test-scheduled` 후 아래 요청을 보냅니다.
+- 24시간 지난 키는 매시 정각 예약 작업(`src/scheduled.ts`, `/wrangler.jsonc`의 `triggers`)이 지웁니다. 예약 작업은 #318부터 5분마다 돌고(예약 발행), 키 정리는 그중 정각(분 0) 실행에서만 합니다. 로컬에서 직접 돌려 보려면 `pnpm dev --test-scheduled` 후 아래 요청을 보냅니다(분이 0이 아니면 키 정리는 건너뜀).
 
 ```powershell
 curl.exe -X POST -H "content-type: application/json" -d '{\"cron\":\"0 * * * *\"}' "http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=blog-cms"
@@ -307,7 +307,7 @@ import type { DraftSaved } from "@api/posts";
 | 지우기(휴지통) | `DELETE /api/posts { ids }` (`Idempotency-Key`) | 200 `{ data: null }` |
 
 - 공개 규칙(8-1)은 서버에서 거릅니다. 남의 비공개 글·임시저장 글·휴지통 글·없는 글은 모두 404(있다는 것도 알리지 않음).
-- `visibility`는 `public`·`neighbor`·`mutual`·`private`를 받습니다(#245). `protected`(보호, #254)는 아래 "보호 글" 절, `publishAt`에 날짜가 오면 400 "예약 발행은 아직 지원하지 않습니다."
+- `visibility`는 `public`·`neighbor`·`mutual`·`private`를 받습니다(#245). `protected`(보호, #254)는 아래 "보호 글" 절, `publishAt`은 아래 "예약 발행" 절
 - 발행·고치기 묶음(`saveOnce`): `replaceTagWrites`(태그) → 마지막에 `UPDATE posts`. 마지막 줄은 글 주인·상태·revision과 함께 **고른 카테고리가 아직 내 것으로 있는지**(`categoryId`가 있을 때 `EXISTS`)를 확인합니다. 그래서 검사 뒤 카테고리가 지워져도 없는 카테고리를 가리키는 글이 남지 않고 묶음 전체가 되돌려집니다(반대 방향은 #73의 `NOT EXISTS`가 막음). 0줄이면 무엇 때문인지 다시 읽어 404·409·400으로 나눕니다.
 - `published_at`은 처음 발행할 때만 `YYYY-MM-DDTHH:MM:SS.sssZ`로 넣고, 고칠 때는 그대로 둡니다. 블로그 카테고리 목록의 `hasNew`가 이 글자를 비교합니다.
 - `slug`는 아직 비워 두고 `url`은 `/blog/p/<id>`입니다(최성원 `feat/backend-seo-url` 뒤에 바꿈). 수정 이력·예약 발행·`publish-defaults`는 이번 범위가 아닙니다. 본문 사진이 내 `media`인지는 #136에서 확인합니다(`[자리] media`).
@@ -337,6 +337,32 @@ import type { DraftSaved } from "@api/posts";
 - `GET /api/posts/:id?for=edit`와 글 관리 목록 줄에 `adminLocked`. 남이 보는 글 읽기·블로그 목록에는 없습니다.
 - 잠금 켜기는 신고 조치(`reports.ts`, 팀장님), 풀기는 관리자 화면 작업 때입니다.
 
+### 발행 기본값 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #341)
+
+1-3 "이 설정을 기본값으로 유지". 표는 `0009`의 `user_publish_defaults`(#335에서 만듦). 마이그레이션 없음.
+
+- **저장:** 발행(`POST /:id/publish`, 예약 포함)에 `keepDefault: true`면 `keepDefaultWrites`가 batch의 마지막 `UPDATE` **앞에서** 카테고리·주제·공개 범위·옵션을 사용자당 한 줄로 덮어씁니다(`ON CONFLICT DO UPDATE`). 발행이 실패하면 함께 되돌아갑니다. 보호는 기본값으로 두지 않아 공개 범위만 이전 값(처음이면 `public`)을 씁니다. 글(`kind = 'post'`)만 저장합니다.
+- **읽기:** `GET /api/posts/publish-defaults`(`GET /:id`보다 먼저 등록). 저장한 적이 없으면 공개 범위는 블로그 설정 `contents.defaultState`(`visibilityOfDefaultState`), 지워진 카테고리는 `null`(`toPublishDefaults`).
+
+### 수정 이력 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #332)
+
+명세 (1)-선택2. 표는 `migrations/0009_post_revisions_publish_defaults.sql`의 `post_revisions`(기본 키 `(post_id, revision)`). 같은 파일의 `user_publish_defaults`는 발행 기본값 PR이 씁니다(정민성 마지막 번호에 묶음, 팀장님 결정).
+
+- **남기기:** 고치기(`PATCH /:id`)와 되돌리기의 batch에서 마지막 `UPDATE posts` **앞에** `keepRevisionWrites`(지금 제목·본문을 지금 revision으로 `INSERT … SELECT`, 50판 넘는 오래된 판 `DELETE`)를 둡니다. 고치기가 0줄이면 `saveOnce`가 이력 쓰기까지 되돌립니다. 일괄 변경·예약 발행·임시저장은 남기지 않습니다.
+- **보기:** `GET /:id/revisions`(본문 없이 최신순), `GET /:id/revisions/:rev`. 로그인 필요(401), 작성자의 발행 글이 아니면(남·휴지통·없는 글) 404 — 글 읽기와 같이 있다는 것도 알리지 않습니다.
+- **되돌리기:** `POST /:id/revisions/:rev/restore`(`If-Match`). 그 판의 제목·본문·`plain_text`와 사진 묶음(`post_media`)을 바꾸고, 대표 사진도 그 판의 사진 중에서 맞추며(`withCover`와 같은 규칙, #335 리뷰), 사진·파일 확인(`MEDIA_OK`)은 고치기와 같습니다. 실패 원인은 `whySaveFailed`(404 → 409 → 400 사진·파일).
+- 블로그 초기화(`blog-reset-schema.ts`)는 `post_revisions`(글보다 먼저)와 `user_publish_defaults`도 지웁니다.
+- 이전 판의 사진은 묶지 않습니다(지금 본문만 `post_media`). 정리 작업(#201)이 지운 사진이 든 판으로 되돌리면 400입니다(범위 밖).
+
+### 예약 발행 (`src/routes/posts.ts`, `src/scheduled-publish.ts`, 정민성 — #318)
+
+명세 (1)-선택2. 마이그레이션 없음(`posts.publish_at`은 `0002`).
+
+- **예약하기:** `POST /api/posts/:id/publish`에 `publishAt`(ISO 8601) → `scheduleAt`이 5분 뒤 ~ 1년 안인지 보고 UTC 밀리초(`toISOString`, 예약 작업이 글자로 비교)로 바꿔 `publish_at`에 저장. 같은 마지막 `UPDATE`라 카테고리·사진·revision 확인은 바로 발행과 같고, `status`만 `DRAFT` 그대로입니다.
+- **발행:** `scheduled.ts`가 5분마다(`/wrangler.jsonc` `*/5 * * * *`) `publishDuePosts`를 부릅니다. `publish_at <= 지금`인 임시저장 글(서식 제외, 한 번에 100개)을 `PUBLISHED`·`published_at = publish_at`·`publish_at = NULL`·revision + 1. 지워진 카테고리는 비웁니다.
+- **취소:** `DELETE /api/posts/:id/schedule`(`If-Match`). 예약 없음 404, 옛 revision 409. 예약 작업과 동시에 와도 같은 `UPDATE` 조건(`publish_at IS NOT NULL`)이라 한쪽만 됩니다.
+- **보이는 곳:** 임시저장 목록·불러오기의 `publishAt`, 글 관리 `state=scheduled`(줄의 `publishedAt`은 `null`, `publishAt` 값). 발행 전이라 남에게는 안 보입니다.
+
 ### 보호 글 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #254)
 
 글마다 비밀번호를 거는 티스토리식 보호 글입니다. 표는 `migrations/0008_posts_password_kind_media_unused.sql`(`ADD COLUMN`만 — `posts`를 다시 만들면 `post_tags`가 `ON DELETE CASCADE`로 지워짐). 0008에는 3번 작업의 `posts.kind`와 #201의 `media.unused_since`도 같이 있습니다(정민성 번호대를 한 파일에 묶음, 팀장님 결정).
@@ -347,6 +373,27 @@ import type { DraftSaved } from "@api/posts";
 - **잠금 풀기:** `POST /api/posts/:id/unlock { password }`(로그인 필요) → 맞으면 글 전체, 틀리면 403 "비밀번호가 틀렸어요.". 횟수 제한은 `/wrangler.jsonc` `ratelimits`의 `UNLOCK_RATE_LIMITER`(키 `unlock:<사용자 id>`, 1분 10번, 넘으면 429) — 전체 요청 제한(1분 120번)과 따로 셉니다.
 - 글 관리 `state=protected`는 `password_hash IS NOT NULL`, `state=private`은 `IS NULL`인 비공개 글.
 - 관리자 잠금 글은 보호로 바꿀 수 없고(403), 해시가 남아 있어도 남에게는 비공개(목록·미리보기·잠금 풀기 없음).
+
+### 링크 카드 미리보기 (`src/routes/link-preview.ts`, `link-preview-schema.ts`, 정민성 — #342)
+
+`button_action.md` 2-7. `POST /api/link-preview { url }`(`[자리] post`에 `app.use` 한 줄) → `{ title, description, image, siteName }`, 못 읽으면 200 `{ status: "unavailable" }`. 서버가 남의 서버에 대신 접속하므로(SSRF) 접속 전·리다이렉트마다 같은 검사를 합니다.
+
+- **주소:** `openableUrl` — http·https, 포트 80·443, `user:pass@`·`localhost`·`.local`·`.internal` 거절.
+- **IP:** Workers에는 DNS 조회 함수가 없어 DoH(`cloudflare-dns.com/dns-query`, A·AAAA)로 조회하고, 답한 주소가 **전부** 공개(`isPublicIp`)일 때만 접속. IP 주소 그대로면 조회 없이 같은 판정.
+- **가져오기:** `redirect: "manual"`로 3번까지(#307: Workers는 `"error"` 미지원), 전체 5초(`AbortController`), 앞 64KB만 스트림으로 읽기, `text/html`만.
+- **뽑기:** `extractPreview` — og 태그 → `<title>`·description, `cleanText`로 글자만(100·300·100자), 이미지는 http·https 절대 주소로.
+- **횟수:** `/wrangler.jsonc` `ratelimits`의 `LINK_PREVIEW_RATE_LIMITER`(키 `link-preview:<사용자 id>`, 1분 20번, 넘으면 429).
+- **본문:** `post-document.ts`에 `oglink` 노드(`url` 필수·`title`·`description`·`image`·`siteName`·`align`, 안에 내용 없음). 저장 때 모양만 보고 다시 가져오지 않으며, 제목·설명은 `plain_text`(검색)에 들어갑니다.
+- 한계: DoH 조회와 실제 접속 사이에 DNS 답이 바뀌는 경우(DNS rebinding)는 막지 못합니다. Cloudflare Workers의 `fetch`는 사설망에 닿지 않아 실제 위험은 작습니다.
+
+### 글 종류·공지·페이지·서식 관리 (`src/routes/posts.ts`, `posts-schema.ts`, 정민성 — #317)
+
+`posts.kind`(`post`·`page`·`template`, #255의 `0008`)를 씁니다. 마이그레이션 없음.
+
+- **종류는 처음 임시저장 때 한 번:** `POST /api/posts/drafts`의 `kind`(기본 `post`, `DraftCreateBody`). 이후 본문(`PostDocument`·`PublishBody`·`PostEditBody`)은 `kind`를 받지 않아 바뀌지 않으므로, 발행·고치기는 `refuseByKind`가 먼저 읽어 서식 발행(400)·페이지의 카테고리·태그·공지(400)를 막습니다.
+- **`post`만 나오는 곳:** 블로그 글 목록, 글 관리, 태그·카테고리 글 수, 피드(`feed.ts`)·홈(`home.ts`)·검색(`search.ts`)·통계(`stats.ts`의 인기 글·최근 글, 팀장님 파일에 — 팀장님 확인 2026-12-10, `p.kind = 'post'` 한 줄씩). 임시저장 목록·개수는 `template`만 뺍니다. 공감·책갈피·댓글·글 읽기는 페이지에도 됩니다.
+- **서식:** 임시저장(`DRAFT`)으로만, `TEMPLATES_MAX`(50)는 INSERT 조건 안에서 셉니다.
+- **관리 API:** `/api/manage/notices`·`/pages`·`/templates`(`[자리] post`에 `app.use` 세 줄). `GET ?page=&q=`(`parseManageListQuery`, 제목 `instr`), `DELETE { ids }`는 공지·페이지 휴지통(`trashManaged`), 서식 영구 삭제(`post_media` 함께) — 모두 "전부 아니면 전부 안 함" 404.
 
 ### 태그 (`src/routes/tags.ts`, `tags-schema.ts`, 정민성 — #74)
 
@@ -385,12 +432,13 @@ import type { DraftSaved } from "@api/posts";
 
 | 동작 | API | 성공 |
 | --- | --- | --- |
-| 사진 올리기 | `POST /api/media/images` (multipart, 필드 `file`, `Idempotency-Key`) | 201 `{ data: { id, width, height } }`(로그인 필요) |
+| 사진 올리기 | `POST /api/media/images` (multipart, 필드 `file`, `Idempotency-Key`, 편집한 사진은 글자 칸 `editedFrom`) | 201 `{ data: { id, width, height, editedFrom } }`(로그인 필요) |
 | 사진 보기 | `GET /api/media/:id` | 200 사진 바이트(`Content-Type`, 누구나 보는 사진은 오래 캐시). 비공개 글에만 쓰인 사진은 주인만, 남은 404 |
 
 - **서버는 사진을 디코딩·변환하지 않습니다**(`sharp`는 Workers에서 안 되고 디코딩은 CPU를 많이 씀, 팀장님 2026-12-07 결정). 회전·크기 줄이기·WebP 변환과 사진 편집은 화면이 canvas로 하고 올립니다.
 - 서버는 파일 앞부분 바이트만 읽습니다: 형식(JPG·PNG·WebP), 10MB 이하, 머리의 가로·세로 1920 이하. 그 뒤 메타데이터 덩어리(JPEG `APP1`·`APP13`·`COM`, WebP `EXIF`·`XMP `, PNG `eXIf`·`tEXt`·`zTXt`·`iTXt`)를 바이트 단위로 잘라 내고 R2에 씁니다. JPEG 방향 값만 작은 EXIF로 남깁니다.
 - 형식 판별·크기 읽기·잘라 내기는 Workers를 쓰지 않는 `media-image.ts`의 순수 함수라 단위 테스트합니다.
+- **사진 편집 저장(#347):** 편집기(3-2)는 편집한 사진을 같은 주소로 새 사진으로 올리면서 `editedFrom=<원본 id>`를 보냅니다. 내 사진(`IMAGE`)만 되고, 남의 사진·파일·없는 id·빈 값은 같은 400 "편집할 원본 사진을 찾을 수 없어요."(R2에 올리기 전에 거절). 사본을 다시 편집하면 `media.edited_from`에는 맨 처음 원본을 적어 한 단계만 생깁니다(정리 작업 #201이 "마지막 사본이 지워질 때 원본도"를 한 단계로 봄). 편집 내용(JSON)은 저장하지 않습니다(열 없음, 실행 취소·원본으로는 화면 상태). `editedFrom`은 보낼 때만 중복 저장 키 지문에 들어갑니다.
 - **사진 올리기는 Express를 거치지 않습니다**(팀장님 2026-12-07). Express가 10MB 본문을 읽는 데 CPU 150~440ms를 써서, `src/index.ts`가 `POST /api/media/images`만 `media-upload.ts`로 보내고 Workers `Request.formData()`로 바로 읽습니다. 그래서 요청 입구(같은 출처 403 → 로그인 → 요청 수 제한 429 → 401)와 `Idempotency-Key` 저장을 같은 규칙으로 그 파일에서 다시 합니다(`http/idempotency.ts`와 SQL을 같게 유지). 중복 저장 키의 지문은 본문 전체가 아니라 파일 이름·크기·앞뒤 64KB입니다(multipart 경계는 보낼 때마다 바뀌고, 10MB 전체 해시는 CPU를 많이 씀). 보기(`GET`)는 `media.ts`(Express)입니다.
 - **요금제:** 10MB 가까운 사진 올리기는 Express 밖에서도 CPU 27~146ms(보통 ~70ms)라 무료 플랜 한도(요청당 10ms)를 넘습니다. **운영은 Workers 유료 플랜(월 5달러, 요청당 CPU 기본 30초)으로 가정**하고, 배포 전에 팀장님이 요금제만 바꿉니다(2026-12-07). 측정값은 PR #129.
 - 저장 위치는 서버가 정합니다: `editor-media/<사용자 id>/<무작위 UUID>-<정리한 파일 이름>`. 표는 `migrations/0005_media.sql`(`media`), 타입은 `/api/media.ts`입니다.
@@ -398,7 +446,9 @@ import type { DraftSaved } from "@api/posts";
 - **보기 권한(#136):** ① 글 밖에서 쓰는 사진(`USED_OUTSIDE_POSTS`, 지금은 0 — 박세웅 프로필 사진 이슈에서 표를 더함) → 누구나, ② 글에 쓰인 사진 → 그 글 중 하나라도 읽을 수 있는 사람(이웃공개·서로이웃공개 글은 `neighborReadableSql`로 이웃 규칙, #245 — 파일 내려받기도 같음), ③ 안 쓰인 사진 → 누구나. 판단은 `media-image.ts`의 `photoAccess`(테스트). 주인·이웃만 보는 사진은 `private, no-store`.
 - **파일 올리기·내려받기(#149, 3-5):** `POST /api/media/files`(multipart `file`, `Idempotency-Key`) → 201 `{ id, fileName, bytes }`, `GET /api/media/:id/download`. 사진과 같은 입구·같은 Express 밖 경로(`media-upload.ts`). 10MB, 실행 파일은 확장자와 앞부분 바이트(`MZ`·`ELF`·Mach-O)로 거부(`media-file.ts`의 순수 함수, 테스트). `mime`은 `application/octet-stream` 고정, 내용은 그대로 저장.
 - 본문 `file:<id>`도 `post_media`에 묶고 마지막 쓰기에서 "모두 내 파일"을 확인합니다(`MEDIA_OK`, 사진·파일을 함께 보고 아니면 400). 내려받기는 글에 쓰인 파일이면 그 글을 읽을 수 있는 사람, **안 쓰인 파일은 주인만**, 그 밖은 404. `Content-Disposition: attachment; filename*=UTF-8''…`.
-- 편집 사본(`feat/backend-media-edit`), 정리 작업(`feat/backend-media-cleanup`, `USED_OUTSIDE_POSTS`를 같이 쓰고 프로필 사진 칸이 생긴 뒤 켬)은 이번 범위가 아닙니다.
+- **정리 작업(#201, `src/media-cleanup.ts`):** 매시 정각 예약 작업(`scheduled.ts`)이 ① 다시 쓰이게 된 줄의 `media.unused_since`(0008)를 비우고 ② 처음 안 쓰인 줄에 지금 시각을 적고 ③ 7일 지난 줄을 오래된 순으로 500개까지 D1에서 지운 뒤(`DELETE … RETURNING storage_key`, 한 문장이라 그 사이 글이 묶으면 안 지움) R2에서 지웁니다. "안 쓰임" = `post_media` 줄 없음 + `USED_OUTSIDE_POSTS`가 거짓. 임시저장·휴지통 글의 사진은 줄이 남아 안 지웁니다. 편집 사본(`edited_from`)이 남은 원본은 남기고, 사본을 지운 실행에서 한 번 더 돌아 원본을 지웁니다. 남으면 다음 정각에 이어서, 지운 수는 로그 `media: deleted N unused rows`. R2 지우기가 실패하면 줄 없는 파일만 남습니다(로그).
+  - **글 밖에서 사진을 쓰는 새 기능(프로필 사진 등)은 같은 PR에서 그 표를 `media.ts`의 `USED_OUTSIDE_POSTS`에 더해야 합니다.** 안 더하면 그 사진이 7일 뒤 지워집니다.
+  - 로컬에서 돌려 보기: `pnpm dev --test-scheduled` 후 위 Idempotency-Key 절의 `curl.exe` 요청(`0 * * * *`). 7일은 로컬 DB에서 `unused_since`를 8일 전으로 바꿔 확인합니다.
 <!-- [자리] editor (링크 카드·장소·맞춤법) -->
 <!-- [자리] seo (SEO — 최성원) -->
 <!-- [자리] perf (성능 — 최성원) -->
@@ -567,7 +617,7 @@ import type { DraftSaved } from "@api/posts";
 | 댓글·답글(`parentId`) 작성·삭제(작성자·글 주인·관리자), 댓글 신고 | (2)-필수2 | 박세웅 | 8-3 |
 | 글 CRUD, 목록 페이지 나누기·**정렬 `sort`** | (1)-필수1 | 정민성 | 8-5, 8-13 |
 | **TipTap JSON** 본문 저장·검증·렌더링용 응답, 카테고리·태그 연결 | (1)-필수2 | 정민성 | 0-1, 1-3 |
-| **슬러그** 글 주소, 메타 태그(title·description·Open Graph), `sitemap.xml` | (3)-필수2 | 최성원(`posts.slug`는 정민성과 협의) | 0-2, 1-3, 8-0 |
+| **슬러그** 글 주소, 메타 태그(title·description·Open Graph), `sitemap.xml` (아래 "검색·공유", 0032) | (3)-필수2 | 최성원(`posts.slug`는 0002 칸 그대로, 트리거만 더함) | 0-2, 1-3, 8-0 |
 | 스키마·인덱스 최적화, 캐싱, **개선 전후 응답 시간 비교**(PR 검증 절에 표) | (3)-필수1 | 최성원 | 0-2 |
 
 - 선택 항목(예약 발행·수정 이력, 관리자 페이지 API, Lighthouse 보고)은 필수를 끝낸 뒤 합니다.
@@ -625,6 +675,20 @@ import type { DraftSaved } from "@api/posts";
 - **캐싱(명세 (3)-필수1):** 두 목록은 누가 보든 같아서 60초 동안 Worker 메모리에 두고 다시 쓴다(`HOME_CACHE_SECONDS`, `src/http/memo.ts`, 같은 요청이 몰리면 D1을 한 번만 읽음). 새 글은 첫 화면 목록에 최대 60초 늦게 나온다. **비공개·삭제·신고 잠금은 바로 빠진다:** 답하기 전에 캐시의 글을 id로 다시 확인한다(기본 키 한 번). 그래서 브라우저 캐시(`Cache-Control`)는 쓰지 않는다. Cache API(`caches.default`)는 `*.workers.dev`에서 동작하지 않아 쓰지 않는다.
 - **인덱스(`0031_posts_public_published_index.sql`):** 공개 글만 담은 부분 인덱스 `posts_public_published (published_at, id)`로 새 글(`GET /api/feed`)·핫토픽·이달의 블로그가 표 전체 대신 필요한 범위만 읽는다. 쿼리 WHERE에 `status = 'PUBLISHED' AND visibility = 'public' AND deleted_at IS NULL`이 글자 그대로 있어야 쓰인다. 한 블로그의 공개 글을 세는 쿼리는 `+p.visibility`로 0024 블로그 인덱스를 쓰게 한다. 같은 파일의 `posts_scheduled_publish`는 예약 발행(#318) 5분 작업용.
 - 로컬 글 3만 개 기준 중앙값: 새 글 34 → 12ms, 핫토픽 58 → 11ms(캐시 + 다시 확인), 이달의 블로그 51 → 19ms(인덱스) → 10ms(캐시 + 다시 확인). 측정 방법은 #333 PR 검증 절.
+
+### 검색·공유: 슬러그 · 메타 태그 · sitemap (`src/routes/seo.ts`, `seo-schema.ts`, 최성원)
+
+명세 (3)-필수2. 타입은 `/api/seo.ts`, 슬러그는 `0032_posts_slug.sql`(표 모양은 그대로, `posts.slug`·`posts_slug`는 0002).
+
+- **슬러그:** 처음 발행할 때 트리거가 정한다. 제목(소문자, 띄어쓰기·`_`는 `-`, 줄바꿈·탭도 `-`, 주소에 못 쓰는 기호는 뺌, 50자까지) + `-` + 글 id 앞 8자. 예) `첫-여행-후기-3f9a2c1b`. id가 붙어서 제목이 같아도 겹치지 않는다. 발행 API와 예약 발행 5분 작업(#318) 두 길 모두 트리거로 붙고, 이미 발행한 글은 0032가 채운다. **제목을 고쳐도 바꾸지 않는다**(퍼진 주소가 깨지지 않게). 그래서 제목에서 지운 말도 주소에는 남는다.
+- 글 주소는 `/blog/p/<id>`와 `/blog/p/<슬러그>` 둘 다 열린다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/post-slug/:key` | id 또는 슬러그 → `{ id, slug }`. 슬러그로 물으면 발행한 글이면 id를 준다(글 읽기 권한은 그대로 `GET /api/posts/:id`). id로 물으면 슬러그(제목이 들어 있음)는 공개 글이거나 내 글일 때만, 아니면 `null`. 없거나 지운 글 404 |
+| `GET /blog/p/:key` (화면 주소) | Worker가 먼저 받아(`/wrangler.jsonc` `run_worker_first`) 화면 `index.html`에 그 글의 `<title>`·`description`·`canonical`(슬러그 주소)·Open Graph(`og:title`·`og:description`·`og:url`·`og:image`=대표 사진)·`twitter:card`를 넣는다. **누구나 보는 글만**(공개·보호 아님·잠기지 않음). 아니면 `index.html` 그대로. '검색 허용'을 끈 글은 미리보기 태그는 넣되 `<meta name="robots" content="noindex" />`를 더한다 |
+| `GET /sitemap.xml` | 첫 화면 + 누구나 보는 글 중 '검색 허용'인 글 최신 5000개(슬러그 주소, `lastmod`=고친 때). 1시간 캐시 |
+| `GET /robots.txt` | `/api/`·`/blog/me`만 막고 sitemap 주소 |
 
 ### 방명록 (`src/routes/guestbook.ts`, `guestbook-schema.ts`, 최성원)
 

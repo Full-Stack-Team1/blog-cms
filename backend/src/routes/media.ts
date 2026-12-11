@@ -14,8 +14,9 @@ const fileNotFound = () => new ApiError(404, "NOT_FOUND", "파일을 찾을 수 
 
 /**
  * "This photo is used outside posts" as an SQL expression on media m (블로그 프로필 사진·커버 …). It is 0 for now:
- * no table keeps such photos yet. 세웅님's profile-photo issue adds its table here (#136 댓글), and the clean-up job
- * (feat/backend-media-cleanup) must use this same expression so it never deletes a photo the profile shows.
+ * no table keeps such photos yet. 세웅님's profile-photo issue adds its table here (#136 댓글).
+ * The clean-up job (media-cleanup.ts, #201) uses this same expression: a new feature that keeps photos outside posts
+ * MUST add its table here in the same PR, or the job deletes those photos after 7 days.
  */
 export const USED_OUTSIDE_POSTS = "0";
 

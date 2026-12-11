@@ -12,7 +12,8 @@
     "directory": "./front/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    // /blog/p/* (글 페이지 메타 태그)·/sitemap.xml·/robots.txt도 Worker가 먼저 받는다(backend/src/routes/seo.ts).
+    "run_worker_first": ["/api/*", "/blog/p/*", "/sitemap.xml", "/robots.txt"]
   },
 
   // DB: Cloudflare D1. 로컬 개발은 wrangler가 만드는 로컬 D1(.wrangler/)을 쓴다.
@@ -34,8 +35,8 @@
     }
   ],
 
-  // 예약 작업: 매시 정각에 24시간 지난 Idempotency-Key 기록을 지운다. backend/src/scheduled.ts
-  "triggers": { "crons": ["0 * * * *"] },
+  // 예약 작업: 5분마다 시간이 된 예약 발행 글을 발행하고(#318), 정각(분 0)에는 24시간 지난 Idempotency-Key 기록도 지운다. backend/src/scheduled.ts
+  "triggers": { "crons": ["*/5 * * * *"] },
 
   // 요청 수 제한: 접속자(로그인 후에는 사용자)마다 1분에 120번. backend/src/http/rate-limit.ts
   "ratelimits": [
@@ -49,6 +50,12 @@
       "name": "UNLOCK_RATE_LIMITER",
       "namespace_id": "1002",
       "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      // 링크 카드 미리보기(POST /api/link-preview, #342): 남의 서버에 대신 접속하므로 사용자당 1분 20번.
+      "name": "LINK_PREVIEW_RATE_LIMITER",
+      "namespace_id": "1003",
+      "simple": { "limit": 20, "period": 60 }
     }
   ],
 

@@ -6,7 +6,9 @@ import {
   IMAGE_MAX_SIDE,
   STORAGE_NAME_MAX,
   checkImage,
+  EDITED_FROM_MISSING,
   cleanFileName,
+  editedFromField,
   exifOrientation,
   orientationSegment,
   sniffImage,
@@ -196,5 +198,18 @@ describe("파일 이름", () => {
     expect(storageName("제주 바다 (1).jpg")).toBe("-------1-.jpg");
     expect(storageName("../../etc/passwd")).toBe("..-..-etc-passwd");
     expect(storageName("a".repeat(200))).toHaveLength(STORAGE_NAME_MAX);
+  });
+});
+
+describe("사진 편집 저장 editedFrom 칸(#347)", () => {
+  const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  it("안 보내면 일반 올리기, 사진 id 모양이면 그 id", () => {
+    expect(editedFromField(null)).toBeUndefined();
+    expect(editedFromField(undefined)).toBeUndefined();
+    expect(editedFromField(id)).toBe(id);
+  });
+  it("빈 값·id 아님·파일 칸은 400(남의 사진과 같은 문구)", () => {
+    for (const bad of ["", " ", "abc", id.toUpperCase(), ` ${id}`, `${id}x`, 1, new Blob(["x"])]) expect(editedFromField(bad)).toBe(false);
+    expect(EDITED_FROM_MISSING).toBe("편집할 원본 사진을 찾을 수 없어요.");
   });
 });
