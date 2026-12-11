@@ -61,3 +61,13 @@ export const mapRoute = {
   weight: 5,
   opacity: 0.85,
 } as const;
+
+/** 사진 편집 (3-2) colours drawn into the saved photo: 액자, 서명, 글자 꾸밈 samples. They are part of the picture, so they do not follow the theme. */
+export const photoColor = {
+  white: "#ffffff", black: "#000000", ink: "#111111", gray: "#333333",
+  oldFrame: "#6b4a2b", oldLine: "#3d2914", paper: "#f7f1e3",
+  yellow: "#ffd300", coral: "#ff5f45", green: "#00b976", blue: "#0095e9", pink: "#ff65a8", leaf: "#00a84b",
+  shade: "rgba(0,0,0,0.6)", veil: "rgba(255,255,255,0.8)", clear: "rgba(255,255,255,0)",
+} as const;
+/** Outline width (CSS px) of the 글자 꾸밈 sample buttons. */
+export const PHOTO_SAMPLE_STROKE = 1;

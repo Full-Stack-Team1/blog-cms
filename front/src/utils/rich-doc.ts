@@ -32,13 +32,14 @@ const NODE_ATTRS: Record<string, Record<string, Check>> = {
   blockquote: { align: BLOCK_ALIGN, variant: STYLE_NAME },
   horizontalRule: { align: BLOCK_ALIGN, variant: STYLE_NAME },
   codeBlock: { language: pattern(/^[A-Za-z0-9+#-]{1,30}$/), align: BLOCK_ALIGN, variant: STYLE_NAME },
-  table: { align: BLOCK_ALIGN, variant: STYLE_NAME, border: STYLE_NAME },
+  table: { align: BLOCK_ALIGN, variant: STYLE_NAME, border: STYLE_NAME, width: oneOf("auto", "full") },
   tableRow: {},
   tableHeader: { colspan: int(1, 100), rowspan: int(1, 100), cellBg: COLOR },
   tableCell: { colspan: int(1, 100), rowspan: int(1, 100), cellBg: COLOR },
-  image: { src: pattern(/^photo:[A-Za-z0-9_-]{1,64}$/), alt: text(180), title: text(180), width: int(1, 10_000), height: int(1, 10_000), align: BLOCK_ALIGN, arrange: oneOf("small", "doc", "side") },
+  image: { src: pattern(/^photo:[A-Za-z0-9_-]{1,64}$/), alt: text(180), title: text(180), width: int(1, 10_000), height: int(1, 10_000), align: BLOCK_ALIGN, arrange: oneOf("small", "doc", "side", "inline") },
   file: { src: pattern(/^file:[A-Za-z0-9_-]{1,64}$/), name: text(180), size: int(0, Number.MAX_SAFE_INTEGER), align: BLOCK_ALIGN },
   place: { id: text(100), name: text(100), address: text(200), lat: num(-90, 90), lng: num(-180, 180), provider: oneOf("naver", "google"), mapType: oneOf("image", "text"), align: BLOCK_ALIGN },
+  oglink: { url: (v) => SAFE_HREF(v) && (v as string).length <= 2048, title: text(100), description: text(300), image: (v) => SAFE_HREF(v) && (v as string).length <= 2048, siteName: text(100), align: BLOCK_ALIGN },
   hardBreak: {},
   text: {},
 };
@@ -81,6 +82,8 @@ export function cleanNode(node: JSONContent): JSONContent[] {
   if (type === "heading" && !int(1, 6)(node.attrs?.level)) return [{ type: "paragraph", ...(kids.length ? { content: kids } : {}) }];
   const attrs = cleanAttrs(node.attrs, NODE_ATTRS[type]);
   if ((type === "image" || type === "file") && !attrs?.src) return [];
+  // A link card holds no content; without a usable address it is dropped.
+  if (type === "oglink") return attrs?.url ? [{ type, attrs }] : [];
   return [{ type, ...(attrs ? { attrs } : {}), ...(kids.length ? { content: kids } : {}) }];
 }
 

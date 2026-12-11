@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { DEFAULT_OPTIONS, endTagOnEnter, NO_TOPIC, parseTags, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
+import { DEFAULT_OPTIONS, endTagOnEnter, NO_TOPIC, parseTags, PROTECTED_PASSWORD, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
 import { TOPICS } from "@/utils/post-editor-config";
 import { ATTACH_WIDTH } from "@/dummy/post-editor";
 import { editorCategories } from "./publish-layer";
@@ -14,6 +14,7 @@ const VISIBILITY = [
   { value: "neighbor", label: "이웃", hint: "내 이웃만 이 글을 볼 수 있습니다." },
   { value: "mutual", label: "서로이웃", hint: "서로이웃만 이 글을 볼 수 있습니다." },
   { value: "private", label: "비공개", hint: "나만 이 글을 볼 수 있습니다." },
+  { value: "protected", label: "보호", hint: "비밀번호를 아는 사람만 본문을 볼 수 있습니다." },
 ] as const;
 const OPTIONS = [
   { key: "comment", label: "댓글 허용" }, { key: "like", label: "공감 허용" }, { key: "search", label: "검색 허용" }, { key: "external", label: "외부 공유 허용" },
@@ -27,6 +28,7 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
   const [page, setPage] = useState<"main" | "settings" | "topic" | "category">("main");
   const [topic, setTopic] = useState(start.topic ?? NO_TOPIC);
   const [visibility, setVisibility] = useState<string>(start.visibility);
+  const [password, setPassword] = useState("");
   const [options, setOptions] = useState<PublishOptions>(start.options ?? DEFAULT_OPTIONS);
   const [keepDefault, setKeepDefault] = useState(false);
   const [notice, setNotice] = useState(false);
@@ -95,6 +97,7 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
                 <button key={v.value} type="button" role="radio" aria-checked={visibility === v.value} className={visibility === v.value ? "is-selected" : ""} onClick={() => setVisibility(v.value)}>{v.label}</button>
               ))}
             </div>
+            {visibility === "protected" && <input className="pe-line-input pe-publish-password" type="password" value={password} maxLength={PROTECTED_PASSWORD.max} autoComplete="new-password" placeholder={`비밀번호 ${PROTECTED_PASSWORD.min}~${PROTECTED_PASSWORD.max}자`} aria-label="보호 글 비밀번호" onChange={(e) => setPassword(e.target.value)} />}
           </div>
           <button type="button" className="pe-m-row" onClick={() => setPage("settings")}>
             <span className="pe-m-ellipsis"><strong>글쓰기 설정</strong> <small>{summary}</small></span>
@@ -109,7 +112,7 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
           </label>
           {toggle("공지사항으로 등록", notice, setNotice)}
         </div>
-        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags), options })}>발행</button>
+        <button type="button" className="pe-m-publish" onClick={() => s.publish({ category, topic, visibility, tags: parseTags(tags), options, password })}>발행</button>
       </div>
     </div>
   );

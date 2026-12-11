@@ -50,7 +50,7 @@ export function ContextToolbar({ s, block }: { s: PostEditorState; block: Block 
         </li>
       ))}
       {arrange && <li className="pe-ctx-sep" aria-hidden />}
-      {arrange && (Object.keys(ARRANGE_LABEL) as Arrange[]).map((a) => (
+      {arrange && (Object.keys(ARRANGE_LABEL) as Exclude<Arrange, "inline">[]).map((a) => (
         <li key={a}>
           <button type="button" className={`pe-ctx-button pe-group-arrange3-${a}${block.arrange === a ? " is-selected" : ""}`} aria-label={ARRANGE_LABEL[a]} onClick={() => set({ arrange: a })}>
             <span className="pe-group-art" aria-hidden /><ToolbarTip text={ARRANGE_LABEL[a]} />

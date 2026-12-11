@@ -189,6 +189,8 @@
 .pe-media { position: relative; margin: 0; max-width: var(--pe-image-max-w); }
 .pe-media.is-doc { max-width: 100%; }
 .pe-media.is-small { max-width: calc(var(--pe-image-max-w) / 2); }
+.pe-media.is-inline { display: inline-block; max-width: none; }
+.pe-media.is-inline img { width: auto; height: var(--pe-inline-photo-h); }
 .pe-media img { display: block; width: 100%; height: auto; }
 .pe-media-empty { aspect-ratio: var(--pe-ratio-photo); background: var(--pe-thumb-bg); }
 .pe .pe-rep { position: absolute; top: var(--pe-s8); left: var(--pe-s8); display: inline-flex; align-items: center; gap: 2px; padding: var(--pe-rep-pad); border: 1px solid var(--pe-border); background: var(--pe-surface); font-size: var(--pe-fs-ui); line-height: 1; }
@@ -201,6 +203,7 @@
 .pe .pe-code textarea { display: block; width: 100%; min-height: calc(var(--pe-fs-small) * var(--pe-lh-body)); border: 0; outline: 0; resize: vertical; background: transparent; font-family: var(--pe-font-mono); font-size: var(--pe-fs-small); line-height: var(--pe-lh-body); color: inherit; }
 .pe-table-wrap { position: relative; padding: var(--pe-cell-bar) 0 0 var(--pe-cell-bar); }
 .pe-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pe-table-wrap.is-fit .pe-table { width: auto; table-layout: auto; }
 .pe-table td { height: var(--pe-cell-h); border: 1px solid var(--pe-border); padding: 0; }
 .pe .pe-table input { width: 100%; height: 100%; padding: 0 var(--pe-s8); border: 0; outline: 0; background: transparent; font-size: var(--pe-fs-body); }
 .pe-table-wrap:not(.is-default) tr:first-child td { background: var(--pe-stripe); font-weight: var(--pe-fw-bold); }
@@ -276,6 +279,8 @@
 .pe-photo-main { flex: 1; display: flex; min-height: 0; }
 .pe-photo-stage { flex: 1; display: grid; place-items: center; min-width: 0; padding: var(--pe-s40); }
 .pe-photo-stage img { max-width: 100%; max-height: 100%; }
+.pe-photo-stage canvas { max-width: 100%; max-height: 100%; touch-action: none; }
+.pe-photo-stage canvas.is-placing { cursor: crosshair; }
 .pe-photo-panel { flex: none; display: grid; align-content: start; gap: var(--pe-s12); width: var(--pe-photo-panel-w); padding: var(--pe-s20); background: var(--pe-photo-editor-panel); }
 .pe-photo-options { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pe-s8); }
 .pe .pe-photo-options button, .pe .pe-photo-wide, .pe .pe-photo-actions button { height: var(--pe-s30); border: 1px solid var(--pe-label); font-size: var(--pe-fs-ui); }
@@ -284,6 +289,13 @@
 .pe-photo-actions button { flex: 1; }
 .pe-photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pe-s8); }
 .pe .pe-photo-grid button { aspect-ratio: var(--pe-ratio-square); background: var(--pe-photo-editor-bg); }
+.pe .pe-photo-grid button.is-selected, .pe .pe-photo-stickers button.is-selected { outline: 2px solid var(--pe-green); }
+.pe-photo-stickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--pe-s8); }
+.pe .pe-photo-stickers button { height: var(--pe-s40); font-size: var(--pe-fs-ui); }
+.pe-photo-input { height: var(--pe-s30); padding: 0 var(--pe-s8); border: 1px solid var(--pe-label); background: transparent; color: inherit; }
+.pe-photo-hint { margin: 0; font-size: var(--pe-fs-small); color: var(--pe-faint); }
+.pe-photo-items { display: grid; gap: var(--pe-s4); margin: 0; padding: 0; list-style: none; font-size: var(--pe-fs-small); }
+.pe-photo-items li { display: flex; align-items: center; justify-content: space-between; gap: var(--pe-s8); }
 .pe-photo-tools { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--pe-photo-tool-gap); padding: var(--pe-s20) var(--pe-s16); }
 .pe .pe-photo-tools button { color: var(--pe-faint); }
 .pe .pe-photo-tools button.is-selected, .pe .pe-photo-tools button:hover { color: var(--pe-green); }
@@ -360,3 +372,9 @@
 .pe-place-result small, .pe-place-result span { color: var(--pe-muted); font-size: var(--pe-fs-small); }
 .pe-place-live { width: 100%; }
 .pe-place-live .pl-map-canvas { width: 100%; height: var(--pe-map-h); }
+
+/* 사진 편집 (3-2): the 흑백 · 밝기 sliders with their value above. */
+.pe-photo-range { display: grid; gap: var(--pe-s4); font-size: var(--pe-fs-small); }
+
+/* 보호 글 비밀번호 칸 (#254): under the 공개 설정 choices when 보호 is picked. */
+.pe-publish-password { margin-top: var(--pe-s8); max-width: var(--bl-protected-w); }

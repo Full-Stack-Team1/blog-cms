@@ -8,6 +8,8 @@ import { applyLook, cleanNode, plainText, textToNodes } from "@/utils/rich-doc";
 /** A photo block shows /api/media/<id> once it is uploaded; the document keeps it as photo:<id>. */
 const MEDIA = "/api/media/";
 const RICH = new Set(["paragraph", "heading", "bulletList", "orderedList"]);
+/** Non-text blocks keep the 정렬 chosen in the editor; left is the default, so it is left out. */
+const aligned = (b: Block) => (b.align === "left" ? {} : { align: b.align });
 const cell = (text: string): JSONContent => ({ type: "tableCell", content: textToNodes(text).length ? textToNodes(text) : [{ type: "paragraph" }] });
 
 function blockNodes(b: Block): JSONContent[] {
@@ -22,12 +24,13 @@ function blockNodes(b: Block): JSONContent[] {
       if (b.sub.trim()) lines.push({ type: "paragraph", content: [{ type: "text", text: `— ${b.sub.trim()}` }] });
       return lines.length ? [{ type: "blockquote", attrs: { variant: b.variant, align: b.align }, content: lines }] : [];
     }
-    case "code": return b.text.trim() ? [{ type: "codeBlock", attrs: { variant: b.variant }, content: [{ type: "text", text: b.text }] }] : [];
-    case "divider": return [{ type: "horizontalRule", attrs: { variant: b.variant } }];
-    case "table": return b.rows.some((r) => r.some((c) => c.trim())) ? [{ type: "table", content: b.rows.map((r) => ({ type: "tableRow", content: r.map(cell) })) }] : [];
-    case "image": return b.src.startsWith(MEDIA) ? [{ type: "image", attrs: { src: `photo:${b.src.slice(MEDIA.length)}`, arrange: b.arrange } }] : [];
-    case "place": return b.place ? [{ type: "place", attrs: { ...b.place, mapType: b.variant === "text" ? "text" : "image" } }] : [];
-    case "file": return b.src.startsWith("file:") ? [{ type: "file", attrs: { src: b.src, name: b.sub, size: b.size ?? 0 } }] : [];
+    case "code": return b.text.trim() ? [{ type: "codeBlock", attrs: { variant: b.variant, ...aligned(b) }, content: [{ type: "text", text: b.text }] }] : [];
+    case "divider": return [{ type: "horizontalRule", attrs: { variant: b.variant, ...aligned(b) } }];
+    case "table": return b.rows.some((r) => r.some((c) => c.trim())) ? [{ type: "table", attrs: { width: b.arrange === "small" ? "auto" : "full", ...aligned(b) }, content: b.rows.map((r) => ({ type: "tableRow", content: r.map(cell) })) }] : [];
+    case "image": return b.src.startsWith(MEDIA) ? [{ type: "image", attrs: { src: `photo:${b.src.slice(MEDIA.length)}`, arrange: b.arrange, ...aligned(b) } }] : [];
+    case "place": return b.place ? [{ type: "place", attrs: { ...b.place, mapType: b.variant === "text" ? "text" : "image", ...aligned(b) } }] : [];
+    case "file": return b.src.startsWith("file:") ? [{ type: "file", attrs: { src: b.src, name: b.sub, size: b.size ?? 0, ...aligned(b) } }] : [];
+    case "oglink": return b.link ? [{ type: "oglink", attrs: { url: b.link.url, title: b.link.title?.slice(0, 100), description: b.link.description?.slice(0, 300), image: b.link.image, siteName: b.link.siteName?.slice(0, 100), ...aligned(b) } }] : [];
     default: return [];
   }
 }
@@ -53,9 +56,11 @@ export function toBlocks(doc: JSONContent): Block[] {
     if (RICH.has(n.type ?? "")) { run.push(n); continue; }
     flush();
     const a = n.attrs ?? {};
+    const before = out.length;
     const src = typeof a.src === "string" ? a.src : "";
     if (n.type === "image" && src.startsWith("photo:")) out.push({ ...newBlock("image"), src: `${MEDIA}${src.slice(6)}`, arrange: a.arrange ?? "doc" });
     else if (n.type === "file" && src.startsWith("file:")) out.push({ ...newBlock("file"), src, sub: a.name ?? "파일", size: a.size ?? 0 });
+    else if (n.type === "oglink" && typeof a.url === "string") out.push({ ...newBlock("oglink"), link: { url: a.url, title: a.title ?? null, description: a.description ?? null, image: a.image ?? null, siteName: a.siteName ?? null } });
     else if (n.type === "place" && typeof a.lat === "number" && typeof a.lng === "number") {
       const place = { id: String(a.id ?? ""), name: String(a.name ?? "장소"), address: String(a.address ?? ""), lat: a.lat, lng: a.lng, provider: a.provider === "google" ? "google" as const : "naver" as const };
       out.push({ ...newBlock("place", a.mapType === "text" ? "text" : "image"), text: place.name, sub: place.address, place });
@@ -65,8 +70,10 @@ export function toBlocks(doc: JSONContent): Block[] {
       out.push({ ...newBlock("quotation", a.variant ?? "default"), text: lines.join("\n"), sub: cite });
     } else if (n.type === "codeBlock") out.push({ ...newBlock("code", a.variant ?? "default"), text: plainText(n) });
     else if (n.type === "horizontalRule") out.push(newBlock("divider", a.variant ?? "default"));
-    else if (n.type === "table") out.push({ ...newBlock("table"), rows: (n.content ?? []).map((r) => (r.content ?? []).map((c) => plainText(c))) });
+    else if (n.type === "table") out.push({ ...newBlock("table"), arrange: n.attrs?.width === "full" ? "doc" : "small", rows: (n.content ?? []).map((r) => (r.content ?? []).map((c) => plainText(c))) });
     else if (plainText(n).trim()) out.push({ ...newBlock("text"), text: plainText(n) });
+    // A saved 정렬 wins over the block's default (quotes start centred, the rest left).
+    if (out.length > before && n.type !== "paragraph" && (a.align === "left" || a.align === "center" || a.align === "right")) out[out.length - 1] = { ...out[out.length - 1], align: a.align };
   }
   flush();
   return out;
