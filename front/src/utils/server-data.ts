@@ -4,7 +4,7 @@
 // connected yet (피드·이웃·통계 …) keep their dummy data. `useServerData()` re-renders a screen when this data changes.
 import { useSyncExternalStore } from "react";
 import { CATEGORIES, COMMENTS, DAILY_VIEWS, DAILY_VISITORS, HOT_TOPICS, INFLOW_CHANNELS, INFLOW_KEYWORDS, ME, MONTHLY_BLOGS, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, setToday, USERS, VISIT_SPLIT, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
-import { REFERRERS } from "@/dummy/blog-manage";
+import { INFLOW_DETAIL, REFERRERS } from "@/dummy/blog-manage";
 import { api, type ApiResult } from "@/utils/api";
 import type { JSONContent } from "@tiptap/core";
 import { usesLocalAuth } from "@/utils/local-auth";
@@ -428,6 +428,8 @@ type StatsSummary = {
   at: string; views: { today: number; yesterday: number; total: number }; visitors: { today: number; yesterday: number; total: number };
   subscribers: number; daily: { date: string; views: number; visitors: number }[]; popular: { postId: string; title: string; reads: number }[];
   channels: { name: string; percent: number }[]; keywords: { word: string; count: number }[];
+  /** 방문 통계 표 (last 7 days): count per search site and SNS, 직접·기타 유입, PC·모바일 %. */
+  inflow?: { search: { name: string; count: number }[]; sns: { name: string; count: number }[]; other: { name: string; count: number }[]; device: { name: string; percent: number }[] };
 };
 type StatsPoint = { label: string; total: number; follower: number; mutual: number; other: number };
 /** 누적 조회수·방문자 and 구독자 from the server (null until loaded or in vite dev): the screens sum the 30 days otherwise. */
@@ -451,6 +453,13 @@ export async function loadStats(): Promise<void> {
   DAILY_VISITORS.splice(0, DAILY_VISITORS.length, ...d.daily.map((x) => x.visitors));
   INFLOW_CHANNELS.splice(0, INFLOW_CHANNELS.length, ...d.channels.map((c): [string, number] => [c.name, c.percent]));
   INFLOW_KEYWORDS.splice(0, INFLOW_KEYWORDS.length, ...d.keywords.map((k): [string, number] => [k.word, k.count]));
+  if (d.inflow) {
+    const rows = (list: { name: string; count: number }[]) => list.map((r): [string, number] => [r.name, r.count]);
+    INFLOW_DETAIL.search.splice(0, INFLOW_DETAIL.search.length, ...rows(d.inflow.search));
+    INFLOW_DETAIL.sns.splice(0, INFLOW_DETAIL.sns.length, ...rows(d.inflow.sns));
+    INFLOW_DETAIL.other.splice(0, INFLOW_DETAIL.other.length, ...rows(d.inflow.other));
+    INFLOW_DETAIL.device.splice(0, INFLOW_DETAIL.device.length, ...d.inflow.device.map((r): [string, number] => [r.name, r.percent]));
+  }
   STATS_TOTAL = { views: d.views.total, visitors: d.visitors.total, subscribers: d.subscribers };
   for (const p of POSTS) if (p.userId === ME) p.reads = 0;
   for (const p of d.popular) { const post = POSTS.find((x) => x.id === p.postId); if (post) post.reads = p.reads; }
@@ -963,6 +972,46 @@ export async function loadMyPostComments(cursor: string | null): Promise<{ items
     items: r.data.map((c) => { knowUser(c.userId, c.nickname); return { id: c.id, postId: c.postId, postTitle: c.postTitle, userId: screenUser(c.userId), text: c.text, at: c.at }; }),
     nextCursor: r.nextCursor ?? null,
   };
+}
+
+// ---- 팀블로그 (/api/blog/members, /api/me/teams, 8-13) ----
+
+export type TeamRole = "owner" | "manager" | "editor";
+export type TeamMember = { userId: string; nickname: string | null; loginId: string | null; role: TeamRole; status: "invited" | "active"; posts: number; invitedAt: string | null; joinedAt: string | null };
+export type MyTeam = { blogId: string; title: string | null; ownerNickname: string | null; role: "manager" | "editor"; status: "invited" | "active"; invitedAt: string; joinedAt: string | null };
+type Fail = { error: string };
+
+/** My blog's team: the owner first, then active members, then invitations. */
+export async function loadTeam(): Promise<TeamMember[] | Fail> {
+  const r = await api<TeamMember[]>("GET", "/api/blog/members");
+  if (!r.ok) return { error: r.error ?? "팀원을 불러오지 못했어요." };
+  for (const m of r.data) knowUser(m.userId, m.nickname);
+  return r.data;
+}
+/** 초대하기 by 아이디. Returns the server's sentence on failure (없는 아이디, 나 자신, 이미 초대), else null. */
+export async function inviteMember(loginId: string, role: "manager" | "editor"): Promise<string | null> {
+  const r = await api("POST", "/api/blog/members/invite", { loginId, role });
+  return r.ok ? null : r.error ?? "초대하지 못했어요.";
+}
+export async function setMemberRole(userId: string, role: "manager" | "editor"): Promise<string | null> {
+  const r = await api("PATCH", `/api/blog/members/${encodeURIComponent(userId)}`, { role });
+  return r.ok ? null : r.error ?? "권한을 바꾸지 못했어요.";
+}
+/** 내보내기 a member or cancel an invitation. */
+export async function removeMember(userId: string): Promise<string | null> {
+  const r = await api("DELETE", `/api/blog/members/${encodeURIComponent(userId)}`);
+  return r.ok ? null : r.error ?? "팀원을 내보내지 못했어요.";
+}
+/** Teams that invited me or that I joined (invitations first). */
+export async function loadMyTeams(): Promise<MyTeam[] | Fail> {
+  const r = await api<MyTeam[]>("GET", "/api/me/teams");
+  return r.ok ? r.data : { error: r.error ?? "받은 초대를 불러오지 못했어요." };
+}
+/** 수락 an invitation, or 거절 it / 나가기 a team (the same DELETE). */
+export async function answerTeam(blogId: string, accept: boolean): Promise<string | null> {
+  const path = `/api/me/teams/${encodeURIComponent(blogId)}`;
+  const r = accept ? await api("POST", `${path}/accept`) : await api("DELETE", path);
+  return r.ok ? null : r.error ?? "처리하지 못했어요.";
 }
 
 // ---- 링크 카드 (POST /api/link-preview, #342, 2-7) ----

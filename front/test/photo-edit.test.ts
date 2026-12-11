@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cropBox, editFilter, isEdited, NO_EDIT } from "@/utils/photo-edit";
+import {
+  boxBetween, cropBox, editedSize, editFilter, framePad, isEdited, NO_EDIT, pictureArea, rotateRight, signText, turnedSize,
+} from "@/utils/photo-edit";
 
 describe("photo edit (3-2)", () => {
   it("keeps the whole picture for 원본 and 자유", () => {
@@ -13,6 +15,38 @@ describe("photo edit (3-2)", () => {
   it("knows when nothing changed and builds the filter", () => {
     expect(isEdited(NO_EDIT)).toBe(false);
     expect(isEdited({ ...NO_EDIT, brightness: 120 })).toBe(true);
-    expect(editFilter({ ...NO_EDIT, gray: 40 })).toBe("brightness(100%) grayscale(40%)");
+    expect(isEdited({ ...NO_EDIT, mosaic: 0.05 })).toBe(false);
+    expect(isEdited({ ...NO_EDIT, sign: { kind: "텍스트", text: "  " } })).toBe(false);
+    expect(isEdited({ ...NO_EDIT, stickers: [{ x: 0.5, y: 0.5, emoji: "⭐" }] })).toBe(true);
+    expect(editFilter({ ...NO_EDIT, gray: 40 })).toBe("brightness(100%) contrast(100%) saturate(100%) grayscale(40%) sepia(0%)");
+    expect(editFilter({ ...NO_EDIT, frame: 5 })).toContain("sepia(35%)");
+  });
+  it("turns a quarter at a time and swaps the sides", () => {
+    expect([0, 90, 180, 270].map(rotateRight)).toEqual([90, 180, 270, 0]);
+    expect(turnedSize(400, 300, 90)).toEqual({ w: 300, h: 400 });
+    expect(turnedSize(400, 300, 180)).toEqual({ w: 400, h: 300 });
+  });
+  it("turns, crops and resizes in that order", () => {
+    const s = editedSize(400, 200, { ...NO_EDIT, rotate: 90, ratio: "1:1", width: 100 });
+    expect(s.turned).toEqual({ w: 200, h: 400 });
+    expect(s.box).toEqual({ x: 0, y: 100, w: 200, h: 200 });
+    expect([s.w, s.h]).toEqual([100, 100]);
+  });
+  it("pads the picture for a frame", () => {
+    expect(framePad(400, 300, 0)).toEqual({ top: 0, side: 0, bottom: 0 });
+    expect(framePad(400, 300, 1)).toEqual({ top: 12, side: 12, bottom: 12 });
+    expect(framePad(400, 300, 6).bottom).toBe(48);
+    expect(pictureArea(400, 300, 2)).toEqual({ x: 12, y: 12, w: 400, h: 300, totalW: 424, totalH: 324 });
+  });
+  it("makes a box from a drag in any direction, kept inside the picture", () => {
+    const b = boxBetween({ x: 0.8, y: 0.6 }, { x: 0.2, y: 1.4 }, true);
+    expect([b.x, b.y, b.round]).toEqual([0.2, 0.6, true]);
+    expect(b.w).toBeCloseTo(0.6);
+    expect(b.h).toBeCloseTo(0.4);
+  });
+  it("writes the 서명", () => {
+    expect(signText({ ...NO_EDIT, sign: { kind: "텍스트", text: " 성원 " } })).toBe("성원");
+    expect(signText({ ...NO_EDIT, sign: { kind: "날짜", text: "" } }, new Date(2026, 11, 1))).toBe("2026.12.01");
+    expect(signText(NO_EDIT)).toBe("");
   });
 });

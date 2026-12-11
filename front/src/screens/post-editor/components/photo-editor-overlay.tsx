@@ -1,65 +1,187 @@
 // Photo editor "SmartEditor": covers the screen, top bar (cancel, done), 10 tools down the right,
-// a panel per tool, and the image strip at the bottom (undo, redo, original, apply to all, save).
-// 크기 · 자르기 · 필터(흑백) · 보정(밝기) really change the picture: [완료] draws it on a canvas and, on the server, saves it as a
-// new photo with editedFrom = the original (POST /api/media/images, #347); the block then shows the new photo.
-import { useState } from "react";
+// a panel per tool, and the image strip at the bottom (undo, redo, original, save).
+// Every tool really changes the picture (3-2): 크기 · 자르기 · 회전(+ 좌우 반전) · 필터(흑백 · 세피아) · 보정(밝기 · 대비 · 채도) ·
+// 액자 · 서명 · 모자이크(drag a box on the picture) · 텍스트 · 스티커(press the picture to put it there). The stage shows the
+// result drawn on a canvas. [완료] draws it full size and, on the server, saves it as a new photo with editedFrom = the
+// original (POST /api/media/images, #347); the block then shows the new photo.
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import {
-  Brush, Crop, Frame, Grid2x2, Image as ImageIcon, Languages, Paperclip, PenTool, Redo2, RotateCcw, Save, Scaling, Settings, SlidersHorizontal, Smile, Type, Undo2,
+  Brush, Crop, Frame, Grid2x2, Image as ImageIcon, PenTool, Redo2, RotateCcw, RotateCw, Save, Scaling, SlidersHorizontal, Smile, Type, Undo2, X,
 } from "lucide-react";
-import { icon } from "@/ui/theme";
+import { icon, PHOTO_SAMPLE_STROKE } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";
 import { CROP_RATIOS, FRAMES, PHOTO_TOOLS, RESIZE_PRESETS } from "@/utils/post-editor-config";
-import { editFilter, isEdited, NO_EDIT, renderEdit, type PhotoEdit } from "@/utils/photo-edit";
+import {
+  boxBetween, drawEdit, editedSize, isEdited, NO_EDIT, pictureArea, renderEdit, rotateRight, STICKERS, TEXT_STYLES, type PhotoEdit, type Spot,
+} from "@/utils/photo-edit";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { uploadEditedPhoto } from "@/utils/server-data";
 
 const MEDIA = "/api/media/";
 
-const TOOL_ICONS = [Scaling, Crop, SlidersHorizontal, Brush, Frame, PenTool, Grid2x2, Type, Smile, Paperclip];
-const SIGNS = ["이미지", "텍스트", "템플릿", "없음"];
-/** 서명 starts on 없음. */
-const NO_SIGN = SIGNS.indexOf("없음");
-/** Text decoration samples in the 텍스트 panel. */
-const TEXT_STYLE_COUNT = 12;
-/** 자르기 starts on 자유. */
-const FREE_CROP = CROP_RATIOS.indexOf("자유");
-const STICKER_TABS = ["전체", "감정", "꾸미기", "기념일", "시즈널"];
+const TOOL_ICONS = [Scaling, Crop, SlidersHorizontal, Brush, Frame, PenTool, Grid2x2, Type, Smile, RotateCw];
+const SIGNS = ["없음", "텍스트", "날짜"] as const;
+const STICKER_TABS = Object.keys(STICKERS);
+/** Longest side of the stage picture, in canvas pixels (the saved photo keeps its full size). */
+const STAGE_LONG_EDGE = 900;
+/** Undo keeps this many steps. */
+const HISTORY_MAX = 50;
 
 export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
   const [tool, setTool] = useState(0);
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const [changed, setChanged] = useState(false);
-  const [edit, setEdit] = useState<PhotoEdit>(NO_EDIT);
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [history, setHistory] = useState<{ list: PhotoEdit[]; at: number }>({ list: [NO_EDIT], at: 0 });
   const [saving, setSaving] = useState(false);
-  const change = (patch: Partial<PhotoEdit>) => { setEdit((e) => ({ ...e, ...patch })); setChanged(true); };
+  const [textDraft, setTextDraft] = useState({ text: "", style: 0 });
+  const [sticker, setSticker] = useState({ tab: STICKER_TABS[0], emoji: STICKERS[STICKER_TABS[0]][0] });
+  const [round, setRound] = useState(false);
+  const [drag, setDrag] = useState<{ from: Spot; to: Spot } | null>(null);
+  const stage = useRef<HTMLCanvasElement>(null);
+  const area = useRef({ x: 0, y: 0, w: 1, h: 1 });
+  const edit = history.list[history.at];
   const photo = s.current?.type === "image" ? s.current : s.blocks.find((b) => b.type === "image");
-  const choose = (list: readonly string[], selected = 0) => (
-    <div className="pe-photo-options">
-      {list.map((t, i) => <button key={t} type="button" className={i === selected ? "is-selected" : ""} onClick={() => setChanged(true)}>{t}</button>)}
-    </div>
+
+  const change = (patch: Partial<PhotoEdit>) =>
+    setHistory((h) => {
+      const next = { ...h.list[h.at], ...patch };
+      const list = [...h.list.slice(0, h.at + 1), next].slice(-HISTORY_MAX);
+      return { list, at: list.length - 1 };
+    });
+  const undo = () => setHistory((h) => ({ ...h, at: Math.max(0, h.at - 1) }));
+  const redo = () => setHistory((h) => ({ ...h, at: Math.min(h.list.length - 1, h.at + 1) }));
+
+  useEffect(() => {
+    if (!photo?.src) return;
+    const i = new Image();
+    i.crossOrigin = "anonymous";
+    i.onload = () => setImg(i);
+    i.onerror = () => s.say("사진을 불러오지 못했어요.");
+    i.src = photo.src;
+    // only when the photo changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photo?.src]);
+
+  // The stage: the edit (plus the box being dragged) drawn small.
+  useEffect(() => {
+    const c = stage.current;
+    if (!img || !c) return;
+    const full = editedSize(img.naturalWidth, img.naturalHeight, edit);
+    const scale = Math.min(1, STAGE_LONG_EDGE / Math.max(full.w, full.h));
+    const shown = drag ? { ...edit, mosaics: [...edit.mosaics, boxBetween(drag.from, drag.to, round)] } : edit;
+    const drawn = drawEdit(img, shown, scale);
+    const a = pictureArea(Math.max(1, Math.round(full.w * scale)), Math.max(1, Math.round(full.h * scale)), edit.frame);
+    area.current = { x: a.x, y: a.y, w: a.w, h: a.h };
+    c.width = drawn.width;
+    c.height = drawn.height;
+    c.getContext("2d")?.drawImage(drawn, 0, 0);
+  }, [img, edit, drag, round]);
+
+  /** Where the pointer is on the picture, as 0–1 fractions. */
+  const spotOf = (e: PointerEvent<HTMLCanvasElement>): Spot => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * e.currentTarget.width;
+    const py = ((e.clientY - r.top) / r.height) * e.currentTarget.height;
+    const a = area.current;
+    return { x: Math.min(1, Math.max(0, (px - a.x) / a.w)), y: Math.min(1, Math.max(0, (py - a.y) / a.h)) };
+  };
+  const toolName = PHOTO_TOOLS[tool];
+  const down = (e: PointerEvent<HTMLCanvasElement>) => {
+    const at = spotOf(e);
+    if (toolName === "모자이크") { e.currentTarget.setPointerCapture(e.pointerId); setDrag({ from: at, to: at }); }
+    if (toolName === "텍스트") {
+      if (!textDraft.text.trim()) { s.say("넣을 글자를 먼저 써 주세요."); return; }
+      change({ texts: [...edit.texts, { ...at, text: textDraft.text.trim(), style: textDraft.style }] });
+    }
+    if (toolName === "스티커") change({ stickers: [...edit.stickers, { ...at, emoji: sticker.emoji }] });
+  };
+  const move = (e: PointerEvent<HTMLCanvasElement>) => { if (drag) setDrag({ ...drag, to: spotOf(e) }); };
+  const up = () => {
+    if (!drag) return;
+    const box = boxBetween(drag.from, drag.to, round);
+    setDrag(null);
+    if (box.w > 0.01 && box.h > 0.01) change({ mosaics: [...edit.mosaics, box] });
+  };
+
+  const range = (label: string, key: "brightness" | "contrast" | "saturation" | "gray" | "sepia", min: number, max: number) => (
+    <label className="pe-photo-range">{label} {edit[key]}%
+      <input type="range" min={min} max={max} value={edit[key]} aria-label={label} onChange={(e) => change({ [key]: Number(e.target.value) })} />
+    </label>
   );
+  const removeList = (items: { key: string; label: string }[], remove: (i: number) => void) =>
+    items.length > 0 && (
+      <ul className="pe-photo-items">
+        {items.map((it, i) => <li key={it.key}><span>{it.label}</span><button type="button" aria-label={`${it.label} 빼기`} onClick={() => remove(i)}><X size={icon.sm} /></button></li>)}
+      </ul>
+    );
   const panel = () => {
-    switch (PHOTO_TOOLS[tool]) {
+    switch (toolName) {
       case "크기": return (
         <>
-          <button type="button" className={`pe-photo-wide${edit.width === null ? " is-selected" : ""}`} onClick={() => change({ width: null })}>{size ? `원본 ${size.w} x ${size.h}` : "원본"}</button>
+          <button type="button" className={`pe-photo-wide${edit.width === null ? " is-selected" : ""}`} onClick={() => change({ width: null })}>{img ? `원본 ${img.naturalWidth} x ${img.naturalHeight}` : "원본"}</button>
           <div className="pe-photo-options">{RESIZE_PRESETS.map((w) => <button key={w} type="button" className={edit.width === Number(w) ? "is-selected" : ""} onClick={() => change({ width: Number(w) })}>{w}</button>)}</div>
         </>
       );
       case "자르기": return (
         <>
-          <div className="pe-photo-options">{CROP_RATIOS.map((r, i) => <button key={r} type="button" className={edit.ratio === r || (i === FREE_CROP && edit.ratio === "자유") ? "is-selected" : ""} onClick={() => change({ ratio: r })}>{r}</button>)}</div>
+          <div className="pe-photo-options">{CROP_RATIOS.map((r) => <button key={r} type="button" className={edit.ratio === r ? "is-selected" : ""} onClick={() => change({ ratio: r })}>{r}</button>)}</div>
+          <p className="pe-photo-hint">가운데를 기준으로 비율에 맞게 잘라요.</p>
           <div className="pe-photo-actions"><button type="button" onClick={() => change({ ratio: "원본" })}>재설정</button></div>
         </>
       );
-      case "필터": return <><label className="pe-photo-range">흑백 {edit.gray}%<input type="range" min={0} max={100} value={edit.gray} aria-label="흑백 필터 강도" onChange={(e) => change({ gray: Number(e.target.value) })} /></label></>;
-      case "보정": return <><label className="pe-photo-range">밝기 {edit.brightness}%<input type="range" min={50} max={150} value={edit.brightness} aria-label="밝기" onChange={(e) => change({ brightness: Number(e.target.value) })} /></label><button type="button" onClick={() => change({ brightness: 100, gray: 0 })}>재설정</button></>;
-      case "액자": return choose(FRAMES);
-      case "서명": return choose(SIGNS, NO_SIGN);
-      case "모자이크": return <>{choose(["사각", "원"])}<input type="range" aria-label="모자이크 세기" /></>;
-      case "텍스트": return <div className="pe-photo-grid">{Array.from({ length: TEXT_STYLE_COUNT }, (_, i) => <button key={i} type="button" aria-label={`글자 꾸밈 ${i + 1}`} />)}</div>;
-      case "스티커": return choose(STICKER_TABS);
-      default: return <p className="pe-panel-empty">클립 기능은 아직 연결되지 않았어요.</p>;
+      case "필터": return <>{range("흑백", "gray", 0, 100)}{range("세피아", "sepia", 0, 100)}<div className="pe-photo-actions"><button type="button" onClick={() => change({ gray: 0, sepia: 0 })}>재설정</button></div></>;
+      case "보정": return (
+        <>
+          {range("밝기", "brightness", 50, 150)}{range("대비", "contrast", 50, 150)}{range("채도", "saturation", 0, 200)}
+          <div className="pe-photo-actions"><button type="button" onClick={() => change({ brightness: 100, contrast: 100, saturation: 100 })}>재설정</button></div>
+        </>
+      );
+      case "액자": return <div className="pe-photo-options">{FRAMES.map((f, i) => <button key={f} type="button" className={edit.frame === i ? "is-selected" : ""} onClick={() => change({ frame: i })}>{f}</button>)}</div>;
+      case "서명": return (
+        <>
+          <div className="pe-photo-options">{SIGNS.map((k) => <button key={k} type="button" className={edit.sign.kind === k ? "is-selected" : ""} onClick={() => change({ sign: { ...edit.sign, kind: k } })}>{k}</button>)}</div>
+          {edit.sign.kind === "텍스트" && <input className="pe-photo-input" value={edit.sign.text} maxLength={30} placeholder="서명 글자" aria-label="서명 글자" onChange={(e) => change({ sign: { kind: "텍스트", text: e.target.value } })} />}
+          <p className="pe-photo-hint">사진 오른쪽 아래에 들어가요.</p>
+        </>
+      );
+      case "모자이크": return (
+        <>
+          <div className="pe-photo-options">
+            <button type="button" className={!round ? "is-selected" : ""} onClick={() => setRound(false)}>사각</button>
+            <button type="button" className={round ? "is-selected" : ""} onClick={() => setRound(true)}>원</button>
+          </div>
+          <label className="pe-photo-range">세기<input type="range" min={1} max={8} value={Math.round(edit.mosaic * 100)} aria-label="모자이크 세기" onChange={(e) => change({ mosaic: Number(e.target.value) / 100 })} /></label>
+          <p className="pe-photo-hint">사진 위를 끌어서 가릴 곳을 고르세요.</p>
+          {removeList(edit.mosaics.map((m, i) => ({ key: `${i}-${m.x}-${m.y}`, label: `${m.round ? "원" : "사각"} 모자이크 ${i + 1}` })), (i) => change({ mosaics: edit.mosaics.filter((_, j) => j !== i) }))}
+        </>
+      );
+      case "텍스트": return (
+        <>
+          <input className="pe-photo-input" value={textDraft.text} maxLength={40} placeholder="넣을 글자" aria-label="넣을 글자" onChange={(e) => setTextDraft({ ...textDraft, text: e.target.value })} />
+          <div className="pe-photo-grid">
+            {TEXT_STYLES.map((st, i) => (
+              <button key={i} type="button" aria-label={`글자 꾸밈 ${i + 1}`} className={textDraft.style === i ? "is-selected" : ""}
+                style={{ color: st.color, background: st.box, WebkitTextStroke: st.stroke ? `${PHOTO_SAMPLE_STROKE}px ${st.stroke}` : undefined, fontWeight: st.bold ? 700 : 400 }}
+                onClick={() => setTextDraft({ ...textDraft, style: i })}>가</button>
+            ))}
+          </div>
+          <p className="pe-photo-hint">사진을 누르면 그 자리에 글자가 들어가요.</p>
+          {removeList(edit.texts.map((t, i) => ({ key: `${i}-${t.text}`, label: t.text })), (i) => change({ texts: edit.texts.filter((_, j) => j !== i) }))}
+        </>
+      );
+      case "스티커": return (
+        <>
+          <div className="pe-photo-options">{STICKER_TABS.map((t) => <button key={t} type="button" className={sticker.tab === t ? "is-selected" : ""} onClick={() => setSticker({ tab: t, emoji: STICKERS[t][0] })}>{t}</button>)}</div>
+          <div className="pe-photo-stickers">{STICKERS[sticker.tab].map((em) => <button key={em} type="button" aria-label={`스티커 ${em}`} className={sticker.emoji === em ? "is-selected" : ""} onClick={() => setSticker({ ...sticker, emoji: em })}>{em}</button>)}</div>
+          <p className="pe-photo-hint">사진을 누르면 그 자리에 붙어요.</p>
+          {removeList(edit.stickers.map((st, i) => ({ key: `${i}-${st.emoji}`, label: `${st.emoji} 스티커` })), (i) => change({ stickers: edit.stickers.filter((_, j) => j !== i) }))}
+        </>
+      );
+      default: return (
+        <div className="pe-photo-options">
+          <button type="button" onClick={() => change({ rotate: rotateRight(edit.rotate) })}>오른쪽으로 90°</button>
+          <button type="button" className={edit.flip ? "is-selected" : ""} aria-pressed={edit.flip} onClick={() => change({ flip: !edit.flip })}>좌우 반전</button>
+        </div>
+      );
     }
   };
   // [완료]: nothing that changes the picture was chosen → just close. Otherwise draw it and save it as a new photo.
@@ -83,6 +205,7 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
       setSaving(false);
     }
   };
+  const placing = toolName === "모자이크" || toolName === "텍스트" || toolName === "스티커";
   return (
     <div className="pe-photo-editor" role="dialog" aria-modal aria-label="사진 편집">
       <div className="pe-photo-head">
@@ -92,27 +215,29 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
         <button type="button" className="is-primary" disabled={saving} onClick={() => void done()}>{saving ? "저장 중…" : "완료"}</button>
       </div>
       <div className="pe-photo-main">
-        <div className="pe-photo-stage">{photo?.src ? <img src={photo.src} alt="편집할 사진" style={{ filter: editFilter(edit) }} onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} /> : <ImageIcon size={icon.hero} aria-label="사진 없음" />}</div>
-        <div className="pe-photo-panel"><b>{PHOTO_TOOLS[tool]}</b>{panel()}</div>
+        <div className="pe-photo-stage">
+          {photo?.src
+            ? <canvas ref={stage} role="img" aria-label="편집 미리보기" className={placing ? "is-placing" : undefined}
+                onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} />
+            : <ImageIcon size={icon.hero} aria-label="사진 없음" />}
+        </div>
+        <div className="pe-photo-panel"><b>{toolName}</b>{panel()}</div>
         <div className="pe-photo-tools" role="toolbar" aria-label="편집 도구">
           {PHOTO_TOOLS.map((t, i) => {
             const Icon = TOOL_ICONS[i];
             return <button key={t} type="button" aria-label={t} title={t} className={tool === i ? "is-selected" : ""} onClick={() => setTool(i)}><Icon size={icon.xl} aria-hidden /></button>;
           })}
-          <span className="pe-grow" />
-          <button type="button" aria-label="언어"><Languages size={icon.xl} aria-hidden /></button>
         </div>
       </div>
       <div className="pe-photo-list">
         <span className="pe-photo-thumb">{photo?.src && <img src={photo.src} alt="" />}</span>
         <span className="pe-grow" />
         <span className="pe-photo-count">이미지 1 / 1 편집</span>
-        <button type="button" aria-label="실행 취소" disabled={!changed}><Undo2 size={icon.md} /></button>
-        <button type="button" aria-label="다시 실행" disabled><Redo2 size={icon.md} /></button>
-        <button type="button" aria-label="원본으로" disabled={!changed} onClick={() => setChanged(false)}><RotateCcw size={icon.md} /></button>
+        <button type="button" aria-label="실행 취소" disabled={history.at === 0} onClick={undo}><Undo2 size={icon.md} /></button>
+        <button type="button" aria-label="다시 실행" disabled={history.at === history.list.length - 1} onClick={redo}><Redo2 size={icon.md} /></button>
+        <button type="button" aria-label="원본으로" disabled={!isEdited(edit)} onClick={() => change(NO_EDIT)}><RotateCcw size={icon.md} /></button>
         <span className="pe-grow" />
-        <button type="button" aria-label="일괄 설정" disabled><Settings size={icon.md} /></button>
-        <button type="button" aria-label="저장" disabled={!changed}><Save size={icon.md} /></button>
+        <button type="button" aria-label="저장" disabled={saving || !isEdited(edit)} onClick={() => void done()}><Save size={icon.md} /></button>
       </div>
     </div>
   );

@@ -1,14 +1,14 @@
 // 블로그 설정 (Tistory /manage/setting/blog, measured 2026-11-20): blog picture (+), 블로그 이름 · 닉네임 · 설명, 아이콘 and
-// 파비콘 rows with [불러오기] [삭제]; 주소 설정 (기본 도메인, 사이트맵 주소, 포스트 주소 [숫자 ⌄] with an example);
-// 기타 설정 (RSS, 표시 시간). Each box has [변경사항 저장]. 개인 도메인 설정과 데이터 관리(폐쇄·백업)는 뺐다
-// (2026-12-11 팀장 결정: 과제 명세의 필수·선택 어디에도 없음).
+// 파비콘 rows with [불러오기] [삭제]; 주소 설정 (기본 도메인, 사이트맵 주소); 기타 설정 (표시 시간). Each box has [변경사항 저장].
+// 개인 도메인 설정 · 데이터 관리(폐쇄·백업) · 포스트 주소(숫자·문자) · RSS는 뺐다(2026-12-11 팀장 결정: 과제 명세의 필수·선택
+// 어디에도 없음. 글 주소는 명세 필수인 슬러그 주소 하나).
 // Saved on the server: 블로그 이름·닉네임·설명 (PATCH /api/blog) and 표시 시간 (PATCH /api/blog/settings { timezone }).
-// The picture, 포스트 주소 and RSS have no server place yet and stay in this tab (button_action.md 8-13).
+// The picture, 아이콘 and 파비콘 wait for the profile API (button_action.md 8-13).
 import { useEffect, useRef, useState } from "react";
 import { CircleHelp, Plus } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME } from "@/dummy/blog";
-import { BLOG_SETTING, POST_ADDRESS, RSS_COUNTS, RSS_OPEN } from "@/dummy/blog-manage";
+import { BLOG_SETTING } from "@/dummy/blog-manage";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { saveSettingsThen, useBlogSettings } from "@/utils/blog-settings";
@@ -19,8 +19,6 @@ import { ManageSave } from "./manage-save";
 import { ManageSelect } from "./manage-select";
 
 const TIMEZONES = ["Asia/Seoul", "Asia/Tokyo", "UTC"] as const;
-/** What the example post address ends with for each choice. */
-const ADDRESS_EXAMPLE = { 숫자: "123", 문자: "글-제목" } as const;
 const NOT_YET = "서버 연결 뒤에 되는 기능이에요 (button_action.md 8-13)";
 
 export function ManageBlogSetting() {
@@ -29,7 +27,7 @@ export function ManageBlogSetting() {
   const [info, setInfo] = useState({ name: me.blogTitle, nick: me.name, desc: me.intro });
   const [pic, setPic] = useState<string | null>(null);
   const [v, setV] = useState({ ...BLOG_SETTING });
-  const [dirty, setDirty] = useState({ info: false, address: false, etc: false });
+  const [dirty, setDirty] = useState({ info: false, etc: false });
   const file = useRef<HTMLInputElement>(null);
   // The address is only known in the browser; reading it after the first render keeps server and client HTML the same.
   const [origin, setOrigin] = useState("");
@@ -76,17 +74,11 @@ export function ManageBlogSetting() {
       <div className="bm-box">
         <p className="bm-address"><b>기본 도메인</b><em>{home}</em><small>보안접속 중 <CircleHelp size={icon.xs} aria-hidden /></small></p>
         <p className="bm-address"><b>사이트맵 주소</b><em>{origin}/sitemap.xml</em><small>자동 생성 안내 <CircleHelp size={icon.xs} aria-hidden /></small></p>
-        <div className="bm-form">
-          <div className="bm-sentence">포스트 주소를 <ManageSelect label="포스트 주소" value={v.postAddress} options={POST_ADDRESS} onChange={(x) => { setV({ ...v, postAddress: x }); mark("address"); }} /> 로 설정합니다.</div>
-          <p className="bm-example">{home}/<em>{ADDRESS_EXAMPLE[v.postAddress as keyof typeof ADDRESS_EXAMPLE]}</em></p>
-        </div>
-        <ManageSave local dirty={dirty.address} onSave={() => setDirty((d) => ({ ...d, address: false }))} />
       </div>
 
       <ManageHead title="기타 설정" />
       <div className="bm-box">
         <div className="bm-form">
-          <div className="bm-sentence">RSS는 <ManageSelect label="RSS 공개" value={v.rss} options={RSS_OPEN} onChange={(x) => { setV({ ...v, rss: x }); mark("etc"); }} /> 로 설정하며, 공개될 RSS를 <ManageSelect label="RSS 개수" value={v.rssCount} options={RSS_COUNTS} onChange={(x) => { setV({ ...v, rssCount: x }); mark("etc"); }} /> 개로 갱신합니다.</div>
           <div className="bm-sentence">표시 시간은 <ManageSelect wide label="표시 시간" value={v.timezone} options={TIMEZONES} onChange={(x) => { setV({ ...v, timezone: x }); mark("etc"); }} /> (을)를 기준으로 설정합니다.</div>
         </div>
         <ManageSave dirty={dirty.etc} onSave={saveEtc} />

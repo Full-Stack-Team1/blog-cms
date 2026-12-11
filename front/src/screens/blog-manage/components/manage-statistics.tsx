@@ -70,6 +70,7 @@ export function ManageStatistics() {
         </div>
         <ManageBarChart bars={bars} picked={pick} onPick={setPicked} unit={unit}
           canPrev={start > 0} canNext={end > 0} onPrev={() => { setEnd(end + 1); setPicked(null); }} onNext={() => { setEnd(end - 1); setPicked(null); }} />
+        <p className="bm-muted">유입·디바이스는 최근 7일 기준이에요.</p>
         <div className="bm-cols">
           {column("검색", INFLOW_DETAIL.search)}
           {column("SNS", INFLOW_DETAIL.sns)}

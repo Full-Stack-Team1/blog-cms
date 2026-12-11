@@ -99,3 +99,59 @@ describe("oglink (링크 카드, #342)", () => {
     expect(a.textContent).toContain("예시 글");
   });
 });
+
+describe("글자처럼 변환 · 표 너비 (2-7, 2-9)", () => {
+  it("sends an inline photo and the table width, and reads them back", () => {
+    const photo = { ...newBlock("image"), src: "/api/media/p1", arrange: "inline" as const };
+    const table = { ...newBlock("table"), rows: [["a", "b"]], arrange: "small" as const };
+    const doc = toDoc([photo, table]);
+    const [img, tbl] = doc.content ?? [];
+    expect(img.attrs?.arrange).toBe("inline");
+    expect(tbl.attrs?.width).toBe("auto");
+    expect(cleanNode(img)[0].attrs?.arrange).toBe("inline");
+    expect(cleanNode(tbl)[0].attrs?.width).toBe("auto");
+    const back = toBlocks(doc);
+    expect(back.map((b) => b.arrange)).toEqual(["inline", "small"]);
+    expect(toDoc([{ ...table, arrange: "doc" }]).content?.[0].attrs?.width).toBe("full");
+  });
+  it("draws them on the blog", () => {
+    const { container } = render(<RichDocView doc={{ type: "doc", content: [
+      { type: "image", attrs: { src: "photo:p1", arrange: "inline" } },
+      { type: "table", attrs: { width: "full" }, content: [{ type: "tableRow", content: [{ type: "tableCell", content: [para("x")] }] }] },
+    ] }} title="글" />);
+    expect(container.querySelector("img.bl-rich-image.is-inline")).not.toBeNull();
+    expect(container.querySelector("table.bl-rich-table.is-full")).not.toBeNull();
+  });
+});
+
+describe("블록 정렬 저장 (정민성 TipTap 리뷰 ①)", () => {
+  it("sends and reads back the 정렬 of photo, divider, code, table, file and link card", () => {
+    const blocks = [
+      { ...newBlock("image"), src: "/api/media/p1", align: "center" as const },
+      { ...newBlock("divider"), align: "right" as const },
+      { ...newBlock("code"), text: "x", align: "center" as const },
+      { ...newBlock("table"), rows: [["a"]], align: "right" as const },
+      { ...newBlock("file"), src: "file:f1", sub: "a.pdf", align: "center" as const },
+      { ...newBlock("oglink"), link: { url: "https://example.com", title: "t", description: null, image: null, siteName: null }, align: "right" as const },
+      { ...newBlock("image"), src: "/api/media/p2" },
+    ];
+    const doc = toDoc(blocks);
+    expect(doc.content?.map((n) => n.attrs?.align)).toEqual(["center", "right", "center", "right", "center", "right", undefined]);
+    expect(cleanNode(doc)[0].content?.map((n) => n.attrs?.align)).toEqual(["center", "right", "center", "right", "center", "right", undefined]);
+    expect(toBlocks(doc).map((b) => b.align)).toEqual(["center", "right", "center", "right", "center", "right", "left"]);
+  });
+  it("keeps a quote's saved left 정렬 instead of the centred default", () => {
+    const quote = { ...newBlock("quotation"), text: "말", align: "left" as const };
+    expect(toBlocks(toDoc([quote]))[0].align).toBe("left");
+  });
+  it("draws a centred or right block in an aligned wrapper on the blog", () => {
+    const { container } = render(<RichDocView doc={{ type: "doc", content: [
+      { type: "image", attrs: { src: "photo:p1", align: "center" } },
+      { type: "horizontalRule", attrs: { align: "right" } },
+      { type: "image", attrs: { src: "photo:p2" } },
+    ] }} title="글" />);
+    expect(container.querySelector(".bl-rich-align.is-center img")).not.toBeNull();
+    expect(container.querySelector(".bl-rich-align.is-right hr")).not.toBeNull();
+    expect(container.querySelectorAll(".bl-rich-align")).toHaveLength(2);
+  });
+});

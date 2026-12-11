@@ -11,7 +11,8 @@ import {
 import type { JSONContent } from "@tiptap/core";
 export type BlockType = "text" | "quotation" | "divider" | "image" | "code" | "table" | "place" | "file" | "oglink";
 export type Align = "left" | "center" | "right";
-export type Arrange = "small" | "doc" | "side";
+/** 사진: 작게 · 문서 너비 · 옆트임 · 글자처럼(inline, 2-7). 표는 doc = 문서 너비, small = 내용 너비(표 너비 버튼). */
+export type Arrange = "small" | "doc" | "side" | "inline";
 
 /** One block of the document. Only the fields its type uses are set. */
 export type Block = {
@@ -139,14 +140,14 @@ export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
 
 export const ALIGN_ICONS: Record<Align, LucideIcon> = { left: AlignLeft, center: AlignCenter, right: AlignRight };
 export const ALIGN_LABEL: Record<Align, string> = { left: "왼쪽 정렬", center: "가운데 정렬", right: "오른쪽 정렬" };
-export const ARRANGE_LABEL: Record<Arrange, string> = { small: "작게", doc: "문서 너비", side: "옆트임" };
+export const ARRANGE_LABEL: Record<Exclude<Arrange, "inline">, string> = { small: "작게", doc: "문서 너비", side: "옆트임" };
 export const HIGHLIGHT_ICON = Highlighter;
 
 /** Group buttons: value + tooltip. */
 export const GROUPS: Record<GroupKey, { value: string; tip: string }[]> = {
   align3: (["left", "center", "right"] as Align[]).map((a) => ({ value: a, tip: ALIGN_LABEL[a] })),
   tableAlign: (["left", "center", "right"] as Align[]).map((a) => ({ value: a, tip: ALIGN_LABEL[a] })),
-  arrange3: (["small", "doc", "side"] as Arrange[]).map((a) => ({ value: a, tip: ARRANGE_LABEL[a] })),
+  arrange3: (["small", "doc", "side"] as const).map((a) => ({ value: a, tip: ARRANGE_LABEL[a] })),
   codeStyle: [{ value: "default", tip: "흰 배경" }, { value: "stripe", tip: "회색 가로줄 배경" }, { value: "black", tip: "어두운 배경" }],
   quoteStyle: QUOTE_STYLES_TIPS(),
   mapType: [{ value: "image", tip: "이미지형으로 변경" }, { value: "text", tip: "텍스트형으로 변경" }],
@@ -185,7 +186,7 @@ export const TOPICS: string[][] = [
   ["게임", "스포츠", "사진", "자동차", "취미", "국내여행", "세계여행", "맛집"],
   ["IT·컴퓨터", "사회·정치", "건강·의학", "비즈니스·경제", "어학·외국어", "교육·학문"],
 ];
-export const PHOTO_TOOLS = ["크기", "자르기", "필터", "보정", "액자", "서명", "모자이크", "텍스트", "스티커", "클립"] as const;
+export const PHOTO_TOOLS = ["크기", "자르기", "필터", "보정", "액자", "서명", "모자이크", "텍스트", "스티커", "회전"] as const;
 export const CROP_RATIOS = ["원본", "자유", "16:9", "3:2", "4:3", "1:1", "3:4", "2:3", "9:16"] as const;
 export const FRAMES = ["적용 안함", "하얀 액자", "검은 액자", "둥근 액자", "투명 모서리 액자", "낡은 액자", "종이 액자"] as const;
 export const RESIZE_PRESETS = ["400", "600", "700", "900", "1000", "1200"] as const;

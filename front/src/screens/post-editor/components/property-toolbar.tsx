@@ -35,6 +35,18 @@ export function PropertyToolbar({ s }: { s: PostEditorState }) {
     if (key === "photoEdit") return s.setPopup("photoEditor");
     if (key === "placeEdit") return s.setPopup("place");
     if (key === "replace") return replacePicker.current?.click();
+    // 글자처럼 변환 (2-7): the photo shrinks to one line of text and sits in the line; pressing again puts it back.
+    if (key === "inlineImage" && block?.type === "image") {
+      const inline = block.arrange !== "inline";
+      s.update(block.id, { arrange: inline ? "inline" : "doc" });
+      return s.say(inline ? "사진을 글자처럼 바꿨어요." : "사진을 문서 너비로 되돌렸어요.");
+    }
+    // 표 너비 (2-9): 문서 너비 ↔ 내용 너비.
+    if (key === "tableWidth" && block?.type === "table") {
+      const fit = block.arrange !== "small";
+      s.update(block.id, { arrange: fit ? "small" : "doc" });
+      return s.say(fit ? "표를 내용 너비로 바꿨어요." : "표를 문서 너비로 바꿨어요.");
+    }
     s.say("이 버튼은 아직 연결되지 않았어요 (button_action.md 2절)");
   };
 
