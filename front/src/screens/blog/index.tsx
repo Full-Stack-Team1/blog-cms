@@ -10,7 +10,8 @@ import { usePageTitle } from "@/hooks/use-page-title";
 import { pageTitle } from "@/utils/page-title";
 import { useServerData } from "@/utils/server-data";
 import { blogHref, parseBlogPath, type ManagePage, type SettingPage } from "@/utils/blog-routes";
-import { ME } from "@/dummy/blog";
+import { ME, POSTS, USERS } from "@/dummy/blog";
+import { useBlogFavicon } from "@/hooks/use-blog-favicon";
 import { BlogContext } from "@/contexts/blog-context";
 import { useSharedBlogState } from "@/contexts/blog-state";
 import { useChat } from "@/hooks/use-chat";
@@ -72,6 +73,9 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
   }, [notice, say]);
 
   const owner = route.screen === "blog" || route.screen === "guestbook" ? route.owner : null;
+  // The tab shows the 파비콘 of the blog being read: its home, guestbook or one of its posts (#395).
+  const shownBlog = owner ?? (route.screen === "post" ? POSTS.find((p) => p.id === route.id)?.userId ?? null : null);
+  useBlogFavicon(shownBlog ? USERS[shownBlog]?.favicon : undefined);
   const inPortal = !phone && route.screen in PORTAL;
   const portal = inPortal ? PORTAL[route.screen as keyof typeof PORTAL] : null;
   // Wide 통계 is Tistory's 블로그관리 홈 / 방문 통계 (user 2026-11-20); phones keep the app's tabbed 통계 screen.
