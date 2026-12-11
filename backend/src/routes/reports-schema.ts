@@ -28,8 +28,15 @@ const NO_NUL = (value: string) => !value.includes("\u0000");
 const NUL_MESSAGE = "쓸 수 없는 문자가 들어 있어요.";
 
 export const TARGET_TYPES = ["post", "comment", "dm_room", "dm_message"] as const satisfies readonly ReportTargetType[];
-/** Targets the server takes today (comment: #168). dm_*: the 1:1 대화 work adds them. */
-export const OPEN_TARGET_TYPES = ["post", "comment"] as const satisfies readonly ReportTargetType[];
+/** 신고 목록 탭: 글 · 댓글 · 대화(대화방 신고와 메시지 신고를 함께). */
+export const REPORT_KINDS = ["post", "comment", "dm"] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
+/** The target types one tab shows. */
+export const KIND_TYPES: Record<ReportKind, readonly ReportTargetType[]> = {
+  post: ["post"],
+  comment: ["comment"],
+  dm: ["dm_room", "dm_message"],
+};
 export const REASONS = ["spam", "abuse", "sexual", "privacy", "copyright", "illegal", "other"] as const satisfies readonly ReportReason[];
 export const STATUSES = ["pending", "dismissed", "resolved"] as const satisfies readonly ReportStatus[];
 
@@ -44,19 +51,17 @@ export const REASON_LABELS: Record<ReportReason, string> = {
 };
 
 export const reportNotFound = () => new ApiError(404, "NOT_FOUND", "신고를 찾을 수 없어요.");
-/** "글" or "댓글", for the messages below. */
-const targetWord = (type: ReportTargetType) => (type === "comment" ? "댓글" : "글");
-export const reportTargetNotFound = (type: ReportTargetType) => new ApiError(404, "NOT_FOUND", `신고할 ${targetWord(type)}을 찾을 수 없어요.`);
-export const ownTarget = (type: ReportTargetType) => new ApiError(400, "VALIDATION_FAILED", `내가 쓴 ${targetWord(type)}은 신고할 수 없어요.`);
+/** What was reported, with its 을/를 and 은/는, for the messages below. */
+const TARGET_WORDS: Record<ReportTargetType, { object: string; topic: string }> = {
+  post: { object: "글을", topic: "글은" },
+  comment: { object: "댓글을", topic: "댓글은" },
+  dm_room: { object: "대화방을", topic: "대화방은" },
+  dm_message: { object: "메시지를", topic: "메시지는" },
+};
+export const reportTargetNotFound = (type: ReportTargetType) => new ApiError(404, "NOT_FOUND", `신고할 ${TARGET_WORDS[type].object} 찾을 수 없어요.`);
+export const ownTarget = (type: ReportTargetType) =>
+  new ApiError(400, "VALIDATION_FAILED", `내가 ${type === "dm_message" ? "보낸" : "쓴"} ${TARGET_WORDS[type].topic} 신고할 수 없어요.`);
 export const alreadyResolved = () => new ApiError(409, "CONFLICT", "이미 처리한 신고예요.");
-
-/** 400 for a target type the server does not take yet (the table and the types already do). */
-export function notOpenYet(type: ReportTargetType): ApiError {
-  return new ApiError(400, "VALIDATION_FAILED", "대화 신고는 1:1 대화 기능이 서버에 합쳐진 뒤 받을 수 있어요.");
-}
-
-export const isOpenTarget = (type: ReportTargetType): type is (typeof OPEN_TARGET_TYPES)[number] =>
-  (OPEN_TARGET_TYPES as readonly ReportTargetType[]).includes(type);
 
 export const CreateReportBody = z
   .strictObject({
@@ -79,6 +84,7 @@ export type CreateReportInput = z.infer<typeof CreateReportBody>;
 
 export const ReportListQuery = z.strictObject({
   targetType: z.enum(TARGET_TYPES, { message: "대상 종류가 올바르지 않습니다." }).optional(),
+  kind: z.enum(REPORT_KINDS, { message: "신고 종류가 올바르지 않습니다." }).optional(),
   status: z.enum(STATUSES, { message: "상태가 올바르지 않습니다." }).optional(),
   user: z.string().regex(ID_PATTERN, "회원 id가 올바르지 않습니다.").optional(),
   cursor: z.string().optional(),
@@ -112,10 +118,37 @@ export interface ReportRow {
   resolved_at: string | null;
   resolve_reason: string | null;
   created_at: string;
+  reporter_name: string | null;
+  owner_id: string | null;
+  owner_name: string | null;
+  preview: string | null;
+  room_id: string | null;
 }
 
-export const REPORT_COLUMNS =
-  "r.id, r.reporter_id, r.target_type, r.target_id, r.reason, r.detail, r.status, r.resolved_by, r.resolved_at, r.resolve_reason, r.created_at";
+/**
+ * Each report with who reported it and whose thing it is (owner: the post's or comment's writer, the message's sender,
+ * or, for a room, the other person in it), a short look at what was reported, and the room of a 대화 report.
+ * Use as `SELECT ${REPORT_COLUMNS} ${REPORT_FROM}`; the inner r keeps every reports column plus owner_id.
+ */
+const OWNER_ID = `CASE r.target_type
+    WHEN 'post' THEN (SELECT author_id FROM posts WHERE id = r.target_id)
+    WHEN 'comment' THEN (SELECT user_id FROM comments WHERE id = r.target_id)
+    WHEN 'dm_message' THEN (SELECT sender_id FROM dm_messages WHERE id = r.target_id)
+    ELSE (SELECT CASE WHEN user_a_id = r.reporter_id THEN user_b_id ELSE user_a_id END FROM dm_rooms WHERE id = r.target_id)
+  END`;
+export const REPORT_FROM = `FROM (SELECT r.*, ${OWNER_ID} AS owner_id FROM reports r) r
+  LEFT JOIN users ru ON ru.id = r.reporter_id LEFT JOIN users ou ON ou.id = r.owner_id`;
+export const REPORT_COLUMNS = `r.id, r.reporter_id, r.target_type, r.target_id, r.reason, r.detail, r.status, r.resolved_by, r.resolved_at,
+  r.resolve_reason, r.created_at, ru.nickname AS reporter_name, r.owner_id, ou.nickname AS owner_name,
+  CASE r.target_type
+    WHEN 'post' THEN (SELECT title FROM posts WHERE id = r.target_id)
+    WHEN 'comment' THEN (SELECT substr(text, 1, 100) FROM comments WHERE id = r.target_id)
+    WHEN 'dm_message' THEN (SELECT CASE WHEN kind = 'post' THEN '(글 공유)' ELSE substr(body, 1, 100) END FROM dm_messages WHERE id = r.target_id)
+  END AS preview,
+  CASE r.target_type
+    WHEN 'dm_room' THEN (SELECT id FROM dm_rooms WHERE id = r.target_id)
+    WHEN 'dm_message' THEN (SELECT room_id FROM dm_messages WHERE id = r.target_id)
+  END AS room_id`;
 
 export const toReport = (row: ReportRow): AdminReport => ({
   id: row.id,
@@ -129,6 +162,11 @@ export const toReport = (row: ReportRow): AdminReport => ({
   resolvedAt: row.resolved_at,
   resolvedBy: row.resolved_by,
   resolveReason: row.resolve_reason,
+  reporterName: row.reporter_name,
+  ownerId: row.owner_id,
+  ownerName: row.owner_name,
+  preview: row.preview,
+  roomId: row.room_id,
 });
 
 /** One page, newest first. `rows` is fetched one past the page; that extra row only tells whether there is a next page. */

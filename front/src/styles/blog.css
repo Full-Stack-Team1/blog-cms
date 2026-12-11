@@ -481,6 +481,73 @@
 .bl .bp-pages button { min-width: var(--bl-chip-h); height: var(--bl-chip-h); color: var(--pe-label); font-size: var(--bl-fs-meta); }
 .bl .bp-pages button[aria-current="page"] { border: 1px solid var(--pe-border); color: var(--pe-ink); font-weight: var(--pe-fw-bold); }
 .bp-neighbor { margin-top: var(--pe-s40); }
+/* #433: each left area is a box an operator orders (블로그 홈 관리); boxes move whole, so their posts never mix. */
+.bp-box:not(:empty) ~ .bp-box:not(:empty) { margin-top: var(--pe-s40); }
+.bp-box:empty { display: none; }
+.bp-box > .bp-neighbor, .bp-box > .bp-focus:first-child { margin-top: 0; }
+.bp-band.is-inline { grid-template-columns: minmax(0, 1fr); padding: var(--pe-s20); border-radius: var(--pe-radius-md); }
+/* #434: the one-line news on top of the blog home (blog's issue, pinned or newest). */
+.bp-issue-line { display: flex; align-items: center; gap: var(--pe-s8); margin: var(--pe-s12) 0 0; padding: var(--pe-s10) var(--pe-s16); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-md); color: var(--pe-text); font-size: var(--bl-fs-meta); }
+.bp-issue-line em { flex: none; color: var(--pe-green); font-style: normal; font-weight: var(--pe-fw-bold); }
+.bp-issue-line span { overflow: hidden; flex: 1; white-space: nowrap; text-overflow: ellipsis; }
+.bi-pin { display: inline-flex; align-items: center; gap: var(--pe-s4); margin-right: var(--pe-s8); color: var(--pe-green); font-size: var(--bl-fs-small); vertical-align: middle; }
+/* 문의하기 (#435, /blog/support). */
+.bs-head { display: flex; align-items: center; gap: var(--pe-s12); margin-bottom: var(--pe-s16); }
+.bs-lead { flex: 1; margin: 0; color: var(--pe-muted); font-size: var(--bl-fs-body); }
+.bl .bs-primary, .bl .bs-new button[type="submit"] { height: var(--bp-btn-h); padding: 0 var(--pe-s16); border-radius: var(--pe-radius-sm); background: var(--pe-green); color: var(--pe-on-primary); font-weight: var(--pe-fw-bold); }
+.bl .bs-new button:disabled { background: var(--pe-disabled); color: var(--pe-on-dark); }
+.bl .bs-ghost { height: var(--bp-btn-h); padding: 0 var(--pe-s16); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-sm); color: var(--pe-text); }
+.bs-new { display: grid; gap: var(--pe-s8); margin-bottom: var(--pe-s20); padding: var(--pe-s16); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-md); }
+.bl .bs-new input, .bl .bs-new textarea { width: 100%; padding: var(--pe-s8) var(--pe-s12); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-sm); background: transparent; color: var(--pe-text); font: inherit; font-size: var(--bl-fs-body); }
+.bl .bs-new textarea { resize: vertical; }
+.bs-actions { display: flex; justify-content: flex-end; gap: var(--pe-s8); }
+.bs-error { margin: var(--pe-s8) 0 0; color: var(--pe-error); font-size: var(--bl-fs-meta); }
+.bs-list { border-top: 1px solid var(--pe-line); }
+.bs-list li { border-bottom: 1px solid var(--pe-line); }
+.bs-list a { display: grid; gap: var(--pe-s4); padding: var(--pe-s14) var(--pe-s4); }
+.bs-list b { overflow: hidden; font-size: var(--bl-fs-board); white-space: nowrap; text-overflow: ellipsis; }
+.bs-list small { display: flex; align-items: center; gap: var(--pe-s6); color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bs-status { font-weight: var(--pe-fw-bold); }
+.bs-status.is-answered { color: var(--pe-green); }
+.bs-new-badge { padding: 0 var(--pe-s6); border-radius: var(--pe-radius-sm); background: var(--pe-green); color: var(--pe-on-primary); font-style: normal; }
+.bs-thread-head { display: flex; align-items: center; gap: var(--pe-s12); padding: var(--pe-s8) var(--pe-s4) var(--pe-s16); border-bottom: 1px solid var(--pe-line); }
+.bs-thread-head h2 { flex: 1; font-size: var(--bl-fs-board); font-weight: var(--pe-fw-bold); }
+.bs-thread-head .bs-status { font-size: var(--bl-fs-small); }
+.bs-chat { display: flex; flex-direction: column; gap: var(--pe-s12); padding: var(--pe-s16) var(--pe-s4); }
+.bs-chat li { display: grid; gap: var(--pe-s4); max-width: 80%; }
+.bs-chat li.is-me { align-self: flex-end; justify-items: end; }
+.bs-chat li.is-staff { align-self: flex-start; }
+.bs-chat b { font-size: var(--bl-fs-small); }
+.bs-chat p { margin: 0; padding: var(--pe-s10) var(--pe-s14); border-radius: var(--pe-radius-md); background: var(--pe-surface); border: 1px solid var(--pe-line); font-size: var(--bl-fs-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bs-chat li.is-me p { background: var(--pe-green); border-color: transparent; color: var(--pe-on-primary); }
+.bs-chat small { color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bs-closed { display: grid; justify-items: center; gap: var(--pe-s12); padding: var(--pe-s20) 0; color: var(--pe-muted); font-size: var(--bl-fs-meta); }
+.bs-closed p { margin: 0; }
+.bs-closed .bs-new { justify-self: stretch; }
+.bp-page > .lgl-footer { margin-top: var(--pe-s40); }
+/* blog's issue (#433, /blog/issue). */
+.bi-lead { margin: 0 0 var(--pe-s16); color: var(--pe-muted); font-size: var(--bl-fs-body); }
+.bi-list { border-top: 1px solid var(--pe-line); }
+.bi-list li { border-bottom: 1px solid var(--pe-line); }
+.bi-list a { display: grid; gap: var(--pe-s4); padding: var(--pe-s14) var(--pe-s4); }
+.bi-list b { overflow: hidden; font-size: var(--bl-fs-board); white-space: nowrap; text-overflow: ellipsis; }
+.bi-list small, .bi-meta { color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bi-count { display: inline-flex; align-items: center; gap: var(--pe-s4); vertical-align: middle; }
+.bi-post { padding: var(--pe-s8) var(--pe-s4) var(--pe-s24); border-bottom: 1px solid var(--pe-line); }
+.bi-post h2 { font-size: var(--bl-wide-title-fs); font-weight: var(--pe-fw-bold); }
+.bi-meta { margin: var(--pe-s8) 0 var(--pe-s20); }
+.bi-body { font-size: var(--bl-fs-body); line-height: var(--pe-lh-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bi-comments { padding: var(--pe-s20) var(--pe-s4); }
+.bi-comments h3 { margin-bottom: var(--pe-s12); font-size: var(--bl-fs-body); font-weight: var(--pe-fw-bold); }
+.bi-comments li { padding: var(--pe-s12) 0; border-bottom: 1px solid var(--pe-line); }
+.bi-comment-head { display: flex; align-items: center; gap: var(--pe-s8); font-size: var(--bl-fs-meta); }
+.bi-comment-head small { color: var(--pe-muted); }
+.bl .bi-remove { margin-left: auto; color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bi-comment-body { margin-top: var(--pe-s4); font-size: var(--bl-fs-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bi-form { margin-top: var(--pe-s16); border: 1px solid var(--pe-line); }
+.bl .bi-form input { flex: 1; min-width: 0; height: calc(var(--bl-input-h) - var(--pe-s12)); border: 0; background: transparent; color: var(--pe-text); font: inherit; font-size: var(--bl-fs-body); }
+.bi-closed, .bi-status { margin-top: var(--pe-s16); color: var(--pe-muted); font-size: var(--bl-fs-meta); }
+.bi-back { padding: var(--pe-s16) var(--pe-s4) var(--pe-s40); }
 /* Signed out (#417): the sign-in prompt in 이웃새글 and the side box, and the [로그인] button (top bar too). */
 .bp-guest { display: grid; justify-items: center; gap: var(--pe-s16); padding: var(--pe-s40) var(--pe-s20); color: var(--pe-text); font-size: var(--bl-fs-body); text-align: center; }
 .bp-guest p { margin: 0; line-height: var(--pe-lh-body); }
@@ -579,6 +646,8 @@
 .bl .bl-dm-list button { display: flex; align-items: center; gap: var(--pe-s12); width: 100%; padding: var(--pe-s8) var(--pe-s16); text-align: left; }
 .bl .bl-dm-list button:hover { background: var(--pe-hover-bg); }
 .bl-avatar.is-dm { flex: none; width: var(--bl-avatar-dm); height: var(--bl-avatar-dm); }
+.bl-operator-avatar { display: inline-flex; align-items: center; justify-content: center; background: var(--dl-accent); color: var(--pe-on-dark); }
+.bl .bl-dm-list button > .bl-operator-avatar, .bl .bl-chat-list button > .bl-operator-avatar { flex: none; display: inline-flex; }
 .bl-dm-list button > span { flex: 1; min-width: 0; display: grid; gap: var(--pe-s4); }
 .bl-dm-list b { color: var(--pe-ink); font-size: var(--bl-fs-name); font-weight: normal; }
 .bl-dm-list small { display: flex; gap: var(--pe-s4); min-width: 0; color: var(--pe-muted); font-size: var(--bl-fs-meta); white-space: nowrap; }
@@ -635,6 +704,11 @@
 .bl-chat-line.is-mine .bl-chat-bubble { background: var(--dl-accent); color: var(--pe-on-dark); }
 .bl-chat-meta { flex: none; display: grid; justify-items: end; color: var(--pe-muted); font-size: var(--bl-fs-small); white-space: nowrap; }
 .bl-chat-line:not(.is-mine) .bl-chat-meta { justify-items: start; }
+/* 상대 메시지 하나 신고: 올리거나 포커스할 때만 보이고, 마우스가 없는 화면은 늘 보인다. */
+.bl-chat-report { flex: none; align-self: center; padding: 0 var(--pe-s4); border: 0; background: none; color: var(--pe-muted); font-size: var(--bl-fs-small); cursor: pointer; opacity: 0; }
+.bl-chat-report:hover { color: var(--pe-error); text-decoration: underline; }
+.bl-chat-line:hover .bl-chat-report, .bl-chat-report:focus-visible { opacity: 1; }
+@media (hover: none) { .bl-chat-report { opacity: 1; } }
 .bl-chat-read { color: var(--dl-accent); }
 /* 글 카드 (R5, 3-3). */
 .bl-chat-card { display: grid; width: calc(var(--bl-chat-w) * 0.62); max-width: 100%; overflow: hidden; border: 1px solid var(--pe-line); border-radius: var(--pe-s16); background: var(--pe-surface); color: var(--pe-ink); text-align: left; }
@@ -780,6 +854,10 @@
 .pl-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pe-s6); }
 .pl-step-head small, .pl-step-sub { color: var(--pe-muted); }
 .pl-line-chip { display: inline-block; margin-right: var(--pe-s4); padding: 0 var(--pe-s6); border-radius: var(--pe-radius-xs); background: var(--line-bg, var(--pe-green)); color: var(--line-ink, var(--pe-on-primary)); font-size: var(--bl-fs-meta); }
+
+/* [운영자 모드] next to my name (operator account only, operator-mode-link.tsx). */
+.bl-operator-link { display: inline-flex; flex: none; align-items: center; gap: var(--pe-s4); height: var(--bl-chip-h); padding: 0 var(--pe-s12); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); color: var(--pe-text); font-size: var(--bl-fs-meta); font-weight: var(--pe-fw-bold); white-space: nowrap; }
+.bl-operator-link:hover { background: var(--pe-hover-bg); }
 
 /* 보호 글 (#254): title, then a lock, one line and the password box in the middle of the page. */
 .bl-protected-form { display: grid; justify-items: center; gap: var(--pe-s12); padding: var(--pe-s40) var(--bl-side); color: var(--pe-muted); text-align: center; }

@@ -2,7 +2,7 @@
 // 자리마다 줄이 떨어져 있어서 기능 PR들을 어떤 순서로 병합해도 서로 충돌하지 않는다(다른 영역의 자리는 건드리지 않는다).
 // 요청 입구 순서(front/button_action.md 0절): 같은 출처 확인(403) → 로그인(401) → 요청 수 제한(429) → 처리
 import express from "express";
-import { apiNotFound, errorHandler } from "./http/error-handler";
+import { apiNotFound, errorHandler, recordServerErrors } from "./http/error-handler";
 import { rejectNul } from "./http/no-nul";
 import { rateLimit } from "./http/rate-limit";
 import { sameOrigin } from "./http/same-origin";
@@ -58,6 +58,18 @@ import { myTeamsRouter, teamRouter } from "./routes/blog-members";
 import { adminDmRouter, blockRouter, dmRouter } from "./routes/dm";
 // [자리] report
 import { adminReportsRouter, reportsRouter } from "./routes/reports";
+// [자리] admin
+import { adminMetricsRouter, recordApiError } from "./routes/admin-metrics";
+import { adminSiteSettingsRouter, siteSettingsRouter } from "./routes/site-settings";
+import { adminPostsRouter } from "./routes/admin-posts";
+import { adminNotesRouter } from "./routes/admin-notes";
+import { adminMonthlyRouter } from "./routes/admin-monthly";
+import { adminHomeLayoutRouter } from "./routes/home-layout";
+import { adminHomePicksRouter } from "./routes/home-picks";
+import { adminSupportRouter, supportRouter } from "./routes/support";
+import { adminBannedWordsRouter, adminCommentsRouter } from "./routes/moderation";
+import { adminIssuesRouter, issuesRouter } from "./routes/issues";
+import { notesRouter } from "./routes/notes";
 
 export const app = express();
 
@@ -118,6 +130,7 @@ app.use("/api/neighbors", neighborsRouter);
 app.use("/api/neighbor-groups", neighborGroupsRouter);
 // [자리] notification
 app.use("/api/notifications", notificationsRouter);
+app.use("/api/notes", notesRouter);
 // [자리] stats
 app.use("/api/posts", postReadRouter);
 app.use("/api/stats", statsRouter);
@@ -137,6 +150,22 @@ app.use("/api/admin/dm", adminDmRouter);
 // [자리] report
 app.use("/api/reports", reportsRouter);
 app.use("/api/admin/reports", adminReportsRouter);
+// [자리] admin
+app.use("/api/admin/metrics", adminMetricsRouter);
+app.use("/api/site-settings", siteSettingsRouter);
+app.use("/api/admin/site-settings", adminSiteSettingsRouter);
+app.use("/api/admin/posts", adminPostsRouter);
+app.use("/api/admin/notes", adminNotesRouter);
+app.use("/api/admin/monthly-blogs", adminMonthlyRouter);
+app.use("/api/admin/home-layout", adminHomeLayoutRouter);
+app.use("/api/admin/home-picks", adminHomePicksRouter);
+app.use("/api/support", supportRouter);
+app.use("/api/admin/support", adminSupportRouter);
+app.use("/api/admin/comments", adminCommentsRouter);
+app.use("/api/admin/banned-words", adminBannedWordsRouter);
+app.use("/api/issues", issuesRouter);
+app.use("/api/admin/issues", adminIssuesRouter);
 
 app.use("/api", apiNotFound);
+recordServerErrors(recordApiError); // 5xx → api_errors (운영 홈 "최근 오류")
 app.use(errorHandler);

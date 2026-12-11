@@ -339,6 +339,8 @@
 .pe .pe-temp-item { display: grid; width: 100%; height: var(--pe-temp-item-h); padding: 0 var(--pe-s40); text-align: left; }
 .pe-temp-item small { color: var(--pe-muted); }
 .pe-temp-delete { position: absolute; top: 50%; right: var(--pe-s30); transform: translateY(-50%); }
+.pe-temp-item .is-scheduled { color: var(--pe-green); }
+.pe .pe-temp-cancel { position: absolute; top: 50%; right: var(--pe-s30); transform: translateY(-50%); padding: var(--pe-s6) var(--pe-s16); border: 1px solid var(--pe-border); }
 .pe-temp-empty { padding: var(--pe-s40); color: var(--pe-muted); text-align: center; border-top: 1px solid var(--pe-line); margin: 0; }
 .pe .pe-temp-close { position: absolute; top: var(--pe-s10); right: var(--pe-s10); }
 
@@ -378,3 +380,4 @@
 
 /* 보호 글 비밀번호 칸 (#254): under the 공개 설정 choices when 보호 is picked. */
 .pe-publish-password { margin-top: var(--pe-s8); max-width: var(--bl-protected-w); }
+.pe-publish-when { margin-top: var(--pe-s8); max-width: var(--bl-protected-w); font: inherit; }

@@ -2,7 +2,8 @@
 import { Link } from "react-router-dom";
 import { blogHref } from "@/utils/blog-routes";
 import { LegalFooter } from "./legal-footer";
-import { PRIVACY, TERMS, type LegalDoc } from "./content";
+import { TERMS, privacyDoc, type LegalDoc } from "./content";
+import { useSiteSettings } from "@/utils/site-settings";
 
 function LegalPage({ doc }: { doc: LegalDoc }) {
   return (
@@ -27,4 +28,7 @@ function LegalPage({ doc }: { doc: LegalDoc }) {
 }
 
 export const TermsScreen = () => <LegalPage doc={TERMS} />;
-export const PrivacyScreen = () => <LegalPage doc={PRIVACY} />;
+/** 머리말·9조(보호책임자·문의처)는 운영자 [사이트 정보] 값. */
+export function PrivacyScreen() {
+  return <LegalPage doc={privacyDoc(useSiteSettings())} />;
+}

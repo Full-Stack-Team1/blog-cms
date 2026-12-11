@@ -45,6 +45,10 @@ function fill(email: string, password: string) {
   fireEvent.click(screen.getByRole("button", { name: "로그인" }));
 }
 
+
+/** Server calls other than the footer's GET /api/site-settings (LegalFooter reads the operator's 사이트 정보). */
+const authCalls = (send: { mock: { calls: unknown[][] } }) =>
+  (send.mock.calls as unknown as [string, RequestInit][]).filter(([url]) => url !== "/api/site-settings");
 describe("로그인 화면 배치", () => {
   it("브랜드·제목, 아이디·비밀번호 칸, 로그인 버튼, 회원가입 안내, 또는, Google 버튼 순서로 그린다", () => {
     render(<LoginScreen />, "/login");
@@ -98,7 +102,7 @@ describe("프론트만 쓰는 로컬 로그인(개발 서버)", () => {
     await screen.findByTestId("at");
     expect(screen.getByTestId("at").textContent).toBe("/onboarding?next=%2Fblog%2Fwrite");
     expect(send).not.toHaveBeenCalled();
-    expect(localUser()).toEqual({ nickname: "하나의 여행", loginId: "hana-trip", email: "me@example.com" });
+    expect(localUser()).toEqual({ nickname: "하나의 여행", loginId: "hana-trip", email: "me@example.com", operator: false });
     expect(localStorage.getItem(LOCAL_SESSION_KEY)).not.toContain("password1");
   });
 
@@ -131,8 +135,8 @@ describe("아이디·비밀번호 로그인", () => {
     fill("  Me@Example.com ", "password1");
     await screen.findByTestId("at");
     expect(screen.getByTestId("at").textContent).toBe("/blog/write");
-    expect(send).toHaveBeenCalledTimes(1);
-    const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
+    expect(authCalls(send)).toHaveLength(1);
+    const [url, init] = authCalls(send)[0];
     expect(url).toBe(EMAIL_LOGIN_PATH);
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual({ loginId: "Me@Example.com", password: "password1" });
@@ -225,7 +229,7 @@ describe("회원가입 모드(?mode=signup)", () => {
     fireEvent.click(signUpButton());
     await screen.findByTestId("at");
     expect(screen.getByTestId("at").textContent).toBe("/onboarding?next=%2Fblog%2Fwrite");
-    const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = authCalls(send)[0];
     expect(url).toBe(EMAIL_SIGNUP_PATH);
     expect(JSON.parse(String(init.body))).toEqual({ nickname: "하나의 여행", loginId: "hana-trip", email: "me@example.com", password: "password1" });
   });

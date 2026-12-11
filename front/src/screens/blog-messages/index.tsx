@@ -10,13 +10,17 @@ import { useChatCtx } from "@/contexts/chat-context";
 import { ChatRoomList } from "@/components/chat/chat-room-list";
 import { ChatRoom } from "@/components/chat/chat-room";
 import { ChatNew } from "@/components/chat/chat-new";
+import { OperatorNotesRoom, OperatorNotesRow } from "@/components/chat/operator-notes";
 
 export function MessagesPage() {
   const { phone } = useBlogCtx();
   const chat = useChatCtx();
   const [q, setQ] = useState("");
+  // 맨 위 "운영자" 대화(운영자 쪽지). 대화방처럼 이 화면 안에서 연다(넓은 화면도 대화 상자가 아니라 이 자리에서).
+  const [notes, setNotes] = useState(false);
   const query = q.trim();
   if (phone && chat.view === "room" && chat.room) return <div className="bl-subpage bl-dm is-room"><ChatRoom /></div>;
+  if (notes) return <div className="bl-subpage bl-dm is-room"><OperatorNotesRoom onBack={() => setNotes(false)} /></div>;
   if (phone && chat.view === "new") return <div className="bl-subpage bl-dm is-room"><ChatNew /></div>;
   const rooms = chat.summaries.filter((r) => !query || USERS[r.userId]?.name.includes(query));
   return (
@@ -29,6 +33,7 @@ export function MessagesPage() {
         <Search size={icon.lg} aria-hidden />
         <input type="search" value={q} placeholder="검색" aria-label="대화 상대 검색" onChange={(e) => setQ(e.target.value)} />
       </label>
+      {!query && <OperatorNotesRow look="page" onOpen={() => setNotes(true)} />}
       <ChatRoomList rooms={rooms} look="page" onOpen={chat.openRoom} emptyText={query ? "찾는 대화가 없어요." : "아직 나눈 대화가 없어요."} />
     </div>
   );

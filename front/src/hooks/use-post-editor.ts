@@ -9,7 +9,8 @@ export type ViewMode = "pc" | "mobile" | "tablet";
 /** The 발행 window's 댓글·공감·검색·공유·외부 공유 checks (PostOptions in /api/posts.ts). */
 export type PublishOptions = { comment: boolean; like: boolean; search: boolean; share: boolean; external: boolean };
 export const DEFAULT_OPTIONS: PublishOptions = { comment: true, like: true, search: true, share: true, external: true };
-export type Published = { category: string; topic: string; visibility: string; tags: string[]; options: PublishOptions; at: Date; password?: string };
+/** publishAt: null publishes now, an ISO time schedules the draft (예약 발행, #428). */
+export type Published = { category: string; topic: string; visibility: string; tags: string[]; options: PublishOptions; at: Date; password?: string; publishAt?: string | null };
 /** 보호 글 비밀번호 (#254): 4–30 characters, spaces count. */
 export const PROTECTED_PASSWORD = { min: 4, max: 30 } as const;
 /** Splits "#여행 #제주, 맛집" into ["여행", "제주", "맛집"] at spaces, commas and #; at most 30, like the measured tag box. */
@@ -31,7 +32,8 @@ export const NO_CATEGORY = "카테고리 없음";
 /** What the 발행 window starts from: the saved post's values when editing (8-4 수정하기), else a new post's. */
 /** 주제 not picked: sent as null (posts.topic). */
 export const NO_TOPIC = "주제 선택 안 함";
-export type PublishStart = { visibility: string; tags: string; category: string | null; options?: PublishOptions; topic?: string };
+/** schedulable shows the 발행 시간 row (a new post or a draft, on the server); publishAt is the draft's schedule, if any (#428). */
+export type PublishStart = { visibility: string; tags: string; category: string | null; options?: PublishOptions; topic?: string; schedulable?: boolean; publishAt?: string | null };
 /** A new post starts as 비공개 with no tags; category null means the first of my categories (button_action.md 0-2, 8-1). */
 export const NEW_POST_START: PublishStart = { visibility: "private", tags: "", category: null };
 /** Photo kinds the pickers offer and the server takes (POST /api/media/images). */

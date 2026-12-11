@@ -34,8 +34,28 @@ export function describe(text: string): string {
   return line.length > DESCRIPTION_MAX ? `${line.slice(0, DESCRIPTION_MAX - 1)}…` : line;
 }
 
-/** The tags put into <head> for one open post. */
-export function postMetaTags(origin: string, row: PageRow): string {
+const mediaUrl = (origin: string, id: string) => `${origin}/api/media/${encodeURIComponent(id)}`;
+const metaTag = ([attr, name, content]: [string, string, string]) => `<meta ${attr}="${name}" content="${escapeHtml(content)}" />`;
+
+/**
+ * The tags put into <head> of the home page (/, /blog): 운영자 사이트 정보's description and share image (0036), so a
+ * search result or a shared link of the site shows them. index.html's own description is replaced by the caller.
+ */
+export function homeMetaTags(origin: string, description: string, shareImageId: string | null): string {
+  const tags: [string, string, string][] = [
+    ["property", "og:type", "website"],
+    ["property", "og:site_name", SITE_NAME],
+    ["property", "og:title", SITE_NAME],
+    ["property", "og:description", description],
+    ["property", "og:url", `${origin}/`],
+    ["name", "twitter:card", shareImageId ? "summary_large_image" : "summary"],
+  ];
+  if (shareImageId) tags.push(["property", "og:image", mediaUrl(origin, shareImageId)]);
+  return [`<link rel="canonical" href="${escapeHtml(`${origin}/`)}" />`, ...tags.map(metaTag)].join("\n    ");
+}
+
+/** The tags put into <head> for one open post. With no cover photo, the site's share image (0036) is its og:image. */
+export function postMetaTags(origin: string, row: PageRow, shareImageId: string | null = null): string {
   const url = postUrlOf(origin, row.slug ?? row.id);
   const title = row.title || "제목 없음";
   const description = describe(row.excerpt) || `${row.nickname ?? ""}님의 글`.trim();
@@ -46,14 +66,15 @@ export function postMetaTags(origin: string, row: PageRow): string {
     ["property", "og:description", description],
     ["property", "og:url", url],
     ["property", "article:published_time", row.published_at],
-    ["name", "twitter:card", row.cover ? "summary_large_image" : "summary"],
+    ["name", "twitter:card", row.cover || shareImageId ? "summary_large_image" : "summary"],
   ];
-  if (row.cover) tags.push(["property", "og:image", `${origin}/api/media/${encodeURIComponent(row.cover)}`]);
+  const image = row.cover ?? shareImageId;
+  if (image) tags.push(["property", "og:image", mediaUrl(origin, image)]);
   // 검색 허용을 끈 글(allow_search = 0): 공유 미리보기는 그대로, 검색엔진에는 올리지 말라고.
   const robots = row.allow_search === 0 ? ['<meta name="robots" content="noindex" />'] : [];
   return [
     ...robots,
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
-    ...tags.map(([attr, name, content]) => `<meta ${attr}="${name}" content="${escapeHtml(content)}" />`),
+    ...tags.map(metaTag),
   ].join("\n    ");
 }

@@ -7,6 +7,9 @@ import { requireAdmin } from "../http/auth";
 import { idempotent, saveOnce } from "../http/idempotency";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
+import { hashPassword } from "./auth-password";
+import { EMAIL_TAKEN, LOGIN_ID_TAKEN, SignupBody } from "./auth-schema";
+import { ApiError } from "../http/errors";
 import {
   ADMIN_USERS_PAGE_SIZE,
   ADMIN_USER_COLUMNS,
@@ -51,6 +54,42 @@ adminUsersRouter.get("/", async (req, res) => {
 });
 
 const findUser = (id: string) => env.DB.prepare(`SELECT ${ADMIN_USER_COLUMNS} FROM users WHERE id = ?`).bind(id).first<AdminUserRow>();
+
+/** 회원 한 명(회원 상세). */
+adminUsersRouter.get("/:id", async (req, res) => {
+  await requireAdmin(res, env.DB);
+  res.set("Cache-Control", "no-store");
+  const row = await findUser(parseAdminUserId(String(req.params.id)));
+  if (!row) throw userNotFound();
+  ok(res, toAdminUser(row));
+});
+
+/**
+ * 계정 생성: 회원가입과 같은 칸(닉네임·아이디·이메일·비밀번호)과 같은 검사로 일반 회원(role=user)을 만든다. 운영자는
+ * 로그인되지 않는다(쿠키를 주지 않는다). 이미 있는 이메일·아이디는 409, field로 어느 칸인지 알려 준다.
+ */
+adminUsersRouter.post("/", idempotent, async (req, res) => {
+  await requireAdmin(res, env.DB);
+  const { nickname, loginId, email, password } = parseInput(SignupBody, req.body ?? {});
+  const taken = (field: "email" | "loginId") =>
+    new ApiError(409, "CONFLICT", field === "email" ? EMAIL_TAKEN : LOGIN_ID_TAKEN, { field });
+  const found = await env.DB.prepare("SELECT email FROM users WHERE email = ? OR login_id = ? ORDER BY email = ? DESC LIMIT 1")
+    .bind(email, loginId, email)
+    .first<{ email: string }>();
+  if (found) throw taken(found.email === email ? "email" : "loginId");
+  const id = crypto.randomUUID();
+  const created = toAdminUser({ id, login_id: loginId, nickname, email, role: "user", created_at: new Date().toISOString() });
+  try {
+    const insert = env.DB.prepare("INSERT INTO users (id, email, login_id, nickname, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(
+      id, email, loginId, nickname, hashPassword(password), created.createdAt,
+    );
+    await saveOnce(res, [insert], created, { status: 201 });
+  } catch (error) {
+    if (/UNIQUE constraint failed: users\.email/.test(String(error))) throw taken("email");
+    if (/UNIQUE constraint failed: users\.login_id/.test(String(error))) throw taken("loginId");
+    throw error;
+  }
+});
 
 /**
  * 역할 바꾸기. The same role again changes nothing (200, the row as it is). Taking admin away from oneself is 400.
