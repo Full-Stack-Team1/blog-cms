@@ -127,6 +127,14 @@ describe("노드·마크별 허용 값 (리뷰 #72: 박세웅·정민성)", () =
     expect(firstPath(doc({ type: "table", attrs: { variant: "a b" } }))?.path).toBe("doc.content.0.attrs.variant");
   });
 
+  it("사진 글자처럼(arrange inline)·표 너비(width auto·full)는 통과, 다른 값은 400 (2026-12-11)", () => {
+    expect(firstPath(doc({ type: "image", attrs: { src: "photo:abc", arrange: "inline" } }))).toBeUndefined();
+    expect(firstPath(doc({ type: "table", attrs: { width: "auto" } }))).toBeUndefined();
+    expect(firstPath(doc({ type: "table", attrs: { width: "full" } }))).toBeUndefined();
+    expect(firstPath(doc({ type: "table", attrs: { width: "100%" } }))?.path).toBe("doc.content.0.attrs.width");
+    expect(firstPath(doc({ type: "image", attrs: { src: "photo:abc", arrange: "float" } }))?.path).toBe("doc.content.0.attrs.arrange");
+  });
+
   it("에디터가 쓰는 값 모양은 통과(정렬·크기·줄간격·색·null)", () => {
     const ok = doc(
       { type: "paragraph", attrs: { textAlign: "justify" }, content: [{ type: "text", text: "x", marks: [{ type: "textStyle", attrs: { fontSize: "15px", lineHeight: "180%", color: null, backgroundColor: "#fff", fontFamily: null } }] }] },

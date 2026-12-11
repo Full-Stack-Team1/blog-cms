@@ -1,6 +1,6 @@
 // 방명록 입력·답 (guestbook-schema.ts).
 import { describe, expect, it } from "vitest";
-import { GuestbookBody, ManageGuestbookIds, parseGuestbookId, parseManageQuery, toGuestbookEntry, toPage, type GuestbookRow } from "../src/routes/guestbook-schema";
+import { GuestbookBody, ManageGuestbookIds, canWriteGuestbook, parseGuestbookId, parseManageQuery, toGuestbookEntry, toPage, type GuestbookRow } from "../src/routes/guestbook-schema";
 
 const row = (id: string, at: string): GuestbookRow => ({ id, blog_id: "owner", user_id: "writer", nickname: "닉", login_id: "nick", text: "안녕", created_at: at, deleted_at: null });
 
@@ -43,5 +43,22 @@ describe("답", () => {
     expect(page.items).toHaveLength(20);
     expect(page.nextCursor).not.toBeNull();
     expect(toPage(rows.slice(0, 20), (r) => r.id).nextCursor).toBeNull();
+  });
+});
+
+describe("방명록 쓰기 권한 (guestbookAudience)", () => {
+  const none = { viewerFollows: false, ownerFollows: false };
+  it("주인은 언제나, 전체공개는 누구나", () => {
+    expect(canWriteGuestbook("none", "owner", "owner", none)).toBe(true);
+    expect(canWriteGuestbook("public", "u", "owner", none)).toBe(true);
+  });
+  it("이웃은 내가 주인을 추가했을 때, 서로이웃은 둘 다 추가했을 때", () => {
+    expect(canWriteGuestbook("neighbor", "u", "owner", none)).toBe(false);
+    expect(canWriteGuestbook("neighbor", "u", "owner", { viewerFollows: true, ownerFollows: false })).toBe(true);
+    expect(canWriteGuestbook("mutual", "u", "owner", { viewerFollows: true, ownerFollows: false })).toBe(false);
+    expect(canWriteGuestbook("mutual", "u", "owner", { viewerFollows: true, ownerFollows: true })).toBe(true);
+  });
+  it("사용 안 함은 주인 말고 아무도", () => {
+    expect(canWriteGuestbook("none", "u", "owner", { viewerFollows: true, ownerFollows: true })).toBe(false);
   });
 });

@@ -48,11 +48,12 @@ export const ATTRS: Record<string, Record<string, Check>> = {
   blockquote: { align: BLOCK_ALIGN, variant: STYLE_NAME },
   horizontalRule: { align: BLOCK_ALIGN, variant: STYLE_NAME },
   codeBlock: { language: pattern(/^[A-Za-z0-9+#-]{1,30}$/), align: BLOCK_ALIGN, variant: STYLE_NAME },
-  table: { align: BLOCK_ALIGN, variant: STYLE_NAME, border: STYLE_NAME },
+  // width: 표 너비 버튼(2026-12-11 팀장), auto = 내용 너비 · full = 문서 너비.
+  table: { align: BLOCK_ALIGN, variant: STYLE_NAME, border: STYLE_NAME, width: oneOf("auto", "full") },
   tableRow: {},
   tableHeader: { colspan: int(1, 100), rowspan: int(1, 100), colwidth: (v) => Array.isArray(v) && v.length <= 100 && v.every(num(0, 5000)), cellBg: COLOR },
   tableCell: { colspan: int(1, 100), rowspan: int(1, 100), colwidth: (v) => Array.isArray(v) && v.length <= 100 && v.every(num(0, 5000)), cellBg: COLOR },
-  image: { src: text(80), alt: text(180), title: text(180), width: int(1, 10_000), height: int(1, 10_000), align: BLOCK_ALIGN, arrange: oneOf("small", "doc", "side") },
+  image: { src: text(80), alt: text(180), title: text(180), width: int(1, 10_000), height: int(1, 10_000), align: BLOCK_ALIGN, arrange: oneOf("small", "doc", "side", "inline") }, // inline: 글자처럼 변환(2026-12-11 팀장)
   file: { src: text(80), name: text(180), size: int(0, Number.MAX_SAFE_INTEGER), align: BLOCK_ALIGN },
   place: { id: text(100), name: text(100), address: text(200), lat: num(-90, 90), lng: num(-180, 180), provider: oneOf("naver", "google"), mapType: oneOf("image", "text"), align: BLOCK_ALIGN },
   // 링크 카드 (#342): what POST /api/link-preview answered when the card was put in. Stored as it is; never fetched again.

@@ -11,9 +11,10 @@ import { idempotent, saveOnce } from "../http/idempotency";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { blogNotFound } from "./blog-profile-schema";
+import { withDefaults, type SavedSettings } from "./blog-settings-schema";
 import { parseBlogUserId } from "./tags-schema";
 import {
-  GuestbookBody, ManageGuestbookIds, guestbookNotFound, parseGuestbookId, parseManageQuery, toGuestbookEntry, toManageEntry, toPage,
+  GuestbookBody, ManageGuestbookIds, canWriteGuestbook, guestbookClosed, guestbookNotFound, parseGuestbookId, parseManageQuery, toGuestbookEntry, toManageEntry, toPage,
   GUESTBOOK_PAGE_SIZE, type GuestbookRow,
 } from "./guestbook-schema";
 
@@ -47,16 +48,28 @@ guestbookRouter.get("/", async (req, res) => {
   ok(res, items, { nextCursor });
 });
 
-/** 방명록 쓰기: signed in. */
+/** 방명록 쓰기: signed in, and allowed by the owner's 방명록 작성 권한 (comments.guestbookAudience). */
 guestbookRouter.post("/", idempotent, async (req, res) => {
   const me = requireUser(res);
   const blogId = blogOf(req);
   const { text } = parseInput(GuestbookBody, req.body);
-  const [blog, writer] = await env.DB.batch([
+  const [blog, writer, settings, follows] = await env.DB.batch([
     env.DB.prepare("SELECT 1 AS ok FROM users WHERE id = ?").bind(blogId),
     env.DB.prepare("SELECT nickname, login_id FROM users WHERE id = ?").bind(me),
+    // blog_settings and neighbors are other areas' tables, read only.
+    env.DB.prepare("SELECT settings FROM blog_settings WHERE user_id = ?").bind(blogId),
+    env.DB.prepare(
+      `SELECT EXISTS (SELECT 1 FROM neighbors WHERE user_id = ?1 AND target_id = ?2) AS viewer_follows,
+              EXISTS (SELECT 1 FROM neighbors WHERE user_id = ?2 AND target_id = ?1) AS owner_follows`,
+    ).bind(me, blogId),
   ]);
   if (!blog.results.length) throw blogNotFound();
+  const saved = (settings.results as { settings: string }[])[0];
+  const { guestbookAudience } = withDefaults(saved ? (JSON.parse(saved.settings) as SavedSettings) : null).comments;
+  const f = (follows.results as { viewer_follows: number; owner_follows: number }[])[0];
+  if (!canWriteGuestbook(guestbookAudience, me, blogId, { viewerFollows: f?.viewer_follows === 1, ownerFollows: f?.owner_follows === 1 })) {
+    throw guestbookClosed();
+  }
   const who = (writer.results[0] ?? { nickname: null, login_id: null }) as { nickname: string | null; login_id: string | null };
   const row: GuestbookRow = { id: crypto.randomUUID(), blog_id: blogId, user_id: me, ...who, text, created_at: new Date().toISOString(), deleted_at: null };
   const insert = env.DB.prepare(
