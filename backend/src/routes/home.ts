@@ -7,6 +7,7 @@ import { Router } from "express";
 import { env } from "cloudflare:workers";
 import { memo } from "../http/memo";
 import { ok } from "../http/response";
+import { loadHomeLayout } from "./home-layout";
 import {
   EXCERPT, HOT_TOPIC_MAX, HOT_TOPIC_POSTS, MONTHLY_MAX, MONTHLY_PHOTOS, hotTopicPostIds, hotTopicSince, keepOpenHotTopics, keepOpenMonthly,
   monthRangeUtc, monthlyPostIds, parseMonth, toHotTopics, toMonthlyBlogs,
@@ -34,6 +35,11 @@ async function stillOpen(ids: string[]): Promise<Set<string>> {
   return new Set(results.map((r) => r.id));
 }
 
+/** 블로그 홈 영역 순서·보이기와 숨긴 주제(#433, api/home-layout.ts). 저장하면 home-layout.ts가 이 캐시를 지운다. */
+homeRouter.get("/layout", async (_req, res) => {
+  ok(res, await memo("home:layout", HOME_CACHE_SECONDS * 1000, () => loadHomeLayout()));
+});
+
 homeRouter.get("/hot-topics", async (_req, res) => {
   const data = await memo("home:hot-topics", HOME_CACHE_SECONDS * 1000, () => loadHotTopics());
   ok(res, keepOpenHotTopics(data, await stillOpen(hotTopicPostIds(data))));
@@ -43,6 +49,7 @@ async function loadHotTopics() {
   const { results } = await env.DB.prepare(
     `WITH recent AS (
        SELECT p.* FROM posts p WHERE ${PUBLIC} AND p.published_at >= ? AND p.topic IS NOT NULL AND trim(p.topic) <> ''
+         AND p.topic NOT IN (SELECT topic FROM hidden_topics)
      ), top AS (
        SELECT topic, count(*) AS n, max(published_at) AS last FROM recent GROUP BY topic ORDER BY n DESC, last DESC LIMIT ?
      ), ranked AS (

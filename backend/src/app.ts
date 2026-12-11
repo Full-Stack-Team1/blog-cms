@@ -64,6 +64,8 @@ import { adminSiteSettingsRouter, siteSettingsRouter } from "./routes/site-setti
 import { adminPostsRouter } from "./routes/admin-posts";
 import { adminNotesRouter } from "./routes/admin-notes";
 import { adminMonthlyRouter } from "./routes/admin-monthly";
+import { adminHomeLayoutRouter } from "./routes/home-layout";
+import { adminIssuesRouter, issuesRouter } from "./routes/issues";
 import { notesRouter } from "./routes/notes";
 
 export const app = express();
@@ -152,6 +154,9 @@ app.use("/api/admin/site-settings", adminSiteSettingsRouter);
 app.use("/api/admin/posts", adminPostsRouter);
 app.use("/api/admin/notes", adminNotesRouter);
 app.use("/api/admin/monthly-blogs", adminMonthlyRouter);
+app.use("/api/admin/home-layout", adminHomeLayoutRouter);
+app.use("/api/issues", issuesRouter);
+app.use("/api/admin/issues", adminIssuesRouter);
 
 app.use("/api", apiNotFound);
 recordServerErrors(recordApiError); // 5xx → api_errors (운영 홈 "최근 오류")

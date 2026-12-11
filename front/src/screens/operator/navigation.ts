@@ -32,8 +32,10 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
       // 뺐다(발행 전 검수가 없다). 신고는 글·댓글을 처리하는 메뉴라 회원 관리에서 옮겼다.
       { href: "/moderator/content", label: "게시물 조치" },
       { href: "/moderator/reports", label: "신고" },
-      // 주제 관리
-      { href: "/moderator/topics", label: "주제 관리" },
+      // 블로그 홈 관리: 영역 순서·보이기, 주제 숨기기(#433). 가져온 "게시판 관리"(수다방)를 바꿨다
+      { href: "/moderator/home", label: "블로그 홈 관리" },
+      // blog's issue: 운영자가 올리는 블로그 소식(#433)
+      { href: "/moderator/issues", label: "blog's issue" },
       { href: "/moderator/support", label: "고객센터" },
       { href: "/moderator/support-chats", label: "문의 채팅" },
       { href: "/moderator/manual", label: "운영자 매뉴얼" },
@@ -58,7 +60,8 @@ export const OLD_OPERATOR_PATHS: Record<string, string> = {
   jobs: "posts",
   interviews: "scheduled",
   employers: "monthly-blogs",
-  "community-boards": "topics",
+  "community-boards": "home",
+  topics: "home",
   reviews: "comments",
   crawler: "import",
 };

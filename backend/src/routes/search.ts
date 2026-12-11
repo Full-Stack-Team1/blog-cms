@@ -4,6 +4,7 @@ import { Router } from "express";
 import { env } from "cloudflare:workers";
 import { requireUser } from "../http/auth";
 import { ok } from "../http/response";
+import { isHiddenTopic } from "./home-layout";
 import { parseSearchQuery, SEARCH_EXCERPT, SEARCH_PAGE_SIZE, sortKeySql, toSearchPage, type SearchRow } from "./search-schema";
 
 export const searchRouter = Router();
@@ -11,6 +12,11 @@ export const searchRouter = Router();
 searchRouter.get("/", async (req, res) => {
   requireUser(res);
   const { q, topic, sort, cursor } = parseSearchQuery(req.query as Record<string, unknown>);
+  // 운영자가 숨긴 주제(#433)로는 아무것도 찾지 않는다.
+  if (topic && (await isHiddenTopic(topic))) {
+    ok(res, [], { nextCursor: null });
+    return;
+  }
   const where: string[] = [];
   const binds: unknown[] = [];
   if (q) { where.push("(instr(lower(p.title), lower(?)) > 0 OR instr(lower(p.plain_text), lower(?)) > 0)"); binds.push(q, q); }

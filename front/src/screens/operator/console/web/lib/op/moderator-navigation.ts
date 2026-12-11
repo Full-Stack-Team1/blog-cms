@@ -32,7 +32,7 @@ export const MODERATOR_NAV_ITEMS: NavEntry[] = [
     label: "콘텐츠",
     items: [
       { href: "/moderator/content" as Route, label: "게시물" },
-      { href: "/moderator/topics" as Route, label: "게시판 관리" },
+      { href: "/moderator/home" as Route, label: "블로그 홈 관리" },
       { href: "/moderator/support" as Route, label: "고객센터" },
       { href: "/moderator/support-chats" as Route, label: "문의 채팅" },
       { href: manualPath("moderator"), label: "운영자 매뉴얼" },

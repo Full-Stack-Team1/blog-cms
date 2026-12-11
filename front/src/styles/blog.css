@@ -481,6 +481,34 @@
 .bl .bp-pages button { min-width: var(--bl-chip-h); height: var(--bl-chip-h); color: var(--pe-label); font-size: var(--bl-fs-meta); }
 .bl .bp-pages button[aria-current="page"] { border: 1px solid var(--pe-border); color: var(--pe-ink); font-weight: var(--pe-fw-bold); }
 .bp-neighbor { margin-top: var(--pe-s40); }
+/* #433: each left area is a box an operator orders (블로그 홈 관리); boxes move whole, so their posts never mix. */
+.bp-box + .bp-box { margin-top: var(--pe-s40); }
+.bp-box:empty { display: none; }
+.bp-box > .bp-neighbor, .bp-box > .bp-focus:first-child { margin-top: 0; }
+.bp-band.is-inline { grid-template-columns: minmax(0, 1fr); padding: var(--pe-s20); border-radius: var(--pe-radius-md); }
+/* blog's issue (#433, /blog/issue). */
+.bi-lead { margin: 0 0 var(--pe-s16); color: var(--pe-muted); font-size: var(--bl-fs-body); }
+.bi-list { border-top: 1px solid var(--pe-line); }
+.bi-list li { border-bottom: 1px solid var(--pe-line); }
+.bi-list a { display: grid; gap: var(--pe-s4); padding: var(--pe-s14) var(--pe-s4); }
+.bi-list b { overflow: hidden; font-size: var(--bl-fs-board); white-space: nowrap; text-overflow: ellipsis; }
+.bi-list small, .bi-meta { color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bi-count { display: inline-flex; align-items: center; gap: var(--pe-s4); vertical-align: middle; }
+.bi-post { padding: var(--pe-s8) var(--pe-s4) var(--pe-s24); border-bottom: 1px solid var(--pe-line); }
+.bi-post h2 { font-size: var(--bl-wide-title-fs); font-weight: var(--pe-fw-bold); }
+.bi-meta { margin: var(--pe-s8) 0 var(--pe-s20); }
+.bi-body { font-size: var(--bl-fs-body); line-height: var(--pe-lh-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bi-comments { padding: var(--pe-s20) var(--pe-s4); }
+.bi-comments h3 { margin-bottom: var(--pe-s12); font-size: var(--bl-fs-body); font-weight: var(--pe-fw-bold); }
+.bi-comments li { padding: var(--pe-s12) 0; border-bottom: 1px solid var(--pe-line); }
+.bi-comment-head { display: flex; align-items: center; gap: var(--pe-s8); font-size: var(--bl-fs-meta); }
+.bi-comment-head small { color: var(--pe-muted); }
+.bl .bi-remove { margin-left: auto; color: var(--pe-muted); font-size: var(--bl-fs-small); }
+.bi-comment-body { margin-top: var(--pe-s4); font-size: var(--bl-fs-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bi-form { margin-top: var(--pe-s16); border: 1px solid var(--pe-line); }
+.bl .bi-form input { flex: 1; min-width: 0; height: calc(var(--bl-input-h) - var(--pe-s12)); border: 0; background: transparent; color: var(--pe-text); font: inherit; font-size: var(--bl-fs-body); }
+.bi-closed, .bi-status { margin-top: var(--pe-s16); color: var(--pe-muted); font-size: var(--bl-fs-meta); }
+.bi-back { padding: var(--pe-s16) var(--pe-s4) var(--pe-s40); }
 /* Signed out (#417): the sign-in prompt in 이웃새글 and the side box, and the [로그인] button (top bar too). */
 .bp-guest { display: grid; justify-items: center; gap: var(--pe-s16); padding: var(--pe-s40) var(--pe-s20); color: var(--pe-text); font-size: var(--bl-fs-body); text-align: center; }
 .bp-guest p { margin: 0; line-height: var(--pe-lh-body); }

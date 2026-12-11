@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, CircleHelp, ChevronUp } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { DEFAULT_OPTIONS, endTagOnEnter, NO_CATEGORY, NO_TOPIC, parseTags, PROTECTED_PASSWORD, TAG_MAX, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
-import { TOPICS } from "@/utils/post-editor-config";
+import { shownTopicColumns, useHomeLayout } from "@/utils/home-layout";
 import { myCategoryTree } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { EDITOR_CATEGORIES } from "@/dummy/post-editor";
@@ -23,6 +23,8 @@ const OPTIONS = [
 /** start: where the window opens; onKeep hears every change so closing and reopening keeps the choices (button_action.md 1-3). */
 export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: PublishStart; onKeep?: (now: PublishStart) => void }) {
   const [screen, setScreen] = useState<"main" | "topic">("main");
+  // 운영자가 숨긴 주제는 고를 수 없다(#433).
+  const topicColumns = shownTopicColumns(useHomeLayout());
   const categories = editorCategories(start.category);
   const [category, setCategory] = useState<string>(start.category ?? categories[0]);
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -41,7 +43,7 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
         <strong className="pe-publish-heading">주제 설정</strong>
         <p className="pe-publish-guide">주제를 선택하면 내블로그와 블로그 홈에서 주제별로 글을 볼 수 있습니다.<br />주제를 선택하지 않아도 ‘블로그 홈 &gt; 주제별 글보기 &gt; 전체’에서 볼 수 있습니다.</p>
         <div className="pe-topic-grid">
-          {TOPICS.map((col, c) => (
+          {topicColumns.map((col, c) => (
             <ul key={c}>
               {c === 0 && <li className="pe-topic-head">엔터테인먼트·예술</li>}
               {col.map((t) => <li key={t}><label className="pe-radio"><input type="radio" name="pe-topic" checked={picked === t} onChange={() => setPicked(t)} /> {t}</label></li>)}
