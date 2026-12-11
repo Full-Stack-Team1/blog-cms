@@ -1,9 +1,9 @@
 // blog's issue (/blog/issue, /blog/issue/:id; #433, button_action.md 8-18): blog news an operator posts (Bambi-app 공지사항 규칙).
-// The list shows 10 a page, newest first; a post shows its text as written (line breaks kept) and, when the operator allowed it,
+// The list shows 10 a page, pinned posts first (#434) then newest; a post shows its text as written (line breaks kept) and, when the operator allowed it,
 // members' comments: anyone signed in may add one, and remove their own (operators may remove any).
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, Pin } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { blogHref } from "@/utils/blog-routes";
 import { isOperator } from "@/utils/operator";
@@ -45,7 +45,7 @@ function IssueList() {
             {data.items.map((i) => (
               <li key={i.id}>
                 <Link to={blogHref.issue(i.id)}>
-                  <b>{i.title}</b>
+                  <b>{i.pinned && <span className="bi-pin"><Pin size={icon.sm} aria-hidden />고정</span>}{i.title}</b>
                   <small>
                     운영자 · {issueDate(i.createdAt)} ·{" "}
                     {i.commentsAllowed ? <span className="bi-count"><MessageCircle size={icon.sm} aria-label="댓글" /> {i.commentCount}</span> : "댓글 막음"}

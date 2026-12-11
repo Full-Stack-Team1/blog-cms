@@ -40,18 +40,20 @@ export const IssueBody = z.strictObject({
   title: text("제목", ISSUE_TITLE_MAX),
   body: text("본문", ISSUE_BODY_MAX),
   commentsAllowed: z.boolean({ message: "댓글 허용(commentsAllowed)은 true나 false로 보내 주세요." }),
+  pinned: z.boolean({ message: "위에 고정(pinned)은 true나 false로 보내 주세요." }).default(false),
 });
 
 /** POST /api/issues/:id/comments body. */
 export const IssueCommentBody = z.strictObject({ body: text("댓글", ISSUE_COMMENT_MAX) });
 
-export const ISSUE_SUMMARY_COLUMNS = `i.id, i.title, i.comments_allowed, i.created_at, i.updated_at,
+export const ISSUE_SUMMARY_COLUMNS = `i.id, i.title, i.comments_allowed, i.pinned, i.created_at, i.updated_at,
   (SELECT count(*) FROM site_issue_comments c WHERE c.issue_id = i.id AND c.deleted_at IS NULL) AS comment_count`;
 
 export interface IssueRow {
   id: string;
   title: string;
   comments_allowed: number;
+  pinned: number;
   created_at: string;
   updated_at: string;
   comment_count: number;
@@ -72,6 +74,7 @@ export const toIssueSummary = (r: IssueRow): IssueSummary => ({
   id: r.id,
   title: r.title,
   commentsAllowed: r.comments_allowed === 1,
+  pinned: r.pinned === 1,
   commentCount: r.comment_count,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
@@ -91,6 +94,7 @@ export const toIssueDetail = (r: IssueDetailRow, comments: IssueCommentRow[], me
   title: r.title,
   body: r.body,
   commentsAllowed: r.comments_allowed === 1,
+  pinned: r.pinned === 1,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   comments: comments.map((c) => toIssueComment(c, me)),

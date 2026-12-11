@@ -4,11 +4,11 @@ import { api } from "@/utils/api";
 import { usesLocalAuth } from "@/utils/local-auth";
 
 /** 서버 api/issues.ts와 같은 모양(프론트는 @api를 쓰지 않아 옮겨 적는다). */
-export type IssueSummary = { id: string; title: string; commentsAllowed: boolean; commentCount: number; createdAt: string; updatedAt: string };
+export type IssueSummary = { id: string; title: string; commentsAllowed: boolean; pinned: boolean; commentCount: number; createdAt: string; updatedAt: string };
 export type IssuePage = { items: IssueSummary[]; total: number; page: number; pageSize: number };
 export type IssueComment = { id: string; authorId: string; authorName: string | null; body: string; createdAt: string; mine: boolean };
-export type IssueDetail = { id: string; title: string; body: string; commentsAllowed: boolean; createdAt: string; updatedAt: string; comments: IssueComment[] };
-export type IssueInput = { title: string; body: string; commentsAllowed: boolean };
+export type IssueDetail = { id: string; title: string; body: string; commentsAllowed: boolean; pinned: boolean; createdAt: string; updatedAt: string; comments: IssueComment[] };
+export type IssueInput = { title: string; body: string; commentsAllowed: boolean; pinned: boolean };
 type Loaded<T> = { ok: true; data: T } | { ok: false; error: string; status?: number };
 
 export const ISSUE_TITLE_MAX = 100;
@@ -25,18 +25,20 @@ const failed = <T>(r: { error: string | null; status: number; fields: { message:
 const LOCAL: IssueDetail[] = [
   {
     id: "issue-2", title: "blog's issue 게시판을 열었어요", body: "블로그를 어떻게 고쳤는지, 어떤 기능이 새로 생겼는지 이곳에서 알려 드려요.\n궁금한 점은 댓글로 남겨 주세요.",
-    commentsAllowed: true, createdAt: "2026-12-12T01:00:00.000Z", updatedAt: "2026-12-12T01:00:00.000Z", comments: [],
+    commentsAllowed: true, pinned: false, createdAt: "2026-12-12T01:00:00.000Z", updatedAt: "2026-12-12T01:00:00.000Z", comments: [],
   },
   {
     id: "issue-1", title: "예약 발행을 시작했어요", body: "글쓰기 발행 창에서 [예약]을 누르면 5분 뒤부터 1년 안의 시각에 글이 올라가요.",
-    commentsAllowed: false, createdAt: "2026-12-11T09:00:00.000Z", updatedAt: "2026-12-11T09:00:00.000Z", comments: [],
+    commentsAllowed: false, pinned: false, createdAt: "2026-12-11T09:00:00.000Z", updatedAt: "2026-12-11T09:00:00.000Z", comments: [],
   },
 ];
 const summary = (i: IssueDetail): IssueSummary => ({
-  id: i.id, title: i.title, commentsAllowed: i.commentsAllowed, commentCount: i.comments.length, createdAt: i.createdAt, updatedAt: i.updatedAt,
+  id: i.id, title: i.title, commentsAllowed: i.commentsAllowed, pinned: i.pinned, commentCount: i.comments.length, createdAt: i.createdAt, updatedAt: i.updatedAt,
 });
+/** 서버처럼 고정 글 먼저, 그다음 새 글부터(#434). */
+const ordered = () => [...LOCAL].sort((a, c) => Number(c.pinned) - Number(a.pinned) || c.createdAt.localeCompare(a.createdAt));
 const localPage = (page: number, pageSize: number): IssuePage => ({
-  items: LOCAL.slice((page - 1) * pageSize, page * pageSize).map(summary), total: LOCAL.length, page, pageSize,
+  items: ordered().slice((page - 1) * pageSize, page * pageSize).map(summary), total: LOCAL.length, page, pageSize,
 });
 const localFind = (id: string): Loaded<IssueDetail> => {
   const found = LOCAL.find((i) => i.id === id);
@@ -93,10 +95,10 @@ export async function saveIssue(id: string | null, input: IssueInput): Promise<L
     if (id) {
       const issue = LOCAL.find((i) => i.id === id);
       if (!issue) return { ok: false, error: "글을 찾을 수 없어요." };
-      Object.assign(issue, { title: input.title.trim(), body: input.body.trim(), commentsAllowed: input.commentsAllowed, updatedAt: now });
+      Object.assign(issue, { title: input.title.trim(), body: input.body.trim(), commentsAllowed: input.commentsAllowed, pinned: input.pinned, updatedAt: now });
       return localFind(id);
     }
-    const issue: IssueDetail = { id: crypto.randomUUID(), title: input.title.trim(), body: input.body.trim(), commentsAllowed: input.commentsAllowed, createdAt: now, updatedAt: now, comments: [] };
+    const issue: IssueDetail = { id: crypto.randomUUID(), title: input.title.trim(), body: input.body.trim(), commentsAllowed: input.commentsAllowed, pinned: input.pinned, createdAt: now, updatedAt: now, comments: [] };
     LOCAL.unshift(issue);
     return localFind(issue.id);
   }

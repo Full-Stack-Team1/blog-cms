@@ -3,6 +3,7 @@
 // and the topic collections (FOCUS).
 // "전체" is the same posts as the phone feed (neighbours + recommended; user 2026-11-20: every width shows the same posts).
 // Signed out, 이웃새글 asks to sign in, as Naver does.
+// A box with nothing to show draws nothing (#434), so BlogPortal's empty .bp-box is hidden.
 import { useState } from "react";
 import { FOCUS, ME, MY_NEIGHBORS, POSTS } from "@/dummy/blog";
 import { feedItems } from "@/utils/blog-view";
@@ -20,10 +21,11 @@ const POPULAR_MAX = 5;
 
 export function PortalPopular() {
   const popular = POSTS.filter((p) => p.visibility === "public" && p.userId !== ME).sort((a, c) => c.likes - a.likes).slice(0, POPULAR_MAX);
+  if (popular.length === 0) return null;
   return (
     <section aria-labelledby="bp-popular-title" className="bp-popular">
       <header className="bp-section-head"><h2 id="bp-popular-title">인기글</h2></header>
-      {popular.length ? <ol>{popular.map((p, i) => <PopularRow key={p.id} id={p.id} rank={i + 1} />)}</ol> : <p className="bl-empty">아직 인기글이 없어요.</p>}
+      <ol>{popular.map((p, i) => <PopularRow key={p.id} id={p.id} rank={i + 1} />)}</ol>
     </section>
   );
 }
@@ -34,9 +36,12 @@ export function PortalNeighbor() {
   const [scope, setScope] = useState<Scope>("all");
   const [page, setPage] = useState(0);
   const mutual = new Set(MY_NEIGHBORS.filter((n) => n.mutual).map((n) => n.userId));
-  const neighbors = feedItems(ME, b.hidden).filter(({ recommended, post }) => scope === "all" || (scope === "neighbors" ? !recommended : mutual.has(post.userId)));
+  const all = feedItems(ME, b.hidden);
+  const neighbors = all.filter(({ recommended, post }) => scope === "all" || (scope === "neighbors" ? !recommended : mutual.has(post.userId)));
   const pages = Math.max(1, Math.ceil(neighbors.length / PAGE_SIZE));
   const shown = neighbors.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  // Signed in with no post at all (전체 is empty): the box goes. A narrower pick that finds none still says so.
+  if (!guest && all.length === 0) return null;
   return (
     <section aria-labelledby="bp-neighbor-title" className="bp-neighbor">
       <header className="bp-section-head">

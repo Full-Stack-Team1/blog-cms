@@ -8,6 +8,8 @@ import { env } from "cloudflare:workers";
 import { memo } from "../http/memo";
 import { ok } from "../http/response";
 import { loadHomeLayout } from "./home-layout";
+import { loadPickRows } from "./home-picks";
+import { toHomePicks } from "./home-picks-schema";
 import {
   EXCERPT, HOT_TOPIC_MAX, HOT_TOPIC_POSTS, MONTHLY_MAX, MONTHLY_PHOTOS, hotTopicPostIds, hotTopicSince, keepOpenHotTopics, keepOpenMonthly,
   monthRangeUtc, monthlyPostIds, parseMonth, toHotTopics, toMonthlyBlogs,
@@ -38,6 +40,15 @@ async function stillOpen(ids: string[]): Promise<Set<string>> {
 /** 블로그 홈 영역 순서·보이기와 숨긴 주제(#433, api/home-layout.ts). 저장하면 home-layout.ts가 이 캐시를 지운다. */
 homeRouter.get("/layout", async (_req, res) => {
   ok(res, await memo("home:layout", HOME_CACHE_SECONDS * 1000, () => loadHomeLayout()));
+});
+
+/** 운영자가 고른 오늘의 블로그·핫토픽 묶음·FOCUS 묶음(#434, api/home-picks.ts). 공개가 아니게 된 글은 캐시한 뒤에도 바로 빠진다. */
+homeRouter.get("/picks", async (_req, res) => {
+  const picks = await memo("home:picks", HOME_CACHE_SECONDS * 1000, async () => toHomePicks(await loadPickRows()));
+  const open = await stillOpen([...picks.featured, ...picks.hot.flatMap((c) => c.posts), ...picks.focus.flatMap((c) => c.posts)].map((p) => p.id));
+  const keep = <T extends { id: string }>(posts: T[]) => posts.filter((p) => open.has(p.id));
+  const keepAll = (cs: typeof picks.hot) => cs.map((c) => ({ ...c, posts: keep(c.posts) })).filter((c) => c.posts.length > 0);
+  ok(res, { featured: keep(picks.featured), hot: keepAll(picks.hot), focus: keepAll(picks.focus) });
 });
 
 homeRouter.get("/hot-topics", async (_req, res) => {

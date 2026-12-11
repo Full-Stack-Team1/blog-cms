@@ -17,7 +17,7 @@ const OPEN = "i.deleted_at IS NULL";
 
 async function listIssues(page: number, size: number) {
   const [rows, total] = await env.DB.batch([
-    env.DB.prepare(`SELECT ${ISSUE_SUMMARY_COLUMNS} FROM site_issues i WHERE ${OPEN} ORDER BY i.created_at DESC, i.id DESC LIMIT ? OFFSET ?`)
+    env.DB.prepare(`SELECT ${ISSUE_SUMMARY_COLUMNS} FROM site_issues i WHERE ${OPEN} ORDER BY i.pinned DESC, i.created_at DESC, i.id DESC LIMIT ? OFFSET ?`)
       .bind(size, (page - 1) * size),
     env.DB.prepare(`SELECT count(*) AS n FROM site_issues i WHERE ${OPEN}`),
   ]);
@@ -31,7 +31,7 @@ async function listIssues(page: number, size: number) {
 
 async function loadIssue(id: string, me: string | null) {
   const [issue, comments] = await env.DB.batch([
-    env.DB.prepare(`SELECT i.id, i.title, i.body, i.comments_allowed, i.created_at, i.updated_at FROM site_issues i WHERE i.id = ? AND ${OPEN}`).bind(id),
+    env.DB.prepare(`SELECT i.id, i.title, i.body, i.comments_allowed, i.pinned, i.created_at, i.updated_at FROM site_issues i WHERE i.id = ? AND ${OPEN}`).bind(id),
     env.DB.prepare(
       `SELECT c.id, c.author_id, u.nickname, u.login_id, c.body, c.created_at
          FROM site_issue_comments c LEFT JOIN users u ON u.id = c.author_id
@@ -98,8 +98,8 @@ adminIssuesRouter.post("/", idempotent, async (req, res) => {
   const me = await requireAdmin(res, env.DB);
   const b = parseInput(IssueBody, req.body ?? {});
   const id = crypto.randomUUID();
-  await env.DB.prepare("INSERT INTO site_issues (id, author_id, title, body, comments_allowed) VALUES (?, ?, ?, ?, ?)")
-    .bind(id, me, b.title, b.body, b.commentsAllowed ? 1 : 0)
+  await env.DB.prepare("INSERT INTO site_issues (id, author_id, title, body, comments_allowed, pinned) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(id, me, b.title, b.body, b.commentsAllowed ? 1 : 0, b.pinned ? 1 : 0)
     .run();
   ok(res, await loadIssue(id, me), { status: 201 });
 });
@@ -109,9 +109,9 @@ adminIssuesRouter.patch("/:id", idempotent, async (req, res) => {
   const id = parseIssueId(String(req.params.id));
   const b = parseInput(IssueBody, req.body ?? {});
   const result = await env.DB.prepare(
-    `UPDATE site_issues SET title = ?, body = ?, comments_allowed = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND deleted_at IS NULL`,
+    `UPDATE site_issues SET title = ?, body = ?, comments_allowed = ?, pinned = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND deleted_at IS NULL`,
   )
-    .bind(b.title, b.body, b.commentsAllowed ? 1 : 0, id)
+    .bind(b.title, b.body, b.commentsAllowed ? 1 : 0, b.pinned ? 1 : 0, id)
     .run();
   if (result.meta.changes === 0) throw issueNotFound();
   ok(res, await loadIssue(id, me));

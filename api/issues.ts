@@ -1,5 +1,5 @@
 // blog's issue: 운영자가 올리는 블로그 소식 게시판 (#433, button_action.md 8-18·10-7). Types only.
-// GET    /api/issues?page=                       → IssuePage (누구나, 새 글부터 10개씩)
+// GET    /api/issues?page=                       → IssuePage (누구나, 고정 글 먼저 그다음 새 글부터 10개씩)
 // GET    /api/issues/:id                         → IssueDetail (누구나)
 // POST   /api/issues/:id/comments  { body }      → IssueComment (201, 로그인, 댓글을 허용한 글만: 아니면 403)
 // DELETE /api/issues/:id/comments/:commentId     → { id } (쓴 사람이나 운영자)
@@ -12,6 +12,8 @@ export interface IssueSummary {
   id: string;
   title: string;
   commentsAllowed: boolean;
+  /** 위에 고정(#434). */
+  pinned: boolean;
   /** 지워지지 않은 댓글 수. */
   commentCount: number;
   createdAt: string;
@@ -42,6 +44,7 @@ export interface IssueDetail {
   /** 줄바꿈 그대로의 글자(HTML 아님). */
   body: string;
   commentsAllowed: boolean;
+  pinned: boolean;
   createdAt: string;
   updatedAt: string;
   comments: IssueComment[];
@@ -53,6 +56,8 @@ export interface IssueBody {
   /** 1–20000자 */
   body: string;
   commentsAllowed: boolean;
+  /** 위에 고정(#434). 빼면 false */
+  pinned?: boolean;
 }
 
 export interface IssueCommentBody {

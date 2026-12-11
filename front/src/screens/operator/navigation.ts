@@ -34,6 +34,8 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
       { href: "/moderator/reports", label: "신고" },
       // 블로그 홈 관리: 영역 순서·보이기, 주제 숨기기(#433). 가져온 "게시판 관리"(수다방)를 바꿨다
       { href: "/moderator/home", label: "블로그 홈 관리" },
+      // 홈 글 고르기: 오늘의 블로그·핫토픽 묶음·FOCUS 묶음(#434)
+      { href: "/moderator/home-picks", label: "홈 글 고르기" },
       // blog's issue: 운영자가 올리는 블로그 소식(#433)
       { href: "/moderator/issues", label: "blog's issue" },
       { href: "/moderator/support", label: "고객센터" },

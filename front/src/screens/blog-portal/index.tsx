@@ -8,6 +8,7 @@ import { type HomeSectionKey, useHomeLayout } from "@/utils/home-layout";
 import { PortalHotTopic } from "./components/portal-hot-topic";
 import { PortalFocus, PortalNeighbor, PortalPopular } from "./components/portal-feed";
 import { PortalSide } from "./components/portal-side";
+import { PortalIssueLine } from "./components/portal-issue-line";
 
 const BOXES: Record<Exclude<HomeSectionKey, "hot">, () => ReactNode> = {
   popular: () => <PortalPopular />,
@@ -22,6 +23,7 @@ export function BlogPortal() {
   const left = bandOnTop ? shown.slice(1) : shown;
   return (
     <div className="bp-page">
+      <PortalIssueLine />
       {bandOnTop && <PortalHotTopic />}
       <div className="bp-columns">
         <div className="bp-left">
