@@ -244,8 +244,10 @@ export async function addComment(postId: string, text: string, parentId: string 
 
 /** 발행: a draft first (POST /api/posts/drafts), then publish it. Returns the new post id, or the server's sentence. */
 /** What 발행 and 수정 발행 send besides the title and body (PostEditBody in /api/posts.ts). */
-export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; coverPhotoId?: string | null; password?: string };
-export async function publishPost(title: string, doc: Node, fields: PublishFields, saved: { id: string; revision: number } | null = null): Promise<{ id: string } | { error: string }> {
+/** publishAt schedules the draft instead (예약 발행, #328·#428): it stays a draft and the reply carries the schedule and new revision. */
+export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; coverPhotoId?: string | null; password?: string; publishAt?: string | null };
+export type Publishing = { id: string; revision: number; publishAt: string | null };
+export async function publishPost(title: string, doc: Node, fields: PublishFields, saved: { id: string; revision: number } | null = null): Promise<Publishing | { error: string }> {
   // A draft saved with [저장] is published itself; otherwise one is made now.
   let draft = saved;
   if (!draft) {
@@ -253,10 +255,12 @@ export async function publishPost(title: string, doc: Node, fields: PublishField
     if (!made.ok) return { error: made.error ?? "저장하지 못했어요." };
     draft = { id: made.data.id, revision: made.revision ?? 1 };
   }
-  const done = await api("POST", `/api/posts/${draft.id}/publish`, { title, doc, ...fields }, { "If-Match": String(draft.revision) });
+  const done = await api<{ publishAt?: string | null }>("POST", `/api/posts/${draft.id}/publish`, { title, doc, ...fields }, { "If-Match": String(draft.revision) });
   if (!done.ok) return { error: done.error ?? "발행하지 못했어요." };
-  await loadPost(draft.id);
-  return { id: draft.id };
+  const publishAt = done.data?.publishAt ?? null;
+  // A scheduled post is still a draft: there is no post to read yet.
+  if (!publishAt) await loadPost(draft.id);
+  return { id: draft.id, revision: done.revision ?? draft.revision + 1, publishAt };
 }
 
 /** DELETE /api/session (always 200). */
