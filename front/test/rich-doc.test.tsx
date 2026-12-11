@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // TipTap 본문: what is sent to the server (post-document.ts rules), reading it back, drawing it safely, and 마크다운.
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { applyLook, cleanNode } from "@/utils/rich-doc";
@@ -153,5 +154,20 @@ describe("블록 정렬 저장 (정민성 TipTap 리뷰 ①)", () => {
     expect(container.querySelector(".bl-rich-align.is-center img")).not.toBeNull();
     expect(container.querySelector(".bl-rich-align.is-right hr")).not.toBeNull();
     expect(container.querySelectorAll(".bl-rich-align")).toHaveLength(2);
+  });
+  it("구분선은 고른 모양으로 그리고, 기본 구분선은 짧은 선이라 정렬이 보인다(#413)", () => {
+    const { container } = render(<RichDocView doc={{ type: "doc", content: [
+      { type: "horizontalRule", attrs: { variant: "default", align: "right" } },
+      { type: "horizontalRule", attrs: { variant: "line3", align: "center" } },
+      { type: "horizontalRule" },
+    ] }} title="글" />);
+    expect(container.querySelector(".bl-rich-align.is-right hr.bl-rich-hr.is-default")).not.toBeNull();
+    expect(container.querySelector(".bl-rich-align.is-center hr.bl-rich-hr.is-line3")).not.toBeNull();
+    expect(container.querySelectorAll("hr.is-default")).toHaveLength(2);
+    // jsdom has no layout, so check the rules the browser needs: a short default line and no auto side margins.
+    const css = readFileSync("src/styles/blog.css", "utf-8");
+    expect(css).toMatch(/\.bl-rich-hr \{[^}]*margin-inline: 0;/);
+    expect(css).toMatch(/\.bl-rich-hr\.is-default \{ width: var\(--pe-hr-w\); \}/);
+    for (const v of ["line2", "line3", "line4", "line5", "line6", "line7"]) expect(css).toContain(`.bl-rich-hr.is-${v} {`);
   });
 });

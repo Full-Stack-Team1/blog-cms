@@ -719,14 +719,22 @@
 .bl-rich ol { list-style: decimal; }
 .bl-rich a { color: var(--pe-green-strong); text-decoration: underline; }
 .bl-rich-quote { margin: 0; padding-left: var(--pe-s12); border-left: 2px solid var(--pe-line); color: var(--pe-cite); }
-.bl-rich-hr { width: 100%; border: 0; border-top: 1px solid var(--pe-line); }
+/* 구분선 looks as in the editor (#413): the default is a short line, so its 정렬 shows; no side margin, so .bl-rich-align places it. */
+.bl-rich-hr { width: 100%; margin-inline: 0; border: 0; border-top: 1px solid var(--pe-line); }
+.bl-rich-hr.is-default { width: var(--pe-hr-w); }
+.bl-rich-hr.is-line2 { border-top-style: dashed; }
+.bl-rich-hr.is-line3 { border-top-style: dotted; }
+.bl-rich-hr.is-line4 { border-top: var(--pe-s3) double var(--pe-muted); }
+.bl-rich-hr.is-line5 { border-top-width: 2px; border-color: var(--pe-text); }
+.bl-rich-hr.is-line6 { border-top: 2px dashed var(--pe-muted); }
+.bl-rich-hr.is-line7 { height: var(--pe-s6); border: 0; background: radial-gradient(circle, var(--pe-muted) 1px, transparent 1px) center / var(--pe-s8) var(--pe-s6) repeat-x; }
 .bl-rich-code { overflow: auto; padding: var(--pe-s12); background: var(--pe-hover-bg); font-family: var(--pe-font-mono); white-space: pre-wrap; }
 .bl-rich-table { border-collapse: collapse; }
 .bl-rich-table.is-full { width: 100%; }
 .bl-rich-image { max-width: 100%; height: auto; }
 .bl-rich-image.is-small { max-width: 50%; }
 .bl-rich-image.is-inline { width: auto; height: var(--pe-inline-photo-h); vertical-align: middle; }
-/* 정렬 of photo·table·code·quote·map·file·link card blocks (attrs.align); text keeps textAlign. */
+/* 정렬 of photo·divider·table·code·quote·map·link card blocks (attrs.align); text keeps textAlign. */
 .bl-rich-align { display: flex; flex-direction: column; align-items: flex-start; }
 .bl-rich-align > * { max-width: 100%; }
 .bl-rich-align.is-center { align-items: center; text-align: center; }
