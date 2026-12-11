@@ -115,3 +115,39 @@ export interface ManageCommentPage {
 export interface ManageCommentIdsBody {
   ids: string[];
 }
+
+/** One of the four spam filter lists (8-13 스팸필터 4칸: IP · 사이트 · 본문 · 이름, #329 ②). */
+export type SpamField = "ip" | "site" | "body" | "name";
+
+/**
+ * GET /api/blog/spam-filters → `data: SpamFilters` (empty lists when never saved). PUT /api/blog/spam-filters with the
+ * same shape (Idempotency-Key needed; all four lists, replaced whole) → 200 `data: SpamFilters` as saved.
+ * Up to 100 per list, trimmed, no empty or repeated value (case ignored). Length: ip 45, site 200, body 50, name 30 (a login id is up to 30).
+ * 8-15 "차단할 단어" is `body` and "차단할 사용자" is `name`.
+ */
+export interface SpamFilters {
+  /** The writer's connection IP equals one (never stored). */
+  ip: string[];
+  /** The comment contains the address; http://, https:// and www. are ignored on both sides. */
+  site: string[];
+  /** The comment contains the word. */
+  body: string[];
+  /** The writer's nickname or login id equals one. */
+  name: string[];
+}
+
+/** A comment the spam filters sent to my trash: the 댓글 관리 row plus which filters caught it. */
+export interface BlockedComment extends ManageComment {
+  spam: SpamField[];
+}
+
+/**
+ * GET /api/blog/blocked?page= (8-15 차단된 글목록) → `data: BlockedCommentPage`, 20 per page, newest first. Comments on my
+ * posts that the filters sent to my trash and that are still there (a restore takes one off this list).
+ */
+export interface BlockedCommentPage {
+  items: BlockedComment[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
