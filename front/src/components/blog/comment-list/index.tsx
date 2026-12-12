@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { ME } from "@/dummy/blog";
+import { ME, USERS } from "@/dummy/blog";
 import { commentsOf } from "@/utils/blog-view";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { CommentItem } from "./components/comment-item";
@@ -19,7 +19,10 @@ export function CommentList({ postId }: { postId: string }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const top = useRef<HTMLUListElement>(null);
   const list = commentsOf(postId, b.added);
-  const reply = (name: string) => { setText(`@${name} `); input.current?.focus(); };
+  // [답글]: the next comment is a reply to that comment (parentId, 8-3). Before, it only typed "@name" and sent a new comment
+  // (유저 시나리오 B 댓글 문제 1).
+  const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
+  const reply = (id: string, userId: string) => { setReplyTo({ id, name: USERS[userId]?.name ?? "댓글" }); input.current?.focus(); };
   const submit = () => {
     const t = text.trim();
     if (!t || busy) return;
@@ -30,10 +33,11 @@ export function CommentList({ postId }: { postId: string }) {
     }
     // A real post: saved on the server, then the list is read again.
     setBusy(true);
-    void addComment(postId, t).then((problem) => {
+    void addComment(postId, t, replyTo?.id ?? null).then((problem) => {
       setBusy(false);
       if (problem) { b.say(problem); return; }
       setText("");
+      setReplyTo(null);
     });
   };
   return (
@@ -43,8 +47,8 @@ export function CommentList({ postId }: { postId: string }) {
         {list.map((c) => (
           <li key={c.id} className="bl-comment-group">
             <ul>
-              <CommentItem c={c} onReply={reply} />
-              {c.replies.map((r) => <CommentItem key={r.id} c={r} reply onReply={reply} />)}
+              <CommentItem c={c} onReply={isServerId(c.id) ? () => reply(c.id, c.userId) : undefined} />
+              {c.replies.map((r) => <CommentItem key={r.id} c={r} reply />)}
             </ul>
           </li>
         ))}
@@ -54,6 +58,12 @@ export function CommentList({ postId }: { postId: string }) {
           </li>
         )}
       </ul>
+      {replyTo && (
+        <p className="bl-comment-replying">
+          <span>{replyTo.name}님에게 답글</span>
+          <button type="button" className="bl-chip is-faint" onClick={() => setReplyTo(null)}>취소</button>
+        </p>
+      )}
       <form className="bl-comment-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <textarea ref={input} rows={1} value={text} maxLength={COMMENT_MAX} placeholder="댓글을 입력해주세요." aria-label="댓글 입력" onChange={(e) => setText(e.target.value)} />
         <button type="submit" disabled={!text.trim() || busy}>등록</button>

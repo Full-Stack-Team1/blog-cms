@@ -6,7 +6,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { isImageFile, NEW_POST_START, NO_CATEGORY, NO_TOPIC, NOT_IMAGE, tagsText, usePostEditor, type PublishOptions, type PublishStart, type Published, PROTECTED_PASSWORD } from "@/hooks/use-post-editor";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { currentDraft, draftPublished, draftScheduled, forgetDraft, loadDrafts, openDraft, saveDraft } from "@/utils/drafts";
+import { currentDraft, draftPublished, draftScheduled, forgetDraft, loadDrafts, openDraft, saveDraft, setNewKind } from "@/utils/drafts";
 import { scheduleText } from "@/utils/schedule";
 import { categoryIdOf, categoryLabel, loadForEdit, publishPost, updatePost, uploadFile, uploadPhoto, type EditablePost } from "@/utils/server-data";
 import { useTheme } from "@/contexts/theme";
@@ -44,7 +44,15 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
   const editor = usePostEditor();
   const navigate = useNavigate();
   // 수정하기 (?edit=<id>): the saved post fills the editor, and 발행 saves it with PATCH.
-  const editId = useSearchParams()[0].get("edit");
+  const [params] = useSearchParams();
+  const editId = params.get("edit");
+  // 관리 > 공지·페이지·서식 쓰기 (?type=notice|page|template): the kind goes with the first save, 공지 publishes with isNotice,
+  // 서식 is only saved (민성 님 유저 시나리오 A 공지·페이지·서식 후보, #317).
+  const type = params.get("type");
+  const kind = type === "page" || type === "template" ? type : "post";
+  useEffect(() => { setNewKind(editId ? "post" : kind); }, [kind, editId]);
+  // [발행] once at a time: a second click while the first is on its way made two posts (유저 시나리오 A 글쓰기 후보).
+  const publishing = useRef(false);
   const editing = useRef<EditablePost | null>(null);
   // The 발행 window starts from the saved post's 공개 설정·태그·카테고리, else 발행 would turn it private and drop its tags.
   // State, not a ref: the post arrives after the first render.
@@ -127,6 +135,18 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
     publish: (p: Omit<Published, "at">) => {
       const title = editor.title.trim();
       if (!title) { editor.say("제목을 입력해 주세요."); return; }
+      if (publishing.current) { editor.say("발행하는 중이에요…"); return; }
+      // 서식 is never published: [발행] saves it and goes to 서식 관리.
+      if (!editId && kind === "template") {
+        publishing.current = true;
+        void saveDraft(title, toDoc(editor.blocks)).then((err) => {
+          publishing.current = false;
+          if (err) { editor.say(err); return; }
+          void draftPublished();
+          navigate(blogHref.manage("templates"), { replace: true });
+        });
+        return;
+      }
       // A value the server does not know is kept private (see SENT_VISIBILITY).
       const visibility = SENT_VISIBILITY.includes(p.visibility) ? p.visibility : "private";
       const doc = toDoc(editor.blocks);
@@ -153,7 +173,11 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       }
       const publishAt = p.publishAt ?? null;
       editor.say(publishAt ? "예약하는 중이에요…" : "발행하는 중이에요…");
-      void publishPost(title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic), coverPhotoId, ...secret, ...(publishAt ? { publishAt } : {}) }, currentDraft()).then((r) => {
+      // A page has no category, tags or 공지 (#317); a 공지 is a post with isNotice.
+      const page = kind === "page";
+      publishing.current = true;
+      void publishPost(title, doc, { visibility, tags: page ? [] : p.tags, categoryId: page ? null : categoryId, options: p.options, topic: sentTopic(p.topic), coverPhotoId, ...secret, ...(publishAt ? { publishAt } : {}), ...(type === "notice" ? { isNotice: true } : {}) }, currentDraft()).then((r) => {
+        publishing.current = false;
         if ("error" in r) { editor.say(r.error); return; }
         // 예약: the post stays here as the scheduled draft (button_action.md 1-3 "예약 발행 화면").
         if (r.publishAt) {
@@ -166,7 +190,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
         navigate(blogHref.post(r.id), { replace: true });
       });
     },
-  }, [editor, navigate, editId, publishStart.category]);
+  }, [editor, navigate, editId, publishStart.category, kind, type]);
   const { notice, say } = s;
   // Same light/dark setting as the other 다이어리 screens, saved with the account (⋮ menu).
   const [dark, setDark] = useTheme();

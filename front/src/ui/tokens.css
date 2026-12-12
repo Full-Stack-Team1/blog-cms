@@ -598,6 +598,10 @@
   --bm-tip-w: 200px;
   --bm-filter-h: 350px;
   --bm-split-side: 294px;
+  /* 인기글 칸이 이보다 좁아지면 옆 카드(유입 채널·키워드)를 아래로 내린다(유저 시나리오 B 사이드바 문제 4). */
+  --bm-split-main-min: 400px;
+  /* 스팸필터 칸 하나의 가장 좁은 폭. 이보다 좁으면 다음 줄로 내린다(유저 시나리오 B 스팸 필터 문제 1). */
+  --bm-filter-min: 220px;
   --bm-card-pic: 160px;
   --bm-phone-w: 340px;
   --bm-blog-pic: 180px;

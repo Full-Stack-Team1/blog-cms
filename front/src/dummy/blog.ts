@@ -14,6 +14,10 @@ export type BlogUser = {
   defaultView?: "grid" | "list" | "card";
   neighborCount?: number;
   categoryDisplay?: { nameLength: number; showCount: boolean };
+  /** 콘텐츠 공유 설정 (GET /api/blogs/:id contentShare): 글 보기가 이 블로그 글에 적용한다. */
+  contentShare?: { noRightClick: boolean; source: boolean; ccl: boolean };
+  /** 대표글 (GET /api/blogs/:id featuredPostIds), in order. */
+  featured?: string[];
 };
 export type BlogComment = { id: string; postId: string; userId: string; text: string; at: string; likes: number; replies: BlogComment[] };
 /** A file attached to a post (서버 글만): downloaded from /api/media/<id>/download. */

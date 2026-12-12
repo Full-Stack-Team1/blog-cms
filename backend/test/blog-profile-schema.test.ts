@@ -14,6 +14,7 @@ import {
   TITLE_MAX,
   checkPhone,
   readCategoryDisplay,
+  readContentShare,
   readSections,
   USED_BY_PROFILE,
   applyPatch,
@@ -44,7 +45,7 @@ const saved: ProfileRow = {
 };
 /** What the answer shows for #390 boxes never saved. */
 const ALL_SHOWN = [{ key: "intro", visible: true }, { key: "popular", visible: true }];
-const homeAnswer = { phone: null, sections: ALL_SHOWN, defaultView: "card", neighborCount: 0, categoryDisplay: { nameLength: 27, showCount: true } };
+const homeAnswer = { phone: null, sections: ALL_SHOWN, defaultView: "card", neighborCount: 0, categoryDisplay: { nameLength: 27, showCount: true }, contentShare: { noRightClick: false, source: true, ccl: false }, featuredPostIds: [] };
 const P1 = "0b8c2a4e-5f6d-4e7a-9b1c-2d3e4f5a6b7c";
 const P2 = "1c9d3b5f-6a7e-4f8b-8c2d-3e4f5a6b7c8d";
 
@@ -300,6 +301,12 @@ describe("블로그 정보: 이웃 수·카테고리 표시 설정 (#400)", () =
     expect(readCategoryDisplay(JSON.stringify({ timezone: "UTC", comments: { spamToTrash: false } }))).toEqual({ nameLength: 27, showCount: true });
     expect(readCategoryDisplay("not json")).toEqual({ nameLength: 27, showCount: true });
     expect(toBlogProfile({ ...saved, settings: JSON.stringify({ category: { nameLength: 5 } }) }).categoryDisplay).toEqual({ nameLength: 5, showCount: true });
+  });
+
+  it("contentShare: 콘텐츠 공유 설정을 글 보기가 쓸 모양으로(유저 시나리오 B 서체·공유 문제 1)", () => {
+    expect(readContentShare(null)).toEqual({ noRightClick: false, source: true, ccl: false });
+    expect(readContentShare(JSON.stringify({ share: { rightClick: "사용", source: "사용 안 함", ccl: "사용" } }))).toEqual({ noRightClick: true, source: false, ccl: true });
+    expect(readContentShare("not json")).toEqual({ noRightClick: false, source: true, ccl: false });
   });
 
   it("PATCH /api/blog cannot change them (unknown boxes)", () => {

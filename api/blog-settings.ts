@@ -97,6 +97,8 @@ export interface BlogSettings {
   comments: CommentSetting;
   // [자리] category
   category: CategorySetting;
+  /** 대표글 (홈편집 인기글/대표글, 유저 시나리오 B 홈편집 문제 1): my post ids, at most 3, in order. */
+  featured: string[];
 }
 
 /** PATCH /api/blog/settings body: any of these; a section may be partial and is merged into the saved one. */
@@ -111,6 +113,8 @@ export interface BlogSettingsPatch {
   comments?: Partial<CommentSetting>;
   // [자리] category
   category?: Partial<CategorySetting>;
+  /** Replaces the whole list (0–3 post ids). Ids that are not my published posts are dropped when the blog is read. */
+  featured?: string[];
 }
 
 /** PUT /api/blog/sidebar */

@@ -34,6 +34,20 @@ export interface BlogProfile {
   /** People who added this blog's owner as a neighbor (서로이웃 counts once), like the stats 구독자 count. */
   neighborCount: number;
   categoryDisplay: CategoryDisplay;
+  /** 콘텐츠 공유 설정 (8-15): 글 보기 화면이 이 블로그 글에 적용한다(유저 시나리오 B 서체·공유 문제 1). */
+  contentShare: ContentShare;
+  /** 대표글 (홈편집, PATCH /api/blog/settings { featured }): post ids in order; the screen shows those this reader can see. */
+  featuredPostIds: string[];
+}
+
+/**
+ * 콘텐츠 공유 설정 (PATCH /api/blog/settings { share }): noRightClick = 글에서 오른쪽 버튼 막기, source = 글을 복사하면
+ * 출처(글 주소)를 붙이기, ccl = 글 아래에 저작물 사용 허가(CCL) 표시. Never saved: false, true, false.
+ */
+export interface ContentShare {
+  noRightClick: boolean;
+  source: boolean;
+  ccl: boolean;
 }
 
 /**
