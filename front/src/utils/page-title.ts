@@ -20,7 +20,7 @@ const NAMES = {
 /** 블로그 관리 pages, named as in the 관리 menu (manage-sidebar.tsx). "" is 블로그관리 홈. */
 export const MANAGE_TITLES: Record<ManagePage, string> = {
   "": "블로그 관리",
-  posts: "글 관리", pages: "페이지 관리", category: "카테고리 관리", notices: "공지 관리", templates: "서식 관리",
+  posts: "글 관리", "posts/trash": "글 휴지통", pages: "페이지 관리", category: "카테고리 관리", notices: "공지 관리", templates: "서식 관리",
   "setting/contents": "콘텐츠 설정",
   comments: "댓글 관리", "comments/trash": "댓글 휴지통", guestbook: "방명록 관리", "guestbook/trash": "방명록 휴지통",
   "setting/comments": "댓글·방명록 설정",

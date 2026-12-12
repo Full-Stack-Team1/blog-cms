@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { api } from "./api";
 import { usesLocalAuth } from "./local-auth";
+import { setDisplayTimeZone } from "./blog-view";
+import { setStartFont } from "./post-editor-config";
 
 export type SidebarSetting = {
   posts: number; postLength: number; comments: number; commentLength: number; notices: number; noticeLength: number;
@@ -39,6 +41,7 @@ export type SettingsPatch = Partial<{
   timezone: string;
   category: Partial<BlogSettings["category"]>;
   comments: Partial<CommentSettings>;
+  featured: string[];
 }>;
 
 /** The lists saved with PUT: 사이드바 모듈, 메뉴, 나의 링크, one plugin. */
@@ -107,7 +110,22 @@ const settle = (done: () => void, say: (text: string) => void) => (err: string |
 /** Save, then `done`; vite dev has no server, so it is done at once. */
 export function saveSettingsThen(patch: SettingsPatch, done: () => void, say: (text: string) => void) {
   if (usesLocalAuth()) { done(); return; }
-  void saveBlogSettings(patch).then(settle(done, say));
+  // 표시 시간·기본 서체 take effect right away on my screens (유저 시나리오 B 블로그 설정·서체 문제).
+  const apply = () => { applyMySettings(patch); done(); };
+  void saveBlogSettings(patch).then(settle(apply, say));
+}
+
+/** 표시 시간 (all dates and times I see) and 기본 서체 (a new post's starting font and size) from my saved settings. */
+export function applyMySettings(s: { timezone?: string; font?: Partial<BlogSettings["font"]> }) {
+  if (s.timezone) setDisplayTimeZone(s.timezone);
+  if (s.font) setStartFont(s.font.font ?? "", s.font.size ?? "");
+}
+
+/** Read once when signing in (GET /api/blog/settings), so those two apply from the first screen. */
+export async function loadMySettings(): Promise<void> {
+  if (usesLocalAuth()) return;
+  const r = await api<BlogSettings>("GET", "/api/blog/settings");
+  if (r.ok) applyMySettings(r.data);
 }
 
 /** Same as saveSettingsThen for a list saved with PUT. */

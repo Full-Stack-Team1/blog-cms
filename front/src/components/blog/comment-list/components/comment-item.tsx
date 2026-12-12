@@ -9,7 +9,8 @@ import { usesLocalAuth } from "@/utils/local-auth";
 import { dotDateTime } from "@/utils/blog-view";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 
-export function CommentItem({ c, reply = false, onReply }: { c: BlogComment; reply?: boolean; onReply: (name: string) => void }) {
+/** onReply: [답글] on a top-level comment (sends parentId); replies and deleted comments have none (one level of replies, 8-3). */
+export function CommentItem({ c, reply = false, onReply }: { c: BlogComment; reply?: boolean; onReply?: () => void }) {
   const { b } = useBlogCtx();
   const u = useUser(c.userId);
   useServerData();
@@ -21,6 +22,7 @@ export function CommentItem({ c, reply = false, onReply }: { c: BlogComment; rep
   const real = isServerId(c.id);
   const mine = c.userId === ME;
   const gone = c.text === "삭제된 댓글이에요.";
+  const nobody = c.userId === "";
   // A real comment: the server keeps the ♡ (#262) and c.likes is its whole count. Example comments stay in this tab.
   const onServer = real && !usesLocalAuth();
   const liked = onServer ? commentLikedOnServer(c.id) : localLiked;
@@ -39,6 +41,17 @@ export function CommentItem({ c, reply = false, onReply }: { c: BlogComment; rep
     if (!window.confirm("댓글을 삭제할까요?")) return;
     void deleteComment(c.postId, c.id).then((err) => b.say(err ?? "댓글을 삭제했어요."));
   };
+  // A deleted comment (the server gives no author): the line only, no name, photo, ⋮, [답글] or ♡.
+  if (gone && nobody) {
+    return (
+      <li className={`bl-comment is-gone${reply ? " is-reply" : ""}`}>
+        <div className="bl-comment-body">
+          <p className="bl-comment-text">{c.text}</p>
+          <time className="bl-comment-time" dateTime={c.at}>{dotDateTime(c.at)}</time>
+        </div>
+      </li>
+    );
+  }
   return (
     <li className={`bl-comment${reply ? " is-reply" : ""}`}>
       <img className="bl-avatar is-comment" src={u.avatar} alt="" loading="lazy" />
@@ -71,7 +84,7 @@ export function CommentItem({ c, reply = false, onReply }: { c: BlogComment; rep
         ) : <p className="bl-comment-text">{c.text}</p>}
         <time className="bl-comment-time" dateTime={c.at}>{dotDateTime(c.at)}</time>
         <div className="bl-comment-actions">
-          <button type="button" className="bl-chip is-faint" onClick={() => onReply(u.name)}>답글</button>
+          {onReply && !reply && !gone && <button type="button" className="bl-chip is-faint" onClick={onReply}>답글</button>}
           <button type="button" className={`bl-chip${liked ? " is-on" : ""}`} aria-pressed={liked} aria-label={`공감 ${likes}`} onClick={toggleLike}>
             <Heart size={icon.md} aria-hidden fill={liked ? "currentColor" : "none"} /> {likes}
           </button>

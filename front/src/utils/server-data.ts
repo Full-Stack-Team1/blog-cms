@@ -12,6 +12,8 @@ import { loadHomeIssue } from "@/utils/issues";
 import { loadHomeLayout } from "@/utils/home-layout";
 import { NO_CATEGORY, type PublishOptions } from "@/hooks/use-post-editor";
 import { rememberSlug } from "@/utils/blog-routes";
+import { loadMySettings } from "@/utils/blog-settings";
+import { kindBody } from "@/utils/drafts";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
@@ -60,6 +62,25 @@ function dropStandIns() {
   for (let i = POSTS.length - 1; i >= 0; i -= 1) if (!isServerId(POSTS[i].id)) POSTS.splice(i, 1);
   autoHot = [];
   for (const list of [HOT_TOPICS, MONTHLY_BLOGS, FOCUS, FEATURED]) list.splice(0, list.length);
+}
+/**
+ * Signed in to the server: my stand-in posts and numbers go before anything is read, so a failed read (429, network)
+ * shows an empty blog instead of made-up posts and visit counts (유저 시나리오 B 사이드바 문제 2).
+ */
+function dropMyStandIns() {
+  for (let i = POSTS.length - 1; i >= 0; i -= 1) if (POSTS[i].userId === ME && !isServerId(POSTS[i].id)) POSTS.splice(i, 1);
+  for (const list of [DAILY_VIEWS, DAILY_VISITORS]) list.fill(0);
+  for (const list of [INFLOW_CHANNELS, INFLOW_KEYWORDS]) list.splice(0, list.length);
+  CATEGORIES[ME] = [];
+}
+/** Reads that the screen cannot do without are tried again a few times (429 when many pages open quickly). */
+async function retrying<T extends { ok: boolean }>(read: () => Promise<T>, tries = 3): Promise<T> {
+  let r = await read();
+  for (let i = 1; i < tries && !r.ok; i += 1) {
+    await new Promise((ok) => setTimeout(ok, 1500 * i));
+    r = await read();
+  }
+  return r;
 }
 export const myName = () => me?.nickname ?? me?.loginId ?? "나";
 
@@ -129,9 +150,10 @@ export function loadSession(): Promise<boolean> {
       await new Promise((ok) => setTimeout(ok, 2000 * (tries + 1)));
     }
     USERS[ME] = { ...USERS[ME], name: myName(), blogTitle: `${myName()}님의 블로그` };
+    dropMyStandIns();
     // Everything the server already has; the rest of the screens keep their stand-in data (button_action.md 8절).
     await Promise.all([loadCategories(me.id), loadProfile(me.id)]);
-    await Promise.all([loadMyPosts(), loadFeed().then(loadHome), loadNeighbors(), loadNotices(), loadStats(), loadBookmarks(), loadHomeIssue(), loadHomeLayout()]);
+    await Promise.all([loadMyPosts(), loadFeed().then(loadHome), loadNeighbors(), loadNotices(), loadStats(), loadBookmarks(), loadHomeIssue(), loadHomeLayout(), loadMySettings()]);
     changed();
     return true;
   })();
@@ -160,7 +182,8 @@ async function blogList(userId: string, query = ""): Promise<{ ok: true; data: L
 /** My blog: my dummy posts go, my real posts (newest first) take their place. */
 export async function loadMyPosts(): Promise<void> {
   if (!me) return;
-  const r = await blogList(me.id);
+  const id = me.id;
+  const r = await retrying(() => blogList(id));
   if (!r.ok) return;
   for (let i = POSTS.length - 1; i >= 0; i -= 1) if (POSTS[i].userId === ME && !isServerId(POSTS[i].id)) POSTS.splice(i, 1);
   for (const item of [...r.data].reverse()) {
@@ -243,7 +266,8 @@ function toComment(c: ServerComment): BlogComment {
   if (c.author) knowUser(c.author.id, c.author.nickname);
   if (c.liked) COMMENT_LIKED.add(c.id); else COMMENT_LIKED.delete(c.id);
   return {
-    id: c.id, postId: c.postId, userId: c.author ? screenUser(c.author.id) : ME, text: c.deleted ? "삭제된 댓글이에요." : c.text,
+    // 지운 댓글은 서버가 author를 null로 준다: 이름·사진 없이 그린다(전에는 보는 사람 이름으로 보였음, 유저 시나리오 B 댓글 문제 2).
+    id: c.id, postId: c.postId, userId: c.author ? screenUser(c.author.id) : "", text: c.deleted ? "삭제된 댓글이에요." : c.text,
     at: c.createdAt, likes: c.likeCount ?? 0, replies: (c.replies ?? []).map(toComment),
   };
 }
@@ -260,22 +284,32 @@ export async function loadComments(postId: string): Promise<void> {
 
 /** POST /api/posts/:id/comments, then the list again. Returns the server's sentence when it fails. */
 export async function addComment(postId: string, text: string, parentId: string | null = null): Promise<string | null> {
-  const r = await api("POST", `/api/posts/${encodeURIComponent(postId)}/comments`, { text, ...(parentId ? { parentId } : {}) });
+  const r = await api<ServerComment>("POST", `/api/posts/${encodeURIComponent(postId)}/comments`, { text, ...(parentId ? { parentId } : {}) });
   if (!r.ok) return r.error ?? "댓글을 남기지 못했어요.";
   await loadComments(postId);
+  // 스팸 필터에 걸린 댓글은 바로 글 주인의 휴지통으로 가서 목록에 없다. 쓴 사람 화면에는 보통처럼 남긴다(서버가 201로 알려 주지 않는 것과
+  // 같은 약속, 유저 시나리오 B 스팸 필터 문제 2). 다시 읽으면 사라진다.
+  const mine = r.data;
+  const all = COMMENTS.flatMap((c) => [c, ...c.replies]);
+  if (mine?.id && !all.some((c) => c.id === mine.id)) {
+    const made = toComment({ ...mine, replies: [] });
+    const parent = parentId ? COMMENTS.find((c) => c.id === parentId) : undefined;
+    if (parent) parent.replies.push(made); else COMMENTS.push(made);
+    changed();
+  }
   return null;
 }
 
 /** 발행: a draft first (POST /api/posts/drafts), then publish it. Returns the new post id, or the server's sentence. */
 /** What 발행 and 수정 발행 send besides the title and body (PostEditBody in /api/posts.ts). */
 /** publishAt schedules the draft instead (예약 발행, #328·#428): it stays a draft and the reply carries the schedule and new revision. */
-export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; coverPhotoId?: string | null; password?: string; publishAt?: string | null };
+export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; coverPhotoId?: string | null; password?: string; publishAt?: string | null; isNotice?: boolean };
 export type Publishing = { id: string; revision: number; publishAt: string | null };
 export async function publishPost(title: string, doc: Node, fields: PublishFields, saved: { id: string; revision: number } | null = null): Promise<Publishing | { error: string }> {
   // A draft saved with [저장] is published itself; otherwise one is made now.
   let draft = saved;
   if (!draft) {
-    const made = await api<{ id: string }>("POST", "/api/posts/drafts", { title, doc });
+    const made = await api<{ id: string }>("POST", "/api/posts/drafts", { title, doc, ...kindBody() });
     if (!made.ok) return { error: made.error ?? "저장하지 못했어요." };
     draft = { id: made.data.id, revision: made.revision ?? 1 };
   }
@@ -529,7 +563,7 @@ const SPLIT_DAYS = 30;
  */
 export async function loadStats(): Promise<void> {
   const [s, split, refs] = await Promise.all([
-    api<StatsSummary>("GET", "/api/stats/summary"),
+    retrying(() => api<StatsSummary>("GET", "/api/stats/summary")),
     api<StatsPoint[]>("GET", `/api/stats?metric=views&period=day&count=${SPLIT_DAYS}`),
     api<{ url: string; count: number; lastAt: string }[]>("GET", "/api/stats/referrers?days=3&sort=latest"),
   ]);
@@ -660,7 +694,8 @@ export async function moveNeighbor(userId: string, groupId: string | null): Prom
 export async function setNeighbor(userId: string, on: boolean): Promise<string | null> {
   const r = await api(on ? "POST" : "DELETE", `/api/neighbors/${encodeURIComponent(userId)}`);
   if (!r.ok) return r.error ?? "이웃을 바꾸지 못했어요.";
-  await Promise.all([loadNeighbors(), loadFeed()]);
+  // loadProfile: 그 블로그의 "n명의 이웃"을 바로 다시 받는다(유저 시나리오 B6 문제 1, 전에는 새로고침해야 바뀜).
+  await Promise.all([loadNeighbors(), loadFeed(), loadProfile(userId)]);
   return null;
 }
 
@@ -734,7 +769,7 @@ export const categoryIdOf = (name: string) => [...categoryNames.entries()].find(
 /** A blog's categories (GET /api/blogs/:id/categories; mine from GET /api/categories with its revision). */
 export async function loadCategories(userId: string): Promise<void> {
   const mine = userId === me?.id;
-  const r = await api<CategoryNode[]>("GET", mine ? "/api/categories" : `/api/blogs/${encodeURIComponent(userId)}/categories`);
+  const r = await retrying(() => api<CategoryNode[]>("GET", mine ? "/api/categories" : `/api/blogs/${encodeURIComponent(userId)}/categories`));
   if (!r.ok) return;
   const names: string[] = [];
   for (const node of r.data) {
@@ -765,6 +800,8 @@ type Profile = {
   userId: string; title: string | null; nickname: string | null; intro: string;
   phone?: string | null; sections?: BlogSection[]; defaultView?: BlogView;
   neighborCount?: number; categoryDisplay?: { nameLength: number; showCount: boolean };
+  contentShare?: { noRightClick: boolean; source: boolean; ccl: boolean };
+  featuredPostIds?: string[];
 } & Partial<ProfilePhotos>;
 /** GET /api/blog: mine, with the saved phone whatever its public flag. */
 export type MyBlogProfile = Profile & { titleSaved: boolean; phonePublic: boolean };
@@ -787,7 +824,7 @@ export async function loadProfile(userId: string): Promise<void> {
     ...(USERS[key] ?? { id: key, avatar: DEFAULT_AVATAR }), id: key, name, blogTitle: r.data.title ?? `${name}님의 블로그`, intro: r.data.intro,
     avatar: image ?? DEFAULT_AVATAR, image, cover: photoUrl(r.data.cover), icon: photoUrl(r.data.icon), favicon: photoUrl(r.data.favicon),
     phone: r.data.phone ?? null, sections: shownSections(r.data.sections), defaultView: r.data.defaultView,
-    neighborCount: r.data.neighborCount, categoryDisplay: r.data.categoryDisplay,
+    neighborCount: r.data.neighborCount, categoryDisplay: r.data.categoryDisplay, contentShare: r.data.contentShare, featured: r.data.featuredPostIds ?? [],
   };
   changed();
 }
@@ -1056,6 +1093,25 @@ export type ManageKind = "notice" | "page" | "template";
 const MANAGE_KIND_PATH: Record<ManageKind, string> = { notice: "notices", page: "pages", template: "templates" };
 export type ManageKindRow = { id: string; title: string; at: string };
 export type ManageKindPage = { items: ManageKindRow[]; total: number; page: number; pageSize: number };
+
+// ---- 글 휴지통 (약관 제9조: 30일 보관, 그 안에는 복구) ----
+
+export type PostTrashRow = { id: string; title: string; kind: "post" | "notice" | "page"; deletedAt: string; purgeAt: string };
+export type PostTrashPage = { items: PostTrashRow[]; total: number; page: number; pageSize: number };
+/** GET /api/manage/trash?page=&q=: my deleted posts, newest deletion first (20 a page). */
+export async function loadPostTrash(page: number, q: string): Promise<PostTrashPage | { error: string }> {
+  const params = new URLSearchParams({ page: String(page) });
+  if (q.trim()) params.set("q", q.trim());
+  const r = await api<PostTrashPage>("GET", `/api/manage/trash?${params}`);
+  return r.ok ? r.data : { error: r.error ?? "휴지통을 불러오지 못했어요." };
+}
+/** POST /api/manage/trash/restore { ids }: back where they were; my blog list is read again. */
+export async function restorePosts(ids: string[]): Promise<string | null> {
+  const r = await api("POST", "/api/manage/trash/restore", { ids });
+  if (!r.ok) return r.error ?? "되살리지 못했어요.";
+  await loadMyPosts();
+  return null;
+}
 
 /** One page (20) of my notices, pages (newest publish first) or templates (newest save first); q searches titles. */
 export async function loadManageKind(kind: ManageKind, page: number, q: string): Promise<ManageKindPage | { error: string }> {

@@ -83,6 +83,27 @@ describe("기본값과 합치기", () => {
     expect(next.menu).toEqual(DEFAULT_SETTINGS.menu);
     expect(next.font).toEqual(DEFAULT_SETTINGS.font);
   });
+
+  it("대표글: 3개까지, 같은 글 두 번 안 됨, 보내면 통째로 바뀐다(유저 시나리오 B 홈편집 문제 1)", () => {
+    const ids = ["0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c"];
+    expect(SettingsPatch.safeParse({ featured: ids }).success).toBe(true);
+    expect(SettingsPatch.safeParse({ featured: [...ids, ids[0]] }).success).toBe(false);
+    expect(SettingsPatch.safeParse({ featured: [...ids, "a", "b"] }).success).toBe(false);
+    expect(SettingsPatch.safeParse({ featured: ["<script>"] }).success).toBe(false);
+    const next = applyPatch(DEFAULT_SETTINGS, { featured: ids });
+    expect(next.featured).toEqual(ids);
+    expect(applyPatch(next, { timezone: "UTC" }).featured).toEqual(ids);
+    expect(withDefaults(null).featured).toEqual([]);
+  });
+
+  it("CCL은 두 화면 중 어디서 저장해도 둘 다 바뀐다(유저 시나리오 B 서체·공유 문제 2)", () => {
+    const fromShare = applyPatch(DEFAULT_SETTINGS, { share: { ccl: "사용" } });
+    expect([fromShare.share.ccl, fromShare.contents.ccl]).toEqual(["사용", "표시합니다"]);
+    const fromContents = applyPatch(fromShare, { contents: { ccl: "표시하지 않습니다" } });
+    expect([fromContents.share.ccl, fromContents.contents.ccl]).toEqual(["사용 안 함", "표시하지 않습니다"]);
+    const other = applyPatch(fromShare, { share: { source: "사용 안 함" } });
+    expect([other.share.ccl, other.contents.ccl, other.share.source]).toEqual(["사용", "표시합니다", "사용 안 함"]);
+  });
 });
 
 describe("다른 담당의 설정 칸 보존 (리뷰 #51 의견 1)", () => {

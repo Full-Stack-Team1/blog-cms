@@ -29,9 +29,12 @@ export function MonthlyBlog({ id }: { id: string }) {
           <img className="bl-avatar is-cover" src={u.avatar} alt="" loading="lazy" />
           <span><b>{u.blogTitle}</b><small>{u.name} · 글 {count}개</small></span>
         </Link>
-        <button type="button" className={`bp-follow${neighbor ? " is-on" : ""}`} aria-pressed={neighbor} onClick={() => b.follow(id)}>
-          {neighbor ? "이웃" : <><Plus size={icon.sm} aria-hidden /> 이웃추가</>}
-        </button>
+        {/* 내 블로그에는 이웃 버튼이 없다(나를 이웃으로 추가할 수 없음, 유저 시나리오 B6 문제 3). */}
+        {id !== ME && (
+          <button type="button" className={`bp-follow${neighbor ? " is-on" : ""}`} aria-pressed={neighbor} onClick={() => b.follow(id)}>
+            {neighbor ? "이웃" : <><Plus size={icon.sm} aria-hidden /> 이웃추가</>}
+          </button>
+        )}
       </div>
       <p className="bm-intro">{u.intro}</p>
       {photos.length > 0 && (

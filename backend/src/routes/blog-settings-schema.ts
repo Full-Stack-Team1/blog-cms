@@ -51,7 +51,11 @@ export const DEFAULT_SETTINGS: BlogSettings = {
   },
   // [자리] category
   category: { nameLength: 27, showCount: true, showNew: true, newDays: 3 },
+  featured: [],
 };
+
+/** 대표글 at most (홈편집). */
+export const FEATURED_MAX = 3;
 
 /** A count or length on the sidebar screen: a whole number from 1 to max. */
 const count = (max: number) =>
@@ -117,6 +121,10 @@ export const SettingsPatch = z
         newDays: count(7), // 새 글 표시 기간: the screen offers 1–7 days (front NEW_DAYS)
       })
       .partial(),
+    featured: z
+      .array(z.string({ error: "글 id로 보내 주세요." }).regex(/^[A-Za-z0-9_-]{1,64}$/, "글 id로 보내 주세요."), { error: "글 id 목록으로 보내 주세요." })
+      .max(FEATURED_MAX, `대표글은 ${FEATURED_MAX}개까지 고를 수 있어요.`)
+      .refine((ids) => new Set(ids).size === ids.length, "같은 글을 두 번 고를 수 없어요."),
   })
   .partial()
   // Only when nothing else is wrong: a body with just an unknown field gets that field's message alone (리뷰 #51 PswHp ②).
@@ -187,22 +195,28 @@ export function withDefaults(saved: SavedSettings | null): BlogSettings & Record
     comments: { ...DEFAULT_SETTINGS.comments, ...s.comments },
     // [자리] category
     category: { ...DEFAULT_SETTINGS.category, ...(s.category as Partial<BlogSettings["category"]> | undefined) },
+    featured: Array.isArray(s.featured) ? s.featured.filter((x): x is string => typeof x === "string").slice(0, FEATURED_MAX) : DEFAULT_SETTINGS.featured,
   };
 }
 
 /** PATCH: each sent section is merged into the saved one; sections not sent stay as they are. */
 export function applyPatch<T extends BlogSettings>(current: T, patch: z.infer<typeof SettingsPatch>): T {
+  // CCL is one setting shown on two screens (관리 > 콘텐츠 설정 "저작물 사용 허가", 설정 > 콘텐츠 공유 설정 "CCL 설정"):
+  // saving either one saves both (유저 시나리오 B 서체·공유 문제 2).
+  const cclShown = patch.share?.ccl !== undefined ? patch.share.ccl === "사용" : patch.contents?.ccl !== undefined ? patch.contents.ccl === "표시합니다" : null;
+  const ccl = cclShown === null ? {} : { contents: { ccl: cclShown ? "표시합니다" : "표시하지 않습니다" }, share: { ccl: cclShown ? "사용" : "사용 안 함" } } as const;
   return {
     ...current,
     sidebar: { ...current.sidebar, ...patch.sidebar },
     mobile: { ...current.mobile, ...patch.mobile },
-    contents: { ...current.contents, ...patch.contents },
+    contents: { ...current.contents, ...patch.contents, ...ccl.contents },
     font: { ...current.font, ...patch.font },
-    share: { ...current.share, ...patch.share },
+    share: { ...current.share, ...patch.share, ...ccl.share },
     timezone: patch.timezone ?? current.timezone,
     // [자리] comment
     comments: { ...current.comments, ...patch.comments },
     // [자리] category
     category: { ...current.category, ...patch.category },
+    featured: patch.featured ?? current.featured,
   };
 }

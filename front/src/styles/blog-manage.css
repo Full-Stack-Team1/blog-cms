@@ -165,9 +165,10 @@ a.bm-row-title:hover { text-decoration: underline; }
 .bm-add-buttons { display: flex; gap: var(--pe-s8); margin-left: var(--pe-s24); }
 
 /* Spam filter, 4 columns */
-.bm-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--pe-s16); }
+/* 칸이 --bm-filter-min보다 좁아지면 다음 줄로(겹쳐서 [추가]·×가 옆 칸에 가려지지 않게). */
+.bm-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bm-filter-min)), 1fr)); gap: var(--pe-s16); }
 .bl.is-phone .bm-filters { grid-template-columns: minmax(0, 1fr); }
-.bm-filter { display: grid; gap: var(--pe-s8); align-content: start; }
+.bm-filter { display: grid; gap: var(--pe-s8); align-content: start; min-width: 0; }
 .bm-filter-input { display: flex; align-items: center; border: 1px solid var(--bm-line); }
 .bm-filter-input input { flex: 1; min-width: 0; min-height: var(--bm-button-h); padding: 0 var(--pe-s12); border: 0; background: none; color: var(--pe-ink); }
 .bm-filter-input button { display: grid; place-items: center; width: var(--bm-button-h); color: var(--pe-muted); }
@@ -213,9 +214,11 @@ a.bm-row-title:hover { text-decoration: underline; }
 .bl.is-phone .bm-chart-box { padding: var(--pe-s20) var(--pe-s16); }
 .bm-title { margin-top: var(--bm-title-gap); font-size: var(--bl-fs-sheet); font-weight: normal; }
 /* Like Tistory: the popular-posts box is as tall as the two boxes beside it, and the keyword box fills the rest of that column. */
-.bm-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, var(--bm-split-side)); gap: var(--bm-box-gap); align-items: stretch; }
-.bl.is-phone .bm-split { grid-template-columns: minmax(0, 1fr); }
-.bm-split-side { display: grid; grid-template-rows: auto 1fr; gap: var(--bm-box-gap); }
+/* 넓으면 인기글 | 옆 카드, 인기글 칸이 --bm-split-main-min보다 좁아지면(태블릿 폭) 옆 카드가 아래로 내려가 한 줄씩 쌓인다. */
+.bm-split { display: flex; flex-wrap: wrap; gap: var(--bm-box-gap); align-items: stretch; }
+.bm-split > :first-child { flex: 999 1 var(--bm-split-main-min); min-width: 0; }
+.bm-split-side { flex: 1 1 var(--bm-split-side); min-width: 0; display: grid; grid-template-rows: auto 1fr; gap: var(--bm-box-gap); }
+.bl.is-phone .bm-split > * { flex-basis: 100%; }
 .bm-card { padding: var(--pe-s29) var(--pe-s29) var(--pe-s20); }
 .bm-card h3 { margin-bottom: var(--pe-s16); font-size: var(--bl-fs-meta); font-weight: var(--pe-fw-bold); }
 .bm-card-head { display: flex; justify-content: space-between; margin-bottom: var(--pe-s16); }

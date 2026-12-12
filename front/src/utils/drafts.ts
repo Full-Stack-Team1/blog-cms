@@ -23,6 +23,14 @@ export function useDrafts(): { count: number; list: DraftItem[] } {
 }
 
 export const currentDraft = () => current;
+/**
+ * 글 종류 of a new draft (8-13, #317): 관리 opens the editor with ?type=page|template|notice. The server sets the kind once,
+ * on the first save (POST /api/posts/drafts { kind }); 공지 is a post with isNotice (민성 님 유저 시나리오 A 공지·페이지·서식).
+ */
+export type NewKind = "post" | "page" | "template";
+let newKind: NewKind = "post";
+export function setNewKind(kind: NewKind) { newKind = kind; }
+export const kindBody = () => (newKind === "post" ? {} : { kind: newKind });
 /** A new, empty editor: the next 저장 makes a new draft. */
 export function forgetDraft() { current = null; }
 
@@ -41,7 +49,7 @@ export async function loadDrafts(): Promise<void> {
 export async function saveDraft(title: string, doc: Doc): Promise<string | null> {
   const r = current
     ? await api<{ id: string }>("PUT", `/api/posts/drafts/${current.id}`, { title, doc }, { "If-Match": String(current.revision) })
-    : await api<{ id: string }>("POST", "/api/posts/drafts", { title, doc });
+    : await api<{ id: string }>("POST", "/api/posts/drafts", { title, doc, ...kindBody() });
   if (!r.ok) return r.error ?? "저장하지 못했어요.";
   current = { id: r.data.id, revision: r.revision ?? 1 };
   await loadDrafts();

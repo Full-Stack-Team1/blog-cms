@@ -19,6 +19,7 @@ import { ManageMobile } from "./components/manage-mobile";
 import { ManagePlugins } from "./components/manage-plugins";
 import { ManageBlogSetting } from "./components/manage-blog-setting";
 import { ManageTeamblog } from "./components/manage-teamblog";
+import { ManagePostTrash } from "./components/manage-post-trash";
 import { BLOG_MENU, LINK_MAX, MANAGE_NOTICES, MANAGE_PAGES_LIST, MANAGE_TEMPLATES } from "@/dummy/blog-manage";
 
 /** The page body for an address (a plain function, so this file holds one component). */
@@ -26,6 +27,7 @@ function pageBody(page: ManagePage) {
   switch (page) {
     case "": return <ManageHome />;
     case "posts": return <ManagePosts />;
+    case "posts/trash": return <ManagePostTrash />;
     case "pages": return <ManageSimpleList title="페이지 관리" noun="페이지" kind="page" items={MANAGE_PAGES_LIST} />;
     case "notices": return <ManageSimpleList title="공지 관리" noun="공지" kind="notice" items={MANAGE_NOTICES} />;
     case "templates": return <ManageSimpleList title="서식 관리" noun="서식" kind="template" items={MANAGE_TEMPLATES} />;

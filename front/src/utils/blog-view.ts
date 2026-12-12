@@ -36,19 +36,39 @@ export function relTime(iso: string, now = Date.now()): string {
   if (diff < DAY) return `${Math.floor(diff / HOUR)}시간 전`;
   return dotDate(iso);
 }
-export const dotDate = (iso: string) => {
+/**
+ * 관리 > 블로그 설정 "표시 시간" (PATCH /api/blog/settings { timezone }): the time zone every date and time on my screens is
+ * shown in. undefined (not signed in, or never read) is this computer's own zone (유저 시나리오 B 블로그 설정 문제 1).
+ */
+let displayZone: string | undefined;
+export function setDisplayTimeZone(zone: string | undefined) {
+  try {
+    displayZone = zone ? new Intl.DateTimeFormat("en-US", { timeZone: zone }).resolvedOptions().timeZone : undefined;
+  } catch {
+    displayZone = undefined;
+  }
+}
+/** Year, month, day, hour and minute of a moment in the display zone. */
+function parts(iso: string) {
   const d = new Date(iso);
-  return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+  if (!displayZone) return { y: d.getFullYear(), m: d.getMonth() + 1, day: d.getDate(), h: d.getHours(), min: d.getMinutes() };
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: displayZone, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+  const n = (type: string) => Number(f.formatToParts(d).find((p) => p.type === type)?.value ?? 0);
+  return { y: n("year"), m: n("month"), day: n("day"), h: n("hour"), min: n("minute") };
+}
+const p2 = (n: number) => String(n).padStart(2, "0");
+export const dotDate = (iso: string) => {
+  const { y, m, day } = parts(iso);
+  return `${y}. ${m}. ${day}.`;
 };
 export const dotDateTime = (iso: string) => {
-  const d = new Date(iso);
-  return `${dotDate(iso)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const { h, min } = parts(iso);
+  return `${dotDate(iso)} ${p2(h)}:${p2(min)}`;
 };
 /** "2026-11-13 15:46", the date format of the 관리 lists (Tistory). */
 export const dashDateTime = (iso: string) => {
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  const { y, m, day, h, min } = parts(iso);
+  return `${y}-${p2(m)}-${p2(day)} ${p2(h)}:${p2(min)}`;
 };
 
 /** 첨부파일 크기: 1.2MB, 340KB, 12B. */
