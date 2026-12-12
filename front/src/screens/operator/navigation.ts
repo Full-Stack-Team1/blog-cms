@@ -75,3 +75,8 @@ export function activeHref(pathname: string): string | undefined {
   }
   return best?.href;
 }
+
+/** 매니저(#477)는 사용자 관리만 본다. */
+export function navFor(level: "admin" | "manager" | "user"): OperatorNavEntry[] {
+  return level === "manager" ? [{ href: "/moderator/users", label: "사용자 관리" }] : OPERATOR_NAV;
+}

@@ -4,7 +4,7 @@
 // 다른 계정은 블로그 홈으로, 로그인 안 했으면 app.tsx SignedIn이 로그인 화면으로 보낸다.
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
-import { isOperator } from "@/utils/operator";
+import { MANAGER_PATHS, isOperator, staffLevel } from "@/utils/operator";
 import { blogHref } from "@/utils/blog-routes";
 import { consoleRoutes } from "./console-routes";
 import { OperatorHeader } from "./components/operator-header";
@@ -19,7 +19,12 @@ function OldPath({ to }: { to: string }) {
 }
 
 export default function OperatorApp() {
+  const { pathname } = useLocation();
   if (!isOperator()) return <Navigate replace to={blogHref.feed} />;
+  // 매니저(#477)는 사용자 관리만: 다른 운영자 화면 주소로 오면 사용자 관리로 보낸다.
+  if (staffLevel() === "manager" && !MANAGER_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    return <Navigate replace to={MANAGER_PATHS[0]} />;
+  }
   return (
     <div className="op-root">
       <OperatorHeader />

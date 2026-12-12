@@ -1,4 +1,5 @@
 // Sign-in rules (button_action.md 9): where the Google sign-in starts and comes back to, and the e-mail and password sign-in.
+import { announceSanction, sanctionFromBody } from "@/utils/sanction";
 import { blogHref } from "@/utils/blog-routes";
 import { BLOG_INFO_MAX } from "@/dummy/blog-settings";
 
@@ -121,6 +122,14 @@ async function postAccount(path: string, account: Record<string, string>, known:
       body: JSON.stringify(account),
     });
     if (res.ok) return { ok: true };
+    // 차단 (#477): 안내 창(차단사유·차단기간)을 띄우고, 창을 닫으면 메인으로 간다(components/sanction).
+    if (res.status === 403) {
+      const sanction = sanctionFromBody(await res.json().catch(() => null));
+      if (sanction) {
+        announceSanction(sanction);
+        return { ok: false, message: "차단된 유저입니다." };
+      }
+    }
     if (known[res.status]) return { ok: false, message: known[res.status] };
     if (res.status === 400 || res.status === 409 || res.status === 429) {
       const body = (await res.json().catch(() => null)) as { error?: unknown } | null;

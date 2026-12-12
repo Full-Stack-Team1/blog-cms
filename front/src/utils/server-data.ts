@@ -15,7 +15,7 @@ import { rememberSlug } from "@/utils/blog-routes";
 import { loadMySettings } from "@/utils/blog-settings";
 import { kindBody } from "@/utils/drafts";
 
-export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
+export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; staff?: "admin" | "manager" | "user"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
 type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null; slug?: string | null };
 type ProtectedPostPreview = { id: string; authorId: string; title: string; visibility: "protected"; protected: true; publishedAt: string };
@@ -146,7 +146,8 @@ export function loadSession(): Promise<boolean> {
     for (let tries = 0; ; tries += 1) {
       const r = await api<SignedIn>("GET", "/api/me");
       if (r.ok) { me = r.data; break; }
-      if (r.status === 401 || tries >= 5) { me = null; loading = null; dropStandIns(); changed(); return false; }
+      // 403 = 차단 (#477): 서버가 쿠키를 지웠고 안내 창이 떴다. 다시 묻지 않고 로그아웃 상태로.
+      if (r.status === 401 || r.status === 403 || tries >= 5) { me = null; loading = null; dropStandIns(); changed(); return false; }
       await new Promise((ok) => setTimeout(ok, 2000 * (tries + 1)));
     }
     USERS[ME] = { ...USERS[ME], name: myName(), blogTitle: `${myName()}님의 블로그` };

@@ -2,6 +2,7 @@
 // Publishing turns the same row into status='PUBLISHED' (1-3, #75); reading, editing and deleting a published post are 8-1·8-4.
 // Writes need Idempotency-Key; changing a draft or a post also needs If-Match (its revision). Only the author sees a draft,
 // and someone else's draft answers 404 like a missing one (0절 권한). A private post is the author's only (8-1).
+import { refuseSanctioned } from "../http/sanctions";
 import { Router, type Response } from "express";
 import { env } from "cloudflare:workers";
 import type { BulkPostsResult, Draft, DraftCount, DraftSaved, ManagePostPage, ManageTemplatePage, Post, PostSaved, PublishDefaults } from "@api/posts";
@@ -286,6 +287,7 @@ async function refuseByKind(id: string, me: string, body: PostFields, publishing
  */
 postsRouter.post("/:id/publish", idempotent, async (req, res) => {
   const me = requireUser(res);
+  await refuseSanctioned(env.DB, me); // 활동정지 (#477)
   const id = parsePostId(String(req.params.id), postNotFound);
   const revision = parseIfMatch(req.get("If-Match"));
   const body = parseInput(PublishBody, req.body);
@@ -353,6 +355,7 @@ postsRouter.patch("/bulk", idempotent, async (req, res) => {
  */
 postsRouter.patch("/:id", idempotent, async (req, res) => {
   const me = requireUser(res);
+  await refuseSanctioned(env.DB, me); // 활동정지 (#477)
   const id = parsePostId(String(req.params.id), postNotFound);
   const revision = parseIfMatch(req.get("If-Match"));
   const body = parseInput(PostEditBody, req.body);

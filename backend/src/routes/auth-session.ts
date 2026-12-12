@@ -5,7 +5,9 @@
 // requireUser (http/auth.ts). Ids and roles in the request body or address are never used to decide who is asking.
 import type { RequestHandler } from "express";
 import { env } from "cloudflare:workers";
-import { SECRET_MIN_LENGTH, sessionFromCookie, usableSecret } from "./auth-jwt";
+import { SECRET_MIN_LENGTH, clearedSessionCookie, sessionFromCookie, usableSecret } from "./auth-jwt";
+import { sanctionOf } from "../http/sanctions";
+import { sanctionError } from "./sanctions-schema";
 
 // Not every checkout has JWT_SECRET in its generated Env type yet, so it is read as an unknown binding.
 const configuredSecret = () => usableSecret((env as unknown as Record<string, unknown>).JWT_SECRET);
@@ -30,6 +32,15 @@ export const readLogin: RequestHandler = async (req, res, next) => {
   }
   const user = await sessionFromCookie(req.get("cookie"), secret);
   if (user) {
+    // 차단 (#477): 이미 로그인해 있던 사람도 다음 요청부터 로그아웃된다(쿠키를 지우고 403 BANNED + 사유·기간).
+    // 로그인·회원가입·로그아웃은 그대로 보낸다(로그인은 auth.ts가 차단을 따로 확인한다).
+    if (!/^\/(auth|session)(\/|$)/.test(req.path)) {
+      const sanction = await sanctionOf(env.DB, user.userId);
+      if (sanction?.kind === "ban") {
+        res.append("Set-Cookie", clearedSessionCookie());
+        throw sanctionError(sanction);
+      }
+    }
     res.locals.userId = user.userId;
   }
   next();
