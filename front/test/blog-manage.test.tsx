@@ -2,7 +2,8 @@
 // 블로그 관리(/blog/manage, 티스토리 관리 화면 실측 2026-11-20): 주소 · 관리 메뉴 · 각 화면의 버튼이 이 탭 안에서 그대로 동작하는지 검사한다.
 // 서버 저장은 아직 없으므로 "이 탭에서만" 바뀌는 것까지 본다(button_action.md 8-13).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as draw, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { render } from "./render";
 import { CATEGORIES, ME, POSTS } from "../src/dummy/blog";
 import { PLUGINS } from "../src/dummy/blog-manage";
@@ -48,6 +49,36 @@ describe("내 블로그 왼쪽 메뉴 접기", () => {
     fireEvent.click(screen.getByRole("button", { name: "메뉴 펴기" }));
     expect(within(side()).getByText("분류 전체보기", { exact: false })).toBeTruthy();
     expect(container.querySelector(".bl")?.className).not.toContain("is-side-closed");
+  });
+
+  it("맨 위 줄은 [뒤로 가기] · [메뉴 접기/펴기] · [블로그 홈] 순서이고, 접어도 셋 다 남는다 (팀장 2026-12-12)", () => {
+    render(<BlogApp slug={["me"]} category={null} />);
+    const side = () => screen.getByRole("complementary", { name: "블로그 사이드바" });
+    const names = () => [...side().querySelectorAll(".bl-side-top > *")].map((el) => el.getAttribute("aria-label"));
+    expect(names()).toEqual(["뒤로 가기", "메뉴 접기", "블로그 홈"]);
+    expect(within(side()).getByRole("link", { name: "블로그 홈" }).getAttribute("href")).toBe("/blog");
+    fireEvent.click(within(side()).getByRole("button", { name: "메뉴 접기" }));
+    expect(names()).toEqual(["뒤로 가기", "메뉴 펴기", "블로그 홈"]);
+    expect(within(side()).getByRole("link", { name: "블로그 홈" }).getAttribute("href")).toBe("/blog");
+  });
+
+  it("[뒤로 가기]는 이 탭의 앞 화면으로, 주소로 바로 열었으면 블로그 홈으로 간다", () => {
+    const Where = () => <output data-testid="where">{useLocation().pathname}</output>;
+    const app = (
+      <Routes>
+        <Route path="/blog/*" element={<><BlogApp slug={["me"]} category={null} /><Where /></>} />
+        <Route path="*" element={<Where />} />
+      </Routes>
+    );
+    // 주소로 바로 연 첫 화면: 앞 화면이 없으니 블로그 홈.
+    render(app, "/blog/me");
+    fireEvent.click(screen.getByRole("button", { name: "뒤로 가기" }));
+    expect(screen.getByTestId("where").textContent).toBe("/blog");
+    cleanup();
+    // 앞 화면이 있으면 그리로.
+    draw(<MemoryRouter initialEntries={["/before", "/blog/me"]} initialIndex={1}>{app}</MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "뒤로 가기" }));
+    expect(screen.getByTestId("where").textContent).toBe("/before");
   });
 });
 

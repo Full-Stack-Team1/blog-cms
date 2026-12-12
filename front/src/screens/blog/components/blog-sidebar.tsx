@@ -1,8 +1,9 @@
 // Left sidebar on wide screens (measured on a live Tistory blog 2026-11-20): avatar, blog name, total/today/yesterday, search, all posts with counts,
-// tags (server), blog menu, and a back-to-top button bottom right. [←] on top folds it to a thin rail with [→] to open it again (user 2026-11-20). The theme, log out and ☰ buttons sit top right of the page (BlogApp).
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+// tags (server), blog menu, and a back-to-top button bottom right. The theme, log out and ☰ buttons sit top right of the page (BlogApp).
+// Top row (팀장 2026-12-12): [←] goes back, then the panel icon folds the sidebar to a thin rail (and opens it again), then [⌂] goes to 블로그 홈.
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUp, Search } from "lucide-react";
+import { ArrowLeft, ArrowUp, House, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { CATEGORIES, DAILY_VIEWS, ME, POSTS } from "@/dummy/blog";
 import { blogPosts } from "@/utils/blog-view";
@@ -39,16 +40,30 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
   const { b } = useBlogCtx();
   // The owner's 카테고리 설정 and neighbour count (#410), as the phone's category panel and cover show them.
   const { shortName, showCount } = useCategoryDisplay(owner);
-  if (!b.sideOpen) {
+  // [←]: the page before in this tab; opened straight from an address (nothing before it here), 블로그 홈 instead.
+  // react-router gives the first page of a tab the key "default".
+  const location = useLocation();
+  const back = () => { if (location.key !== "default") navigate(-1); else navigate(blogHref.feed); };
+  const open = b.sideOpen;
+  const top = (
+    <div className="bl-side-top">
+      <button type="button" className="bl-side-toggle" aria-label="뒤로 가기" onClick={back}><ArrowLeft size={icon.lg} aria-hidden /></button>
+      <button type="button" className="bl-side-toggle" aria-label={open ? "메뉴 접기" : "메뉴 펴기"} aria-expanded={open} onClick={() => b.setSideOpen(!open)}>
+        {open ? <PanelLeftClose size={icon.lg} aria-hidden /> : <PanelLeftOpen size={icon.lg} aria-hidden />}
+      </button>
+      <Link className="bl-side-toggle" to={blogHref.feed} aria-label="블로그 홈"><House size={icon.lg} aria-hidden /></Link>
+    </div>
+  );
+  if (!open) {
     return (
       <aside className="bl-side is-closed" aria-label="블로그 사이드바">
-        <button type="button" className="bl-side-toggle" aria-label="메뉴 펴기" aria-expanded={false} onClick={() => b.setSideOpen(true)}><ArrowRight size={icon.lg} aria-hidden /></button>
+        {top}
       </aside>
     );
   }
   return (
     <aside className="bl-side" aria-label="블로그 사이드바">
-      <button type="button" className="bl-side-toggle" aria-label="메뉴 접기" aria-expanded onClick={() => b.setSideOpen(false)}><ArrowLeft size={icon.lg} aria-hidden /></button>
+      {top}
       <Link className="bl-side-profile" to={blogHref.blog(owner)}>
         <img className="bl-avatar is-side" src={u.avatar} alt="" />
         <b>{u.blogTitle}</b>
