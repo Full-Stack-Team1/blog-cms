@@ -29,7 +29,7 @@ export function BlogBottomTabs({ route }: { route: BlogRoute }) {
         <Send size={icon.xl} aria-hidden strokeWidth={at("messages") ? STROKE_ON : STROKE} />{unread > 0 && <span className="bl-tab-badge" aria-hidden>{badgeText(unread)}</span>}
       </Link>
       <Link to={blogHref.blog(ME)} aria-label="내 블로그" aria-current={mine ? "page" : undefined} className={mine ? "is-on" : undefined}>
-        <img className="bl-tab-avatar" src={me.avatar} alt="" />
+        <img loading="eager" className="bl-tab-avatar" src={me.avatar} alt="" />
       </Link>
     </nav>
   );

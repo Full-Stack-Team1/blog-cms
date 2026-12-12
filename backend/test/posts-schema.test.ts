@@ -251,6 +251,7 @@ describe("toPost", () => {
       coverPhotoId: null,
       publishedAt: "2026-12-07T01:02:03.456Z",
       updatedAt: "2026-12-07T01:02:03.456Z",
+      slug: null,
     });
     expect(postUrl("p1")).toBe("/blog/p/p1");
   });
@@ -373,13 +374,14 @@ describe("toBlogPostPage·toManageItem", () => {
     admin_locked: i === 1 ? 1 : 0,
     author_id: "me",
     is_protected: 0,
+    slug: i === 0 ? "글-0-p0" : null,
   });
 
   it("한 쪽 + 1줄을 받으면 다음 cursor는 그 쪽 마지막 글", () => {
     const rows = Array.from({ length: POST_PAGE_SIZE + 1 }, (_, i) => row(i));
     const { items, nextCursor } = toBlogPostPage(rows, null);
     expect(items).toHaveLength(POST_PAGE_SIZE);
-    expect(items[0]).toMatchObject({ id: "p0", coverPhotoId: "c1", isNotice: true });
+    expect(items[0]).toMatchObject({ id: "p0", coverPhotoId: "c1", isNotice: true, slug: "글-0-p0" });
     expect(items[0]?.excerpt).toHaveLength(EXCERPT_LENGTH);
     const last = rows[POST_PAGE_SIZE - 1] as PostListRow;
     expect(nextCursor).toBe(encodeCursor({ at: last.published_at, id: last.id }));
@@ -392,7 +394,7 @@ describe("toBlogPostPage·toManageItem", () => {
 
   it("관리 목록 줄 모양", () => {
     expect(toManageItem(row(1))).toEqual({
-      id: "p1", title: "글 1", categoryId: null, visibility: "public", publishedAt: "2026-12-07T00:00:58.000Z", publishAt: null, adminLocked: true,
+      id: "p1", title: "글 1", categoryId: null, visibility: "public", publishedAt: "2026-12-07T00:00:58.000Z", publishAt: null, adminLocked: true, slug: null,
     });
     expect(toManageItem({ ...row(2), published_at: null as unknown as string, publish_at: "2026-12-20T00:00:00.000Z" })).toMatchObject({ publishedAt: null, publishAt: "2026-12-20T00:00:00.000Z" });
     expect(toManageItem(row(2)).adminLocked).toBe(false);
@@ -458,7 +460,7 @@ describe("보호 글 비밀번호 입력(#254)", () => {
 describe("보호 글 응답 모양(#254)", () => {
   const listRow = (over: Partial<PostListRow> = {}): PostListRow => ({
     id: "p1", title: "보호", excerpt: "비밀 내용", category_id: null, cover_photo_id: "c1", is_notice: 0, visibility: "private",
-    published_at: "2026-12-09T00:00:00.000Z", admin_locked: 0, author_id: "me", is_protected: 1, ...over,
+    published_at: "2026-12-09T00:00:00.000Z", admin_locked: 0, author_id: "me", is_protected: 1, slug: null, ...over,
   });
   it("남이 보는 블로그 목록: 제목만(요약·대표 사진 없음), 공개 범위 protected", () => {
     expect(toBlogPostPage([listRow()], "other").items[0]).toMatchObject({ title: "보호", excerpt: "", coverPhotoId: null, visibility: "protected" });

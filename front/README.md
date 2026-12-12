@@ -34,7 +34,7 @@ pnpm build      # 배포용 빌드 (front/dist)
 | --- | --- |
 | `/blog` | 블로그 첫 화면 (넓은 화면: 블로그 홈 · 휴대폰: 홈 피드) |
 | `/blog/explore` · `/blog/notice` · `/blog/monthly` · `/blog/bookmarks` · `/blog/messages` | 주제별 보기(검색) · 알림 · 이달의 블로그 · 북마크 · 1:1 대화 |
-| `/blog/me` · `/blog/u/:id` · `/blog/p/:id` | 내 블로그 · 남의 블로그 · 글 보기(과제 명세에 따라 글 보기는 슬러그 주소 `/blog/p/:slug`로 바뀜, 아직 `:id`) |
+| `/blog/me` · `/blog/u/:id` · `/blog/p/:slug` | 내 블로그 · 남의 블로그 · 글 보기(슬러그 주소, `/blog/p/:id`도 열리고 읽은 뒤 주소창이 슬러그로 바뀜) |
 | `/blog/me/guestbook` · `/blog/u/:id/guestbook` | 방명록 |
 | `/blog/me/stats` · `/blog/me/stats/detail` · `/blog/me/neighbors` · `/blog/me/comments` · `/blog/me/edit` | 통계 · 통계 자세히 · 이웃 · 내 글에 달린 댓글 · 블로그 홈 편집 |
 | `/blog/manage/...` | 블로그 관리 (티스토리 관리 화면 기준) |
@@ -74,7 +74,7 @@ front/
 - **색·크기:** `@theme`의 색·둥글기는 `tokens.css`의 `--op-*`(→ `--dl-*` 기본 색)에 연결돼 라이트·다크를 그대로 따른다. `brand-*` = 블로그 강조색, `ink-*` = 본문 글자색. 임의 값(`w-[123px]`, `bg-[#fff]`)은 쓰지 않는다 — `test/no-hardcoded.test.ts`가 막는다. 새 값은 tokens.css와 tailwind.css `@theme`에 이름을 붙여 넣는다.
 - **부품:** `src/components/ui/`(button, dialog, table, tabs, select …). 클래스 합치기는 `cn()`(`src/ui/lib/cn.ts`).
 
-## 과제 명세로 프론트가 할 일 (2026-12-10 상태)
+## 과제 명세로 프론트가 할 일 (2026-12-12 상태)
 
 [공동작업규칙 1절 "과제 명세"](https://github.com/Full-Stack-Team1/.github/blob/main/AGENTS.md)의 화면 몫입니다. 2026-12-09부터 화면 작업은 모두 최성원이 맡습니다(공동작업규칙 4절). 자세한 방법은 `button_action.md`의 해당 절에 있습니다.
 
@@ -85,8 +85,9 @@ front/
 | 글 관리 목록 **정렬**(최신순·오래된순)·페이지 나누기 | (1)-필수1 | 완료 | 8-13 |
 | 블로그 글 목록 **정렬 선택**(최신순·오래된순, 주소 `?sort=oldest`) | (1)-필수1 | 완료(#326) | 8-5 |
 | 댓글 ⋮ **[신고]**, 답글(대댓글 `parentId`) | (2)-필수2 | 완료 | 8-3 |
-| 사진 **`loading="lazy"`** | (3)-필수1 | 일부 — 글 목록·카드·글 본문 사진에 적용. 나머지 `<img>`는 확인 필요 | 6 |
-| 글 보기 주소를 **슬러그**로(`utils/blog-routes.ts`) | (3)-필수2 | **남음** — 아직 `/blog/p/:id`. (3) 항목은 2026-12-09 팀장 결정으로 뒤로 미룸(빼는 것 아님) | 8-0, 1-3 |
+| 사진 **`loading="lazy"`** | (3)-필수1 | 완료(#464) — 모든 `<img>`에 `lazy` 또는 첫 화면 맨 위만 `eager`, `test/img-loading.test.ts`로 검사 | 6 |
+| 글 보기 주소를 **슬러그**로(`utils/blog-routes.ts`) | (3)-필수2 | 완료(#353, #464) — 화면 안 링크·[공유]·주소창이 `/blog/p/<슬러그>`. 메타 태그·sitemap은 서버(#353) | 8-0, 1-3 |
+| 검색엔진용 **SSR**(본문 HTML) | (3)-선택2 | 완료(#464) — 서버가 `index.html`에 `#ssr`로 글 본문·새 글 목록을 넣고, 화면에서는 숨김(`backend/README.md` 검색·공유) | — |
 | 마크다운 미리보기 | (1)-선택1 | 완료(글쓰기 1행 "마크다운" 창, `markdown-layer.tsx`) | 2-2b |
 | 관리자 화면(신고 처리·역할 변경) | (2)-선택1 | 남음(2026-12-09 팀장 결정으로 운영자 화면은 뒤로 미룸) | — |
 

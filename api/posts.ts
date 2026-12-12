@@ -188,6 +188,8 @@ export interface Post {
   /** ISO 8601 UTC with milliseconds (YYYY-MM-DDTHH:MM:SS.sssZ). */
   publishedAt: string;
   updatedAt: string;
+  /** 글 주소 낱말(0032: 제목 + id 앞 8자). 화면은 /blog/p/<slug>로 잇고 주소창도 이것으로 바꾼다(명세 (3)-필수2). */
+  slug: string | null;
   /** Only with ?for=edit: the post was made private by an admin (#190), so the editor must not offer "공개". */
   adminLocked?: boolean;
 }
@@ -248,6 +250,8 @@ export interface BlogPostListItem {
   isNotice: boolean;
   visibility: PostVisibility;
   publishedAt: string;
+  /** 글 주소 낱말(0032: 제목 + id 앞 8자). 화면은 /blog/p/<slug>로 잇는다(명세 (3)-필수2). 아직 발행 전이면 null. */
+  slug: string | null;
 }
 
 /** ?state= of GET /api/manage/posts. */
@@ -268,6 +272,8 @@ export interface ManagePostItem {
   publishAt: string | null;
   /** Made private by an admin (#190): the author cannot make it public; the row shows a lock. */
   adminLocked: boolean;
+  /** 글 주소 낱말(0032: 제목 + id 앞 8자). 화면은 /blog/p/<slug>로 잇는다(명세 (3)-필수2). 아직 발행 전이면 null. */
+  slug: string | null;
 }
 
 /** GET /api/manage/posts → data. Pages are numbered from 1; total counts every match, not just this page. */

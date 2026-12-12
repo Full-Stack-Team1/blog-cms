@@ -66,6 +66,15 @@ npx lighthouse "<주소>" [--preset=desktop] --output=json --output-path=<파일
 
 원인은 Lighthouse 보고서의 `layout-shifts` 항목과, 운영 페이지에서 `PerformanceObserver`(`layout-shift`)로 기록한 칸별 이동량으로 확인했다. 자세한 데이터 흐름은 [트러블슈팅 TS-4](troubleshooting.md)에 적었다.
 
+## 이미지 지연 로딩 (명세 (3)-필수1, #464)
+
+| | 개선 전 | 개선 후 |
+|---|---|---|
+| `loading`을 정한 `<img>` (`front/src`) | 53개 중 30개 | 53개 모두 — `lazy` 44개, 첫 화면 맨 위에 늘 보이는 사진만 `eager` 8개, 글 본문 사진 1개(첫 사진은 기본, 둘째부터 `lazy`) |
+| 빠뜨림 막기 | 없음 | `front/test/img-loading.test.ts`가 `loading` 없는 `<img>`를 실패로 잡음 |
+
+`eager`는 위 막대·옆 카드·아래 탭의 내 사진, 블로그 커버, 블로그 정보 설정·홈 편집의 프로필 사진, 사진 편집 창이다. 첫 화면에 바로 보이는 사진을 `lazy`로 두면 오히려 LCP가 늦어져서 따로 골랐다. 위 점수표는 이 변경 전에 잰 것이다.
+
 ## 남은 과제
 
 | 남은 지적 | 내용 | 하지 않은 이유·방법 |

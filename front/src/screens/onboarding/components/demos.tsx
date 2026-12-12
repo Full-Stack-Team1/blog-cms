@@ -82,7 +82,7 @@ function TabBar({ bellTap = false }: { bellTap?: boolean }) {
     <nav className="ob-tabs">
       <House /><Search /><SquarePlus />
       <span className="ob-tab-bell"><Bell /><i className="ob-dot" /><Tap on={bellTap} /></span>
-      <img className="ob-tab-me" src={USERS[ME].avatar} alt="" />
+      <img loading="lazy" className="ob-tab-me" src={USERS[ME].avatar} alt="" />
     </nav>
   );
 }
@@ -110,7 +110,7 @@ function EditorDemo() {
               <div className="ob-ed-placetext"><strong>{EDITOR_TEXT.place}</strong><span>{EDITOR_TEXT.placeSub}</span></div>
             </div>
           )}
-          {d.reached("photo") && <img className="ob-ed-photo ob-rise" src={EDITOR_TEXT.photo} alt="" />}
+          {d.reached("photo") && <img loading="lazy" className="ob-ed-photo ob-rise" src={EDITOR_TEXT.photo} alt="" />}
         </div>
         <footer className="ob-ed-tools">
           <span className="ob-rel"><Camera /><Tap on={d.tap("tapPhoto")} /></span><Type /><AlignLeft /><Ellipsis />
@@ -147,7 +147,7 @@ function OrganizeDemo() {
           <div className="ob-cover-top"><ChevronLeft /><span className="ob-cover-tools"><span className="ob-rel"><ThemeIcon tone={d.tone} /><Tap on={d.tap("tapTheme")} /></span><ScanSearch /><Menu /></span></div>
           <p className="ob-cover-stat">오늘 28 · 전체 382</p>
           <p className="ob-cover-title">{USERS[ME].blogTitle}</p>
-          <div className="ob-cover-me"><img src={USERS[ME].avatar} alt="" /><span><b>{USERS[ME].name}</b><small>2명의 이웃</small></span></div>
+          <div className="ob-cover-me"><img loading="lazy" src={USERS[ME].avatar} alt="" /><span><b>{USERS[ME].name}</b><small>2명의 이웃</small></span></div>
         </div>
         <div className="ob-blog-bar">
           <b className="ob-rel">{filtered ? ORGANIZE_CATEGORY : "전체글"} <ChevronDown /><Tap on={d.tap("tapAll")} /></b>
@@ -156,7 +156,7 @@ function OrganizeDemo() {
           {posts.map((p) => (
             <li key={p.id} className="ob-rise">
               <span><small>{p.category}</small><b>{p.title}</b><small>{day(p.at)}</small></span>
-              {p.photos[0] && <img src={p.photos[0]} alt="" />}
+              {p.photos[0] && <img loading="lazy" src={p.photos[0]} alt="" />}
             </li>
           ))}
         </ul>
@@ -199,7 +199,7 @@ function SocialDemo() {
               const what = n.kind === "comment" ? "님이 댓글을 남겼어요." : n.kind === "like" ? "님이 글에 공감했어요." : "님이 나를 이웃으로 추가했어요.";
               return (
                 <li key={n.id} className={n.read ? "" : "is-new"}>
-                  <img src={USERS[n.userId].avatar} alt="" />
+                  <img loading="lazy" src={USERS[n.userId].avatar} alt="" />
                   <span><b>{USERS[n.userId].name}</b><span>{what}</span><small>{post ? `${post.title} · ` : ""}{day(n.at)}</small></span>
                 </li>
               );
@@ -209,7 +209,7 @@ function SocialDemo() {
           <div className="ob-post-view"><div className={`ob-post-scroll${d.reached("scroll") ? " is-down" : ""}`}>
             <div className="ob-post-head"><small>{SOCIAL_POST.category}</small><b>{SOCIAL_POST.title}</b><small>{author.name} · 2026. 11. 20. 07:30</small></div>
             <p>{SOCIAL_POST.body[0]}</p>
-            <img className="ob-post-photo" src={SOCIAL_POST.photos[0]} alt="" />
+            <img loading="lazy" className="ob-post-photo" src={SOCIAL_POST.photos[0]} alt="" />
             <p>{SOCIAL_POST.body[1]}</p>
             <p>{SOCIAL_POST.body[2]}</p>
             <div className="ob-post-actions">
@@ -228,7 +228,7 @@ function SocialDemo() {
               <header className="ob-sheet-top"><b>댓글 {SOCIAL_COMMENTS.length}</b><span className="ob-chip">글보기</span></header>
               {SOCIAL_COMMENTS.map((c) => (
                 <div key={c.id} className="ob-comment">
-                  <img src={USERS[c.userId].avatar} alt="" />
+                  <img loading="lazy" src={USERS[c.userId].avatar} alt="" />
                   <div>
                     <p className="ob-comment-name"><b>{USERS[c.userId].name}</b><EllipsisVertical /></p>
                     <p>{c.text}</p>
@@ -259,19 +259,19 @@ function ChatDemo() {
       <div className="ob-chat-screen">
         <header className="ob-post-top"><ChevronLeft /><b>{CHAT_POST.author} · 1:1 채팅</b><span className="ob-rel"><ThemeIcon tone={d.tone} /><Tap on={d.tap("tapTheme")} /></span></header>
         <div className="ob-chat-post">
-          <img src={CHAT_POST.cover} alt="" />
+          <img loading="lazy" src={CHAT_POST.cover} alt="" />
           <div><p className="ob-chat-post-title">{CHAT_POST.title}</p><p className="ob-chat-post-by">{CHAT_POST.author}의 글에서 대화 중</p></div>
         </div>
         <ol className="ob-chat" data-testid="ob-chat">
           {CHAT_SCRIPT.slice(0, shown).map((line, i) => (
             <li key={i} className={`ob-msg ob-msg-${line.from}`}>
-              {line.from === "author" && <img className="ob-msg-avatar" src={CHAT_POST.avatar} alt="" />}
-              {line.photo ? <img className="ob-msg-photo" src={line.photo} alt={line.photoAlt} /> : <span className="ob-bubble">{line.text}</span>}
+              {line.from === "author" && <img loading="lazy" className="ob-msg-avatar" src={CHAT_POST.avatar} alt="" />}
+              {line.photo ? <img loading="lazy" className="ob-msg-photo" src={line.photo} alt={line.photoAlt} /> : <span className="ob-bubble">{line.text}</span>}
             </li>
           ))}
           {typingFrom && (
             <li className={`ob-msg ob-msg-${typingFrom}`}>
-              {typingFrom === "author" && <img className="ob-msg-avatar" src={CHAT_POST.avatar} alt="" />}
+              {typingFrom === "author" && <img loading="lazy" className="ob-msg-avatar" src={CHAT_POST.avatar} alt="" />}
               <span className="ob-bubble ob-typing"><i /><i /><i /></span>
             </li>
           )}
