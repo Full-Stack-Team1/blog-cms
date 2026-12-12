@@ -1,6 +1,6 @@
 // 블로그 프로필 입력 검사와 응답 모양 (명세 (2)-필수1 "프로필 수정", #108). No Workers imports, so it is unit-tested.
 import { z } from "zod";
-import type { BlogProfile, CategoryDisplay, BlogSection, BlogSectionKey, BlogView, MyBlogProfile } from "@api/blog-profile";
+import type { BlogProfile, CategoryDisplay, ContentShare, BlogSection, BlogSectionKey, BlogView, MyBlogProfile } from "@api/blog-profile";
 import { ApiError } from "../http/errors";
 import { Nickname, characters } from "./auth-schema";
 import { withDefaults, type SavedSettings } from "./blog-settings-schema";
@@ -160,6 +160,27 @@ export function readCategoryDisplay(stored: string | null): CategoryDisplay {
   return { nameLength, showCount };
 }
 
+/** 대표글 (홈편집): the post ids the owner picked, in order. The screen shows those it can read. */
+export function readFeatured(stored: string | null): string[] {
+  try {
+    return withDefaults(stored ? (JSON.parse(stored) as SavedSettings) : null).featured;
+  } catch {
+    return [];
+  }
+}
+
+/** 콘텐츠 공유 설정 (8-15) as the post screen applies it; never saved (or unreadable JSON): the settings screen's start. */
+export function readContentShare(stored: string | null): ContentShare {
+  let saved: SavedSettings | null = null;
+  try {
+    saved = stored ? (JSON.parse(stored) as SavedSettings) : null;
+  } catch {
+    // blog_settings checks json_valid; a broken value would read as "never saved"
+  }
+  const { rightClick, source, ccl } = withDefaults(saved).share;
+  return { noRightClick: rightClick === "사용", source: source === "사용", ccl: ccl === "사용" };
+}
+
 /** Both sections in answer order from the stored JSON; a section never saved (or unreadable JSON) is visible. */
 export function readSections(stored: string | null): BlogSection[] {
   const saved = new Map<string, boolean>();
@@ -207,6 +228,8 @@ export const toBlogProfile = (row: ProfileRow): BlogProfile => ({
   defaultView: readView(row.defaultView),
   neighborCount: row.neighborCount ?? 0,
   categoryDisplay: readCategoryDisplay(row.settings),
+  contentShare: readContentShare(row.settings),
+  featuredPostIds: readFeatured(row.settings),
 });
 
 /** What others see of the phone (#390): only when the owner made it public and shows the intro section it sits in. */

@@ -4,8 +4,8 @@
 import { Link } from "react-router-dom";
 import { Phone } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { ME } from "@/dummy/blog";
 import { blogPosts } from "@/utils/blog-view";
+import { ME } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { useUser } from "@/contexts/blog-context";
 
@@ -18,14 +18,23 @@ export function BlogSections({ owner }: { owner: string }) {
   const popular = show.popular
     ? blogPosts(owner, ME).filter((p) => p.likes > 0).sort((a, c) => c.likes - a.likes).slice(0, POPULAR_MAX)
     : [];
+  // 대표글 (홈편집 → featuredPostIds): the ones this reader can see, in the owner's order, shown with 인기글.
+  const readable = show.popular ? blogPosts(owner, ME) : [];
+  const featured = (u.featured ?? []).map((id) => readable.find((p) => p.id === id)).filter((p) => p !== undefined);
   const intro = show.intro && (u.intro || u.phone);
-  if (!intro && popular.length === 0) return null;
+  if (!intro && popular.length === 0 && featured.length === 0) return null;
   return (
     <div className="bl-sections">
       {intro && (
         <section className="bl-section-intro" aria-label="소개">
           {u.intro && <p>{u.intro}</p>}
           {u.phone && <a href={`tel:${u.phone}`}><Phone size={icon.md} aria-hidden /> {u.phone}</a>}
+        </section>
+      )}
+      {featured.length > 0 && (
+        <section className="bl-section-popular is-featured" aria-label="대표글">
+          <h2>대표글</h2>
+          <ul>{featured.map((p) => <li key={p.id}><Link to={blogHref.post(p.id)}>{p.title}</Link></li>)}</ul>
         </section>
       )}
       {popular.length > 0 && (

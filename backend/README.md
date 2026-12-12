@@ -288,7 +288,7 @@ import type { DraftSaved } from "@api/posts";
 
 | API | 본문 | 응답 `data` |
 | --- | --- | --- |
-| `GET /api/blogs/:userId` | — | 200 `BlogProfile` `{ userId, title, nickname, intro, image, cover, icon, favicon, phone, sections, defaultView, neighborCount, categoryDisplay }`. 로그인 안 해도 됩니다. 없는 사용자 404 "블로그를 찾을 수 없습니다." |
+| `GET /api/blogs/:userId` | — | 200 `BlogProfile` `{ userId, title, nickname, intro, image, cover, icon, favicon, phone, sections, defaultView, neighborCount, categoryDisplay, contentShare, featuredPostIds }`. 로그인 안 해도 됩니다. 없는 사용자 404 "블로그를 찾을 수 없습니다." |
 | `GET /api/blog` | — | 200 `MyBlogProfile`(위 + `titleSaved`·`phonePublic`, `phone`은 공개 여부와 관계없이 내 번호) + `revision`. 로그인 필요 |
 | `PATCH /api/blog` | `{ title?, nickname?, intro?, image?, cover?, icon?, favicon?, phone?, phoneConsent?, phonePublic?, sections?, defaultView? }` | 200 `MyBlogProfile` + 새 `revision`. `Idempotency-Key`·`If-Match` 필수 |
 
@@ -305,6 +305,7 @@ import type { DraftSaved } from "@api/posts";
   - 남이 보는 `GET /api/blogs/:userId`의 `phone`은 공개로 켰고 소개 영역(`intro`)이 보이기일 때만 번호, 아니면 `null`입니다. `phonePublic`은 주지 않습니다.
 - **영역 보이기/숨기기(#390):** `sections: [{ key, visible }]`, `key`는 `intro`(소개)·`popular`(인기글/대표글)입니다. 보낸 영역만 바뀌고, 응답은 항상 두 영역을 `intro`·`popular` 순서로 줍니다(저장 전 모두 `true`). 같은 `key` 두 번·모르는 `key`·빈 배열·`visible`이 참/거짓이 아님·다른 칸(`order` 등)은 400입니다. 숨긴 영역의 글은 응답에서 지우지 않고 화면이 그리지 않습니다(전화번호만 서버가 뺌).
 - **기본 보기(#390):** `defaultView`는 `grid`·`list`·`card`(저장 전 `card`, 화면 기본값과 같음), 다른 값은 400(`fields`에 "기본 보기는 grid·list·card 중 하나로 보내 주세요.").
+- **콘텐츠 공유·대표글(읽기만):** `contentShare: { noRightClick, source, ccl }`은 주인의 `share` 설정(오른쪽 버튼 금지·자동 출처·CCL, 저장 전 `false·true·false`)으로 글 보기 화면이 그 블로그 글에 적용한다. `featuredPostIds`는 홈편집에서 고른 대표글 id(순서대로, 최대 3개)이고 화면은 보는 사람이 읽을 수 있는 글만 그린다.
 - **이웃 수·카테고리 표시 설정(#400, 읽기만):** `neighborCount`는 이 블로그 주인을 이웃으로 추가한 사람 수(`neighbors`의 `target_id` 줄 수)로, 이웃목록 "나를 추가한"·통계 구독자 수와 같은 기준입니다(서로이웃도 1명). `categoryDisplay: { nameLength, showCount }`는 주인의 블로그 설정 `category`(`blog-settings-schema.ts`의 `withDefaults`, 저장 전 27·`true`)이고, 바꾸는 곳은 지금처럼 `PATCH /api/blog/settings { category }`입니다. 둘 다 로그인 없이 같은 값이고 프로필을 읽는 문장 하나에서 함께 읽습니다. `PATCH /api/blog`로 보내면 모르는 칸 400입니다.
 - 주소(`address`)·커버 스타일·영역 순서는 2026-12-11 팀장 결정으로 만들지 않습니다(보내면 모르는 칸 400).
 - **동시 수정:** `revision`은 네 사진 칸까지 모든 칸을 함께 지킵니다. 처음 저장 전에는 1이고, 옛 `If-Match`는 409(`latestRevision`)입니다. 닉네임(`users`)과 이름·소개(`blog_profiles`)는 한 묶음으로 저장되어, 409·실패면 둘 다 안 바뀝니다. 같은 `Idempotency-Key`를 다시 보내면 첫 응답을 그대로 돌려줍니다.
@@ -331,6 +332,9 @@ import type { DraftSaved } from "@api/posts";
 | 고치기용 불러오기 | `GET /api/posts/:id?for=edit` | 200 글 전체 + `revision`(본인만) |
 | 발행한 글 고치기 | `PATCH /api/posts/:id` (`If-Match`, `Idempotency-Key`) | 200 `{ data: { id, url }, revision }` |
 | 지우기(휴지통) | `DELETE /api/posts { ids }` (`Idempotency-Key`) | 200 `{ data: null }` |
+| 글 휴지통 목록 | `GET /api/manage/trash?page=&q=` | 200 `PostTrashPage` `{ items: [{ id, title, kind(post·notice·page), deletedAt, purgeAt }], total, page, pageSize(20) }` 지운 때 최근 순 (`post-trash.ts`) |
+| 글 휴지통 복구 | `POST /api/manage/trash/restore { ids }` (`Idempotency-Key`) | 200 `{ restored }`. 하나라도 내 휴지통 글이 아니면 아무것도 안 바꾸고 404 |
+| 30일 뒤 완전 삭제 | 1시간 예약 작업 `purgeOldTrash` | 약관 제9조. 지운 지 30일 지난 글과 그 글의 댓글·공감·태그·사진 연결·이력·북마크·읽음·알림 줄을 지운다(한 번에 50개). 사진·파일은 media-cleanup이 R2에서 지운다 |
 
 - 공개 규칙(8-1)은 서버에서 거릅니다. 남의 비공개 글·임시저장 글·휴지통 글·없는 글은 모두 404(있다는 것도 알리지 않음).
 - `visibility`는 `public`·`neighbor`·`mutual`·`private`를 받습니다(#245). `protected`(보호, #254)는 아래 "보호 글" 절, `publishAt`은 아래 "예약 발행" 절
@@ -574,7 +578,7 @@ import type { DraftSaved } from "@api/posts";
 | API | 본문 | 비고 |
 | --- | --- | --- |
 | `GET /api/blog/settings` | — | `{ data: BlogSettings, revision }` |
-| `PATCH /api/blog/settings` | `{ sidebar?, mobile?, contents?, font?, share?, timezone? }` | 보낸 칸만 합침. 모르는 칸은 400 |
+| `PATCH /api/blog/settings` | `{ sidebar?, mobile?, contents?, font?, share?, timezone?, featured? }` | 보낸 칸만 합침. 모르는 칸은 400. CCL은 `contents.ccl`·`share.ccl` 어느 쪽으로 보내도 둘 다 바뀐다. `featured`(대표글, 내 글 id 0~3개, 같은 글 두 번 400)는 통째로 바뀐다 |
 | `PUT /api/blog/sidebar` | `{ modules }` | 사이드바 1에 놓을 모듈, 순서대로(아는 모듈만, 중복 불가) |
 | `PUT /api/blog/menu` | `{ items }` | 메뉴 이름(1~20자, 30개까지) |
 | `PUT /api/blog/links` | `{ items: [{ url, name }] }` | http·https 주소만, 100개까지 |
@@ -733,7 +737,7 @@ import type { DraftSaved } from "@api/posts";
 | 요청 | 하는 일 |
 | --- | --- |
 | `GET /api/blogs/:userId/guestbook?cursor=` | 누구나. 지우지 않은 방명록 최신순 20개(`nextCursor`). 줄마다 `canDelete`(쓴 사람·블로그 주인). 없는 블로그 404 |
-| `POST /api/blogs/:userId/guestbook` | 로그인·`Idempotency-Key`, `{ text }`(앞뒤 공백 자르고 1~1000자) → 쓴 줄. 블로그 주인의 `comments.guestbookAudience`(public 누구나 · neighbor 쓰는 사람이 주인을 이웃 추가 · mutual 서로 · none 아무도, 처음 public)를 통과해야 함(아니면 403 "블로그 주인이 방명록 쓰기를 허용한 사람만 쓸 수 있어요."). 주인은 언제나 |
+| `POST /api/blogs/:userId/guestbook` | 로그인·`Idempotency-Key`, `{ text }`(앞뒤 공백 자르고 1~1000자) → 쓴 줄. 블로그 주인의 `comments.guestbookAudience`(public 누구나 · neighbor 쓰는 사람이 주인을 이웃 추가 · mutual 서로 · none 아무도, 처음 public)를 통과해야 함(아니면 403 "블로그 주인이 방명록 쓰기를 허용한 사람만 쓸 수 있어요."). 주인은 언제나 쓸 수 있다. 스팸 필터(댓글과 같은 목록·`spamToTrash`)에 걸리면 바로 주인의 방명록 휴지통으로 가고, 쓴 사람은 같은 응답을 받는다. |
 | `DELETE /api/blogs/:userId/guestbook/:id` | 쓴 사람이나 블로그 주인(아니면 403) → 주인의 방명록 휴지통으로 |
 | `GET /api/manage/guestbook?trash=1&q=&cursor=` | 내 블로그의 방명록 관리·휴지통, `q`는 본문 찾기(대소문자 무시) |
 | `POST /api/manage/guestbook/trash` · `/restore`, `DELETE /api/manage/guestbook` | `{ ids }`(1~100) → `{ changed }`. 영구 삭제는 휴지통에 있는 것만. 내 블로그 것이 아니거나 그 상태가 아닌 id는 건너뜀 |

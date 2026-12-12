@@ -12,6 +12,7 @@ import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { blogNotFound } from "./blog-profile-schema";
 import { withDefaults, type SavedSettings } from "./blog-settings-schema";
+import { caughtBy } from "./spam-filters-schema";
 import { parseBlogUserId } from "./tags-schema";
 import { refuseBanned } from "./moderation";
 import {
@@ -55,7 +56,7 @@ guestbookRouter.post("/", idempotent, async (req, res) => {
   const blogId = blogOf(req);
   const { text } = parseInput(GuestbookBody, req.body);
   await refuseBanned(text); // 금칙어(#436)
-  const [blog, writer, settings, follows] = await env.DB.batch([
+  const [blog, writer, settings, follows, filters] = await env.DB.batch([
     env.DB.prepare("SELECT 1 AS ok FROM users WHERE id = ?").bind(blogId),
     env.DB.prepare("SELECT nickname, login_id FROM users WHERE id = ?").bind(me),
     // blog_settings and neighbors are other areas' tables, read only.
@@ -64,19 +65,25 @@ guestbookRouter.post("/", idempotent, async (req, res) => {
       `SELECT EXISTS (SELECT 1 FROM neighbors WHERE user_id = ?1 AND target_id = ?2) AS viewer_follows,
               EXISTS (SELECT 1 FROM neighbors WHERE user_id = ?2 AND target_id = ?1) AS owner_follows`,
     ).bind(me, blogId),
+    // 스팸 필터 (#329 ②): the same lists as comments (유저 시나리오 B 스팸 필터 문제 3).
+    env.DB.prepare("SELECT filters FROM comment_spam_filters WHERE user_id = ?").bind(blogId),
   ]);
   if (!blog.results.length) throw blogNotFound();
   const saved = (settings.results as { settings: string }[])[0];
-  const { guestbookAudience } = withDefaults(saved ? (JSON.parse(saved.settings) as SavedSettings) : null).comments;
+  const { guestbookAudience, spamToTrash } = withDefaults(saved ? (JSON.parse(saved.settings) as SavedSettings) : null).comments;
   const f = (follows.results as { viewer_follows: number; owner_follows: number }[])[0];
   if (!canWriteGuestbook(guestbookAudience, me, blogId, { viewerFollows: f?.viewer_follows === 1, ownerFollows: f?.owner_follows === 1 })) {
     throw guestbookClosed();
   }
   const who = (writer.results[0] ?? { nickname: null, login_id: null }) as { nickname: string | null; login_id: string | null };
   const row: GuestbookRow = { id: crypto.randomUUID(), blog_id: blogId, user_id: me, ...who, text, created_at: new Date().toISOString(), deleted_at: null };
+  // A caught entry goes straight to the owner's 방명록 휴지통 (deleted_by = the owner), like a caught comment; the writer
+  // still gets the usual answer, so a spammer cannot tell.
+  const spam = caughtBy(spamToTrash, blogId, me, (filters.results as { filters: string }[])[0]?.filters, { text, ip: req.get("cf-connecting-ip") ?? null, writer: who });
+  const trashed = spam.length > 0 ? row.created_at : null;
   const insert = env.DB.prepare(
-    "INSERT INTO guestbook (id, blog_id, user_id, text, created_at) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)",
-  ).bind(row.id, blogId, me, text, row.created_at, blogId);
+    "INSERT INTO guestbook (id, blog_id, user_id, text, created_at, deleted_at, deleted_by) SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)",
+  ).bind(row.id, blogId, me, text, row.created_at, trashed, trashed ? blogId : null, blogId);
   if (!(await saveOnce(res, [insert], toGuestbookEntry(row, me)))) throw blogNotFound();
 });
 

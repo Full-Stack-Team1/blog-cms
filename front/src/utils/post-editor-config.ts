@@ -42,6 +42,11 @@ export type Block = {
 };
 export type Look = { format: string; font: string; size: string; align: string; lineHeight: string; list: string; fontColor: string; bgColor: string };
 export const START_LOOK: Look = { format: "본문", font: "나눔고딕", size: "15", align: "left", lineHeight: "180%", list: "목록해제", fontColor: "", bgColor: "" };
+/** 설정 > 기본 서체 (PATCH /api/blog/settings { font }): 새 글·새 블록이 이 서체와 크기로 시작한다(유저 시나리오 B 서체·공유 문제 1). */
+export function setStartFont(font: string, size: string) {
+  if ((FONTS as readonly string[]).includes(font)) START_LOOK.font = font as Look["font"];
+  if (/^\d+$/.test(size)) START_LOOK.size = size as Look["size"];
+}
 
 // Removed: MYBOX, 내돈내산, 글감, 내 클립, templates (user decision), formula (not in Tistory), video, sticker, schedule, library (not in Tistory's toolbar).
 export type DocKey = "image" | "quotation" | "divider" | "oglink" | "file" | "code" | "table" | "markdown" | "map";

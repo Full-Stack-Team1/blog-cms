@@ -16,6 +16,7 @@ import { adminUsersRouter } from "./routes/admin-users";
 import { commentsRouter, postCommentsRouter } from "./routes/comments";
 import { myCommentsRouter } from "./routes/my-comments";
 import { manageCommentsRouter } from "./routes/manage-comments";
+import { managePostTrashRouter } from "./routes/post-trash";
 import { spamFiltersRouter } from "./routes/spam-filters";
 // [자리] profile
 import { blogProfileRouter, myBlogProfileRouter } from "./routes/blog-profile";
@@ -106,6 +107,7 @@ app.use("/api/link-preview", linkPreviewRouter);
 app.use("/api/manage/notices", manageNoticesRouter);
 app.use("/api/manage/pages", managePagesRouter);
 app.use("/api/manage/templates", manageTemplatesRouter);
+app.use("/api/manage/trash", managePostTrashRouter);
 // [자리] category
 app.use("/api/categories", categoriesRouter);
 app.use("/api/blogs/:userId/categories", blogCategoriesRouter);

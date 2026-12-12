@@ -14,11 +14,14 @@ import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
 import { Segmented } from "@/ui/components/segmented";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { loadMyBlog, saveMyProfile, uploadProfilePhotos, type HomeEditPatch } from "@/utils/server-data";
+import { loadMyBlog, loadProfile, saveMyProfile, signedIn, uploadProfilePhotos, type HomeEditPatch } from "@/utils/server-data";
+import { saveBlogSettings } from "@/utils/blog-settings";
 
 const VIEW_LABEL: Record<ListView, string> = { grid: "그리드형", list: "목록형", card: "카드형" };
 /** How many posts the 인기글 tab lists. */
 const POPULAR_MAX = 5;
+/** 대표글 at most (the server says the same, blog-settings-schema FEATURED_MAX). */
+const FEATURED_MAX = 3;
 
 export function HomeEdit() {
   const { b } = useBlogCtx();
@@ -53,10 +56,19 @@ export function HomeEdit() {
   const phoneText = phone.trim();
   const phoneChanged = phoneText !== savedPhone;
   const [tab, setTab] = useState<"popular" | "pick">("popular");
+  // 대표글 (유저 시나리오 B 홈편집 문제 1): up to FEATURED_MAX of my public posts, saved with PATCH /api/blog/settings { featured }.
+  const [featured, setFeatured] = useState<string[]>(me.featured ?? []);
+  const [featuredTouched, setFeaturedTouched] = useState(false);
+  useEffect(() => { if (!featuredTouched) setFeatured(me.featured ?? []); }, [me.featured, featuredTouched]);
+  const toggleFeatured = (id: string) => {
+    setFeaturedTouched(true);
+    setFeatured((list) => list.includes(id) ? list.filter((x) => x !== id) : list.length >= FEATURED_MAX ? (b.say(`대표글은 ${FEATURED_MAX}개까지 고를 수 있어요.`), list) : [...list, id]);
+  };
   const [viewOpen, setViewOpen] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const avatarPicker = useRef<HTMLInputElement>(null);
-  const popular = POSTS.filter((p) => p.userId === ME && p.visibility === "public").sort((a, c) => c.likes - a.likes).slice(0, POPULAR_MAX);
+  const mine = POSTS.filter((p) => p.userId === ME && p.visibility === "public");
+  const popular = [...mine].sort((a, c) => c.likes - a.likes).slice(0, POPULAR_MAX);
   const leave = useGoBack(blogHref.blog(ME));
   // The saved profile arrives after the first render; show it unless the user already started typing.
   useEffect(() => {
@@ -88,7 +100,12 @@ export function HomeEdit() {
     };
     setSaving(true);
     const photos = await uploadProfilePhotos(picked);
-    const err = typeof photos === "string" ? photos : await saveMyProfile({ title: title.trim(), nickname: nick.trim(), intro: intro.trim(), ...photos, ...more });
+    let err = typeof photos === "string" ? photos : await saveMyProfile({ title: title.trim(), nickname: nick.trim(), intro: intro.trim(), ...photos, ...more });
+    if (!err && featuredTouched) {
+      err = await saveBlogSettings({ featured: featured.filter((id) => mine.some((p) => p.id === id)) });
+      const id = signedIn()?.id;
+      if (!err && id) await loadProfile(id);
+    }
     setSaving(false);
     b.say(err ?? "홈을 저장했어요.");
     if (!err) { b.setView(view); leave(); }
@@ -147,9 +164,17 @@ export function HomeEdit() {
             ["pick", <><Plus size={icon.lg} aria-hidden /> 대표글</>],
           ]} />
           <h2>{tab === "popular" ? "인기글" : "대표글"}</h2>
-          {tab === "popular" && popular.length
+          {tab === "popular" && (popular.length
             ? <ol className="bl-edit-list">{popular.map((p) => <li key={p.id}>{p.title}<small>♡ {p.likes}</small></li>)}</ol>
-            : <p className="bl-empty">{tab === "popular" ? "인기글 목록이 없습니다." : "대표글을 골라 주세요."}</p>}
+            : <p className="bl-empty">인기글 목록이 없습니다.</p>)}
+          {tab === "pick" && (mine.length === 0 ? <p className="bl-empty">공개한 글이 없어 대표글을 고를 수 없어요.</p> : (
+            <>
+              <p className="bl-edit-hint">블로그 홈에 보여 줄 글을 {FEATURED_MAX}개까지 골라 주세요. ({featured.length}/{FEATURED_MAX})</p>
+              <ul className="bl-edit-list is-pick">{mine.map((p) => (
+                <li key={p.id}><label><input type="checkbox" checked={featured.includes(p.id)} onChange={() => toggleFeatured(p.id)} /> {p.title}</label></li>
+              ))}</ul>
+            </>
+          ))}
         </div>
       )}
 

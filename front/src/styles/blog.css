@@ -133,6 +133,8 @@
 .bl.is-wide .bl-guestbook { max-width: var(--bl-wide-list); margin: 0 auto; }
 .bl-guestbook-list { border-top: 1px solid var(--pe-line); }
 .bl .bl-comment-form.is-guestbook { border-top: none; }
+.bl-comment-replying { display: flex; align-items: center; justify-content: space-between; gap: var(--pe-s8); padding: var(--pe-s6) var(--pe-s8) var(--pe-s6) var(--pe-s16); border-top: 1px solid var(--pe-line); color: var(--pe-muted); font-size: var(--bl-fs-meta); }
+.bl-comment.is-gone .bl-comment-text { color: var(--pe-muted); }
 .bl .bl-guestbook-more { display: block; margin: var(--pe-s16) auto; padding: var(--pe-s8) var(--pe-s24); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-sm); color: var(--pe-text); font-size: var(--bl-fs-body); }
 .bl .bl-guestbook-blog { color: var(--pe-muted); font-size: var(--bl-fs-meta); }
 .bl-comments-top { padding: var(--pe-s20) 0; text-align: center; }
@@ -219,6 +221,8 @@
 .bl-post-body { display: grid; gap: var(--pe-s20); padding: var(--pe-s24) var(--bl-side); font-size: var(--bl-fs-body); line-height: var(--bl-wide-lh); color: var(--pe-text); }
 .bl-post-body img { width: 100%; border-radius: var(--bl-photo-radius); }
 .bl-post > .bl-actions { padding: 0 var(--bl-side); margin-left: 0; }
+/* 콘텐츠 공유 설정의 CCL (작성자가 켰을 때). */
+.bl-post-ccl { margin: 0 var(--bl-side) var(--pe-s16); padding: var(--pe-s8) var(--pe-s12); border-left: 2px solid var(--pe-border); color: var(--pe-muted); font-size: var(--bl-fs-meta); }
 .bl-post-files { margin: 0 var(--bl-side) var(--pe-s16); padding: var(--pe-s12) var(--pe-s16); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); }
 .bl-post-files h2 { margin-bottom: var(--pe-s6); font-size: var(--bl-fs-meta); color: var(--pe-muted); }
 .bl-post-files li { display: flex; justify-content: space-between; align-items: center; gap: var(--pe-s12); padding: var(--pe-s4) 0; font-size: var(--bl-fs-meta); }
@@ -288,6 +292,9 @@
 .bl-edit-list { padding: var(--pe-s10) var(--bl-side) var(--pe-s20); list-style: decimal inside; }
 .bl-edit-list li { display: list-item; padding: var(--pe-s8) 0; font-size: var(--bl-fs-body); }
 .bl-edit-list small { margin-left: var(--pe-s8); color: var(--pe-muted); }
+.bl-edit-list.is-pick { list-style: none; }
+.bl-edit-list.is-pick label { display: flex; align-items: center; gap: var(--pe-s8); }
+.bl-edit-hint { padding: var(--pe-s10) var(--bl-side) 0; color: var(--pe-muted); font-size: var(--bl-fs-meta); }
 .bl-edit-view { padding: 0 var(--bl-side); }
 .bl .bl-edit-view > button { display: flex; align-items: center; gap: var(--pe-s14); width: 100%; height: var(--bl-board-h); border-bottom: 1px solid var(--pe-line); font-size: var(--bl-fs-board); }
 .bl .bl-edit-view > button span { margin-left: auto; color: var(--pe-muted); font-size: var(--bl-fs-body); }
@@ -368,6 +375,8 @@
 .bl-side-list a { color: var(--pe-muted); }
 .bl-side a[aria-current="page"] { color: var(--pe-ink); font-weight: var(--pe-fw-bold); }
 .bl-floating { position: fixed; right: var(--pe-s29); bottom: var(--pe-s29); z-index: var(--pe-z-float); display: flex; gap: var(--pe-s10); }
+/* 메시지 버튼이 있는 화면에서는 [맨 위로]를 그 위로 올린다(같은 자리에 덮여 안 눌리던 것, 유저 시나리오 B 사이드바 문제 1). */
+.bl:has(.bl-chat-launcher) .bl-floating { right: var(--bl-chat-edge); bottom: calc(var(--bl-chat-edge) + var(--bl-chat-launcher) + var(--pe-s12)); }
 .bl .bl-floating button { display: grid; place-items: center; width: var(--bl-float); height: var(--bl-float); border-radius: var(--pe-radius-round); background: var(--pe-hover-bg); color: var(--pe-ink); }
 .bl.is-wide .bl-main { padding-bottom: var(--pe-s40); }
 .bl-page-title, .bl-wide-head h1, .bl-wide-subhead h1 { font-size: var(--bl-wide-title-fs); font-weight: normal; }
@@ -426,14 +435,16 @@
 .bp-top-row { gap: var(--pe-s24); height: var(--bp-top-h); border-bottom: 1px solid var(--pe-line); }
 .bp-logo { display: inline-flex; align-items: center; gap: var(--pe-s6); color: var(--pe-ink); font-size: var(--bp-logo-fs); font-weight: var(--pe-fw-heavy); letter-spacing: var(--bl-logo-track); }
 .bp-logo-mark { display: inline-grid; place-items: center; width: var(--bp-logo-mark); height: var(--bp-logo-mark); border-radius: var(--pe-radius-round); background: var(--pe-ink); color: var(--pe-surface); font-size: var(--bl-fs-body); }
-.bp-search { display: flex; align-items: center; width: var(--bp-search-w); height: var(--bp-search-h); padding: 0 var(--pe-s12) 0 0; border: 1px solid var(--pe-border); border-radius: var(--bp-search-h); }
+.bp-search { display: flex; align-items: center; min-width: 0; width: var(--bp-search-w); height: var(--bp-search-h); padding: 0 var(--pe-s12) 0 0; border: 1px solid var(--pe-border); border-radius: var(--bp-search-h); }
 .bl .bp-search-scope { position: relative; flex: none; width: var(--bp-scope-w); height: 60%; border-right: 1px solid var(--pe-border); }
 .bp-search-scope select { width: 100%; height: 100%; padding: 0 var(--pe-s16); border: 0; background: transparent; color: var(--pe-ink); font: inherit; font-size: var(--bl-fs-body); }
 .bl .bp-search input { flex: 1; min-width: 0; padding: 0 var(--pe-s12); font-size: var(--bl-fs-body); }
 .bl .bp-search button { display: grid; place-items: center; color: var(--pe-ink); }
 .bp-top-right { display: flex; align-items: center; gap: var(--pe-s16); margin-left: auto; }
 .bp-me { position: relative; }
-.bl .bp-me > button { display: inline-flex; align-items: center; gap: var(--pe-s6); font-size: var(--bl-fs-meta); }
+/* 계정 메뉴가 열려 있는 동안만 위 막대를 홈편집 막대(같은 sticky 층)보다 위로: 메뉴의 [통계]가 홈편집 막대에 깔려 안 눌리던 것(유저 시나리오 B 홈편집 문제 2). */
+.bp-top:has(.bl-menu) { z-index: var(--pe-z-option); }
+.bl .bp-me > button { display: inline-flex; align-items: center; gap: var(--pe-s6); font-size: var(--bl-fs-meta); white-space: nowrap; }
 .bl-menu.is-right { left: auto; right: 0; }
 .bp-icon { position: relative; display: grid; place-items: center; width: var(--bl-icon-hit); height: var(--bl-icon-hit); color: var(--pe-ink); }
 .bp-icon .bl-dot { top: var(--pe-s6); left: auto; right: var(--pe-s6); }

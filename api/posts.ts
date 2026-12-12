@@ -315,3 +315,27 @@ export interface BulkPostsBody {
 export interface BulkPostsResult {
   count: number;
 }
+
+/** 글 휴지통 (약관 제9조, GET /api/manage/trash?page=&q=): one deleted post of mine. notice = a post with isNotice. */
+export interface PostTrashItem {
+  id: string;
+  title: string;
+  kind: "post" | "notice" | "page";
+  /** When it was deleted (ISO 8601 UTC). */
+  deletedAt: string;
+  /** When it is removed for good: deletedAt + 30 days. */
+  purgeAt: string;
+}
+
+/** GET /api/manage/trash → data. Newest deletion first, 20 a page. */
+export interface PostTrashPage {
+  items: PostTrashItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** POST /api/manage/trash/restore { ids } (1–100) → data. Any id not in my trash: nothing changes, 404. */
+export interface PostTrashRestored {
+  restored: number;
+}

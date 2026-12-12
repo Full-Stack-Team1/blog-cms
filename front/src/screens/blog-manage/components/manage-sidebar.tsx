@@ -15,7 +15,7 @@ import { useOutsideClose } from "@/hooks/use-outside-close";
 type Item = { label: string; page: ManagePage; also?: ManagePage[] };
 type Group = { label: string; Icon: LucideIcon; page?: ManagePage; items: Item[] };
 export const MANAGE_MENU: Group[] = [
-  { label: "콘텐츠", Icon: FileText, items: [{ label: "글 관리", page: "posts" }, { label: "페이지 관리", page: "pages" }, { label: "카테고리 관리", page: "category" }, { label: "공지 관리", page: "notices" }, { label: "서식 관리", page: "templates" }, { label: "설정", page: "setting/contents" }] },
+  { label: "콘텐츠", Icon: FileText, items: [{ label: "글 관리", page: "posts" }, { label: "페이지 관리", page: "pages" }, { label: "카테고리 관리", page: "category" }, { label: "공지 관리", page: "notices" }, { label: "서식 관리", page: "templates" }, { label: "글 휴지통", page: "posts/trash" }, { label: "설정", page: "setting/contents" }] },
   { label: "댓글·방명록", Icon: MessageCircle, items: [{ label: "댓글 관리", page: "comments", also: ["comments/trash"] }, { label: "방명록 관리", page: "guestbook", also: ["guestbook/trash"] }, { label: "설정", page: "setting/comments" }] },
   { label: "통계", Icon: BarChart3, items: [{ label: "방문 통계", page: "statistics/blog" }, { label: "유입 경로", page: "statistics/referrer" }] },
   { label: "꾸미기", Icon: LayoutTemplate, items: [{ label: "사이드바", page: "design/sidebar" }, { label: "메뉴", page: "design/menu" }, { label: "모바일", page: "design/mobile" }] },

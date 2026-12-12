@@ -34,7 +34,7 @@ const SUB = ["edit", "neighbors", "stats", "comments"] as const;
 /** Pages of 블로그 관리 (/blog/manage/...), the same paths as Tistory 관리 (measured 2026-11-20). "" is 블로그관리 홈.
  * 스킨 변경 · 스킨 편집 · 메뉴바/구독 설정 are left out (user 2026-11-20). */
 export const MANAGE_PAGES = [
-  "", "posts", "pages", "category", "notices", "templates", "setting/contents",
+  "", "posts", "posts/trash", "pages", "category", "notices", "templates", "setting/contents",
   "comments", "comments/trash", "guestbook", "guestbook/trash", "setting/comments",
   "statistics/blog", "statistics/referrer",
   "design/sidebar", "design/menu", "design/mobile",

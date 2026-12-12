@@ -8,7 +8,7 @@ import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { pageTitle } from "@/utils/page-title";
-import { isGuest, useServerData } from "@/utils/server-data";
+import { isGuest, screenUser, useServerData } from "@/utils/server-data";
 import { useGuestClick } from "@/components/blog/guest-login";
 import { blogHref, parseBlogPath, type ManagePage, type SettingPage } from "@/utils/blog-routes";
 import { ME, POSTS, USERS } from "@/dummy/blog";
@@ -54,7 +54,9 @@ const NO_TABS = new Set(["edit", "neighbors", "stats", "statsDetail", "comments"
 const PORTAL = { feed: "home", explore: "topic", notice: "home", messages: null, monthly: "monthly", issue: "issue", support: null, bookmarks: null } as const;
 
 export default function BlogApp({ slug, category, me = "나" }: { slug: string[]; category: string | null; me?: string }) {
-  const route = parseBlogPath(slug, category);
+  const parsed = parseBlogPath(slug, category);
+  // /blog/u/<내 id>: 내 글은 화면에서 ME로 들고 있어서 0개로 보였다. 내 블로그(/blog/me)와 같게 그린다(유저 시나리오 B 댓글 문제 3).
+  const route = (parsed.screen === "blog" || parsed.screen === "guestbook") ? { ...parsed, owner: screenUser(parsed.owner) } : parsed;
   // The /blog layout's state when there is one (kept across pages); tests and other hosts get their own.
   const own = useBlog();
   const b = useSharedBlogState() ?? own;

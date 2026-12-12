@@ -2,7 +2,7 @@
 // "같은 카테고리의 다른 글", author card, comments. Phones stack the same parts and open comments in the 💬 sheet.
 // Only the author can open a private post.
 import { Link, useLocation } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ClipboardEvent } from "react";
 import { ChevronLeft, Lock, Paperclip } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME, POSTS } from "@/dummy/blog";
@@ -10,7 +10,7 @@ import { blogPosts, canRead, dotDateTime, fileSize } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID, idOfKnownSlug, postKeyOf } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
-import { isServerId, loadComments, loadPost, postIdOfSlug, PROTECTED, recordRead, useServerData } from "@/utils/server-data";
+import { isServerId, loadComments, loadPost, loadProfile, postIdOfSlug, PROTECTED, recordRead, serverUser, useServerData } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
@@ -40,7 +40,7 @@ export function BlogPostPage({ id: key }: { id: string }) {
 }
 
 function PostView({ id }: { id: string }) {
-  const { phone } = useBlogCtx();
+  const { phone, b: { setSheet } } = useBlogCtx();
   const goBack = useGoBack(blogHref.feed);
   useServerData();
   // A real post: its whole text and its comments from the server (the list only had the first lines).
@@ -62,6 +62,11 @@ function PostView({ id }: { id: string }) {
   }, [id]);
   const post = POSTS.find((p) => p.id === id);
   const author = useUser(post?.userId ?? ME);
+  // The author's 콘텐츠 공유 설정 (contentShare) comes with their blog profile (유저 시나리오 B 서체·공유 문제 1).
+  const authorId = post?.userId;
+  useEffect(() => {
+    if (authorId && !usesLocalAuth() && isServerId(id)) void loadProfile(serverUser(authorId));
+  }, [authorId, id]);
   const { key: visit, hash } = useLocation();
   const [progress, setProgress] = useState(0);
   useEffect(() => {
@@ -77,10 +82,12 @@ function PostView({ id }: { id: string }) {
   // Arriving from 💬 on the home page (#comments): scroll down to the comments once they are on the page.
   // Back/Forward to such an address keeps the position that visit was left at instead (hooks/use-scroll-memory.ts).
   useEffect(() => {
-    if (phone || hash !== `#${COMMENTS_ID}` || restoredVisit(visit)) return;
+    if (hash !== `#${COMMENTS_ID}` || restoredVisit(visit)) return;
+    // Phones have no comment list under the post: open the comment sheet instead (댓글 모음에서 온 경우, 유저 시나리오 B 댓글 모음 문제 1).
+    if (phone) { setSheet({ kind: "comments", postId: id }); return; }
     const frame = requestAnimationFrame(() => document.getElementById(COMMENTS_ID)?.scrollIntoView({ behavior: "smooth", block: "start" }));
     return () => cancelAnimationFrame(frame);
-  }, [phone, id, visit, hash]);
+  }, [phone, id, visit, hash, setSheet]);
 
   if (loading && !post) return <p className="bl-empty is-page">불러오는 중이에요…</p>;
   // 보호 글 of someone else (#254): its title and a password box until it is opened.
@@ -88,12 +95,22 @@ function PostView({ id }: { id: string }) {
   if (locked && !post) return <ProtectedGate id={id} title={locked.title} publishedAt={locked.publishedAt} />;
   if (!canRead(post, ME)) return <p className="bl-empty is-page">글이 없거나 비공개 글이에요.</p>;
   const others = blogPosts(post.userId, ME, post.category).filter((p) => p.id !== post.id);
+  // 콘텐츠 공유 설정 of the author: 오른쪽 버튼 금지 (not on my own posts), 자동 출처 (copied text gets the post address).
+  const share = author.contentShare;
+  const noRightClick = !!share?.noRightClick && post.userId !== ME;
+  const withSource = !!share?.source && post.userId !== ME;
+  const copyWithSource = (e: ClipboardEvent) => {
+    const picked = window.getSelection()?.toString() ?? "";
+    if (!picked.trim()) return;
+    e.preventDefault();
+    e.clipboardData.setData("text/plain", `${picked}\n\n출처: ${author.blogTitle} ${window.location.origin}${blogHref.post(post.id)}`);
+  };
   // Pictures go between paragraphs: one after each paragraph until they run out, the rest at the end.
   const body = post.body.flatMap((text, i) => [{ kind: "text" as const, text, key: `t${i}` }, ...(post.photos[i] ? [{ kind: "photo" as const, src: post.photos[i], key: `p${i}` }] : [])]);
   const rest = post.photos.slice(post.body.length);
 
   return (
-    <article className="bl-post" aria-label={post.title}>
+    <article className="bl-post" aria-label={post.title} onContextMenu={noRightClick ? (e) => e.preventDefault() : undefined} onCopy={withSource ? copyWithSource : undefined}>
       <span className="bl-progress" style={{ transform: `scaleX(${progress})` }} aria-hidden />
       {phone && (
         <header className="bl-subhead is-post">
@@ -115,6 +132,7 @@ function PostView({ id }: { id: string }) {
           ? <p key={part.key}>{part.text}</p>
           : <img key={part.key} src={part.src} alt={`${post.title} 사진`} loading={i === 0 ? undefined : "lazy"} />)}
       </div>}
+      {share?.ccl && <p className="bl-post-ccl">이 글은 저작자 표시(CC BY) 조건으로 이용할 수 있어요. 출처를 밝혀 주세요.</p>}
       {post.files && post.files.length > 0 && (
         <section className="bl-post-files" aria-label="첨부파일">
           <h2>첨부파일 {post.files.length}</h2>
