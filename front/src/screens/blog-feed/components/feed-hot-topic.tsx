@@ -77,7 +77,7 @@ export function FeedHotTopic() {
       <h2 className="bl-hot-head"><em>핫토픽</em><ChevronRight size={icon.md} aria-hidden />{current.topic}</h2>
       <ul className="bl-hot-track" ref={track} onScroll={onScroll}>
         {slides.map((s, n) => (
-          <li key={`${s.topic}-${s.post.id}`} aria-label={`${n + 1} / ${slides.length}`} aria-hidden={n !== index}>
+          <li key={`${s.topic}-${s.post.id}`} aria-label={`${n + 1} / ${slides.length}`} aria-hidden={n !== index} inert={n !== index}>
             <HotCard slide={s} />
           </li>
         ))}

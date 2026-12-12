@@ -85,7 +85,7 @@ group("기본 공유 이미지(운영자 사이트 정보)", () => {
 group("첫 화면 태그(homeMetaTags)", () => {
   it("사이트 설명·공유 이미지·첫 화면 주소", () => {
     const html = homeMetaTags("https://blog.example", '글 쓰는 "블로그"', "share-1");
-    expect(html).toContain('<link rel="canonical" href="https://blog.example/" />');
+    expect(html).toContain('<link rel="canonical" href="https://blog.example/blog" />');
     expect(html).toContain('<meta property="og:type" content="website" />');
     expect(html).toContain('<meta property="og:description" content="글 쓰는 &quot;블로그&quot;" />');
     expect(html).toContain('<meta property="og:image" content="https://blog.example/api/media/share-1" />');

@@ -28,6 +28,8 @@
 /* 탐색 [더 보기] under the results. */
 .bl .bl-more { display: flex; margin: var(--pe-s14) auto; }
 .bl-empty { padding: var(--pe-s40) var(--bl-side); color: var(--pe-muted); font-size: var(--bl-fs-body); text-align: center; }
+/* A link inside a muted sentence: dark and underlined so it reads as a link (Lighthouse contrast·link-in-text-block, #456). */
+.bl-empty a { color: var(--pe-ink); text-decoration: underline; }
 .bl-empty.is-page { min-height: 60dvh; display: grid; place-items: center; }
 .bl-private { display: inline-flex; align-items: center; gap: var(--pe-s3); color: var(--pe-muted); }
 .bl-notice { position: fixed; left: 50%; bottom: calc(var(--bl-tabs-h) + var(--pe-s16)); transform: translateX(-50%); z-index: var(--pe-z-overlay); max-width: calc(100% - var(--bl-side) * 2); padding: var(--pe-s10) var(--pe-s16); border-radius: var(--pe-radius-md); background: var(--pe-tooltip-bg); color: var(--pe-on-dark); font-size: var(--bl-fs-meta); }
@@ -65,9 +67,11 @@
 .bl-hot-tag { position: absolute; top: var(--pe-s12); right: var(--pe-s12); padding: var(--pe-s3) var(--pe-s8); border: 1px solid var(--bl-glass); border-radius: var(--pe-radius-sm); font-size: var(--bl-fs-small); }
 .bl-hot-title { font-size: var(--bp-featured-fs); font-weight: var(--pe-fw-bold); line-height: var(--pe-lh-label); word-break: keep-all; }
 .bl-hot-author { font-size: var(--bl-fs-meta); }
-.bl-hot-dots { display: flex; justify-content: center; gap: var(--pe-s6); margin-top: var(--pe-s12); }
-.bl .bl-hot-dots button { width: var(--pe-s6); height: var(--pe-s6); border-radius: var(--pe-radius-round); background: var(--pe-disabled); }
-.bl .bl-hot-dots button[aria-selected="true"] { background: var(--pe-ink); }
+/* Each dot is a 24px button (Lighthouse target-size, #456) drawing a 6px dot in its middle. */
+.bl-hot-dots { display: flex; justify-content: center; margin-top: var(--pe-s6); }
+.bl .bl-hot-dots button { display: grid; place-items: center; width: var(--pe-s24); height: var(--pe-s24); }
+.bl .bl-hot-dots button::before { content: ""; width: var(--pe-s6); height: var(--pe-s6); border-radius: var(--pe-radius-round); background: var(--pe-disabled); }
+.bl .bl-hot-dots button[aria-selected="true"]::before { background: var(--pe-ink); }
 .bl-feed-card { padding: var(--pe-s24) var(--bl-side) var(--pe-s10); border-bottom: 1px solid var(--pe-line); }
 .bl-author { display: flex; align-items: center; gap: var(--pe-s12); }
 .bl-author-link { display: flex; align-items: center; gap: var(--pe-s12); min-width: 0; margin-right: auto; }

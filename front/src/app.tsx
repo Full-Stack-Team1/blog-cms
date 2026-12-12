@@ -49,9 +49,16 @@ function SignedIn({ children }: { children: ReactNode }) {
   }, [local, state]);
   // Signed out, the blog home still shows (#417): public posts only, and any other button leads to 로그인 (BlogApp).
   const guestHome = state === "out" && GUEST_HOME.test(where.pathname);
-  useEffect(() => { if (guestHome) void loadGuestHome(); }, [guestHome]);
+  // Drawn once its lists are in, as signed in (#456): sections appearing one by one pushed the page down (CLS).
+  const [guestReady, setGuestReady] = useState(false);
+  useEffect(() => {
+    if (!guestHome) return;
+    let live = true;
+    void loadGuestHome().then(() => { if (live) setGuestReady(true); });
+    return () => { live = false; };
+  }, [guestHome]);
   if (state === "wait") return null;
-  if (guestHome) return <>{children}</>;
+  if (guestHome) return guestReady ? <>{children}</> : null;
   // Signed out, one post can still be read: /blog/p/<id or slug> shows only that post (search results, shared links, #357).
   const guestPost = state === "out" ? GUEST_POST.exec(where.pathname) : null;
   if (guestPost) return <GuestPostPage id={decodeURIComponent(guestPost[1])} next={where.pathname + where.search} />;

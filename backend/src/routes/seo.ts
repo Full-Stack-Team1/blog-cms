@@ -94,7 +94,7 @@ export async function sitemap(request: Request): Promise<Response> {
     .bind(SITEMAP_MAX)
     .all<{ id: string; slug: string | null; updated_at: string }>();
   const urls = [
-    `  <url><loc>${escapeHtml(`${origin}/`)}</loc></url>`,
+    `  <url><loc>${escapeHtml(`${origin}/blog`)}</loc></url>`, // the home at its canonical address (#456)
     ...results.map((r) => `  <url><loc>${escapeHtml(postUrlOf(origin, r.slug ?? r.id))}</loc><lastmod>${escapeHtml(r.updated_at)}</lastmod></url>`),
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;

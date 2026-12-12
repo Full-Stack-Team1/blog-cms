@@ -52,6 +52,18 @@ export async function loadIssues(page: number): Promise<Loaded<IssuePage>> {
   return r.ok && r.data ? { ok: true, data: r.data } : failed(r, "소식을 불러오지 못했어요.");
 }
 
+/**
+ * 블로그 홈 맨 위 한 줄 소식(고정 글, 없으면 최신 글). 첫 화면을 그리기 전에 받아 두어(server-data의 loadSession·loadGuestHome)
+ * 줄이 늦게 나타나며 아래 칸을 밀어내지 않게 한다(Lighthouse CLS, #456). undefined = 아직 모름, null = 소식 없음.
+ */
+let homeIssue: IssueSummary | null | undefined;
+export const knownHomeIssue = () => homeIssue;
+export async function loadHomeIssue(): Promise<IssueSummary | null> {
+  const r = await loadIssues(1);
+  if (r.ok) homeIssue = r.data.items[0] ?? null;
+  return homeIssue ?? null;
+}
+
 export async function loadIssue(id: string): Promise<Loaded<IssueDetail>> {
   if (usesLocalAuth()) return localFind(id);
   const r = await api<IssueDetail>("GET", `/api/issues/${encodeURIComponent(id)}`);
