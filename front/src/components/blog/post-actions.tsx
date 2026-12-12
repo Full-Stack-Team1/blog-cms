@@ -47,7 +47,7 @@ export function PostActions({ post, more = true }: { post: BlogPost; more?: bool
         <Heart size={icon.xl} aria-hidden />
       </button>
       {likes > 0 && <span className="bl-action-count"><Heart className="bl-heart-mini" size={icon.sm} aria-hidden />{likes}</span>}
-      <button type="button" className="bl-action" aria-label={`댓글 ${comments}개`} onClick={openComments}>
+      <button type="button" className="bl-action" aria-label={comments > 0 ? `댓글 ${comments}` : "댓글"} onClick={openComments}>
         <MessageCircleMore size={icon.xl} aria-hidden />{comments > 0 && <span>{comments}</span>}
       </button>
       <button type="button" className="bl-action" aria-label="공유하기" onClick={share}>

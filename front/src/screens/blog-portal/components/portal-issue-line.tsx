@@ -4,14 +4,15 @@ import { Link } from "react-router-dom";
 import { ChevronRight, Pin } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { blogHref } from "@/utils/blog-routes";
-import { type IssueSummary, loadIssues } from "@/utils/issues";
+import { type IssueSummary, knownHomeIssue, loadHomeIssue } from "@/utils/issues";
 
 export function PortalIssueLine() {
-  const [issue, setIssue] = useState<IssueSummary | null>(null);
+  // 첫 화면 전에 받아 둔 줄로 바로 그리고(#456), 열 때마다 새로 받아 바뀐 소식을 반영한다.
+  const [issue, setIssue] = useState<IssueSummary | null>(() => knownHomeIssue() ?? null);
   useEffect(() => {
     let live = true;
     // 목록 첫 줄이 고정 글(서버가 고정 글을 먼저 준다), 없으면 최신 글.
-    void loadIssues(1).then((r) => { if (live && r.ok) setIssue(r.data.items[0] ?? null); });
+    void loadHomeIssue().then((found) => { if (live) setIssue(found); });
     return () => { live = false; };
   }, []);
   if (!issue) return null;
