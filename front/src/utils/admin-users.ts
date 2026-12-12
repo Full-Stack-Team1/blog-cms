@@ -76,6 +76,23 @@ export async function loadAdminUser(id: string): Promise<Loaded<AdminUser>> {
   return r.ok && r.data ? { ok: true, data: r.data } : failed(r, "사용자를 불러오지 못했어요.");
 }
 
+/**
+ * 역할 바꾸기 (명세 (2)-선택1 "사용자 권한 변경", PATCH /api/admin/users/:id). 서버가 자기 자신 해제(400)와 마지막 운영자
+ * 해제(409)를 막고 그 이유를 문장으로 돌려준다. 로컬 모드는 더미 사용자 목록에서 바꾼다(같은 두 규칙).
+ */
+export async function changeAdminUserRole(id: string, role: AdminUser["role"], myId: string | null): Promise<Loaded<AdminUser>> {
+  if (usesLocalAuth()) {
+    const u = localUsers.find((x) => x.id === id);
+    if (!u) return { ok: false, error: "사용자를 찾을 수 없어요." };
+    if (id === myId && role === "user") return { ok: false, error: "내 관리자 권한은 내가 해제할 수 없어요." };
+    if (u.role === "admin" && role === "user" && localUsers.filter((x) => x.role === "admin").length <= 1) return { ok: false, error: "관리자가 한 명뿐이라 해제할 수 없어요." };
+    u.role = role;
+    return { ok: true, data: { ...u } };
+  }
+  const r = await api<AdminUser>("PATCH", `/api/admin/users/${encodeURIComponent(id)}`, { role });
+  return r.ok && r.data ? { ok: true, data: r.data } : failed(r, "역할을 바꾸지 못했어요. 잠시 후 다시 해 주세요.");
+}
+
 /** 계정 생성: 회원가입과 같은 칸·검사. 일반 사용자로 만들고, 운영자는 그대로 로그인해 있다. */
 export async function createAdminUser(input: NewAccount): Promise<Loaded<AdminUser>> {
   if (usesLocalAuth()) {

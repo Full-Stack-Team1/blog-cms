@@ -8,6 +8,7 @@ import { INFLOW_DETAIL, REFERRERS } from "@/dummy/blog-manage";
 import { api, type ApiResult } from "@/utils/api";
 import type { JSONContent } from "@tiptap/core";
 import { usesLocalAuth } from "@/utils/local-auth";
+import { loadHomeIssue } from "@/utils/issues";
 import { NO_CATEGORY, type PublishOptions } from "@/hooks/use-post-editor";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
@@ -36,9 +37,12 @@ export const signedIn = () => me;
  */
 export const isGuest = () => !usesLocalAuth() && me === null;
 let guestLoading: Promise<void> | null = null;
-/** What the home shows signed out: 새 글 (GET /api/feed, open to everyone) and 핫토픽·이달의 블로그. Once per visit. */
+/**
+ * What the home shows signed out: 새 글 (GET /api/feed, open to everyone), 핫토픽·이달의 블로그, and the 한 줄 소식. Once per visit.
+ * app.tsx draws the home only after this, so nothing appears late and pushes the page down (Lighthouse CLS, #456).
+ */
 export function loadGuestHome(): Promise<void> {
-  guestLoading ??= loadFeed().then(loadHome);
+  guestLoading ??= Promise.all([loadFeed().then(loadHome), loadHomeIssue()]).then(() => undefined);
   return guestLoading;
 }
 /**
@@ -125,7 +129,7 @@ export function loadSession(): Promise<boolean> {
     USERS[ME] = { ...USERS[ME], name: myName(), blogTitle: `${myName()}님의 블로그` };
     // Everything the server already has; the rest of the screens keep their stand-in data (button_action.md 8절).
     await Promise.all([loadCategories(me.id), loadProfile(me.id)]);
-    await Promise.all([loadMyPosts(), loadFeed().then(loadHome), loadNeighbors(), loadNotices(), loadStats(), loadBookmarks()]);
+    await Promise.all([loadMyPosts(), loadFeed().then(loadHome), loadNeighbors(), loadNotices(), loadStats(), loadBookmarks(), loadHomeIssue()]);
     changed();
     return true;
   })();

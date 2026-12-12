@@ -55,7 +55,8 @@ function draw(node: JSONContent, key: string, title: string): ReactNode {
     case "tableHeader": return <th key={key} colSpan={a.colspan} rowSpan={a.rowspan} style={{ background: a.cellBg }}>{kids()}</th>;
     case "tableCell": return <td key={key} colSpan={a.colspan} rowSpan={a.rowspan} style={{ background: a.cellBg }}>{kids()}</td>;
     case "image": return typeof a.src === "string" && a.src.startsWith("photo:")
-      ? <img key={key} className={`bl-rich-image is-${a.arrange ?? "doc"}`} src={`/api/media/${encodeURIComponent(a.src.slice(6))}`} alt={a.alt || `${title} 사진`} loading="lazy" />
+      ? <img key={key} className={`bl-rich-image is-${a.arrange ?? "doc"}`} src={`/api/media/${encodeURIComponent(a.src.slice(6))}`} alt={a.alt || `${title} 사진`} loading="lazy"
+        width={a.width} height={a.height} />
       : null;
     case "place": {
       const line = <p className="bl-rich-place"><MapPin size={icon.sm} aria-hidden /> <b>{a.name}</b>{a.address ? ` · ${a.address}` : ""}</p>;

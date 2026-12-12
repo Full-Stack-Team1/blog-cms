@@ -27,7 +27,7 @@
 .lg-join-link { padding: 0; border: 0; background: none; color: var(--dl-body); font: inherit; font-weight: 700; cursor: pointer; }
 .lg-join-link:hover { text-decoration: underline; }
 /* "또는" sits on a hairline that runs to both edges. */
-.lg-or { display: flex; align-items: center; gap: var(--pe-s12); color: var(--dl-faint); font-size: var(--bl-fs-small); }
+.lg-or { display: flex; align-items: center; gap: var(--pe-s12); color: var(--dl-muted); font-size: var(--bl-fs-small); }
 .lg-or::before, .lg-or::after { content: ""; flex: 1; height: 1px; background: var(--dl-line); }
 .lg-google { display: flex; align-items: center; justify-content: center; gap: var(--pe-s10); min-height: var(--lg-google-h); border: 1px solid var(--dl-body); border-radius: var(--lg-pill-radius); background: var(--dl-bg); color: var(--dl-body); font-size: var(--bl-fs-meta); font-weight: 700; text-decoration: none; }
 .lg-submit:focus-visible, .lg-google:focus-visible, .lg-eye:focus-visible, .lg-join-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
