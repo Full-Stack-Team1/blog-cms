@@ -21,6 +21,12 @@
 | [TS-2](#ts-2-node-26에서-front-테스트-28개-실패-localstorage가-undefined) | 2026-12-12 | Node 26에서 front 테스트 28개 실패 | 해결 (#444) |
 | [TS-3](#ts-3-로그아웃-블로그-홈이-처음-몇-초-동안-예시더미-데이터를-보임) | 2026-12-12 | 로그아웃 블로그 홈이 처음 몇 초 동안 예시(더미) 데이터를 보임 | 해결 (#448) |
 | [TS-4](#ts-4-블로그-홈글-보기-화면이-그려진-뒤-칸이-밀려남-lighthouse-cls-0511) | 2026-12-12 | 블로그 홈·글 보기 화면이 그려진 뒤 칸이 밀려남 (CLS) | 해결 (#456) |
+| [TS-5](#ts-5-cloudflare-자동-배포-첫-빌드-실패--빌드-환경에-pnpm이-없음) | 2026-12-12 | Cloudflare 자동 배포 첫 빌드 실패(pnpm 없음) | 해결 (#466·#467) |
+| [TS-6](#ts-6-화면-요소가-다른-요소에-덮여-눌리지-않음화면-밖으로-나감-유저-시나리오-b) | 2026-12-12 | 화면 요소가 덮여 안 눌림·화면 밖 (5곳) | 해결 (#471) |
+| [TS-7](#ts-7-저장은-되는데-어디에도-쓰이지-않던-설정-표시-시간기본-서체콘텐츠-공유ccl대표글) | 2026-12-12 | 저장만 되고 안 쓰이던 설정(시간대·서체·공유·CCL·대표글) | 해결 (#471) |
+| [TS-8](#ts-8-댓글이웃-화면이-서버와-어긋남-답글지운-댓글이웃-수내-블로그-주소휴대폰-댓글스팸-댓글) | 2026-12-12 | 댓글·이웃 화면이 서버와 어긋남(8가지) | 해결 (#471) |
+| [TS-9](#ts-9-서버-요청이-막히면429-내-블로그에-없는-글가짜-숫자가-보임) | 2026-12-12 | 429 때 내 블로그에 가짜 글·숫자 | 해결 (#471) |
+| [TS-10](#ts-10-글-휴지통공지페이지서식중복-발행이-약속과-다름-유저-시나리오-a-후보) | 2026-12-12 | 글 휴지통·공지/페이지/서식·중복 발행 | 해결 (#471) |
 
 아직 고치지 않은 문제는 [맨 아래](#아직-고치지-않은-문제)에 적는다.
 
@@ -476,6 +482,337 @@ Vitest jsdom 환경 준비 (Node의 localStorage = undefined 가 남아 있음)
 
 - 이슈 #456
 - PR #458 (1차, `front`) · #459 (`main`) · #460 (2차, `front`) · #461 (`main`)
+
+---
+
+## TS-5. Cloudflare 자동 배포 첫 빌드 실패 — 빌드 환경에 pnpm이 없음
+
+### 문제
+
+- 어디서: Cloudflare Workers Builds(Worker `blog-cms` → Settings → Builds, `main` 머지 때 자동 빌드·배포). 2026-12-12에 처음 Git을 연결했다.
+- 현상: 연결 뒤 첫 `main` 머지(PR #466, `3b5488e`)의 빌드가 19초 만에 실패했다. 운영 사이트는 이전 버전 그대로였다.
+- 기대: `main`에 머지하면 화면을 빌드하고 `wrangler deploy`까지 끝난다.
+
+### 원인
+
+빌드 기록(Deployments → Build history → View build)의 마지막 줄:
+
+```text
+Detected the following tools from environment: nodejs@22.24.0
+Executing user build command: cd front && pnpm install --frozen-lockfile && ...
+No preset version installed for command pnpm
+... add one of the following versions ... nodejs 22.23.4 / nodejs 24.22.1
+Failed: error occurred while running build command
+```
+
+- 빌드 변수 `NODE_VERSION=22`를 주자 Cloudflare가 Node 22의 최신판(22.24.0)을 설치했다.
+- Cloudflare 빌드 이미지는 미리 깔아 둔 Node 버전(22.23.4, 24.22.1)에만 pnpm 실행 파일(asdf shim)을 붙여 두었다. 새로 설치한 22.24.0에는 pnpm이 없어서 빌드 명령의 첫 `pnpm`에서 멈췄다.
+- 로컬과 손 배포는 각자 컴퓨터에 pnpm이 깔려 있어서 이 문제가 없었다.
+
+### 수정
+
+| 곳 | 전 | 후 |
+|---|---|---|
+| Cloudflare 빌드 명령 | `cd front && pnpm install --frozen-lockfile && pnpm build && cd ../backend && pnpm install --frozen-lockfile` | `cd front && npx -y pnpm@11.3.0 install --frozen-lockfile && npx -y pnpm@11.3.0 build && cd ../backend && npx -y pnpm@11.3.0 install --frozen-lockfile` |
+| `README.md` 배포 절 | 손 배포 순서만 | 자동 배포 설정(빌드·배포 명령, `NODE_VERSION`)과 이유, D1 마이그레이션은 자동 배포에 없고 팀장이 먼저 적용 |
+
+- `npx`는 Node에 늘 들어 있어서, Node 버전과 상관없이 `package.json`의 `packageManager`(`pnpm@11.3.0`)와 같은 pnpm을 받아 실행한다.
+- 배포 명령(`cd backend && npx wrangler deploy --config ../wrangler.jsonc`)은 원래 `npx`라 그대로 두었다.
+
+### 로컬 검증
+
+- Cloudflare 빌드 환경 문제라 로컬에서는 재현할 수 없다. 로컬에서 같은 명령(`npx -y pnpm@11.3.0 …`)이 `pnpm`과 같은 결과(`--frozen-lockfile` 통과, build 통과)인지만 확인했다.
+
+### 배포 후 검증
+
+- 실패한 빌드에서 [Retry build] → 새 빌드(`bcf3188f`)가 바뀐 명령으로 설치(415개)·빌드·배포까지 성공했다.
+- 그다음 `main` 머지 네 번(#468 `5ba843e`, #470 `63eb0ec`, #473 `820f083`, #474 `efd8074`)은 손대지 않아도 자동으로 빌드·배포됐다(Build history 네 줄 모두 성공 표시).
+- 운영 `GET /api/health` 200 `{ ok, db, r2: true }`, 새 코드의 응답 칸(`/api/blogs/:id`의 `contentShare`·`featuredPostIds`)이 바로 보였다.
+
+### 관련
+
+- PR #466(첫 자동 빌드), #467·#468(README 배포 절)
+
+---
+
+## TS-6. 화면 요소가 다른 요소에 덮여 눌리지 않음·화면 밖으로 나감 (유저 시나리오 B)
+
+### 문제
+
+세웅 님 유저 시나리오 B(#447)에서 다섯 곳을 찾았다. 모두 보이는데 실제로 누르면 다른 것이 눌리거나, 화면 밖이라 누를 수 없었다.
+
+| 시나리오 | 화면·폭 | 현상 |
+|---|---|---|
+| PC 블로그 사이드바 문제 1 | 블로그 홈을 내린 뒤 | 오른쪽 아래 [맨 위로]를 누르면 메시지 창이 열림 |
+| PC 블로그 사이드바 문제 3 | 632–715px | 머리말 오른쪽(테마·로그아웃·메뉴)이 화면 밖, 계정 이름이 네 줄로 꺾임 |
+| PC 블로그 사이드바 문제 4 | 640px 관리 홈 | "인기글" 칸이 60px로 줄고 "유입 채널" 카드가 제목을 덮음 |
+| 스팸 필터 문제 1 | 932–1120px 관리 > 댓글·방명록 설정 | 스팸필터 × 와 [추가]가 옆 칸에 덮여 안 눌림 |
+| 홈편집 문제 2 | PC 홈편집 | 계정 메뉴의 [통계]가 "취소·홈편집·적용" 막대 밑에 깔림 |
+
+### 원인
+
+다섯 곳 모두 "자리를 정하는 규칙이 겹침을 막지 않음"이 원인이었다(세웅 님이 `elementFromPoint`로 덮은 요소를 확인).
+
+- **같은 자리·같은 층:** `.bl-floating`([맨 위로])과 `.bl-chat-launcher`(메시지)가 둘 다 `position: fixed`, 오른쪽 아래, `z-index: var(--pe-z-float)`. 나중에 그린 메시지 버튼이 위에 왔다.
+- **줄어들지 않는 칸:** flex 안의 `.bp-search`는 `width: 314px`에 `min-width`가 기본값(`auto`, 내용 폭)이라 310px 밑으로 줄지 않았다. 그래서 오른쪽 버튼 묶음을 밀어냈고, `.bl`의 `overflow-x: clip` 때문에 밀어서 볼 수도 없었다.
+- **고정 폭 옆 칸:** `.bm-split`은 `grid-template-columns: minmax(0, 1fr) minmax(0, 294px)`라 옆 칸이 먼저 294px를 가져가고, 인기글 칸은 남는 60px. 글 제목은 줄바꿈 없이 넘쳐 옆 카드 밑으로 들어갔다. 한 줄로 쌓는 규칙은 휴대폰(`.is-phone`)에만 있었다.
+- **넘치는 grid 칸:** `.bm-filters`는 늘 4칸(`repeat(4, minmax(0, 1fr))`)인데 안의 입력칸·목록이 207px라, 칸이 155px가 되면 넘쳐 옆 칸 목록이 ×·[추가] 위를 덮었다.
+- **같은 sticky 층:** 위 막대 `.bp-top`과 홈편집 막대 `.bl-edit-top`이 둘 다 `position: sticky; z-index: 10`. 계정 메뉴(`.bl-menu`)는 위 막대 안에서만 층이 높아서, 뒤에 그려진 홈편집 막대에 덮였다.
+
+### 수정
+
+| 곳 | 바꾼 코드 | 결과 |
+|---|---|---|
+| `front/src/styles/blog.css` | `.bl:has(.bl-chat-launcher) .bl-floating { bottom: 메시지 버튼 위 }` | 메시지 버튼이 있는 화면에서 [맨 위로]가 그 위에 뜸 |
+| `blog.css` | `.bp-search { min-width: 0 }`, `.bp-me > button { white-space: nowrap }` | 검색 칸이 먼저 줄고 계정 이름은 한 줄 |
+| `blog-manage.css`, `ui/tokens.css` | `.bm-split`을 flex-wrap으로, 인기글 칸 `flex: 999 1 var(--bm-split-main-min)`(400px) | 인기글 칸이 400px보다 좁아지면 옆 카드가 아래로 |
+| `blog-manage.css`, `tokens.css` | `.bm-filters { repeat(auto-fit, minmax(min(100%, var(--bm-filter-min)), 1fr)) }`(220px), `.bm-filter { min-width: 0 }` | 칸이 좁으면 다음 줄로 |
+| `blog.css` | `.bp-top:has(.bl-menu) { z-index: var(--pe-z-option) }` | 메뉴가 열려 있는 동안만 위 막대가 홈편집 막대 위. 늘 올리면 스크롤할 때 홈편집 막대가 위 막대 밑으로 숨어서 열린 동안만으로 했다 |
+
+새 폭 값은 토큰(`tokens.css`)에 두었다(하드코딩 금지 테스트 `no-hardcoded.test.ts` 통과).
+
+### 로컬 검증
+
+`wrangler dev` + 빌드한 화면, Playwright로 실제 그 자리에 무엇이 있는지(`elementFromPoint`) 확인했다.
+
+| 확인 | 수정 전(문서) | 수정 후 |
+|---|---|---|
+| [맨 위로] 가운데 점 | 메시지 버튼 | [맨 위로] |
+| 머리말 오른쪽 끝 / 창 폭 (632·685·715px) | 716 / 632 | 612 / 632 · 665 / 685 · 695 / 715 |
+| 640px 관리 홈 인기글 칸 폭 | 60px | 344px(옆 카드는 아래) |
+| 1024px 스팸필터 4칸의 마지막 버튼 | 옆 칸 목록 | 4칸 모두 자기 버튼(2×2 배치) |
+| 홈편집 계정 메뉴 [통계] | 홈편집 막대 | [통계] |
+
+front check·test(297)·build 통과.
+
+### 배포 후 검증
+
+- 운영(`main` `820f083`)에서 로그아웃 상태로 `/blog` 머리말을 다시 쟀다: 632px 612/632, 685px 665/685, 715px 695/715, 1280px 1140/1280으로 모두 화면 안. 625px은 휴대폰 배치라 머리말 막대가 없다.
+- 관리·홈편집 화면은 로그인이 필요해 운영에서는 재지 않았다(운영 데이터를 만들지 않기 위해). 같은 코드를 로컬에서 위 표처럼 확인했다.
+
+### 관련
+
+- 이슈 #471, PR #472(`front`) · #473(`main`)
+- 시나리오: `docs/scenario_박세웅/scenario(PC 블로그 사이드바).md`, `scenario(스팸 필터와 차단).md`, `scenario(홈편집).md`
+
+---
+
+## TS-7. 저장은 되는데 어디에도 쓰이지 않던 설정 (표시 시간·기본 서체·콘텐츠 공유·CCL·대표글)
+
+### 문제
+
+| 시나리오 | 현상 |
+|---|---|
+| 관리 블로그 설정 문제 1 | 표시 시간을 UTC로 저장해도 글·목록 시각이 한국 시각 그대로 |
+| 서체와 콘텐츠 공유 설정 문제 1 | 기본 서체·크기가 글쓰기에, 오른쪽 버튼 금지·자동 출처·CCL이 글 보기에 반영되지 않음 |
+| 서체와 콘텐츠 공유 설정 문제 2 | 설정 > 콘텐츠 공유 CCL "사용" 저장 뒤 관리 > 콘텐츠 설정 "저작물 사용 허가"는 "표시하지 않습니다" |
+| 홈편집 문제 1 | [+ 대표글] 탭에 "대표글을 골라 주세요."만 있고 고를 수 없음 |
+
+### 원인
+
+```text
+설정 화면 ──PATCH /api/blog/settings──▶ blog_settings.settings(JSON) ✓ 저장됨
+                                           │
+            읽는 곳 없음 ◀──────────────────┘
+  - 시각: blog-view.ts dotDateTime이 new Date().getHours() → 보는 사람 컴퓨터 시간대
+  - 서체: 글쓰기 START_LOOK이 "나눔고딕 15" 고정
+  - 공유: 글 보기는 작성자의 설정을 받을 길이 없음(GET /api/blog/settings는 내 것만, 공개 프로필에는 없음)
+  - CCL: contents.ccl("표시합니다")과 share.ccl("사용")이 서로 다른 칸
+  - 대표글: 화면에 탭만 있고 저장할 칸·그릴 코드가 없음
+```
+
+### 수정
+
+| 곳 | 바꾼 코드 | 바뀐 흐름 |
+|---|---|---|
+| `front/src/utils/blog-view.ts` | `setDisplayTimeZone(zone)`, 날짜·시각을 `Intl.DateTimeFormat({ timeZone })`의 부분값으로 | 모든 `dotDate`·`dotDateTime`·`dashDateTime`이 그 시간대 |
+| `front/src/utils/post-editor-config.ts` | `setStartFont(font, size)`가 `START_LOOK`을 바꿈 | 새 글·새 블록이 그 서체로 시작 |
+| `front/src/utils/blog-settings.ts`, `server-data.ts` | 로그인 때 `loadMySettings()`(GET 한 번), 저장 성공 때 `applyMySettings(patch)` | 첫 화면부터, 저장하면 바로 적용 |
+| `backend/src/routes/blog-profile-schema.ts`, `/api/blog-profile.ts` | 공개 프로필에 `contentShare: { noRightClick, source, ccl }` | 글 보기가 작성자 프로필에서 읽음 |
+| `front/src/screens/blog-post/index.tsx` | 작성자 프로필을 읽고 `onContextMenu` 막기, `onCopy`에 "출처: 블로그 이름 글 주소" 붙이기, 글 아래 CCL 줄. 내 글에는 막기·출처 안 함 | 작성자 설정대로 |
+| `backend/src/routes/blog-settings-schema.ts` `applyPatch` | `share.ccl`이나 `contents.ccl` 중 하나가 오면 둘 다 같은 뜻으로 | CCL이 한 설정 |
+| 같은 파일, `/api/blog-settings.ts` | `featured`(내 글 id 0–3개, 같은 글 두 번 400) | 마이그레이션 없이 같은 JSON에 |
+| `blog-profile-schema.ts` | 공개 프로필에 `featuredPostIds` | 블로그 홈이 읽음 |
+| `front/src/screens/blog-home-edit/index.tsx`, `blog-home/components/blog-sections.tsx` | 대표글 탭에 내 공개 글 체크 목록(3개까지), [적용] 때 `PATCH { featured }`. 블로그 홈 소개 아래 "대표글"(보는 사람이 읽을 수 있는 글만) | 고르고 보임 |
+
+- 표시 시간은 "내가 보는 시각의 기준"으로 적용했다. 남의 블로그 글도 내 설정 시간대로 보인다(설정 문장 "표시 시간은 ○○를 기준으로 설정합니다"와 같은 뜻).
+
+### 로컬 검증
+
+| 확인 | 결과 |
+|---|---|
+| `display-time-zone.test.ts`: 같은 시각 `07:05Z` | Asia/Seoul `16:05`, UTC `07:05`, 날짜도 바뀜(`20:30Z` → 서울 다음 날 `05:30`), 모르는 시간대는 오류 없이 이 컴퓨터 시간대 |
+| `blog-settings-schema.test.ts` | CCL 두 칸 함께 저장 3가지, `featured` 3개까지·중복 400·형식 400·다른 칸 저장 때 그대로 |
+| `blog-profile-schema.test.ts` | `contentShare` 기본값·저장값·깨진 JSON |
+| 두 계정 Playwright | UTC 저장 뒤 글 시각이 `datetime`의 UTC 시각과 같음, 다른 계정 화면에 CCL 줄, 오른쪽 버튼 `defaultPrevented`, 관리 > 콘텐츠 설정 CCL "표시합니다", 대표글 고른 글이 휴대폰 남의 블로그 홈에 "대표글"로 보임 |
+
+### 배포 후 검증
+
+- 운영 `GET /api/blogs/<공개 블로그 id>` 응답에 `contentShare`와 `featuredPostIds`가 있음을 확인했다(배포 직후, `main` `820f083`).
+- 설정을 바꾸는 확인은 운영 데이터를 바꾸므로 하지 않았다. 팀원 시나리오 재확인 때 본다.
+
+### 관련
+
+- 이슈 #471, PR #472 · #473
+- 시나리오: `scenario(관리 블로그 설정 나머지 칸).md`, `scenario(서체와 콘텐츠 공유 설정).md`, `scenario(홈편집).md`
+
+---
+
+## TS-8. 댓글·이웃 화면이 서버와 어긋남 (답글·지운 댓글·이웃 수·내 블로그 주소·휴대폰 댓글·스팸 댓글)
+
+### 문제
+
+| 시나리오 | 현상 |
+|---|---|
+| 댓글과 답글 문제 1 | [답글]로 쓴 글이 첫 댓글 아래가 아니라 "@별명 …" 새 댓글로 맨 아래. 서버에도 `parentId` 없음 |
+| 댓글과 답글 문제 2 | 이웃이 지운 댓글이 작성자 화면에서 "작성자 이름 / 삭제된 댓글이에요." |
+| 댓글과 답글 문제 3 | 작성자가 `/blog/u/<자기 id>`로 열면 글 0개(같은 블로그 `/blog/me`는 23개) |
+| 댓글 모음 문제 1 | 휴대폰 댓글 모음에서 줄을 누르면 주소는 `#comments`인데 글 맨 위만 보임 |
+| 이웃 추가와 서로이웃 문제 1 | [이웃추가] 뒤 "0명의 이웃" 그대로, 새로고침해야 1명 |
+| 이웃 추가와 서로이웃 문제 3 | 이달의 블로그에서 내 블로그에도 [+이웃추가] |
+| 스팸 필터와 차단 문제 2 | 필터에 걸린 댓글이 쓴 사람 화면에서도 바로 사라져 걸린 것을 알 수 있음 |
+| 스팸 필터와 차단 문제 3 | 방명록에는 스팸 필터가 안 걸림 |
+
+### 원인
+
+| 문제 | 기존 코드와 데이터 흐름 |
+|---|---|
+| 답글 | `comment-list/index.tsx`의 `reply(name)`이 입력칸에 `@name `만 넣고, `addComment(postId, text)`는 `parentId` 없이 보냄. 서버 `POST …/comments`는 `parentId`를 받을 수 있었음 |
+| 지운 댓글 이름 | 서버는 지운 댓글의 `author`를 `null`로 줌 → `server-data.ts` `toComment`가 `author ? … : ME`로 **보는 사람**을 채움 |
+| `/blog/u/내 id` | 화면은 내 글을 작성자 `ME`(`"me"`)로 들고 있음(`screenUser`) → 주소의 실제 id로 고르면 0개 |
+| 휴대폰 `#comments` | 휴대폰 글 화면에는 아래 댓글 목록이 없고 댓글은 아래 창으로만 열림. `#comments`로 내려가는 효과가 `if (phone) return`으로 끝남 |
+| 이웃 수 | "n명의 이웃"은 `GET /api/blogs/:id`의 `neighborCount`. 이웃추가는 이웃 목록·피드만 다시 읽고 프로필은 안 읽음 |
+| 내 블로그 [이웃추가] | `monthly-blog.tsx`가 내 블로그인지 보지 않고 버튼을 그림(서버는 나를 이웃으로 추가하는 것을 막음) |
+| 스팸 댓글 | 서버는 걸린 댓글도 201로 답하고(쓴 사람이 모르게) 휴지통에 둠 → 화면은 저장 뒤 목록을 다시 읽는데 목록에는 휴지통 댓글이 없음 |
+| 방명록 | `guestbook.ts` 쓰기는 쓰기 권한만 보고 `caughtBy`(스팸 필터)를 안 부름 |
+
+### 수정
+
+| 곳 | 바꾼 코드 |
+|---|---|
+| `comment-list/index.tsx`, `comment-item.tsx` | [답글]이 그 댓글 id를 기억(`replyTo`)해 `addComment(postId, text, replyTo.id)`, 입력칸 위 "○○님에게 답글 [취소]". 답글·지운 댓글에는 [답글] 없음 |
+| `server-data.ts` `toComment`, `comment-item.tsx` | 작성자 없으면 `userId: ""` → 이름·사진·메뉴 없이 "삭제된 댓글이에요."와 시각만 |
+| `screens/blog/index.tsx` | 주소의 블로그 주인 id를 `screenUser()`로 바꿔 내 id면 `ME`로(`/blog/me`와 같은 화면) |
+| `blog-post/index.tsx` | 휴대폰에서 `#comments`면 `setSheet({ kind: "comments" })`로 댓글 창(의존성은 바뀌지 않는 `setSheet`만, 창을 닫은 뒤 다시 열리지 않게) |
+| `server-data.ts` `setNeighbor` | 성공 뒤 `loadProfile(userId)`도 함께 |
+| `monthly-blog.tsx` | `id !== ME`일 때만 이웃 버튼 |
+| `server-data.ts` `addComment` | 응답(서버가 만든 댓글)이 다시 읽은 목록에 없으면 이번 화면에만 넣어 둠. 다시 읽으면 사라짐(서버 약속 그대로) |
+| `backend/src/routes/guestbook.ts` | 같은 `caughtBy`로 검사, 걸리면 `deleted_at`·`deleted_by = 주인`으로 넣어 주인의 방명록 휴지통에. 쓴 사람은 같은 응답 |
+
+### 로컬 검증
+
+두 계정(PC 1280 작성자, 휴대폰 375 이웃) Playwright로 시나리오 순서를 그대로 했다.
+
+| 확인 | 결과 |
+|---|---|
+| 휴대폰 커버 [이웃추가] | "0명의 이웃" → 누르자 "1명의 이웃" |
+| `/blog/monthly`를 주소로 바로 | 내 블로그 버튼 없음, 이웃인 블로그 "이웃" (문제 2는 지금 코드에서 재현 안 됨) |
+| [답글] → 등록 | 서버 목록에서 그 댓글의 `replies`에 들어감, 답글에 [답글] 없음 |
+| 이웃이 댓글을 지움 → 작성자 화면 | `.is-gone` 한 줄, 작성자 이름 없음 |
+| `/blog/u/<작성자 id>` | 글 2개 모두 보임 |
+| 휴대폰 `/blog/p/<id>#comments` | 댓글 창(입력칸) 열림 |
+| 본문 필터 "광고" + 이웃이 "광고 댓글" | 이웃 화면에 그 댓글 남음 |
+| 이웃이 "광고 방명록" | 응답 201, 작성자 방명록 목록에 없음(휴지통) |
+
+backend test 593, front test 297 통과.
+
+### 배포 후 검증
+
+- 운영 배포(`main` `820f083`) 뒤 로그아웃 상태 화면과 API로 확인할 수 있는 것만 봤다(`/api/health`, 새 응답 칸). 댓글·이웃은 운영 데이터를 만들어야 해서 팀원 시나리오 재확인 때 본다.
+
+### 관련
+
+- 이슈 #471, PR #472 · #473
+- 시나리오: `scenario(댓글과 답글).md`, `scenario(댓글 모음과 댓글 관리).md`, `scenario(이웃 추가와 서로이웃).md`, `scenario(스팸 필터와 차단).md`
+
+---
+
+## TS-9. 서버 요청이 막히면(429) 내 블로그에 없는 글·가짜 숫자가 보임
+
+### 문제
+
+- 어디서: 로그인 상태 `/blog/me` 사이드바·글 목록(세웅 님 시나리오 PC 블로그 사이드바 문제 2).
+- 현상: 메뉴를 빠르게 옮겨 다닌 뒤 `/blog/me`를 열자 전체 382 · 오늘 28 · 어제 23, 분류 "게시판·여행·일상·개발", "바다가 보이는 작은 마을에서 보낸 주말" 같은 없는 글이 보였다. 그때 `/api/blogs/…/posts`·`/api/stats/summary`가 429.
+
+### 원인
+
+```text
+loadSession()
+ ├─ loadMyPosts(): 실패(429) → return   ← 연습용 dummy/blog.ts의 내 글이 그대로 남음
+ ├─ loadStats():   실패(429) → return   ← DAILY_VIEWS(가짜 방문 수)가 그대로
+ └─ loadCategories(): 실패 → return     ← CATEGORIES.me = ["게시판", "여행", "일상", "개발"] 그대로
+```
+
+연습용 데이터는 vite 개발 모드에서 화면을 그리려고 둔 것인데, 서버 로그인에서는 "서버에서 읽어 오면 바꿔 끼운다"는 방식이라 읽기가 실패하면 그대로 보였다.
+
+### 수정
+
+| 곳 | 바꾼 코드 | 바뀐 흐름 |
+|---|---|---|
+| `server-data.ts` `dropMyStandIns()` | 로그인 확인 직후, 읽기 전에 내 연습용 글·방문 수·유입·분류를 비움 | 실패해도 빈 블로그(가짜 없음) |
+| `server-data.ts` `retrying()` | 내 글 목록·통계 요약·카테고리는 실패하면 1.5초·3초 뒤 두 번 더 | 잠깐 막힌 429는 다시 읽혀 채워짐 |
+
+### 로컬 검증
+
+- 새 계정으로 로그인한 뒤 `/blog/me`를 0.5초마다 12번(6초) 읽어, 연습용 글 제목("바다가 보이는 작은 마을", "꽃시장 다녀온 날")과 분류 "게시판"이 한 번도 나오지 않음을 확인했다(전에는 서버 글이 오기 전까지 보였음).
+- front test 297 통과(연습용 데이터를 쓰는 vite 개발 모드 테스트는 그대로).
+
+### 배포 후 검증
+
+- 운영에서 429를 일부러 만들지는 않았다(운영 속도 제한을 건드리지 않기 위해). 코드 경로가 로그인 직후 무조건 비우는 방식이라 429 여부와 상관없이 가짜 데이터가 남지 않는다.
+
+### 관련
+
+- 이슈 #471, PR #472 · #473
+
+---
+
+## TS-10. 글 휴지통·공지/페이지/서식·중복 발행이 약속과 다름 (유저 시나리오 A 후보)
+
+### 문제
+
+민성 님 유저 시나리오 A(#425) 문서의 "코드로 미리 찾은 후보" 세 개를 로컬에서 재현했다.
+
+| 시나리오 | 현상 |
+|---|---|
+| 글 삭제와 휴지통 | 약관 제9조는 "지운 글 30일 보관·그 안에 복구·지나면 자동 완전 삭제"인데, 지우면 `deleted_at`만 남고 휴지통 화면·복구 API·삭제 작업이 없음 |
+| 공지·페이지·서식 | 관리에서 [공지 쓰기]·[페이지 쓰기]·[서식 쓰기](`/blog/write?type=…`)로 써도 모두 일반 글로 발행. 공지 관리·페이지 관리·서식 관리 목록에 안 들어감 |
+| 글쓰기 기본 발행 | [발행]을 응답 전에 한 번 더 누르면 새 글이 두 개 |
+
+### 원인
+
+- 휴지통: `DELETE /api/posts`는 `deleted_at`만 적음. 읽는 API·화면·예약 작업이 없었다.
+- 종류: 글쓰기 화면은 주소의 `edit`만 읽고 `type`은 읽지 않았다. 첫 저장 `POST /api/posts/drafts`에 `kind`를 안 보내 서버 기본값 `post`, 공지 표시(`isNotice`)도 안 보냄.
+- 중복: [발행]은 임시저장이 없으면 `POST /api/posts/drafts`로 새 초안을 만들고 발행한다. 요청마다 새 `Idempotency-Key`라 두 번째 클릭도 새 초안을 만들었다.
+
+### 수정
+
+| 곳 | 바꾼 코드 |
+|---|---|
+| `backend/src/routes/post-trash.ts`(새), `post-trash-schema.ts`(새), `app.ts` | `GET /api/manage/trash?page=&q=`(지운 글·공지·페이지, 완전 삭제될 때 `purgeAt`), `POST /api/manage/trash/restore { ids }`(하나라도 내 휴지통 글이 아니면 아무것도 안 바꾸고 404) |
+| 같은 파일 `purgeOldTrash`, `scheduled.ts` | 1시간마다 지운 지 30일 지난 글 50개씩: 댓글 공감·댓글·태그·사진 연결·공감·읽음·이력·예약 취소·북마크·알림 줄, 그리고 글. 모든 문장이 "아직 휴지통이고 30일 지남"을 다시 확인(한 batch = 한 트랜잭션)해서 사이에 복구된 글은 남음. 사진·파일 R2는 기존 media-cleanup이 지움 |
+| `front/src/screens/blog-manage/components/manage-post-trash.tsx`(새) 등 | 관리 > 콘텐츠 > 글 휴지통(`/blog/manage/posts/trash`): 종류·지운 때·완전 삭제 때, 골라서 [복구] |
+| `front/src/utils/drafts.ts`, `server-data.ts`, `post-editor/index.tsx` | `?type=`을 읽어 첫 저장에 `kind`(page·template), 공지는 `isNotice: true`로 발행, 페이지는 카테고리·태그 없이. 서식은 [발행]을 누르면 저장만 하고 서식 관리로 |
+| `post-editor/index.tsx` | `publishing` ref: 보내는 중이면 다시 눌러도 "발행하는 중이에요…"만 |
+
+### 로컬 검증
+
+| 확인 | 결과 |
+|---|---|
+| 글 지우기 → 관리 > 글 휴지통 | 그 글이 보임, 골라 [복구] → `GET /api/posts/:id` 200 |
+| `post-trash.test.ts` | 30일, `purgeAt` = 지운 때 + 30일, 1시간 작업의 기준 시각 |
+| `/blog/write?type=notice`·`template`·`page`로 써서 [발행] | 공지 관리·서식 관리·페이지 관리에 각각 들어감, 서식은 서식 관리 화면으로 이동 |
+| front check·test(297)·build, backend check·test(593) | 통과 |
+
+### 배포 후 검증
+
+- 운영 `GET /api/manage/trash` 로그인 없이 401(새 주소가 있음, 전에는 404).
+- 완전 삭제 작업은 30일 지난 휴지통 글이 있어야 실제로 지운다. 배포 뒤 1시간 작업 기록(Workers 로그 `post trash: purged n posts`)으로 확인한다.
+
+### 관련
+
+- 이슈 #471, PR #472 · #473
+- 시나리오: `docs/scenario_정민성/scenario(글 삭제와 휴지통).md`, `scenario(공지·페이지·서식).md`, `scenario(글쓰기 기본 발행).md`
 
 ---
 
