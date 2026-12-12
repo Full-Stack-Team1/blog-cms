@@ -31,6 +31,7 @@
 /* A link inside a muted sentence: dark and underlined so it reads as a link (Lighthouse contrast·link-in-text-block, #456). */
 .bl-empty a { color: var(--pe-ink); text-decoration: underline; }
 .bl-empty.is-page { min-height: 60dvh; display: grid; place-items: center; }
+.bl-empty.is-page.is-loading { min-height: 100dvh; }
 .bl-private { display: inline-flex; align-items: center; gap: var(--pe-s3); color: var(--pe-muted); }
 .bl-notice { position: fixed; left: 50%; bottom: calc(var(--bl-tabs-h) + var(--pe-s16)); transform: translateX(-50%); z-index: var(--pe-z-overlay); max-width: calc(100% - var(--bl-side) * 2); padding: var(--pe-s10) var(--pe-s16); border-radius: var(--pe-radius-md); background: var(--pe-tooltip-bg); color: var(--pe-on-dark); font-size: var(--bl-fs-meta); }
 .bl-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--bl-clamp-long); overflow: hidden; color: var(--pe-label); font-size: var(--bl-fs-body); line-height: var(--bl-lh-body); word-break: break-all; }
