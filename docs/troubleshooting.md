@@ -18,6 +18,7 @@
 | 번호 | 날짜 | 문제 | 상태 |
 |---|---|---|---|
 | [TS-1](#ts-1-블로그-홈-focus-카드의-공감댓글-수가-0으로-보임) | 2026-12-12 | 블로그 홈 FOCUS 카드의 ♡·💬 숫자가 모두 0 | 해결 (#438) |
+| [TS-2](#ts-2-node-26에서-front-테스트-28개-실패-localstorage가-undefined) | 2026-12-12 | Node 26에서 front 테스트 28개 실패 | 해결 (#444) |
 
 아직 고치지 않은 문제는 [맨 아래](#아직-고치지-않은-문제)에 적는다.
 
@@ -182,8 +183,115 @@ FOCUS 카드가 각각 ♡10·댓글 1개, ♡40·댓글 4개인지, 글 4의 id
 
 ---
 
+## TS-2. Node 26에서 front 테스트 28개 실패 (localStorage가 undefined)
+
+### 문제
+
+- 어디서: `/front`에서 `pnpm run test` (Vitest + jsdom). 이 PC는 Node v26.14.0이다. `package.json`의 `engines.node`가 `>=22.14`라서 Node 26도 지원 범위다.
+- 현상: 281개 중 28개가 실패했다.
+  - `test/login.test.tsx` 23개
+  - `test/operator.test.ts` 4개
+  - `test/site-settings.test.ts` 1개
+- 오류 메시지는 모두 `localStorage`에서 났다.
+  - `TypeError: Cannot read properties of undefined (reading 'clear')`
+  - `TypeError: Cannot read properties of undefined (reading 'setItem')`
+  - 로그인 테스트 2개는 시간 초과였는데, 로그인 정보를 `localStorage`에 저장하지 못해 화면이 다음 단계로 넘어가지 않은 것이다.
+- TS-1 작업 중 수정 전과 후 코드가 같은 28개로 실패해서, 화면 코드 문제가 아니라 원래 있던 실패로 분리해 두었다.
+
+### 원인
+
+실패한 테스트들은 로컬 로그인·운영자 판단·사이트 설정이 `localStorage`에 저장되는지 본다. 예를 들어 `beforeEach(() => localStorage.clear())`로 시작한다. 그런데 테스트 안에서 `localStorage` 자체가 `undefined`였다.
+
+`localStorage`가 테스트 안에 들어오는 흐름은 다음과 같다.
+
+```text
+Node 프로세스 시작
+ └─ (Node 25부터) Node가 자체 전역 localStorage·sessionStorage를 만든다
+      └─ --localstorage-file 옵션이 없으면 값은 undefined
+         (실행 시 "localStorage is not available because --localstorage-file was not provided" 경고)
+Vitest jsdom 환경 준비
+ └─ jsdom 창(window)의 전역 이름을 globalThis에 복사한다
+      └─ 단, globalThis에 이미 있는 이름은 건너뛴다 → localStorage는 Node의 undefined가 그대로 남음
+테스트 실행
+ └─ localStorage.clear() → undefined.clear() → TypeError
+```
+
+확인한 사실
+
+| 확인 | 결과 |
+|---|---|
+| Node 26에서 `node -e` 로 전역 확인 | `localStorage` 이름이 있고 값은 `undefined` |
+| jsdom 테스트 안에서 `jsdom.window.localStorage` | `object` (jsdom 저장소는 정상) |
+| 같은 테스트 안에서 전역 `localStorage`, `window.localStorage` | 둘 다 `undefined` (`window === globalThis`) |
+| 코드 그대로 `NODE_OPTIONS=--no-webstorage`로 Node 저장소를 끄고 실행 | 30개 모두 통과 |
+
+마지막 확인이 원인을 직접 보여 준다. Node가 전역 이름을 먼저 차지하지 않으면, 즉 Node 22와 같은 조건이면 코드를 바꾸지 않아도 통과한다. 그래서 Node 22를 쓰는 사람에게는 보이지 않고 Node 25 이상에서만 실패한다.
+
+### 수정
+
+테스트 설정만 바꿨다. 화면·서버 코드는 바꾸지 않았다.
+
+1. `/front/test/setup-storage.ts`를 새로 만들었다. jsdom 환경이고 전역 `localStorage`·`sessionStorage`가 `undefined`일 때만 jsdom의 저장소를 연결한다.
+
+   ```ts
+   const dom = (globalThis as { jsdom?: { window: Window } }).jsdom;   // Vitest jsdom 환경이 넘겨주는 jsdom 객체
+   if (dom) {
+     for (const name of ["localStorage", "sessionStorage"] as const) {
+       if (globalThis[name] === undefined) Object.defineProperty(globalThis, name, { value: dom.window[name], configurable: true, writable: true });
+     }
+   }
+   ```
+
+2. `/front/vite.config.ts`의 `test.setupFiles` 맨 앞에 이 파일을 넣었다.
+
+   ```ts
+   setupFiles: ["test/setup-storage.ts", "test/setup-tokens.ts"],
+   ```
+
+바뀐 흐름은 다음과 같다.
+
+```text
+Vitest jsdom 환경 준비 (Node의 localStorage = undefined 가 남아 있음)
+ └─ setup-storage.ts: undefined면 jsdom.window.localStorage 로 바꿔 줌
+테스트 실행
+ └─ localStorage.clear() → jsdom 저장소를 비움 → 테스트 진행
+```
+
+- Node 22처럼 Node 자체 저장소가 없으면 이미 jsdom 저장소가 들어 있다. 그래서 `undefined` 조건에 걸리지 않고 아무것도 바꾸지 않는다.
+- jsdom이 아닌 테스트(`node` 환경)는 `jsdom` 객체가 없으니 건너뛴다.
+- 다른 방법도 검토했다. Node 실행 옵션 `--no-webstorage`를 쓰면 Node 22에서 모르는 옵션이라 실행 자체가 실패할 수 있다. 그래서 Node 버전에 상관없는 설정 파일 방식을 골랐다.
+
+### 로컬 검증
+
+| 명령 (`/front`) | 결과 |
+|---|---|
+| 수정 전 `pnpm exec vitest run test/login.test.tsx test/operator.test.ts test/site-settings.test.ts` | 30개 중 28개 실패 |
+| 수정 후 같은 명령 | 30 / 30 통과 |
+| 수정 후 `pnpm run test` (전체) | 43개 파일, **282 / 282 통과** (TS-1에서 더한 테스트 1개 포함) |
+| `pnpm run check` | 통과 |
+| `pnpm run build` | 통과 |
+| Node 22와 같은 조건(`NODE_OPTIONS=--no-webstorage`), 수정 전 코드 | 30 / 30 통과 → 원인이 Node 전역 저장소임을 확인 |
+| 같은 조건, 수정 후 코드 | 30 / 30 통과 → Node 22 조건에서도 이번 설정이 해가 없음 |
+
+- 확인하지 못한 것: 이 PC에 Node 22가 없어서 실제 Node 22로는 돌리지 않았다. Node 26에서 Node 자체 저장소를 끄는 옵션으로 같은 조건을 만들어 확인했다.
+
+### 배포 후 검증
+
+- 테스트 설정만 바뀌어서 화면·서버 결과물은 그대로다. 그래서 다시 배포하지 않았다.
+- 수정 후 빌드한 `/front/dist/index.html`이 불러오는 파일이 `assets/index-BtBmy0if.js`다. 운영 `https://blog-cms.choisw0404coconut.workers.dev/blog`가 불러오는 파일도 같은 이름이라, 결과물이 바뀌지 않았음을 확인했다.
+
+### 관련
+
+- 이슈 #444
+- PR #445 (`front`), #446 (`main`)
+- 바뀐 파일
+  - `/front/test/setup-storage.ts`
+  - `/front/vite.config.ts`
+
+---
+
 ## 아직 고치지 않은 문제
 
 | 발견일 | 문제 | 확인 내용 |
 |---|---|---|
-| 2026-12-12 | `/front`의 `pnpm run test`에서 28개 실패 | `test/login.test.tsx` 23개, `test/operator.test.ts` 4개, `test/site-settings.test.ts` 1개. `origin/front`(`4fd3f36`)에서도 같은 28개가 실패한다. 화면 코드가 바뀐 뒤 테스트가 따라오지 못한 것으로 보이며 원인은 아직 보지 않았다 |
+| – | 없음 (2026-12-12에 적었던 front 테스트 28개 실패는 TS-2로 해결) | – |
