@@ -289,8 +289,9 @@ async function ensureUser(id: string): Promise<void> {
 function putListPost(id: string, userId: string, title: string, excerpt: string, visibility: string, at: string, cover: string | null = null) {
   const known = POSTS.find((p) => p.id === id);
   const post = toPost(id, userId, title, known?.body.length ? known.body : [excerpt], visibility, at);
-  // A list knows less than what was read before: keep the category and photos already known.
-  if (known) { post.category = known.category; post.photos = known.photos; post.files = known.files; }
+  // A list knows less than what was read before: keep the category, photos and ♡·공유·조회 numbers already known
+  // (a list card has no numbers; GET /api/post-counts filled them, #438).
+  if (known) { post.category = known.category; post.photos = known.photos; post.files = known.files; post.likes = known.likes; post.shares = known.shares; post.reads = known.reads; }
   if (cover && !post.photos.length) post.photos = [cover];
   putPost(post);
 }
@@ -310,6 +311,7 @@ export async function loadHome(): Promise<void> {
     api<ServerMonthlyBlog[]>("GET", "/api/home/monthly-blogs"),
     api<ServerHomePicks>("GET", "/api/home/picks"),
   ]);
+  const shown: string[] = [];
   if (hot.ok) {
     const topics = hot.data.map((t) => ({
       topic: t.topic,
@@ -321,8 +323,11 @@ export async function loadHome(): Promise<void> {
     }));
     autoHot = topics;
     HOT_TOPICS.splice(0, HOT_TOPICS.length, ...pickedHot, ...autoHot);
+    shown.push(...topics.flatMap((t) => t.postIds));
   }
-  if (picks.ok) applyHomePicks(picks.data, false);
+  if (picks.ok) shown.push(...applyHomePicks(picks.data, false));
+  // The cards' ♡·💬 come from GET /api/post-counts, like the feed's; the home answers carry no numbers (#438).
+  await loadLikes(shown);
   if (monthly.ok) {
     const ids = monthly.data.map((m) => {
       knowUser(m.userId, m.nickname ?? m.loginId);
@@ -354,11 +359,16 @@ export function setHomePicks(p: HomePickIds, redraw = true) {
   if (redraw) changed();
 }
 
-/** 서버가 준 고른 글: 글은 POSTS에 넣고 id로 바꿔 setHomePicks. */
-export function applyHomePicks(p: ServerHomePicks, redraw = true) {
+/**
+ * 서버가 준 고른 글: 글은 POSTS에 넣고 id로 바꿔 setHomePicks. 넣은 글 id를 돌려준다.
+ * redraw면(운영자가 저장한 뒤) 카드의 ♡·💬 숫자도 GET /api/post-counts로 받아 다시 그린다(#438). loadHome은 직접 받는다.
+ */
+export function applyHomePicks(p: ServerHomePicks, redraw = true): string[] {
+  const all: string[] = [];
   const ids = (posts: ServerCard[]) => posts.map((c) => {
     knowUser(c.author.id, c.author.nickname ?? c.author.loginId);
     putListPost(c.id, screenUser(c.author.id), c.title, c.excerpt, "public", c.publishedAt, c.photo);
+    all.push(c.id);
     return c.id;
   });
   setHomePicks({
@@ -366,6 +376,8 @@ export function applyHomePicks(p: ServerHomePicks, redraw = true) {
     hot: p.hot.map((c) => ({ title: c.title, postIds: ids(c.posts) })),
     focus: p.focus.map((c) => ({ title: c.title, lead: c.lead, postIds: ids(c.posts) })),
   }, redraw);
+  if (redraw) void loadLikes(all).then(changed);
+  return all;
 }
 
 // ---- 글 공감 ♡ · 댓글 수 💬 (POST/DELETE /api/posts/:id/like, GET /api/post-counts) ----
