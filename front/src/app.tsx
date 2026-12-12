@@ -9,6 +9,7 @@ import { PrivacyScreen, TermsScreen } from "@/screens/legal";
 import { BlogStateProvider } from "@/contexts/blog-state";
 import { ChatStateProvider } from "@/contexts/chat-context";
 import { ThemeProvider } from "@/contexts/theme";
+import { SanctionDialog } from "@/components/sanction/sanction-dialog";
 import { ME, USERS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
@@ -96,6 +97,8 @@ export function App() {
         </Route>
         <Route path="*" element={<Navigate to={blogHref.feed} replace />} />
       </Routes>
+      {/* 차단·활동정지 안내 (#477): 어느 화면에서 403 BANNED·SUSPENDED가 와도 여기서 띄운다. */}
+      <SanctionDialog />
     </ThemeProvider>
   );
 }

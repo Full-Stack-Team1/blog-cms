@@ -64,8 +64,9 @@ describe("parseAdminUserId", () => {
 });
 
 describe("PatchAdminUserBody", () => {
-  it("takes user or admin", () => {
+  it("takes user, manager or admin (#477 권한부여)", () => {
     expect(parseInput(PatchAdminUserBody, { role: "admin" })).toEqual({ role: "admin" });
+    expect(parseInput(PatchAdminUserBody, { role: "manager" })).toEqual({ role: "manager" });
     expect(parseInput(PatchAdminUserBody, { role: "user" })).toEqual({ role: "user" });
   });
 
@@ -101,8 +102,19 @@ describe("toAdminUser / toAdminUserPage", () => {
       nickname: null,
       email: "old@test.local",
       role: "user",
+      staff: "user",
+      sanction: null,
       createdAt: "2026-12-01T00:00:00.000Z",
     });
+  });
+
+  it("shows 매니저 and a live sanction, and hides one whose time is over (#477)", () => {
+    const now = Date.parse("2026-12-12T00:00:00.000Z");
+    const live = { ...row, is_manager: 1, s_kind: "suspend" as const, s_reason: "도배", s_days: 3, s_until: "2026-12-14T00:00:00.000Z" };
+    expect(toAdminUser(live, now)).toMatchObject({ staff: "manager", sanction: { kind: "suspend", reason: "도배", days: 3, until: "2026-12-14T00:00:00.000Z" } });
+    expect(toAdminUser({ ...live, s_until: "2026-12-11T00:00:00.000Z" }, now).sanction).toBeNull();
+    expect(toAdminUser({ ...row, s_kind: "ban", s_reason: "사기", s_days: null, s_until: null }, now).sanction).toEqual({ kind: "ban", reason: "사기", days: null, until: null });
+    expect(toAdminUser({ ...row, role: "admin", is_manager: 1 }, now).staff).toBe("admin");
   });
 
   it("puts total, page and the page size beside the items", () => {

@@ -1,6 +1,7 @@
 // 방명록 (공동작업규칙 4절 2026-12-09 배분 최성원, button_action.md 8-13). Types in /api/guestbook.ts.
 // guestbookRouter is mounted at /api/blogs/:userId/guestbook (anyone's blog) and manageGuestbookRouter at
 // /api/manage/guestbook (방명록 관리 · 휴지통 of my blog). Deleting only records deleted_at; 영구 삭제 is from the trash.
+import { refuseSanctioned } from "../http/sanctions";
 import { Router, type RequestHandler } from "express";
 import { env } from "cloudflare:workers";
 import type { GuestbookDeleted, ManageGuestbookChanged } from "@api/guestbook";
@@ -53,6 +54,7 @@ guestbookRouter.get("/", async (req, res) => {
 /** 방명록 쓰기: signed in, and allowed by the owner's 방명록 작성 권한 (comments.guestbookAudience). */
 guestbookRouter.post("/", idempotent, async (req, res) => {
   const me = requireUser(res);
+  await refuseSanctioned(env.DB, me); // 활동정지 (#477)
   const blogId = blogOf(req);
   const { text } = parseInput(GuestbookBody, req.body);
   await refuseBanned(text); // 금칙어(#436)

@@ -96,6 +96,14 @@ export function nicknameFrom(name: string | null): string | null {
 /** Where the callback sends the browser when something fails; the screen shows LOGIN_ERRORS[code]. */
 export const loginErrorPath = (code: "denied" | "failed" | "exists") => `/login?error=${code}`;
 
+/** 차단된 Google 계정 (#477): /login?error=banned&reason=…&days=…&until=… (영구면 days·until 없음). */
+export function bannedLoginPath(s: { reason: string; days: number | null; until: string | null }): string {
+  const q = new URLSearchParams({ error: "banned", reason: s.reason });
+  if (s.days !== null) q.set("days", String(s.days));
+  if (s.until !== null) q.set("until", s.until);
+  return `/login?${q}`;
+}
+
 /**
  * The Google e-mail already belongs to an e-mail-and-password account. It is never linked on its own: sign-up does not
  * prove the e-mail, so someone could sign up with another person's address first and then share their Google account.

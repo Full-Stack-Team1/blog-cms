@@ -3,6 +3,7 @@
 // A comment follows its post's reading rule (8-1): only a published, not deleted post the viewer can read, otherwise 404.
 // Writes need Idempotency-Key. Deleting only records deleted_at·deleted_by; the row and its text stay for 8-13.
 // 댓글 좋아요 (#261): POST/DELETE /api/comments/:id/like, and likeCount·liked on every comment.
+import { refuseSanctioned } from "../http/sanctions";
 import { Router } from "express";
 import { env } from "cloudflare:workers";
 import type { PostVisibility } from "@api/posts";
@@ -135,6 +136,7 @@ postCommentsRouter.get("/", async (req, res) => {
  */
 postCommentsRouter.post("/", idempotent, async (req, res) => {
   const me = requireUser(res);
+  await refuseSanctioned(env.DB, me); // 활동정지 (#477)
   const postId = postIdOf(req.params);
   const { text, parentId } = parseInput(CreateCommentBody, req.body);
   await refuseBanned(text); // 금칙어(#436)
@@ -236,6 +238,7 @@ async function findComment(id: string, viewer: string): Promise<TargetRow> {
  */
 commentsRouter.patch("/:id", idempotent, async (req, res) => {
   const me = requireUser(res);
+  await refuseSanctioned(env.DB, me); // 활동정지 (#477)
   const id = parseCommentId(String(req.params.id));
   const { text } = parseInput(EditCommentBody, req.body);
   await refuseBanned(text); // 금칙어(#436)
