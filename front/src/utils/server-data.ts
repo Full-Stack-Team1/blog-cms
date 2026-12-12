@@ -9,6 +9,7 @@ import { api, type ApiResult } from "@/utils/api";
 import type { JSONContent } from "@tiptap/core";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { loadHomeIssue } from "@/utils/issues";
+import { loadHomeLayout } from "@/utils/home-layout";
 import { NO_CATEGORY, type PublishOptions } from "@/hooks/use-post-editor";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
@@ -42,7 +43,7 @@ let guestLoading: Promise<void> | null = null;
  * app.tsx draws the home only after this, so nothing appears late and pushes the page down (Lighthouse CLS, #456).
  */
 export function loadGuestHome(): Promise<void> {
-  guestLoading ??= Promise.all([loadFeed().then(loadHome), loadHomeIssue()]).then(() => undefined);
+  guestLoading ??= Promise.all([loadFeed().then(loadHome), loadHomeIssue(), loadHomeLayout()]).then(() => undefined);
   return guestLoading;
 }
 /**
@@ -129,7 +130,7 @@ export function loadSession(): Promise<boolean> {
     USERS[ME] = { ...USERS[ME], name: myName(), blogTitle: `${myName()}님의 블로그` };
     // Everything the server already has; the rest of the screens keep their stand-in data (button_action.md 8절).
     await Promise.all([loadCategories(me.id), loadProfile(me.id)]);
-    await Promise.all([loadMyPosts(), loadFeed().then(loadHome), loadNeighbors(), loadNotices(), loadStats(), loadBookmarks(), loadHomeIssue()]);
+    await Promise.all([loadMyPosts(), loadFeed().then(loadHome), loadNeighbors(), loadNotices(), loadStats(), loadBookmarks(), loadHomeIssue(), loadHomeLayout()]);
     changed();
     return true;
   })();

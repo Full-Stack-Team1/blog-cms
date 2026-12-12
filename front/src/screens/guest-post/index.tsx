@@ -37,7 +37,8 @@ export function GuestPostPage({ id: key, next }: { id: string; next: string }) {
         <Link className="lg-brand lgl-brand" to={login}><span className="lg-logo" aria-hidden>B</span>blog</Link>
       </header>
       <main className="lgl-main">
-        {post === undefined && <p className="bl-empty is-page">불러오는 중이에요…</p>}
+        {/* A full screen tall while loading, so the footer is below the fold from the start and the post does not push it (Lighthouse CLS, #456). */}
+        {post === undefined && <p className="bl-empty is-page is-loading">불러오는 중이에요…</p>}
         {post === null && (
           <p className="bl-empty is-page">글이 없거나 로그인해야 볼 수 있는 글이에요. <Link to={login}>로그인</Link></p>
         )}
