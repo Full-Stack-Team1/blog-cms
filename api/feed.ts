@@ -17,6 +17,8 @@ export interface FeedItem {
   /** /api/media/<id> of the cover photo, or null. */
   coverUrl: string | null;
   publishedAt: string;
+  /** The post's address word (0032, title + the first 8 characters of the id), so links can be /blog/p/<slug> (명세 (3)-필수2). Public posts only, so it is always given. */
+  slug: string | null;
 }
 
 /** GET /api/feed → data: the newest public posts of every blog (30 at most). */

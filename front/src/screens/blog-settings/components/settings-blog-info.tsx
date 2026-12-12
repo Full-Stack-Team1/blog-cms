@@ -55,7 +55,7 @@ export function SettingsBlogInfo() {
       </SettingsRow>
       <SettingsRow label="블로그 프로필 이미지" help="블로그 프로필 영역에 보이는 사진입니다.">
         <span className="bs-pic">
-          <img src={pic} alt="" />
+          <img loading="eager" src={pic} alt="" />
           <button type="button" className="bs-button" onClick={() => file.current?.click()}>등록</button>
           <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setPic(URL.createObjectURL(f)); setPicked(f); setDirty(true); } e.target.value = ""; }} />
         </span>

@@ -11,12 +11,13 @@ import { usesLocalAuth } from "@/utils/local-auth";
 import { loadHomeIssue } from "@/utils/issues";
 import { loadHomeLayout } from "@/utils/home-layout";
 import { NO_CATEGORY, type PublishOptions } from "@/hooks/use-post-editor";
+import { rememberSlug } from "@/utils/blog-routes";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
-type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null };
+type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null; slug?: string | null };
 type ProtectedPostPreview = { id: string; authorId: string; title: string; visibility: "protected"; protected: true; publishedAt: string };
-type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null };
+type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null; slug?: string | null };
 type ServerComment = { id: string; postId: string; parentId: string | null; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; likeCount?: number; liked?: boolean; replies?: ServerComment[] };
 
 /** Real ids are UUIDs; the dummy posts have short ids like "p1". */
@@ -149,6 +150,7 @@ async function blogList(userId: string, query = ""): Promise<{ ok: true; data: L
     const r = await api<ListItem[]>("GET", `/api/blogs/${encodeURIComponent(userId)}/posts${qs ? `?${qs}` : ""}`);
     if (!r.ok) return page === 0 ? { ok: false } : { ok: true, data: out };
     out.push(...r.data);
+    for (const item of r.data) rememberSlug(item.id, item.slug);
     cursor = r.nextCursor;
     if (!cursor) break;
   }
@@ -175,7 +177,9 @@ export async function loadMyPosts(): Promise<void> {
  */
 export async function postIdOfSlug(key: string): Promise<string | null> {
   const r = await api<{ id: string; slug: string | null }>("GET", `/api/post-slug/${encodeURIComponent(key)}`);
-  return r.ok ? r.data.id : null;
+  if (!r.ok) return null;
+  rememberSlug(r.data.id, r.data.slug);
+  return r.data.id;
 }
 
 /**
@@ -225,6 +229,7 @@ export async function unlockPost(id: string, password: string): Promise<UnlockRe
 }
 
 function putServerPost(p: ServerPost) {
+  rememberSlug(p.id, p.slug);
   if (p.authorId !== me?.id) knowUser(p.authorId, null);
   const post = toPost(p.id, screenUser(p.authorId), p.title, paragraphs(p.doc), p.visibility, p.publishedAt);
   post.photos = photoUrls(p.doc);
@@ -293,7 +298,7 @@ export async function signOut(): Promise<void> {
 // ---- 블로그 홈·이웃·알림·남의 블로그 (GET /api/feed, /api/neighbors, /api/notifications, /api/blogs/:id/posts) ----
 
 type PublicUser = { id: string; nickname: string | null; loginId: string | null };
-type FeedItem = { id: string; author: PublicUser; title: string; excerpt: string; coverUrl: string | null; publishedAt: string };
+type FeedItem = { id: string; author: PublicUser; title: string; excerpt: string; coverUrl: string | null; publishedAt: string; slug?: string | null };
 type NeighborItem = { userId: string; mutual: boolean; addedAt: string; groupId?: string | null };
 type NoticeItem = { id: string; kind: BlogNotice["kind"]; actorId: string; postId: string | null; at: string; read: boolean };
 
@@ -491,6 +496,7 @@ export async function loadFeed(): Promise<void> {
   for (let i = POSTS.length - 1; i >= 0; i -= 1) if (!isServerId(POSTS[i].id)) POSTS.splice(i, 1);
   for (const item of [...r.data.items].reverse()) {
     knowUser(item.author.id, item.author.nickname ?? item.author.loginId);
+    rememberSlug(item.id, item.slug);
     putListPost(item.id, screenUser(item.author.id), item.title, item.excerpt, "public", item.publishedAt, item.coverUrl);
   }
   await loadLikes(r.data.items.map((item) => item.id));
@@ -581,6 +587,7 @@ export async function searchPosts(q: string, topic: string | null, sort: SearchS
   if (!r.ok) return { error: r.error ?? "검색하지 못했어요." };
   for (const item of r.data) {
     knowUser(item.author.id, item.author.nickname ?? item.author.loginId);
+    rememberSlug(item.id, item.slug);
     putListPost(item.id, screenUser(item.author.id), item.title, item.excerpt, "public", item.publishedAt, item.coverUrl);
     const post = POSTS.find((p) => p.id === item.id);
     if (post) post.likes = item.likeCount;
@@ -923,7 +930,7 @@ export async function changePosts(ids: string[], change: { visibility?: "public"
 // ---- 글 관리 목록 (GET /api/manage/posts, 8-13) ----
 
 export type ManageQuery = { state: "all" | "public" | "private" | "protected"; category?: string; field: "title" | "content" | "tag"; q: string; sort: "latest" | "oldest"; page: number };
-export type ManageRow = { id: string; title: string; categoryId: string | null; visibility: "public" | "private" | "protected" | "neighbor" | "mutual"; publishedAt: string; adminLocked: boolean };
+export type ManageRow = { id: string; title: string; categoryId: string | null; visibility: "public" | "private" | "protected" | "neighbor" | "mutual"; publishedAt: string; adminLocked: boolean; slug?: string | null };
 export type ManagePage = { items: ManageRow[]; total: number; page: number; pageSize: number };
 /** My category's name for a manage row; "" when the post has none (the screen shows "카테고리 없음"). */
 export const categoryLabel = (id: string | null) => (id ? categoryNames.get(id) ?? "" : "");
@@ -934,6 +941,7 @@ export async function loadManagePosts(query: ManageQuery): Promise<ManagePage | 
   if (query.category) params.set("category", query.category);
   if (query.q.trim()) params.set("q", query.q.trim());
   const r = await api<ManagePage>("GET", `/api/manage/posts?${params}`);
+  if (r.ok) for (const row of r.data.items) rememberSlug(row.id, row.slug);
   return r.ok ? r.data : { error: r.error ?? "글 목록을 불러오지 못했어요." };
 }
 
@@ -1053,9 +1061,10 @@ export type ManageKindPage = { items: ManageKindRow[]; total: number; page: numb
 export async function loadManageKind(kind: ManageKind, page: number, q: string): Promise<ManageKindPage | { error: string }> {
   const params = new URLSearchParams({ page: String(page) });
   if (q.trim()) params.set("q", q.trim());
-  type Item = { id: string; title: string; publishedAt?: string | null; savedAt?: string };
+  type Item = { id: string; title: string; publishedAt?: string | null; savedAt?: string; slug?: string | null };
   const r = await api<{ items: Item[]; total: number; page: number; pageSize: number }>("GET", `/api/manage/${MANAGE_KIND_PATH[kind]}?${params}`);
   if (!r.ok) return { error: r.error ?? "목록을 불러오지 못했어요." };
+  for (const i of r.data.items) rememberSlug(i.id, i.slug);
   return { ...r.data, items: r.data.items.map((i) => ({ id: i.id, title: i.title, at: i.publishedAt ?? i.savedAt ?? "" })) };
 }
 

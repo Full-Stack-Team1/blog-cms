@@ -1,5 +1,7 @@
 import { describe as group, expect, it } from "vitest";
-import { DESCRIPTION_MAX, describe, homeMetaTags, postKey, postMetaTags, postUrlOf } from "../src/routes/seo-schema";
+import {
+  DESCRIPTION_MAX, SSR_HEAD, describe, docToHtml, homeListHtml, homeMetaTags, postArticleHtml, postKey, postMetaTags, postUrlOf,
+} from "../src/routes/seo-schema";
 
 const row = {
   id: "3f9a2c1b-0000-4000-8000-000000000000",
@@ -94,5 +96,78 @@ group("첫 화면 태그(homeMetaTags)", () => {
     const html = homeMetaTags("https://blog.example", "설명", null);
     expect(html).not.toContain("og:image");
     expect(html).toContain('<meta name="twitter:card" content="summary" />');
+  });
+});
+
+
+group("SSR 본문 HTML(docToHtml)", () => {
+  const doc = {
+    type: "doc",
+    content: [
+      { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "소제목" }] },
+      { type: "paragraph", content: [
+        { type: "text", text: "굵게", marks: [{ type: "bold" }] },
+        { type: "text", text: " <script>alert(1)</script> " },
+        { type: "text", text: "링크", marks: [{ type: "link", attrs: { href: "https://example.com/a?b=1&c=2" } }] },
+        { type: "text", text: "나쁜", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] },
+        { type: "hardBreak" },
+      ] },
+      { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "하나" }] }] }] },
+      { type: "image", attrs: { src: "photo:abc_1", alt: '"사진"', width: 800, height: 600 } },
+      { type: "image", attrs: { src: "http://evil/x.png" } },
+      { type: "codeBlock", content: [{ type: "text", text: "a < b" }] },
+      { type: "oglink", attrs: { url: "https://news.example/1", title: "기사" } },
+      { type: "mystery", content: [{ type: "text", text: "안의 글자" }] },
+    ],
+  };
+  const html = docToHtml(doc);
+  it("서식은 안전한 태그로, 본문 제목은 h2부터(h1은 글 제목)", () => {
+    expect(html).toContain("<h2>소제목</h2>");
+    expect(html).toContain("<strong>굵게</strong>");
+    expect(html).toContain("<ul><li><p>하나</p></li></ul>");
+    expect(html).toContain("<br />");
+    expect(html).toContain("<pre><code>a &lt; b</code></pre>");
+  });
+  it("글자·속성은 모두 이스케이프, http(s) 아닌 링크는 글자만", () => {
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain('<a href="https://example.com/a?b=1&amp;c=2" rel="nofollow noopener">링크</a>');
+    expect(html).not.toContain("javascript:");
+    expect(html).toContain("나쁜");
+  });
+  it("사진은 내 media id만, 저장된 크기와 지연 로딩", () => {
+    expect(html).toContain('<img src="/api/media/abc_1" alt="&quot;사진&quot;" width="800" height="600" loading="lazy" />');
+    expect(html).not.toContain("evil");
+  });
+  it("링크 카드·모르는 노드는 글자를 남김", () => {
+    expect(html).toContain('<a href="https://news.example/1" rel="nofollow noopener">기사</a>');
+    expect(html).toContain("안의 글자");
+  });
+  it("망가진 값은 빈 글자", () => {
+    expect(docToHtml(null)).toBe("");
+    expect(docToHtml("x")).toBe("");
+  });
+});
+
+group("SSR 글·첫 화면 HTML", () => {
+  it("글: 제목 h1, 작성자 블로그 링크, 날짜, 태그", () => {
+    const html = postArticleHtml({ ...row, author_id: "u1", doc: JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "본문" }] }] }), tags: "여행\n바다" });
+    expect(html).toContain("<h1>첫 &quot;여행&quot; &lt;후기&gt;</h1>");
+    expect(html).toContain('<a href="/blog/u/u1">성원</a>');
+    expect(html).toContain('<time datetime="2026-12-10T01:00:00.000Z">2026-12-10</time>');
+    expect(html).toContain("<p>본문</p>");
+    expect(html).toContain("#여행 #바다");
+  });
+  it("글: 본문 JSON이 망가져도 제목은 나옴", () => {
+    expect(postArticleHtml({ ...row, author_id: "u1", doc: "{", tags: null })).toContain("<h1>");
+  });
+  it("첫 화면: 글마다 슬러그 주소 링크", () => {
+    const html = homeListHtml([{ id: row.id, slug: row.slug, title: "<제목>", excerpt: "요약", nickname: "성원", published_at: row.published_at }], "설명");
+    expect(html).toContain(`<a href="/blog/p/${encodeURIComponent(row.slug)}">&lt;제목&gt;</a>`);
+    expect(html).toContain("<p>설명</p>");
+  });
+  it("JavaScript가 돌면 #ssr을 숨기는 head 조각", () => {
+    expect(SSR_HEAD).toContain('classList.add("ssr-js")');
+    expect(SSR_HEAD).toContain(".ssr-js #ssr{display:none}");
   });
 });

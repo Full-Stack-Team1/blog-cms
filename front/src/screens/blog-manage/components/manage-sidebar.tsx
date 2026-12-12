@@ -58,7 +58,7 @@ export function ManageSidebar({ page, phone }: { page: ManagePage; phone: boolea
   return (
     <aside className="bm-side" aria-label="블로그 관리 메뉴">
       <div className="bm-profile">
-        <span className="bm-profile-pic"><img src={u.avatar} alt="" /></span>
+        <span className="bm-profile-pic"><img loading="lazy" src={u.avatar} alt="" /></span>
         <b>{u.blogTitle}</b>
         <Link to={blogHref.blog(ME)}>{blogHref.blog(ME)} <ExternalLink size={icon.xs} aria-hidden /></Link>
       </div>

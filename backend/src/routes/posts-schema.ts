@@ -358,6 +358,8 @@ export interface PostRow {
   admin_locked: number;
   /** 1 when the post has a password (보호, #254). The hash itself is never read for answers. */
   is_protected: number;
+  /** 글 주소 낱말 (0032). */
+  slug?: string | null;
 }
 
 /**
@@ -445,6 +447,7 @@ export function toPost(row: PostRow, tags: string[], forEdit = false): Post {
     coverPhotoId: row.cover_photo_id,
     publishedAt: row.published_at,
     updatedAt: row.updated_at,
+    slug: row.slug ?? null,
     ...(forEdit ? { adminLocked: row.admin_locked === 1 } : {}),
   };
 }
@@ -583,6 +586,7 @@ export interface PostListRow {
   admin_locked: number;
   author_id: string;
   is_protected: number;
+  slug: string | null;
 }
 
 /**
@@ -604,6 +608,7 @@ export function toBlogPostPage(rows: PostListRow[], viewer: string | null): { it
       isNotice: row.is_notice === 1,
       visibility: row.is_protected === 1 ? "protected" : row.visibility,
       publishedAt: row.published_at,
+      slug: row.slug,
       };
     }),
     nextCursor: rows.length > POST_PAGE_SIZE && last ? encodeCursor({ at: last.published_at, id: last.id }) : null,
@@ -612,6 +617,7 @@ export function toBlogPostPage(rows: PostListRow[], viewer: string | null): { it
 
 export function toManageItem(
   row: Pick<PostListRow, "id" | "title" | "category_id" | "visibility" | "published_at" | "admin_locked" | "is_protected"> & {
+    slug?: string | null;
     publish_at?: string | null;
   },
 ): ManagePostItem {
@@ -619,5 +625,6 @@ export function toManageItem(
     id: row.id, title: row.title, categoryId: row.category_id, publishedAt: row.published_at, publishAt: row.publish_at ?? null,
     visibility: row.is_protected === 1 ? "protected" : row.visibility,
     adminLocked: row.admin_locked === 1,
+    slug: row.slug ?? null,
   };
 }

@@ -165,7 +165,7 @@ export function SiteSettingsPage() {
           <Label htmlFor="shareImage">기본 공유 이미지</Label>
           <div className="flex flex-wrap items-end gap-3">
             {form.shareImageId ? (
-              <img alt="기본 공유 이미지 미리보기" className="aspect-[1200/630] w-60 rounded-lg border object-cover" src={`/api/media/${encodeURIComponent(form.shareImageId)}`} />
+              <img loading="lazy" alt="기본 공유 이미지 미리보기" className="aspect-[1200/630] w-60 rounded-lg border object-cover" src={`/api/media/${encodeURIComponent(form.shareImageId)}`} />
             ) : (
               <div className="grid aspect-[1200/630] w-60 place-items-center rounded-lg border border-dashed text-muted-foreground text-xs">이미지 없음</div>
             )}

@@ -78,7 +78,7 @@ export function PortalSide() {
     <aside className="bp-side" aria-label="내 블로그">
       <section className="bp-card">
         <div className="bp-card-me">
-          <img className="bl-avatar is-cover" src={me.avatar} alt="" />
+          <img loading="eager" className="bl-avatar is-cover" src={me.avatar} alt="" />
           <span><b>{me.name}</b><Link to={blogHref.stats}>오늘 {today}명 방문 <ChevronRight size={icon.xs} aria-hidden /></Link></span>
         </div>
         <div className="bp-card-buttons">

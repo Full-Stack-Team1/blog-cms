@@ -7,7 +7,7 @@ import { ChevronLeft, Lock, Paperclip } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME, POSTS } from "@/dummy/blog";
 import { blogPosts, canRead, dotDateTime, fileSize } from "@/utils/blog-view";
-import { blogHref, COMMENTS_ID } from "@/utils/blog-routes";
+import { blogHref, COMMENTS_ID, idOfKnownSlug, postKeyOf } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
 import { isServerId, loadComments, loadPost, postIdOfSlug, PROTECTED, recordRead, useServerData } from "@/utils/server-data";
@@ -21,9 +21,12 @@ import { ProtectedGate } from "./components/protected-gate";
 /**
  * /blog/p/<id or slug> (#353). An id opens at once; on the server a slug (sitemap.xml, shared links) is first turned
  * into its post id, and the address keeps the slug. A slug no post has shows the same "no post" line as a missing id.
+ * A post opened by its id gets its slug address in the address bar once the post is read (명세 (3)-필수2), so a copied
+ * address is the slug one; a slug the screen already knows (lists carry it) opens at once.
  */
 export function BlogPostPage({ id: key }: { id: string }) {
-  const direct = isServerId(key) || usesLocalAuth();
+  const known = idOfKnownSlug(key);
+  const direct = isServerId(key) || usesLocalAuth() || known !== undefined;
   const [found, setFound] = useState<{ key: string; id: string | null } | null>(null);
   useEffect(() => {
     if (direct) return;
@@ -31,7 +34,7 @@ export function BlogPostPage({ id: key }: { id: string }) {
     postIdOfSlug(key).then((id) => { if (live) setFound({ key, id }); });
     return () => { live = false; };
   }, [key, direct]);
-  if (direct) return <PostView id={key} />;
+  if (direct) return <PostView id={known ?? key} />;
   if (found?.key !== key) return <p className="bl-empty is-page">불러오는 중이에요…</p>;
   return <PostView id={found.id ?? key} />;
 }
@@ -46,7 +49,13 @@ function PostView({ id }: { id: string }) {
     if (!isServerId(id)) return;
     let live = true;
     setLoading(true);
-    Promise.all([loadPost(id), loadComments(id)]).finally(() => { if (live) setLoading(false); });
+    Promise.all([loadPost(id), loadComments(id)]).finally(() => {
+      if (!live) return;
+      setLoading(false);
+      // /blog/p/<id> → /blog/p/<slug> in place (no new history entry, no reload); the router reads it on Back/Forward.
+      const slugPath = blogHref.post(id);
+      if (postKeyOf(id) !== id && window.location.pathname !== slugPath) window.history.replaceState(window.history.state, "", `${slugPath}${window.location.search}${window.location.hash}`);
+    });
     // 통계: one read each time a real post is opened (not in vite dev).
     if (!usesLocalAuth()) recordRead(id);
     return () => { live = false; };

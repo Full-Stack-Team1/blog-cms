@@ -25,10 +25,10 @@ searchRouter.get("/", async (req, res) => {
   const after = cursor ? "WHERE (sort_key, id) < (?, ?)" : "";
   const { results } = await env.DB.prepare(
     `SELECT * FROM (
-       SELECT id, author_id, nickname, login_id, title, excerpt, cover, topic, like_count, published_at,
+       SELECT id, slug, author_id, nickname, login_id, title, excerpt, cover, topic, like_count, published_at,
               ${sortKeySql(sort)} AS sort_key
          FROM (
-           SELECT p.id, p.author_id, u.nickname, u.login_id, p.title, substr(p.plain_text, 1, ${SEARCH_EXCERPT}) AS excerpt,
+           SELECT p.id, p.slug, p.author_id, u.nickname, u.login_id, p.title, substr(p.plain_text, 1, ${SEARCH_EXCERPT}) AS excerpt,
                   p.cover_photo_id AS cover, p.topic, p.published_at,
                   (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS like_count
              FROM posts p LEFT JOIN users u ON u.id = p.author_id
