@@ -19,6 +19,7 @@
 |---|---|---|---|
 | [TS-1](#ts-1-블로그-홈-focus-카드의-공감댓글-수가-0으로-보임) | 2026-12-12 | 블로그 홈 FOCUS 카드의 ♡·💬 숫자가 모두 0 | 해결 (#438) |
 | [TS-2](#ts-2-node-26에서-front-테스트-28개-실패-localstorage가-undefined) | 2026-12-12 | Node 26에서 front 테스트 28개 실패 | 해결 (#444) |
+| [TS-3](#ts-3-로그아웃-블로그-홈이-처음-몇-초-동안-예시더미-데이터를-보임) | 2026-12-12 | 로그아웃 블로그 홈이 처음 몇 초 동안 예시(더미) 데이터를 보임 | 해결 (#448) |
 
 아직 고치지 않은 문제는 [맨 아래](#아직-고치지-않은-문제)에 적는다.
 
@@ -287,6 +288,105 @@ Vitest jsdom 환경 준비 (Node의 localStorage = undefined 가 남아 있음)
 - 바뀐 파일
   - `/front/test/setup-storage.ts`
   - `/front/vite.config.ts`
+
+## TS-3. 로그아웃 블로그 홈이 처음 몇 초 동안 예시(더미) 데이터를 보임
+
+### 문제
+
+- 어디서: 로그아웃 상태로 운영 블로그 홈 `/blog`를 열 때.
+- 현상: 서버 데이터가 오기 전 잠깐 동안 실제 서비스에 없는 예시 데이터가 보이고, 몇 초 뒤 실제 데이터로 바뀐다.
+  - 핫토픽: "가을 산책" (실제는 "IT·컴퓨터" 등)
+  - 이달의 블로그: "하나의 여행 노트", "서연의 집밥 레시피", "민준의 개발 일지", "지호의 사진첩" (실제는 "테스터의 여행 블로그" 등)
+- 2026-12-12 운영에서 페이지를 연 직후 화면 구조를 읽었을 때 위 예시 이름이 그대로 있었고, 4초 뒤 다시 읽으니 실제 데이터로 바뀌어 있었다.
+- 로그인 상태에서는 보이지 않는다.
+
+### 원인
+
+화면이 쓰는 목록은 `/front/src/dummy/blog.ts`에 있고, 처음에는 화면 개발용 예시 값으로 차 있다.
+
+| 목록 | 처음 값 (예시) | 쓰는 곳 |
+|---|---|---|
+| `POSTS` | h1, s1, j1 … 예시 글 | 인기글·새 글·핫토픽·FOCUS 카드 |
+| `HOT_TOPICS` | "가을 산책", "오늘의 한 끼", "밤 풍경" | 핫토픽 |
+| `MONTHLY_BLOGS` | hana, seoyeon, minjun, jiho | 이달의 블로그 |
+| `FOCUS` | "주말에 떠나기 좋은 곳" | FOCUS |
+| `FEATURED` | h2, s1, j1 | 오늘의 블로그 |
+
+서버 데이터를 받으면 `/front/src/utils/server-data.ts`가 이 목록들을 서버 값으로 바꾼다. 문제는 **언제 화면을 그리느냐**였다.
+
+```text
+로그인 상태 (문제 없음)
+ app.tsx SignedIn: state = "wait" → 아무것도 안 그림
+  └─ loadSession(): /api/me 200 → loadFeed → loadHome … 모두 끝난 뒤 true
+       └─ state = "in" → 이때 처음 그림 (목록은 이미 서버 값)
+
+로그아웃 상태 (문제)
+ app.tsx SignedIn: state = "wait" → 아무것도 안 그림
+  └─ loadSession(): /api/me 401 → 바로 false
+       └─ state = "out" + 주소가 /blog → 홈을 바로 그림  ← 목록은 아직 예시 값
+            └─ 그 뒤에 loadGuestHome(): /api/feed → /api/home/* 가 오면 목록을 서버 값으로 바꾸고 다시 그림
+```
+
+로그아웃이면 401을 받자마자 홈을 그리고 서버 목록은 그 뒤에 받는다(#417, 로그인 없이 홈 보기). 그 사이에는 예시 목록이 그대로 화면에 나간다.
+
+### 수정
+
+`/front/src/utils/server-data.ts`만 바꿨다.
+
+1. `dropStandIns()`를 새로 만들었다. 예시 글을 `POSTS`에서 빼고(서버 글은 남김), 자동 핫토픽 `autoHot`과 `HOT_TOPICS`·`MONTHLY_BLOGS`·`FOCUS`·`FEATURED`를 비운다.
+
+   ```ts
+   let standInsDropped = false;
+   function dropStandIns() {
+     if (standInsDropped) return;
+     standInsDropped = true;
+     for (let i = POSTS.length - 1; i >= 0; i -= 1) if (!isServerId(POSTS[i].id)) POSTS.splice(i, 1);
+     autoHot = [];
+     for (const list of [HOT_TOPICS, MONTHLY_BLOGS, FOCUS, FEATURED]) list.splice(0, list.length);
+   }
+   ```
+
+2. `loadSession()`이 로그아웃(401)을 확인하는 줄에서, 화면에 알리기(`changed()`) **전에** 이 함수를 부른다.
+
+   ```ts
+   if (r.status === 401 || tries >= 5) { me = null; loading = null; dropStandIns(); changed(); return false; }
+   ```
+
+바뀐 흐름은 다음과 같다.
+
+```text
+로그아웃 상태
+ loadSession(): /api/me 401 → dropStandIns() (예시 목록 비움) → false
+  └─ 홈을 바로 그림: 목록이 비어 있으니 핫토픽·FOCUS·인기글 칸은 그리지 않고(빈 목록이면 숨기는 기존 코드),
+     이달의 블로그는 제목만 보임
+       └─ loadGuestHome()이 서버 목록을 채우면 그 내용으로 다시 그림
+```
+
+- 화면 쪽 코드는 그대로다. 빈 목록이면 칸을 숨기는 코드(`portal-feed.tsx`의 `length === 0 → null`)가 이미 있었다.
+- **한 번만** 비운다. 로그아웃 사용자가 홈에 다시 오면 `/api/me`를 또 물어보는데, 그때 목록에는 이미 서버 값이 들어 있고 `loadGuestHome()`은 한 번만 서버에 묻는다. 처음 만든 코드는 매번 비워서, 다시 온 홈이 빈 채로 남았다. 기존 테스트 `guest-home.test.tsx`의 "핫토픽 쪽을 넘기면…"이 이것을 잡아서(시간 초과) `standInsDropped`를 더했다.
+- 로컬 로그인(vite dev) 모드는 `loadSession()`을 거치지 않아 예시 데이터를 그대로 쓴다.
+
+### 로컬 검증
+
+| 명령 (`/front`) | 결과 |
+|---|---|
+| 새 테스트 `test/guest-standins.test.tsx`: `/api/me`는 401, 홈 목록 응답은 붙잡아 둔 채 화면 확인 → 풀어 준 뒤 다시 확인 | 수정 전 **실패** ("가을 산책" 핫토픽 제목이 화면에 있음), 수정 후 통과 |
+| 처음 수정(한 번만 비우기 없음) 후 `pnpm run test` (전체) | `guest-home.test.tsx` 1개 실패 (홈에 다시 왔을 때 빈 화면) → 위 "한 번만" 수정 |
+| 최종 수정 후 `pnpm run test` (전체) | 44개 파일, **283 / 283 통과** |
+| `pnpm run check` | 통과 |
+| `pnpm run build` | 통과 |
+
+### 배포 후 검증
+
+(배포 후 적음)
+
+### 관련
+
+- 이슈 #448
+- PR (배포 후 적음)
+- 바뀐 파일
+  - `/front/src/utils/server-data.ts`
+  - `/front/test/guest-standins.test.tsx`
 
 ---
 
