@@ -184,7 +184,7 @@ describe("내 정보 응답 만들기 (GET·PATCH /api/me, #105)", () => {
   };
 
   it("DB 칸 이름을 화면 이름으로 바꾸고 역할·테마는 DB 값 그대로", () => {
-    expect(meFromRow(row)).toEqual({ id: row.id, email: row.email, loginId: "hana", nickname: "하나", role: "admin", theme: "dark" });
+    expect(meFromRow(row)).toEqual({ id: row.id, email: row.email, loginId: "hana", nickname: "하나", role: "admin", staff: "admin", theme: "dark" });
   });
 
   it("아이디·닉네임이 없는 옛 계정은 null 그대로", () => {

@@ -1,9 +1,10 @@
 // 관리자 회원 목록·역할 바꾸기 입력 검사와 응답 모양 (명세 (2)-선택1 관리자 페이지, button_action.md 8-3, #252).
 // No Workers imports, so it is unit-tested.
 import { z } from "zod";
-import type { AdminUser, AdminUserPage, UserRole } from "@api/users";
+import type { AdminUser, AdminUserPage, SanctionKind, StaffLevel, UserRole } from "@api/users";
 import { ApiError } from "../http/errors";
 import { SEARCH_MAX } from "./posts-schema";
+import { liveSanction, staffLevel } from "./sanctions-schema";
 
 /** Members on one page of GET /api/admin/users. */
 export const ADMIN_USERS_PAGE_SIZE = 20;
@@ -42,15 +43,17 @@ export function parseAdminUserId(value: string): string {
   return value;
 }
 
-export const ROLES = ["user", "admin"] as const satisfies readonly UserRole[];
+export const ROLES = ["user", "manager", "admin"] as const satisfies readonly StaffLevel[];
 
-/** PATCH /api/admin/users/:id body. */
+/** PATCH /api/admin/users/:id body — 권한부여 (#477): 운영자 admin · 매니저 manager · 일반 user. */
 export const PatchAdminUserBody = z.strictObject({
-  role: z.enum(ROLES, { message: "역할(role)은 user 또는 admin으로 보내 주세요." }),
+  role: z.enum(ROLES, { message: "역할(role)은 user, manager, admin 중 하나로 보내 주세요." }),
 });
 
-/** The users columns this API reads. */
-export const ADMIN_USER_COLUMNS = "id, login_id, nickname, email, role, created_at";
+/** The columns this API reads: users plus 매니저 여부와 제재 (#477). Use with ADMIN_USER_FROM. */
+export const ADMIN_USER_COLUMNS =
+  "u.id, u.login_id, u.nickname, u.email, u.role, u.created_at, (m.user_id IS NOT NULL) AS is_manager, s.kind AS s_kind, s.reason AS s_reason, s.days AS s_days, s.until AS s_until";
+export const ADMIN_USER_FROM = "users u LEFT JOIN user_managers m ON m.user_id = u.id LEFT JOIN user_sanctions s ON s.user_id = u.id";
 
 export interface AdminUserRow {
   id: string;
@@ -59,19 +62,29 @@ export interface AdminUserRow {
   email: string;
   role: UserRole;
   created_at: string;
+  is_manager?: number | null;
+  s_kind?: SanctionKind | null;
+  s_reason?: string | null;
+  s_days?: number | null;
+  s_until?: string | null;
 }
 
-export function toAdminUser(row: AdminUserRow): AdminUser {
+export function toAdminUser(row: AdminUserRow, now: number = Date.now()): AdminUser {
+  const sanction = row.s_kind
+    ? liveSanction({ kind: row.s_kind, reason: row.s_reason ?? "", days: row.s_days ?? null, until: row.s_until ?? null }, now)
+    : null;
   return {
     id: row.id,
     loginId: row.login_id,
     nickname: row.nickname,
     email: row.email,
     role: row.role,
+    staff: staffLevel(row.role, row.is_manager),
+    sanction,
     createdAt: row.created_at,
   };
 }
 
-export function toAdminUserPage(rows: AdminUserRow[], total: number, page: number): AdminUserPage {
-  return { items: rows.map(toAdminUser), total, page, pageSize: ADMIN_USERS_PAGE_SIZE };
+export function toAdminUserPage(rows: AdminUserRow[], total: number, page: number, now: number = Date.now()): AdminUserPage {
+  return { items: rows.map((r) => toAdminUser(r, now)), total, page, pageSize: ADMIN_USERS_PAGE_SIZE };
 }

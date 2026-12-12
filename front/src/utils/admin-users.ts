@@ -4,9 +4,22 @@
 import { api } from "@/utils/api";
 import { USERS } from "@/dummy/blog";
 import { usesLocalAuth } from "@/utils/local-auth";
+import type { Sanction, SanctionKind } from "@/utils/sanction";
 
 /** 서버 AdminUser와 같은 모양(프론트는 @api를 쓰지 않아 옮겨 적는다). */
-export type AdminUser = { id: string; loginId: string | null; nickname: string | null; email: string; role: "user" | "admin"; createdAt: string };
+export type StaffLevel = "admin" | "manager" | "user";
+export type AdminUser = {
+  id: string;
+  loginId: string | null;
+  nickname: string | null;
+  email: string;
+  role: "user" | "admin";
+  /** 운영 단계 (#477). */
+  staff: StaffLevel;
+  /** 지금 걸려 있는 차단·활동정지 (#477). */
+  sanction: Sanction | null;
+  createdAt: string;
+};
 export type AdminUserPage = { items: AdminUser[]; total: number; page: number; pageSize: number };
 export type OperatorNote = { id: string; title: string; body: string; senderName: string | null; recipientCount: number; createdAt: string; readAt?: string | null };
 export type NewAccount = { nickname: string; loginId: string; email: string; password: string };
@@ -27,6 +40,8 @@ const localUsers: AdminUser[] = Object.values(USERS).map((u, i) => ({
   nickname: u.name,
   email: `${u.id}@example.com`,
   role: "user",
+  staff: "user",
+  sanction: null,
   createdAt: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(),
 }));
 const localNotes: (OperatorNote & { userIds: string[] })[] = [];
@@ -76,21 +91,51 @@ export async function loadAdminUser(id: string): Promise<Loaded<AdminUser>> {
   return r.ok && r.data ? { ok: true, data: r.data } : failed(r, "사용자를 불러오지 못했어요.");
 }
 
+export const STAFF_LABEL: Record<StaffLevel, string> = { admin: "운영자", manager: "매니저", user: "일반" };
+export const SANCTION_REASON_MAX = 200;
+export const SANCTION_DAYS_MAX = 3650;
+
+const local = (id: string) => localUsers.find((x) => x.id === id);
+
 /**
- * 역할 바꾸기 (명세 (2)-선택1 "사용자 권한 변경", PATCH /api/admin/users/:id). 서버가 자기 자신 해제(400)와 마지막 운영자
- * 해제(409)를 막고 그 이유를 문장으로 돌려준다. 로컬 모드는 더미 사용자 목록에서 바꾼다(같은 두 규칙).
+ * 권한부여 (#477, PATCH /api/admin/users/:id): 운영자·매니저·일반. 운영자만 할 수 있고, 서버가 자기 자신 해제(400)와
+ * 마지막 운영자 해제(409)를 막고 그 이유를 문장으로 돌려준다. 로컬 모드는 더미 사용자 목록에서 바꾼다.
  */
-export async function changeAdminUserRole(id: string, role: AdminUser["role"], myId: string | null): Promise<Loaded<AdminUser>> {
+export async function changeAdminUserRole(id: string, level: StaffLevel, myId: string | null): Promise<Loaded<AdminUser>> {
   if (usesLocalAuth()) {
-    const u = localUsers.find((x) => x.id === id);
+    const u = local(id);
     if (!u) return { ok: false, error: "사용자를 찾을 수 없어요." };
-    if (id === myId && role === "user") return { ok: false, error: "내 관리자 권한은 내가 해제할 수 없어요." };
-    if (u.role === "admin" && role === "user" && localUsers.filter((x) => x.role === "admin").length <= 1) return { ok: false, error: "관리자가 한 명뿐이라 해제할 수 없어요." };
-    u.role = role;
+    if (id === myId && level !== "admin") return { ok: false, error: "내 관리자 권한은 내가 해제할 수 없어요." };
+    u.role = level === "admin" ? "admin" : "user";
+    u.staff = level;
     return { ok: true, data: { ...u } };
   }
-  const r = await api<AdminUser>("PATCH", `/api/admin/users/${encodeURIComponent(id)}`, { role });
-  return r.ok && r.data ? { ok: true, data: r.data } : failed(r, "역할을 바꾸지 못했어요. 잠시 후 다시 해 주세요.");
+  const r = await api<AdminUser>("PATCH", `/api/admin/users/${encodeURIComponent(id)}`, { role: level });
+  return r.ok && r.data ? { ok: true, data: r.data } : failed(r, "권한을 바꾸지 못했어요. 잠시 후 다시 해 주세요.");
+}
+
+/** 차단·활동정지 (#477, PUT /api/admin/users/:id/sanction). days null = 영구. */
+export async function sanctionAdminUser(id: string, kind: SanctionKind, days: number | null, reason: string): Promise<Loaded<AdminUser>> {
+  if (usesLocalAuth()) {
+    const u = local(id);
+    if (!u) return { ok: false, error: "사용자를 찾을 수 없어요." };
+    u.sanction = { kind, reason, days, until: days === null ? null : new Date(Date.now() + days * 86_400_000).toISOString() };
+    return { ok: true, data: { ...u } };
+  }
+  const r = await api<AdminUser>("PUT", `/api/admin/users/${encodeURIComponent(id)}/sanction`, { kind, days, reason });
+  return r.ok && r.data ? { ok: true, data: r.data } : failed(r, kind === "ban" ? "차단하지 못했어요." : "활동정지하지 못했어요.");
+}
+
+/** 해제 (#477, DELETE /api/admin/users/:id/sanction). */
+export async function releaseAdminUser(id: string): Promise<Loaded<AdminUser>> {
+  if (usesLocalAuth()) {
+    const u = local(id);
+    if (!u) return { ok: false, error: "사용자를 찾을 수 없어요." };
+    u.sanction = null;
+    return { ok: true, data: { ...u } };
+  }
+  const r = await api<AdminUser>("DELETE", `/api/admin/users/${encodeURIComponent(id)}/sanction`);
+  return r.ok && r.data ? { ok: true, data: r.data } : failed(r, "해제하지 못했어요. 잠시 후 다시 해 주세요.");
 }
 
 /** 계정 생성: 회원가입과 같은 칸·검사. 일반 사용자로 만들고, 운영자는 그대로 로그인해 있다. */
@@ -98,7 +143,7 @@ export async function createAdminUser(input: NewAccount): Promise<Loaded<AdminUs
   if (usesLocalAuth()) {
     if (localUsers.some((u) => u.loginId === input.loginId)) return { ok: false, error: "이미 쓰고 있는 아이디예요.", fields: [{ path: "loginId", message: "이미 쓰고 있는 아이디예요." }] };
     if (localUsers.some((u) => u.email === input.email)) return { ok: false, error: "이미 가입한 이메일이에요.", fields: [{ path: "email", message: "이미 가입한 이메일이에요." }] };
-    const user: AdminUser = { id: `local-${Date.now()}`, loginId: input.loginId, nickname: input.nickname, email: input.email, role: "user", createdAt: new Date().toISOString() };
+    const user: AdminUser = { id: `local-${Date.now()}`, loginId: input.loginId, nickname: input.nickname, email: input.email, role: "user", staff: "user", sanction: null, createdAt: new Date().toISOString() };
     localUsers.push(user);
     return { ok: true, data: user };
   }

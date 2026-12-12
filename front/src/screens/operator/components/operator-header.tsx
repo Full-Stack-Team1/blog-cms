@@ -21,7 +21,8 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useTheme } from "@/contexts/theme";
 import { cn } from "@/ui/lib/cn";
 import { blogHref } from "@/utils/blog-routes";
-import { OPERATOR_NAV, activeHref, isNavGroup } from "../navigation";
+import { activeHref, isNavGroup, navFor } from "../navigation";
+import { staffLevel } from "@/utils/operator";
 
 const itemClass = (active: boolean) => cn("h-auto px-3 py-2 font-bold text-muted-foreground text-sm no-underline", active && "bg-muted text-foreground");
 
@@ -72,7 +73,7 @@ export function OperatorMenuList({ onPick }: { onPick: () => void }) {
   const active = activeHref(useLocation().pathname);
   return (
     <nav aria-label="운영자 메뉴" className="grid gap-4">
-      {OPERATOR_NAV.map((entry) => (
+      {navFor(staffLevel()).map((entry) => (
         <div className="grid gap-1" key={isNavGroup(entry) ? entry.label : entry.href}>
           {isNavGroup(entry) && <p className="px-2 font-bold text-muted-foreground text-xs">{entry.label}</p>}
           {(isNavGroup(entry) ? entry.items : [entry]).map((item) => (
@@ -97,7 +98,7 @@ export function OperatorHeader() {
           <Logo />
           <NavigationMenu className="min-w-0">
             <NavigationMenuList className="justify-start gap-1 overflow-x-auto [scrollbar-width:none]">
-              {OPERATOR_NAV.map((entry) =>
+              {navFor(staffLevel()).map((entry) =>
                 isNavGroup(entry) ? (
                   <NavigationMenuItem key={entry.label}>
                     <NavigationMenuTrigger className={itemClass(entry.items.some((i) => i.href === active))}>{entry.label}</NavigationMenuTrigger>

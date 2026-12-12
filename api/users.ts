@@ -5,6 +5,23 @@ import type { ApiFail } from "./common";
 /** 일반 사용자 `user`, 관리자 `admin` (명세 (2)-필수2). */
 export type UserRole = "user" | "admin";
 
+/** 운영 단계 (#477): 운영자 `admin`(users.role) · 매니저 `manager`(user_managers) · 일반 `user`. */
+export type StaffLevel = "admin" | "manager" | "user";
+
+/** 제재 종류 (#477): 차단 `ban`(로그인 불가) · 활동정지 `suspend`(글·댓글·방명록 쓰기 불가, 쪽지는 됨). */
+export type SanctionKind = "ban" | "suspend";
+
+/**
+ * 지금 걸려 있는 제재 (#477). `days`·`until`이 null이면 영구. 403 BANNED·SUSPENDED 응답에도 reason·days·until이
+ * 같은 이름으로 함께 온다.
+ */
+export interface Sanction {
+  kind: SanctionKind;
+  reason: string;
+  days: number | null;
+  until: string | null;
+}
+
 /**
  * POST /api/auth/signup body. The server trims every box but the password, lower-cases `email` and `loginId`.
  * nickname 2–10자; loginId 3–30자 of a-z 0-9 _ . - (no "@"); password 8자 이상, 72바이트까지.
@@ -50,6 +67,8 @@ export interface Me {
   loginId: string | null;
   nickname: string | null;
   role: UserRole;
+  /** 운영 단계 (#477). 매니저도 운영자 모드(사용자 관리)에 들어간다. */
+  staff: StaffLevel;
   theme: Theme;
 }
 
@@ -63,7 +82,18 @@ export interface AdminUser {
   nickname: string | null;
   email: string;
   role: UserRole;
+  /** 운영 단계 (#477). */
+  staff: StaffLevel;
+  /** 지금 걸려 있는 차단·활동정지, 없으면 null (#477). */
+  sanction: Sanction | null;
   createdAt: string;
+}
+
+/** PUT /api/admin/users/:id/sanction body (#477). `days` null = 영구, 1~3650일. `reason` 1~200자. */
+export interface SanctionBody {
+  kind: SanctionKind;
+  days: number | null;
+  reason: string;
 }
 
 /**
@@ -82,7 +112,8 @@ export interface AdminUserPage {
  * without signing in again. 400 taking admin from oneself, 409 taking it from the last admin, 404 no such member.
  */
 export interface PatchAdminUserBody {
-  role: UserRole;
+  /** 권한부여 (#477): 운영자 admin · 매니저 manager · 일반 user. 운영자만 바꿀 수 있다. */
+  role: StaffLevel;
 }
 
 /** PATCH /api/me body. No Idempotency-Key or If-Match: saving the same theme twice ends the same, and the last click wins. */

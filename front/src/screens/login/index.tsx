@@ -1,6 +1,8 @@
 // Sign-in screen (/login): one card over a blurred copy of the blog. ?mode=signup switches the same card to sign-up,
 // so a refresh or a shared link opens the same mode. What each part does: button_action.md 9.
+import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { announceSanction, sanctionFromLoginParams } from "@/utils/sanction";
 import { loginError } from "@/utils/login";
 import { AuthForm, type AuthMode } from "./components/auth-form";
 import { GoogleButton } from "./components/google-button";
@@ -12,7 +14,14 @@ export default function LoginScreen() {
   const mode: AuthMode = params.get("mode") === "signup" ? "signup" : "signin";
   const isSignUp = mode === "signup";
   const next = params.get("next");
-  const error = loginError(params.get("error"));
+  const banned = sanctionFromLoginParams(params);
+  const error = banned ? null : loginError(params.get("error"));
+  // Google 로그인이 차단된 계정이면 (#477) 서버가 ?error=banned&reason=…로 보낸다: 같은 안내 창을 띄운다.
+  const bannedKey = banned ? params.toString() : "";
+  useEffect(() => {
+    const s = sanctionFromLoginParams(new URLSearchParams(bannedKey));
+    if (s) announceSanction(s);
+  }, [bannedKey]);
 
   // Switching mode only changes the address (replace: no extra Back step); ?next= stays, ?error= goes with the old mode.
   function switchMode() {

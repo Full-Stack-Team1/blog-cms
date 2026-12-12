@@ -8,6 +8,8 @@ export type ErrorCode =
   | "INVALID_JSON" // 400 body is not JSON
   | "UNAUTHORIZED" // 401 not signed in
   | "FORBIDDEN" // 403 not allowed
+  | "BANNED" // 403 차단된 회원 (#477): { reason, days, until } 함께
+  | "SUSPENDED" // 403 활동정지 회원이 글·댓글·방명록을 쓰려 함 (#477): { reason, days, until } 함께
   | "CROSS_ORIGIN" // 403 request from another site
   | "NOT_FOUND" // 404 missing (also someone else's private post)
   | "CONFLICT" // 409 stale revision, or the same Idempotency-Key with another body

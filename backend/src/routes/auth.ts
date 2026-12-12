@@ -8,13 +8,15 @@ import { ApiError } from "../http/errors";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import {
-  EmailAccountExists, GOOGLE_TOKEN_URL, GOOGLE_USERINFO_URL, authUrl, callbackUrl, clearedStateCookie, loginErrorPath, nicknameFrom,
+  EmailAccountExists, GOOGLE_TOKEN_URL, bannedLoginPath, GOOGLE_USERINFO_URL, authUrl, callbackUrl, clearedStateCookie, loginErrorPath, nicknameFrom,
   readGoogleAccount, readStateCookie, safeNext, sameState, stateCookie, type GoogleAccount,
 } from "./auth-google";
 import { sessionCookie, signSession } from "./auth-jwt";
 import { checkPassword, hashPassword, needsRehash } from "./auth-password";
 import { EMAIL_TAKEN, LOGIN_FAILED, LOGIN_ID_TAKEN, LoginBody, SignupBody, loginColumn } from "./auth-schema";
 import { jwtSecret } from "./auth-session";
+import { sanctionOf } from "../http/sanctions";
+import { sanctionError } from "./sanctions-schema";
 
 export const authRouter = Router();
 
@@ -74,6 +76,9 @@ authRouter.post("/login", async (req, res) => {
   const row = await env.DB.prepare(FIND_USER[loginColumn(loginId)]).bind(loginId).first<UserRow>();
   // checkPassword runs bcrypt even without a row, so a missing account answers as slowly as a wrong password.
   if (!checkPassword(password, row?.password_hash) || !row?.password_hash) throw new ApiError(401, "UNAUTHORIZED", LOGIN_FAILED);
+  // 차단 (#477): 비밀번호가 맞아도 쿠키를 주지 않고 403 BANNED + 사유·기간. 화면은 안내를 띄우고 메인으로 보낸다.
+  const sanction = await sanctionOf(env.DB, row.id);
+  if (sanction?.kind === "ban") throw sanctionError(sanction);
   if (needsRehash(row.password_hash)) await upgradeHash(row.id, row.password_hash, password);
   await signIn(res, { id: row.id, email: row.email, loginId: row.login_id, nickname: row.nickname, role: row.role }, secret, 200);
 });
@@ -133,6 +138,12 @@ authRouter.get("/google/callback", async (req, res) => {
     }
     const account = await fetchGoogleAccount(code, config, callbackUrl(req.get("host") ?? ""));
     const user = await findOrCreateGoogleUser(account);
+    // 차단 (#477): 쿠키 없이 로그인 화면으로, 사유·기간은 주소에 실어 화면이 안내를 띄운다.
+    const sanction = await sanctionOf(env.DB, user.id);
+    if (sanction?.kind === "ban") {
+      res.redirect(302, bannedLoginPath(sanction));
+      return;
+    }
     const token = await signSession({ userId: user.id, role: user.role }, jwtSecret());
     res.append("Set-Cookie", sessionCookie(token));
     res.redirect(302, saved.next);

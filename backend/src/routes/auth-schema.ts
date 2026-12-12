@@ -1,6 +1,7 @@
 // Inputs of 회원가입·로그인·내 정보 (명세 (2)-필수1, button_action.md 0절 "로그인"·5절 "테마"·9절). No Workers imports, so it is unit-tested.
 import { z } from "zod";
 import type { Me, UserRole } from "@api/users";
+import { staffLevel } from "./sanctions-schema";
 
 /** Longest address a mail system accepts (RFC 5321). The users table checks the same number. */
 export const EMAIL_MAX = 254;
@@ -87,7 +88,8 @@ export const PatchMeBody = z.strictObject({
 });
 
 /** The users columns GET·PATCH /api/me read. */
-export const ME_COLUMNS = "id, email, login_id, nickname, role, theme";
+/** 매니저인지는 user_managers 행으로 (#477). UPDATE … RETURNING에도 쓰여 표 이름(users.id)을 적는다. */
+export const ME_COLUMNS = "id, email, login_id, nickname, role, theme, EXISTS (SELECT 1 FROM user_managers m WHERE m.user_id = users.id) AS is_manager";
 
 export interface MeRow {
   id: string;
@@ -96,8 +98,17 @@ export interface MeRow {
   nickname: string | null;
   role: UserRole;
   theme: Me["theme"];
+  is_manager?: number | null;
 }
 
 /** The answer for a users row, or null when the row is gone (a deleted account whose JWT has not ended yet). */
 export const meFromRow = (row: MeRow | null): Me | null =>
-  row && { id: row.id, email: row.email, loginId: row.login_id, nickname: row.nickname, role: row.role, theme: row.theme };
+  row && {
+    id: row.id,
+    email: row.email,
+    loginId: row.login_id,
+    nickname: row.nickname,
+    role: row.role,
+    staff: staffLevel(row.role, row.is_manager),
+    theme: row.theme,
+  };
