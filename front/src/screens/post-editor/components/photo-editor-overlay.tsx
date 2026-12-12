@@ -230,7 +230,7 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
         </div>
       </div>
       <div className="pe-photo-list">
-        <span className="pe-photo-thumb">{photo?.src && <img src={photo.src} alt="" />}</span>
+        <span className="pe-photo-thumb">{photo?.src && <img loading="eager" src={photo.src} alt="" />}</span>
         <span className="pe-grow" />
         <span className="pe-photo-count">이미지 1 / 1 편집</span>
         <button type="button" aria-label="실행 취소" disabled={history.at === 0} onClick={undo}><Undo2 size={icon.md} /></button>

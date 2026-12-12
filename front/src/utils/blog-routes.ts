@@ -13,6 +13,21 @@ export type BlogRoute =
   | { screen: "settings"; page: SettingPage };
 
 const BASE = "/blog";
+/**
+ * 글 id → 슬러그 (명세 (3)-필수2). 서버가 준 글(목록·피드·검색·글 하나·관리 목록)의 slug를 server-data가 여기에 적어 두고,
+ * blogHref.post는 아는 글이면 /blog/p/<슬러그>(제목 + id 앞 8자)로, 모르면 /blog/p/<id>로 잇는다. 두 주소 모두 같은 글을 연다.
+ */
+const POST_SLUGS = new Map<string, string>();
+const SLUG_IDS = new Map<string, string>();
+export function rememberSlug(id: string, slug: string | null | undefined): void {
+  if (!slug) return;
+  POST_SLUGS.set(id, slug);
+  SLUG_IDS.set(slug, id);
+}
+/** The post id of a slug the screen already knows (so /blog/p/<slug> opens without asking the server); undefined otherwise. */
+export const idOfKnownSlug = (slug: string) => SLUG_IDS.get(slug);
+/** The address word of a post: its slug once known, else its id. */
+export const postKeyOf = (id: string) => POST_SLUGS.get(id) ?? id;
 /** Id of the comment area on the post page. */
 export const COMMENTS_ID = "comments";
 const SUB = ["edit", "neighbors", "stats", "comments"] as const;
@@ -71,11 +86,11 @@ export const blogHref = {
   bookmarks: `${BASE}/bookmarks`,
   write: `${BASE}/write`,
   blog: (owner: string, category?: string | null) => `${BASE}/${owner === ME ? "me" : `u/${owner}`}${category ? `?category=${encodeURIComponent(category)}` : ""}`,
-  post: (id: string) => `${BASE}/p/${id}`,
+  post: (id: string) => `${BASE}/p/${encodeURIComponent(postKeyOf(id))}`,
   /** One blog's 방명록 (/blog/me/guestbook, /blog/u/:id/guestbook). */
   guestbook: (owner: string) => `${BASE}/${owner === ME ? "me" : `u/${owner}`}/guestbook`,
   /** The post scrolled down to its comments (wide screens open comments there, not in a sheet). */
-  postComments: (id: string) => `${BASE}/p/${id}#${COMMENTS_ID}`,
+  postComments: (id: string) => `${BASE}/p/${encodeURIComponent(postKeyOf(id))}#${COMMENTS_ID}`,
   edit: `${BASE}/me/edit`,
   neighbors: `${BASE}/me/neighbors`,
   stats: `${BASE}/me/stats`,

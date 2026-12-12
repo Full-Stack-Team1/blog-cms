@@ -65,7 +65,7 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
     <aside className="bl-side" aria-label="블로그 사이드바">
       {top}
       <Link className="bl-side-profile" to={blogHref.blog(owner)}>
-        <img className="bl-avatar is-side" src={u.avatar} alt="" />
+        <img loading="eager" className="bl-avatar is-side" src={u.avatar} alt="" />
         <b>{u.blogTitle}</b>
         <small>{u.name}</small>
         {u.neighborCount !== undefined && <small>{u.neighborCount}명의 이웃</small>}

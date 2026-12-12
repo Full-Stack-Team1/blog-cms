@@ -54,6 +54,7 @@ export function sortKeySql(sort: SearchSort): string {
 
 export interface SearchRow {
   id: string;
+  slug: string | null;
   author_id: string;
   nickname: string | null;
   login_id: string | null;
@@ -78,6 +79,7 @@ export function toSearchPage(rows: SearchRow[]): { items: SearchItem[]; nextCurs
       excerpt: r.excerpt,
       coverUrl: r.cover ? `/api/media/${r.cover}` : null,
       publishedAt: r.published_at,
+      slug: r.slug,
       topic: r.topic,
       likeCount: r.like_count,
     })),

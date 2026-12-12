@@ -46,7 +46,7 @@ export function BlockBody({ s, block, first }: { s: PostEditorState; block: Bloc
       const isRep = (s.blocks.some((b) => b.id === s.cover) ? s.cover : s.blocks.find((b) => b.type === "image")?.id) === block.id;
       return (
         <figure className={`pe-media pe-image is-${block.arrange}`}>
-          {block.src ? <img src={block.src} alt={block.sub || "사진"} /> : <div className="pe-media-empty" aria-hidden />}
+          {block.src ? <img loading="lazy" src={block.src} alt={block.sub || "사진"} /> : <div className="pe-media-empty" aria-hidden />}
           <button type="button" className={`pe-rep${isRep ? " is-selected" : ""}`} onClick={(e) => { e.stopPropagation(); s.setCover(block.id); s.say("대표 사진으로 정했어요."); }}>
             {isRep && <Check size={icon.xs} aria-hidden />} 대표
           </button>

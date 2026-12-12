@@ -710,12 +710,14 @@ import type { DraftSaved } from "@api/posts";
 - **인덱스(`0031_posts_public_published_index.sql`):** 공개 글만 담은 부분 인덱스 `posts_public_published (published_at, id)`로 새 글(`GET /api/feed`)·핫토픽·이달의 블로그가 표 전체 대신 필요한 범위만 읽는다. 쿼리 WHERE에 `status = 'PUBLISHED' AND visibility = 'public' AND deleted_at IS NULL`이 글자 그대로 있어야 쓰인다. 한 블로그의 공개 글을 세는 쿼리는 `+p.visibility`로 0024 블로그 인덱스를 쓰게 한다. 같은 파일의 `posts_scheduled_publish`는 예약 발행(#318) 5분 작업용.
 - 로컬 글 3만 개 기준 중앙값: 새 글 34 → 12ms, 핫토픽 58 → 11ms(캐시 + 다시 확인), 이달의 블로그 51 → 19ms(인덱스) → 10ms(캐시 + 다시 확인). 측정 방법은 #333 PR 검증 절.
 
-### 검색·공유: 슬러그 · 메타 태그 · sitemap (`src/routes/seo.ts`, `seo-schema.ts`, 최성원)
+### 검색·공유: 슬러그 · 메타 태그 · sitemap · SSR (`src/routes/seo.ts`, `seo-schema.ts`, 최성원)
 
-명세 (3)-필수2. 타입은 `/api/seo.ts`, 슬러그는 `0032_posts_slug.sql`(표 모양은 그대로, `posts.slug`·`posts_slug`는 0002).
+명세 (3)-필수2, SSR은 (3)-선택2(#464). 타입은 `/api/seo.ts`, 슬러그는 `0032_posts_slug.sql`(표 모양은 그대로, `posts.slug`·`posts_slug`는 0002).
 
 - **슬러그:** 처음 발행할 때 트리거가 정한다. 제목(소문자, 띄어쓰기·`_`는 `-`, 줄바꿈·탭도 `-`, 주소에 못 쓰는 기호는 뺌, 50자까지) + `-` + 글 id 앞 8자. 예) `첫-여행-후기-3f9a2c1b`. id가 붙어서 제목이 같아도 겹치지 않는다. 발행 API와 예약 발행 5분 작업(#318) 두 길 모두 트리거로 붙고, 이미 발행한 글은 0032가 채운다. **제목을 고쳐도 바꾸지 않는다**(퍼진 주소가 깨지지 않게). 그래서 제목에서 지운 말도 주소에는 남는다.
 - 글 주소는 `/blog/p/<id>`와 `/blog/p/<슬러그>` 둘 다 열린다.
+- **응답의 `slug`(#464):** 글 하나(`GET /api/posts/:id`), 블로그 글 목록, 글·공지·페이지 관리 목록, 피드, 검색 결과 줄에 `slug`가 있다(발행 전이면 `null`). 화면은 이것으로 링크와 [공유] 주소를 슬러그 주소로 만든다.
+- **SSR(#464):** 글 페이지와 첫 화면(`/`, `/blog`)의 `index.html`에서 `<div id="root">` 바로 뒤에 `<div id="ssr">`를 넣는다. 글 페이지는 제목·작성자·날짜·본문·태그, 첫 화면은 사이트 이름·소개·새 글 30개(누구나 보는 글 중 '검색 허용', 슬러그 링크와 첫 줄, 60초 memo). 본문은 TipTap JSON을 HTML로 바꾼다(`docToHtml`: 글자·속성은 모두 이스케이프, 링크는 http(s)만 `rel="nofollow noopener"`, 사진은 `/api/media/<id>`에 width·height·`loading="lazy"`, 모르는 블록은 글자만). `<head>`의 한 줄 스크립트가 `<html>`에 `ssr-js`를 붙여 JavaScript가 도는 화면에서는 `#ssr`를 숨긴다(화면 흔들림 없음). 검색엔진·메신저 미리보기처럼 JavaScript를 돌리지 않는 쪽만 이 HTML을 읽는다. 기술 스택 추가 없음(Worker의 HTMLRewriter).
 
 | 요청 | 하는 일 |
 | --- | --- |

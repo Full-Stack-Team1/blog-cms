@@ -67,7 +67,7 @@ function RoomView({ room, onClose }: { room: ChatRoomSeed; onClose?: () => void 
     <section className="bl-chat-room" aria-label={`${other.name}과의 대화`}>
       <header className="bl-chat-head">
         <button type="button" className="bl-icon-button" aria-label="대화 목록으로" onClick={chat.showList}><ChevronLeft size={icon.xl} aria-hidden /></button>
-        <Link className="bl-chat-who" to={blogHref.blog(other.id)}><img className="bl-avatar is-comment" src={other.avatar} alt="" /><b>{other.name}</b></Link>
+        <Link className="bl-chat-who" to={blogHref.blog(other.id)}><img loading="lazy" className="bl-avatar is-comment" src={other.avatar} alt="" /><b>{other.name}</b></Link>
         <div className="bl-chat-menu" ref={menuRef}>
           <button type="button" className="bl-icon-button" aria-label="대화방 메뉴" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((o) => !o)}>
             <Ellipsis size={icon.xl} aria-hidden />

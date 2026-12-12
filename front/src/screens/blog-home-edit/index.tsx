@@ -117,7 +117,7 @@ export function HomeEdit() {
         <textarea className="bl-edit-title" rows={2} value={title} aria-label="블로그 이름" onChange={(e) => type(setTitle)(e.target.value)} />
         <div className="bl-edit-profile">
           <span className="bl-edit-avatar">
-            <img className="bl-avatar is-cover" src={avatar} alt="" />
+            <img loading="eager" className="bl-avatar is-cover" src={avatar} alt="" />
             <button type="button" aria-label="프로필 사진 변경" onClick={() => avatarPicker.current?.click()}><Camera size={icon.sm} aria-hidden /></button>
             <input ref={avatarPicker} type="file" accept="image/*" hidden onChange={pick("image", setAvatar)} />
           </span>

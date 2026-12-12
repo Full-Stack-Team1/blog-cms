@@ -26,7 +26,7 @@ export function BlogCover({ owner }: { owner: string }) {
       <p className="bl-cover-count">오늘 {mine ? today : 0} · 전체 {mine ? total : 0}</p>
       <h1 className="bl-cover-title">{u.blogTitle}</h1>
       <div className="bl-cover-profile">
-        <img className="bl-avatar is-cover" src={u.avatar} alt="" />
+        <img loading="eager" className="bl-avatar is-cover" src={u.avatar} alt="" />
         <span className="bl-cover-name"><b>{u.name}</b><small>{neighbors}명의 이웃</small></span>
         <button type="button" className="bl-icon-button" aria-label="블로그 공유" onClick={share}><Share size={icon.xl} aria-hidden /></button>
       </div>

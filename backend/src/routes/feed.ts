@@ -13,14 +13,14 @@ const FEED_MAX = 30;
 const EXCERPT = 150;
 const ID = /^[0-9a-f-]{36}$/;
 
-type FeedRow = { id: string; author_id: string; nickname: string | null; login_id: string | null; title: string; excerpt: string; cover: string | null; published_at: string };
+type FeedRow = { id: string; slug: string | null; author_id: string; nickname: string | null; login_id: string | null; title: string; excerpt: string; cover: string | null; published_at: string };
 
 export const feedRouter = Router();
 
 /** The newest public, published, not deleted posts of every blog. No sign-in: only what any public post page shows anyway. */
 feedRouter.get("/", async (_req, res) => {
   const rows = await env.DB.prepare(
-    `SELECT p.id, p.author_id, u.nickname, u.login_id, p.title, substr(p.plain_text, 1, ${EXCERPT}) AS excerpt,
+    `SELECT p.id, p.slug, p.author_id, u.nickname, u.login_id, p.title, substr(p.plain_text, 1, ${EXCERPT}) AS excerpt,
             p.cover_photo_id AS cover, p.published_at
        FROM posts p JOIN users u ON u.id = p.author_id
       WHERE p.status = 'PUBLISHED' AND p.visibility = 'public' AND p.deleted_at IS NULL AND p.kind = 'post'
@@ -33,6 +33,7 @@ feedRouter.get("/", async (_req, res) => {
     excerpt: r.excerpt,
     coverUrl: r.cover ? `/api/media/${r.cover}` : null,
     publishedAt: r.published_at,
+    slug: r.slug,
   }));
   const data: FeedPage = { items };
   ok(res, data);

@@ -80,3 +80,132 @@ export function postMetaTags(origin: string, row: PageRow, shareImageId: string 
     ...tags.map(metaTag),
   ].join("\n    ");
 }
+
+// ---- SSR (명세 (3)-선택2 "SSR/SSG를 통한 검색 노출 최적화", 최성원) ----
+// 화면은 React(Vite)라 HTML 안이 비어 있다. JavaScript를 돌리지 않는 검색 로봇·미리보기가 내용을 읽도록 Worker가 글 본문과
+// 첫 화면 글 목록을 HTML로 그려 #ssr에 넣는다. JavaScript가 도는 브라우저는 <head>의 한 줄 스크립트가 html에 ssr-js를 붙여
+// #ssr을 숨기고 React 화면만 보인다(깜빡임·칸 밀림 없음). 기술 스택은 그대로다(Next.js 등을 쓰지 않음, 공동작업규칙 1절).
+
+/** Put into <head>: hide the server-drawn copy as soon as JavaScript runs. Without JavaScript the copy is the page. */
+export const SSR_HEAD =
+  '<script>document.documentElement.classList.add("ssr-js")</script>\n    <style>.ssr-js #ssr{display:none}#ssr{max-width:720px;margin:0 auto;padding:24px 16px;font:16px/1.7 system-ui,sans-serif}#ssr img{max-width:100%;height:auto}</style>';
+
+type DocNode = { type?: unknown; text?: unknown; attrs?: Record<string, unknown> | null; content?: unknown; marks?: unknown };
+type Mark = { type?: unknown; attrs?: Record<string, unknown> | null };
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const webUrl = (v: unknown) => (typeof v === "string" && /^https?:\/\/[^\s]+$/i.test(v) ? v : null);
+const MEDIA_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** Nodes deeper than this are not drawn (a saved document is already checked, this only bounds the work). */
+const SSR_MAX_DEPTH = 40;
+
+function marked(text: string, marks: unknown): string {
+  let html = escapeHtml(text);
+  if (!Array.isArray(marks)) return html;
+  for (const m of marks as Mark[]) {
+    switch (m?.type) {
+      case "bold": html = `<strong>${html}</strong>`; break;
+      case "italic": html = `<em>${html}</em>`; break;
+      case "underline": html = `<u>${html}</u>`; break;
+      case "strike": html = `<s>${html}</s>`; break;
+      case "superscript": html = `<sup>${html}</sup>`; break;
+      case "subscript": html = `<sub>${html}</sub>`; break;
+      case "link": {
+        const href = webUrl(m.attrs?.href);
+        if (href) html = `<a href="${escapeHtml(href)}" rel="nofollow noopener">${html}</a>`;
+        break;
+      }
+      default: break; // textStyle·highlight: looks only
+    }
+  }
+  return html;
+}
+
+/**
+ * A saved TipTap document (post-document.ts) as plain, safe HTML: every text and attribute is escaped, only the tags below
+ * are made, links only http(s), photos only /api/media/<id> with their saved size. Unknown nodes keep their children's text.
+ */
+export function docToHtml(doc: unknown): string {
+  const draw = (node: unknown, depth: number): string => {
+    if (!node || typeof node !== "object" || depth > SSR_MAX_DEPTH) return "";
+    const n = node as DocNode;
+    const kids = () => (Array.isArray(n.content) ? (n.content as unknown[]).map((c) => draw(c, depth + 1)).join("") : "");
+    const a = n.attrs ?? {};
+    switch (n.type) {
+      case "doc": return kids();
+      case "text": return marked(str(n.text), n.marks);
+      case "hardBreak": return "<br />";
+      case "paragraph": return `<p>${kids()}</p>`;
+      case "heading": {
+        const level = typeof a.level === "number" && a.level >= 1 && a.level <= 6 ? Math.max(2, a.level) : 2; // the title is the h1
+        return `<h${level}>${kids()}</h${level}>`;
+      }
+      case "bulletList": return `<ul>${kids()}</ul>`;
+      case "orderedList": return `<ol>${kids()}</ol>`;
+      case "listItem": return `<li>${kids()}</li>`;
+      case "blockquote": return `<blockquote>${kids()}</blockquote>`;
+      case "codeBlock": return `<pre><code>${kids()}</code></pre>`;
+      case "horizontalRule": return "<hr />";
+      case "table": return `<table>${kids()}</table>`;
+      case "tableRow": return `<tr>${kids()}</tr>`;
+      case "tableHeader": return `<th>${kids()}</th>`;
+      case "tableCell": return `<td>${kids()}</td>`;
+      case "image": {
+        const src = str(a.src);
+        const id = src.startsWith("photo:") ? src.slice(6) : "";
+        if (!MEDIA_ID.test(id)) return "";
+        const size = typeof a.width === "number" && typeof a.height === "number" ? ` width="${a.width}" height="${a.height}"` : "";
+        return `<img src="/api/media/${id}" alt="${escapeHtml(str(a.alt))}"${size} loading="lazy" />`;
+      }
+      case "file": return str(a.name) ? `<p>첨부파일: ${escapeHtml(str(a.name))}</p>` : "";
+      case "place": return str(a.name) ? `<p>장소: ${escapeHtml(str(a.name))}${str(a.address) ? ` (${escapeHtml(str(a.address))})` : ""}</p>` : "";
+      case "oglink": {
+        const url = webUrl(a.url);
+        if (!url) return "";
+        const label = escapeHtml(str(a.title) || url);
+        const more = str(a.description) ? ` — ${escapeHtml(str(a.description))}` : "";
+        return `<p><a href="${escapeHtml(url)}" rel="nofollow noopener">${label}</a>${more}</p>`;
+      }
+      default: return kids();
+    }
+  };
+  return draw(doc, 0);
+}
+
+export type SsrPost = PageRow & { author_id: string; doc: string; tags: string | null };
+
+/** One open post for #ssr: title, author (link to the blog), date, body, tags. */
+export function postArticleHtml(row: SsrPost): string {
+  let doc: unknown = null;
+  try { doc = JSON.parse(row.doc); } catch { doc = null; }
+  const tags = (row.tags ?? "").split("\n").filter(Boolean);
+  const author = escapeHtml(row.nickname ?? "");
+  return [
+    "<article>",
+    `<h1>${escapeHtml(row.title || "제목 없음")}</h1>`,
+    `<p><a href="/blog/u/${encodeURIComponent(row.author_id)}">${author || "블로그"}</a> · <time datetime="${escapeHtml(row.published_at)}">${escapeHtml(row.published_at.slice(0, 10))}</time></p>`,
+    docToHtml(doc),
+    tags.length ? `<p>${tags.map((t) => `#${escapeHtml(t)}`).join(" ")}</p>` : "",
+    "</article>",
+    `<p><a href="/blog">blog 첫 화면</a></p>`,
+  ].join("");
+}
+
+export type SsrListRow = { id: string; slug: string | null; title: string; excerpt: string; nickname: string | null; published_at: string };
+
+/** The newest open posts for #ssr on the home page (/, /blog): one link per post by its slug address, with a short excerpt. */
+export function homeListHtml(rows: SsrListRow[], description: string): string {
+  const items = rows.map((r) => {
+    const href = `${POST_PATH}${encodeURIComponent(r.slug ?? r.id)}`;
+    return `<li><a href="${escapeHtml(href)}">${escapeHtml(r.title || "제목 없음")}</a> <small>${escapeHtml(r.nickname ?? "")} · ${escapeHtml(r.published_at.slice(0, 10))}</small><p>${escapeHtml(describe(r.excerpt))}</p></li>`;
+  });
+  return [
+    `<h1>${SITE_NAME}</h1>`,
+    description ? `<p>${escapeHtml(description)}</p>` : "",
+    "<h2>새 글</h2>",
+    `<ul>${items.join("")}</ul>`,
+  ].join("");
+}
+
+/** How many posts the home's #ssr lists. */
+export const SSR_HOME_MAX = 30;

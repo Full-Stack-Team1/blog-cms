@@ -57,7 +57,7 @@ export function PortalTopBar({ current }: { current: PortalTab | null }) {
           <OperatorModeLink />
           <div className="bp-me">
             <button type="button" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(!menu)}>
-              <img className="bl-avatar" src={me.avatar} alt="" />
+              <img loading="eager" className="bl-avatar" src={me.avatar} alt="" />
               <b>{me.name}</b><ChevronDown size={icon.sm} aria-hidden />
             </button>
             {menu && (

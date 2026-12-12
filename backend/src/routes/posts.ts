@@ -461,7 +461,7 @@ postsRouter.post("/:id/revisions/:rev/restore", idempotent, async (req, res) => 
 
 const POST_COLUMNS = `id, author_id, title, content, category_id, topic, visibility, allow_comment, allow_like, allow_search,
   allow_share, allow_external, is_notice, cover_photo_id, published_at, updated_at, revision, admin_locked,
-  password_hash IS NOT NULL AS is_protected`;
+  password_hash IS NOT NULL AS is_protected, slug`;
 
 // ---- 발행 기본값 (#341, 1-3 "이 설정을 기본값으로 유지") ----
 
@@ -579,7 +579,7 @@ postsRouter.delete("/", idempotent, async (req, res) => {
 
 /** excerpt is cut in SQL: substr counts characters (an emoji is not split in half) and the full body is not read. */
 const LIST_COLUMNS = `p.id, p.title, substr(p.plain_text, 1, ${EXCERPT_LENGTH}) AS excerpt, p.category_id, p.cover_photo_id, p.is_notice,
-  p.visibility, p.published_at, p.admin_locked, p.author_id, p.password_hash IS NOT NULL AS is_protected`;
+  p.visibility, p.published_at, p.admin_locked, p.author_id, p.password_hash IS NOT NULL AS is_protected, p.slug`;
 /** A chosen category: itself and, when it is a top-level one, its sub categories (the category window groups them so). */
 const IN_CATEGORY = "p.category_id IN (SELECT id FROM categories WHERE user_id = ? AND (id = ? OR parent_id = ?))";
 

@@ -34,7 +34,7 @@ describe("정렬 열쇠", () => {
 });
 
 const row = (i: number): SearchRow => ({
-  id: `p${i}`, author_id: "u", nickname: "닉", login_id: "id", title: `제목${i}`, excerpt: "첫 줄", cover: i === 0 ? "m" : null,
+  id: `p${i}`, slug: null, author_id: "u", nickname: "닉", login_id: "id", title: `제목${i}`, excerpt: "첫 줄", cover: i === 0 ? "m" : null,
   topic: "여행", like_count: i, published_at: "2026-12-09T00:00:00.000Z", sort_key: `k${i}`,
 });
 
@@ -42,7 +42,7 @@ describe("검색 결과 페이지", () => {
   it("한 줄 모양", () => {
     expect(toSearchPage([row(0)]).items[0]).toEqual({
       id: "p0", author: { id: "u", nickname: "닉", loginId: "id" }, title: "제목0", excerpt: "첫 줄", coverUrl: "/api/media/m",
-      publishedAt: "2026-12-09T00:00:00.000Z", topic: "여행", likeCount: 0,
+      publishedAt: "2026-12-09T00:00:00.000Z", slug: null, topic: "여행", likeCount: 0,
     });
   });
   it(`${SEARCH_PAGE_SIZE}개 넘으면 다음 위치는 마지막 줄의 정렬 열쇠`, () => {
