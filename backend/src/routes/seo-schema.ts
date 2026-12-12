@@ -47,11 +47,13 @@ export function homeMetaTags(origin: string, description: string, shareImageId: 
     ["property", "og:site_name", SITE_NAME],
     ["property", "og:title", SITE_NAME],
     ["property", "og:description", description],
-    ["property", "og:url", `${origin}/`],
+    ["property", "og:url", `${origin}/blog`],
     ["name", "twitter:card", shareImageId ? "summary_large_image" : "summary"],
   ];
   if (shareImageId) tags.push(["property", "og:image", mediaUrl(origin, shareImageId)]);
-  return [`<link rel="canonical" href="${escapeHtml(`${origin}/`)}" />`, ...tags.map(metaTag)].join("\n    ");
+  // The home lives at /blog (/ shows the same page). A canonical pointing at the bare root tells search engines
+  // "this page is the root" (Lighthouse SEO canonical, #456).
+  return [`<link rel="canonical" href="${escapeHtml(`${origin}/blog`)}" />`, ...tags.map(metaTag)].join("\n    ");
 }
 
 /** The tags put into <head> for one open post. With no cover photo, the site's share image (0036) is its og:image. */

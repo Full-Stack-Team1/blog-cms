@@ -1,11 +1,14 @@
 // 사용자 정보와 받은 쪽지 이력(제목·내용·보낸 시각·읽음).
 // "쪽지 보내기"는 이 사용자를 골라 둔 채 쪽지 화면으로 간다. 서버 /api/admin/users/:id·/api/admin/notes?userId=.
+// [운영자로 지정]·[운영자 해제]는 역할을 바꾼다(명세 (2)-선택1, PATCH /api/admin/users/:id). 묻고 나서 바꾸며,
+// 서버가 막는 경우(내 권한 해제, 마지막 운영자 해제)는 서버 문장을 그대로 보인다.
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/screens/operator/components/empty-state";
 import { dotDateTime } from "@/utils/blog-view";
-import { type AdminUser, type OperatorNote, loadAdminUser, loadUserNotes, userName } from "@/utils/admin-users";
+import { type AdminUser, type OperatorNote, changeAdminUserRole, loadAdminUser, loadUserNotes, userName } from "@/utils/admin-users";
+import { signedIn } from "@/utils/server-data";
 
 export default function ModeratorUserDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
@@ -14,6 +17,8 @@ export default function ModeratorUserDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<OperatorNote[] | null>(null);
   const [notesError, setNotesError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [roleMessage, setRoleMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     let on = true;
@@ -44,6 +49,23 @@ export default function ModeratorUserDetailPage() {
     );
   }
 
+  const toAdmin = user.role !== "admin";
+  const changeRole = async () => {
+    const name = userName(user);
+    const ask = toAdmin
+      ? `${name}님을 운영자로 지정할까요? 운영자 화면에 들어오고 신고 처리·사용자 관리를 할 수 있게 돼요.`
+      : `${name}님의 운영자 권한을 해제할까요? 일반 사용자로 바뀌어요.`;
+    if (!window.confirm(ask)) return;
+    setSaving(true);
+    setRoleMessage(null);
+    const r = await changeAdminUserRole(user.id, toAdmin ? "admin" : "user", signedIn()?.id ?? null);
+    setSaving(false);
+    if (r.ok) {
+      setUser(r.data);
+      setRoleMessage({ ok: true, text: r.data.role === "admin" ? "운영자로 지정했어요." : "운영자 권한을 해제했어요." });
+    } else setRoleMessage({ ok: false, text: r.error });
+  };
+
   const rows: [string, string][] = [
     ["닉네임", user.nickname ?? "-"],
     ["아이디", user.loginId ?? "-"],
@@ -61,8 +83,19 @@ export default function ModeratorUserDetailPage() {
       </div>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h2 className="m-0 font-extrabold text-xl">{userName(user)}</h2>
-        <Button onClick={() => navigate(`/moderator/messages?to=${encodeURIComponent(user.id)}`)}>쪽지 보내기</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={saving} onClick={() => void changeRole()} variant={toAdmin ? "outline" : "destructive"}>
+            {saving ? "바꾸는 중…" : toAdmin ? "운영자로 지정" : "운영자 해제"}
+          </Button>
+          <Button onClick={() => navigate(`/moderator/messages?to=${encodeURIComponent(user.id)}`)}>쪽지 보내기</Button>
+        </div>
       </div>
+
+      {roleMessage && (
+        <p className={roleMessage.ok ? "m-0 text-sm" : "m-0 text-destructive text-sm"} role={roleMessage.ok ? "status" : "alert"}>
+          {roleMessage.text}
+        </p>
+      )}
 
       <section aria-label="사용자 정보" className="rounded-xl border bg-card p-4">
         <dl className="m-0 grid grid-cols-[6rem_1fr] gap-y-2 text-sm">
