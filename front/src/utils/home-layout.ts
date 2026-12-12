@@ -35,13 +35,24 @@ const set = (next: HomeLayout) => {
   listeners.forEach((l) => l());
 };
 
-/** 화면이 처음 쓸 때 한 번 서버에서 읽는다. 실패하면 기본 배치 그대로. */
-function start() {
-  if (started || usesLocalAuth()) return;
+let loading: Promise<void> | null = null;
+/**
+ * 서버 배치를 한 번 읽는다. 실패하면 기본 배치 그대로. 블로그 홈은 그리기 전에 이것을 기다린다(server-data의 loadSession·
+ * loadGuestHome): 기본 순서로 그렸다가 서버 순서로 바뀌면 칸이 자리를 옮기며 화면이 흔들린다(Lighthouse CLS, #456).
+ */
+export function loadHomeLayout(): Promise<void> {
+  if (usesLocalAuth()) return Promise.resolve();
   started = true;
-  void api<HomeLayout>("GET", "/api/home/layout").then((r) => {
+  loading ??= api<HomeLayout>("GET", "/api/home/layout").then((r) => {
     if (r.ok && r.data) set(r.data);
   });
+  return loading;
+}
+
+/** 화면이 처음 쓸 때 한 번 서버에서 읽는다(아직 안 읽었으면). */
+function start() {
+  if (started || usesLocalAuth()) return;
+  void loadHomeLayout();
 }
 
 /** 지금 배치. 처음 부르는 화면이 서버에서 읽어 온다. */
