@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // 차단·활동정지 안내 (#477): 서버 403 본문 읽기, 창 글, Google 로그인 차단 주소.
 import { describe, expect, it, vi } from "vitest";
 import { announceSanction, onSanction, sanctionFromBody, sanctionFromLoginParams, sanctionLines } from "@/utils/sanction";
