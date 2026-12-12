@@ -20,6 +20,7 @@
 | [TS-1](#ts-1-블로그-홈-focus-카드의-공감댓글-수가-0으로-보임) | 2026-12-12 | 블로그 홈 FOCUS 카드의 ♡·💬 숫자가 모두 0 | 해결 (#438) |
 | [TS-2](#ts-2-node-26에서-front-테스트-28개-실패-localstorage가-undefined) | 2026-12-12 | Node 26에서 front 테스트 28개 실패 | 해결 (#444) |
 | [TS-3](#ts-3-로그아웃-블로그-홈이-처음-몇-초-동안-예시더미-데이터를-보임) | 2026-12-12 | 로그아웃 블로그 홈이 처음 몇 초 동안 예시(더미) 데이터를 보임 | 해결 (#448) |
+| [TS-4](#ts-4-블로그-홈글-보기-화면이-그려진-뒤-칸이-밀려남-lighthouse-cls-0511) | 2026-12-12 | 블로그 홈·글 보기 화면이 그려진 뒤 칸이 밀려남 (CLS) | 해결 (#456) |
 
 아직 고치지 않은 문제는 [맨 아래](#아직-고치지-않은-문제)에 적는다.
 
@@ -398,6 +399,83 @@ Vitest jsdom 환경 준비 (Node의 localStorage = undefined 가 남아 있음)
 - 바뀐 파일
   - `/front/src/utils/server-data.ts`
   - `/front/test/guest-standins.test.tsx`
+
+## TS-4. 블로그 홈·글 보기 화면이 그려진 뒤 칸이 밀려남 (Lighthouse CLS 0.5–1.1)
+
+### 문제
+
+- 어디서: 로그아웃 상태의 블로그 홈 `/blog`, 공개 글 보기 `/blog/p/<슬러그>`.
+- 현상: 화면이 먼저 그려진 뒤 칸이 나타나거나 사진이 들어오면서 아래 내용이 밀려 내려간다.
+- Lighthouse(명세 (3)-선택1) 개선 전 CLS가 블로그 홈 모바일 0.51·데스크톱 1.10, 글 보기 데스크톱 0.70이었다. 0.1 아래가 "좋음"이다. 이것 때문에 성능 점수가 70–76점이었다.
+
+### 원인
+
+밀림은 세 곳에서 났다. 운영 페이지에서 `PerformanceObserver`(`layout-shift`)로 어느 칸이 언제 얼마나 움직였는지 기록해 확인했다.
+
+**① 블로그 홈: 그린 뒤에 받는 목록**
+
+```text
+/api/me 401 (로그아웃)
+ └─ app.tsx: 바로 홈을 그림  ← 이때는 한 줄 소식·핫토픽·이달의 블로그가 아직 없음 (TS-3 이후 빈 칸은 숨김)
+      ├─ loadGuestHome(): /api/feed → /api/home/* 도착 → 핫토픽 띠가 위에 나타남 → 아래 칸 전체가 밀림
+      ├─ PortalIssueLine: 화면에 붙은 뒤 /api/issues 요청 → 맨 위 한 줄 소식이 나타남 → 또 밀림
+      └─ useHomeLayout: 화면에 붙은 뒤 /api/home/layout 요청 → 기본 순서에서 운영자가 정한 순서로 바뀜 → FOCUS 칸이 자리를 옮김
+```
+
+로그인 상태는 `loadSession()`이 목록을 다 받은 뒤 처음 그려서 이 문제가 없었다. 단, 한 줄 소식과 홈 배치는 로그인 상태에서도 그린 뒤에 받았다.
+
+**② 글 보기: 크기 없는 사진**
+
+본문(TipTap JSON)의 사진 노드에는 `width`·`height`가 저장돼 있었다(운영 글 71개 모두). 그런데 `rich-doc-view.tsx`가 `<img>`에 넣지 않아, 브라우저는 사진이 올 때까지 높이를 0으로 두었다가 사진이 오면 그 높이만큼 아래 글을 밀었다.
+
+**③ 글 보기: 짧은 불러오는 중 자리**
+
+글을 불러오는 동안 "불러오는 중이에요…" 자리가 화면 높이의 60%(`60dvh`)였다. 그래서 푸터가 화면 안에 보이다가 글이 오면 화면 밖으로 밀려났다. 1차 수정(②) 후에도 데스크톱 CLS가 0.63으로 남아서 다시 기록해 찾았다.
+
+### 수정
+
+| 곳 | 바꾼 코드 | 바뀐 흐름 |
+|---|---|---|
+| ① `front/src/app.tsx` | 로그아웃 홈은 `loadGuestHome()`이 끝난 뒤에 그림(`guestReady`) | 401 → 목록 받기 → **다 받은 뒤 한 번에 그림** |
+| ① `front/src/utils/issues.ts`, `portal-issue-line.tsx` | `loadHomeIssue()`로 미리 받아 두고, 화면은 받아 둔 값으로 바로 그림 | 한 줄 소식이 처음부터 자리에 있음 |
+| ① `front/src/utils/home-layout.ts` | `loadHomeLayout()`(서버 배치를 한 번 읽는 Promise) | 처음부터 운영자가 정한 순서로 그림 |
+| ① `front/src/utils/server-data.ts` | `loadGuestHome`·`loadSession`이 한 줄 소식·홈 배치도 함께 기다림 | 로그인·로그아웃 모두 같은 방식 |
+| ② `front/src/components/blog/rich-doc-view.tsx` | `<img width={a.width} height={a.height}>` | CSS `height: auto`와 함께 사진 비율만큼 자리를 미리 잡음 |
+| ③ `front/src/screens/guest-post/index.tsx`, `blog.css` | 불러오는 중 자리 `is-loading` = 한 화면 높이(`100dvh`) | 푸터가 처음부터 화면 밖 |
+
+- ①은 처음 그리는 시점이 조금 늦어진다. 그 대신 칸이 한 번에 나타난다. 로그인 상태가 원래 이렇게 동작했다.
+- TS-3 테스트(`guest-standins.test.tsx`)도 바꿨다. 이제 홈 목록이 오기 전에는 홈 자체를 그리지 않는다.
+
+### 로컬 검증
+
+| 확인 | 결과 |
+|---|---|
+| front `pnpm run check` | 통과 |
+| front `pnpm run test` (1차·2차 각각) | 45개 파일 289 / 289 통과 (1차에서 토큰 테스트가 `24px`를 잡아 `var(--pe-s24)`로 고침) |
+| front `pnpm run build` | 통과 |
+| backend `pnpm run test` (canonical 변경 포함) | 50개 파일 578 / 578 통과 |
+
+### 배포 후 검증
+
+- 1차 배포(`main` `bdb8420`) 후 Lighthouse: 블로그 홈 모바일 CLS 0, 데스크톱 0.22, 글 보기 데스크톱 0.63이 남았다.
+- 운영 페이지에서 `PerformanceObserver`로 남은 두 밀림을 기록했다.
+  - 홈: `bp-box[data-section=focus]`가 약 1초 뒤 자리를 옮김 → 원인 ①의 홈 배치
+  - 글: `lgl-main` 높이 760 → 872px, `lgl-footer`가 화면 밖으로 → 원인 ③
+- 2차 배포(`main` `1efbf1a`) 후 같은 조건(3번 중앙값)으로 다시 쟀다. **CLS가 6개 측정 모두 0**이었다.
+
+| 페이지 | 기기 | 개선 전 CLS | 개선 후 CLS | 성능 점수 |
+|---|---|---|---|---|
+| 블로그 홈 | 모바일 | 0.513 | 0 | 70 → 82 |
+| 블로그 홈 | 데스크톱 | 1.102 | 0 | 75 → 99 |
+| 글 보기 | 모바일 | 0.042 | 0 | 89 → 90 |
+| 글 보기 | 데스크톱 | 0.698 | 0 | 76 → 100 |
+
+전체 점수와 측정 방법은 [lighthouse.md](lighthouse.md)에 있다.
+
+### 관련
+
+- 이슈 #456
+- PR #458 (1차, `front`) · #459 (`main`) · #460 (2차, `front`) · #461 (`main`)
 
 ---
 
