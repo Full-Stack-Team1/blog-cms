@@ -41,6 +41,20 @@ export function loadGuestHome(): Promise<void> {
   guestLoading ??= loadFeed().then(loadHome);
   return guestLoading;
 }
+/**
+ * Signed out, the home is drawn as soon as /api/me says 401 (app.tsx), before loadGuestHome has the server's lists.
+ * Empty the stand-in posts and home lists first so the made-up 핫토픽·이달의 블로그·FOCUS never show meanwhile (#448);
+ * an empty section is left out until the server's answer fills it. Once only: /api/me is asked again on later visits
+ * to the home, and by then these lists hold the server's answer (loadGuestHome runs once per visit).
+ */
+let standInsDropped = false;
+function dropStandIns() {
+  if (standInsDropped) return;
+  standInsDropped = true;
+  for (let i = POSTS.length - 1; i >= 0; i -= 1) if (!isServerId(POSTS[i].id)) POSTS.splice(i, 1);
+  autoHot = [];
+  for (const list of [HOT_TOPICS, MONTHLY_BLOGS, FOCUS, FEATURED]) list.splice(0, list.length);
+}
 export const myName = () => me?.nickname ?? me?.loginId ?? "나";
 
 /** A user other than me, so useUser() finds their name. */
@@ -105,7 +119,7 @@ export function loadSession(): Promise<boolean> {
     for (let tries = 0; ; tries += 1) {
       const r = await api<SignedIn>("GET", "/api/me");
       if (r.ok) { me = r.data; break; }
-      if (r.status === 401 || tries >= 5) { me = null; loading = null; changed(); return false; }
+      if (r.status === 401 || tries >= 5) { me = null; loading = null; dropStandIns(); changed(); return false; }
       await new Promise((ok) => setTimeout(ok, 2000 * (tries + 1)));
     }
     USERS[ME] = { ...USERS[ME], name: myName(), blogTitle: `${myName()}님의 블로그` };
