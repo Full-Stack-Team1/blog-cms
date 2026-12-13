@@ -6,7 +6,6 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { DEFAULT_OPTIONS, endTagOnEnter, NO_TOPIC, parseTags, PROTECTED_PASSWORD, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
 import { shownTopicColumns, useHomeLayout } from "@/utils/home-layout";
-import { ATTACH_WIDTH } from "@/dummy/post-editor";
 import { editorCategories } from "./publish-layer";
 import { pickPublishAt, scheduleBounds, startScheduleInput } from "@/utils/schedule";
 
@@ -34,7 +33,7 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
   const [password, setPassword] = useState("");
   const [options, setOptions] = useState<PublishOptions>(start.options ?? DEFAULT_OPTIONS);
   const [keepDefault, setKeepDefault] = useState(false);
-  const [notice, setNotice] = useState(false);
+  const [notice, setNotice] = useState(Boolean(start.isNotice));
   const [tags, setTags] = useState(start.tags);
   // 발행 시간 (#428), as in the PC window.
   const [when, setWhen] = useState<"now" | "reserve">(start.publishAt ? "reserve" : "now");
@@ -67,9 +66,8 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
         ) : page === "settings" ? (
           <div className="pe-m-rows">
             {INNER_OPTIONS.map((o) => toggle(o.label, options[o.key], (on) => setOptions({ ...options, [o.key]: on })))}
-            <button type="button" className="pe-m-row"><span>블로그, 카페 공유</span><span className="pe-m-value">링크만 허용 <ChevronRight size={icon.md} aria-hidden /></span></button>
+            {toggle("블로그, 카페 공유(링크 허용)", options.share, (on) => setOptions({ ...options, share: on }))}
             {toggle(EXTERNAL.label, options.external, (on) => setOptions({ ...options, external: on }))}
-            <button type="button" className="pe-m-row"><span>첨부 이미지 크기</span><span className="pe-m-value">가로 크기 {ATTACH_WIDTH} <ChevronRight size={icon.md} aria-hidden /></span></button>
           </div>
         ) : (
           <div className="pe-m-rows">
@@ -133,7 +131,7 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
         <button type="button" className="pe-m-publish" onClick={() => {
           const picked = pickPublishAt(reserve, at);
           if ("error" in picked) { s.say(picked.error); return; }
-          s.publish({ category, topic, visibility, tags: parseTags(tags), options, password, publishAt: picked.publishAt });
+          s.publish({ category, topic, visibility, tags: parseTags(tags), options, password, publishAt: picked.publishAt, isNotice: notice, keepDefault });
         }}>{reserve ? "예약 발행" : "발행"}</button>
       </div>
     </div>

@@ -39,6 +39,14 @@ export type Block = {
   place?: { id: string; name: string; address: string; lat: number; lng: number; provider: "naver" | "google" };
   /** A 링크 카드 block: the address and what the server read from it (POST /api/link-preview). */
   link?: { url: string; title?: string | null; description?: string | null; image?: string | null; siteName?: string | null };
+  /** 사진 설명 (A5): 사진 아래 글, 문서에는 image.title로 저장한다(sub는 파일 이름·대체 글). */
+  caption?: string;
+  /** 사진 크기 (A6): 크기 창의 너비·높이(px). 없으면 칸 너비에 맞춤. */
+  width?: number;
+  height?: number;
+  /** 표 테두리 (A2): 선 모양(TABLE_BORDER_KEY 값)과 색. */
+  border?: string;
+  borderColor?: string;
 };
 export type Look = { format: string; font: string; size: string; align: string; lineHeight: string; list: string; fontColor: string; bgColor: string };
 export const START_LOOK: Look = { format: "본문", font: "나눔고딕", size: "15", align: "left", lineHeight: "180%", list: "목록해제", fontColor: "", bgColor: "" };
@@ -127,7 +135,7 @@ export const PROP_ITEMS: Record<BlockType | "title", PropItem[]> = {
     sep, arrange3, sep, { kind: "menu", menu: "textArrange", tip: "문단 내 배치 열기", icon: AlignLeft },
     { kind: "action", key: "inlineImage", tip: "글자처럼 변환", icon: Type }, sep, { kind: "menu", menu: "link", tip: "링크 입력 열기", icon: Link },
   ],
-  code: [{ kind: "group", key: "codeStyle" }],
+  code: [align3, sep, { kind: "group", key: "codeStyle" }],
   table: [
     { kind: "select", menu: "font", tip: "서체 변경" }, sep,
     ...textStyle, sep, ...paragraph, sep,
@@ -174,6 +182,8 @@ export const QUOTE_STYLES = ["default", "line", "bubble", "underline", "postit",
 export const DIVIDER_STYLES = ["default", "line1", "line2", "line3", "line4", "line5", "line6", "line7"] as const;
 export const TABLE_STYLES = ["표1", "표2", "표3", "표4", "표5", "표6", "표7", "표8"] as const;
 export const TABLE_BORDERS = ["가는선", "굵은선", "점선", "이중선", "굵은 이중선"] as const;
+/** 표 테두리 이름 → 문서에 저장하는 값(table.border, 영문 소문자만 받는다). */
+export const TABLE_BORDER_KEY: Record<(typeof TABLE_BORDERS)[number], string> = { 가는선: "thin", 굵은선: "thick", 점선: "dotted", 이중선: "double", "굵은 이중선": "double-thick" };
 export const TEXT_ARRANGE = ["문단 왼쪽", "문단 가운데", "문단 오른쪽"] as const;
 /** Special characters: only the first group was measured (N-016); the other groups hold common symbols. */
 export const SPECIAL_LETTERS: { name: string; chars: string[] }[] = [

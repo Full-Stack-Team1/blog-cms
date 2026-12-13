@@ -47,7 +47,10 @@ export interface BlogProfile {
 export interface ContentShare {
   noRightClick: boolean;
   source: boolean;
+  /** 콘텐츠 공유 설정 ccl "사용" 또는 콘텐츠 설정 ccl "표시합니다"이면 true (A20, 2026-12-13). */
   ccl: boolean;
+  /** 콘텐츠 설정 "단락 앞뒤 공백" = 사용합니다 (A20): 글 화면 문단 사이를 넓힌다. */
+  paragraphSpace?: boolean;
 }
 
 /**

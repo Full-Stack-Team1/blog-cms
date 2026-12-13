@@ -19,7 +19,7 @@ const VISIBILITY = [
 ] as const;
 const OPTIONS = [
   { key: "comment", label: "댓글허용" }, { key: "like", label: "공감허용" }, { key: "search", label: "검색허용", help: "검색 허용 도움말" },
-  { key: "share", label: "블로그/카페 공유", link: "링크 허용", help: "링크 허용 도움말" }, { key: "external", label: "외부 공유 허용", help: "외부 공유 허용 도움말" },
+  { key: "share", label: "블로그/카페 공유(링크 허용)", help: "끄면 글 화면에서 주소 복사가 막혀요." }, { key: "external", label: "외부 공유 허용", help: "끄면 글 화면에서 휴대폰 공유하기가 막혀요." },
 ] as const;
 /** start: where the window opens; onKeep hears every change so closing and reopening keeps the choices (button_action.md 1-3). */
 export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: PublishStart; onKeep?: (now: PublishStart) => void }) {
@@ -36,6 +36,9 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
   const [folded, setFolded] = useState(false);
   const [options, setOptions] = useState<PublishOptions>(start.options ?? DEFAULT_OPTIONS);
   const [tags, setTags] = useState(start.tags);
+  // 공지사항으로 등록 · 이 설정을 기본값으로 유지 (A20·A22): 발행 요청의 isNotice·keepDefault.
+  const [notice, setNotice] = useState(Boolean(start.isNotice));
+  const [keepDefault, setKeepDefault] = useState(false);
   // 발행 시간 (#428): [예약] shows the date·time box; a scheduled draft opens on its own time.
   const [when, setWhen] = useState<"now" | "reserve">(start.publishAt ? "reserve" : "now");
   const [at, setAt] = useState(() => startScheduleInput(start.publishAt));
@@ -97,7 +100,6 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
             {OPTIONS.map((o) => (
               <span key={o.key} className="pe-check-item">
                 <label className="pe-check"><input type="checkbox" checked={options[o.key]} onChange={(e) => setOptions({ ...options, [o.key]: e.target.checked })} /> {o.label}</label>
-                {"link" in o && <button type="button" className="pe-link-button">{o.link}</button>}
                 {"help" in o && <button type="button" className="pe-tip-button" aria-label={o.help}><CircleHelp size={icon.sm} /></button>}
               </span>
             ))}
@@ -107,7 +109,7 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
           {folded ? <ChevronDown size={icon.md} /> : <ChevronUp size={icon.md} />}
         </button>
       </div>
-      <label className="pe-check pe-keep-default"><input type="checkbox" /> 이 설정을 기본값으로 유지</label>
+      <label className="pe-check pe-keep-default"><input type="checkbox" checked={keepDefault} onChange={(e) => setKeepDefault(e.target.checked)} /> 이 설정을 기본값으로 유지</label>
       <div className="pe-publish-row">
         <span className="pe-publish-label">태그 편집</span>
         <input className="pe-tag-input" value={tags} placeholder={`태그 입력 (최대 ${TAG_MAX}개)`} aria-label="태그" onChange={(e) => setTags(e.target.value)} onKeyDown={(e) => endTagOnEnter(e, setTags)} />
@@ -125,11 +127,11 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
         </div>
       )}
       <div className="pe-publish-bottom">
-        <label className="pe-check"><input type="checkbox" /> 공지사항으로 등록</label>
+        <label className="pe-check"><input type="checkbox" checked={notice} onChange={(e) => setNotice(e.target.checked)} /> 공지사항으로 등록</label>
         <button type="button" className="pe-publish-confirm" onClick={() => {
           const picked = pickPublishAt(reserve, at);
           if ("error" in picked) { s.say(picked.error); return; }
-          s.publish({ category, topic, visibility, tags: parseTags(tags), options, password, publishAt: picked.publishAt });
+          s.publish({ category, topic, visibility, tags: parseTags(tags), options, password, publishAt: picked.publishAt, isNotice: notice, keepDefault });
         }}>{reserve ? "예약 발행" : "발행"}</button>
       </div>
     </div>

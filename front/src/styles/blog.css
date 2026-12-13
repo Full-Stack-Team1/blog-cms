@@ -808,6 +808,8 @@
 /* TipTap 본문 drawn with its formatting (rich-doc-view.tsx): post page, editor preview and 마크다운 미리보기. */
 .bl-rich { display: grid; gap: var(--pe-s12); }
 .bl-rich p, .bl-rich h2, .bl-rich h3, .bl-rich h4, .bl-rich h5, .bl-rich h6 { margin: 0; }
+/* 단락 앞뒤 공백 = 사용합니다 (콘텐츠 설정, A20) */
+.bl-post-body.is-spaced > p, .bl-post-body.is-spaced > :is(h2, h3, h4) { margin: 0 0 var(--pe-s16); }
 .bl-rich h2, .bl-rich h3, .bl-rich h4 { font-weight: var(--pe-fw-bold); }
 .bl-rich ul, .bl-rich ol { margin: 0; padding-left: var(--pe-s20); }
 .bl-rich ul { list-style: disc; }
@@ -827,6 +829,9 @@
 .bl-rich-table { border-collapse: collapse; }
 .bl-rich-table.is-full { width: 100%; }
 .bl-rich-image { max-width: 100%; height: auto; }
+/* 사진 설명 (A5) */
+.bl-rich-figure { margin: 0; }
+.bl-rich-figure figcaption { margin-top: var(--pe-s8); text-align: center; font-size: var(--pe-fs-small); color: var(--pe-muted); }
 .bl-rich-image.is-small { max-width: 50%; }
 .bl-rich-image.is-inline { width: auto; height: var(--pe-inline-photo-h); vertical-align: middle; }
 /* 정렬 of photo·divider·table·code·quote·map·link card blocks (attrs.align); text keeps textAlign. */
@@ -838,7 +843,7 @@
 .bl-rich-place { display: flex; align-items: center; gap: var(--pe-s4); color: var(--pe-muted); }
 
 /* 글 속 장소 지도 (components/map/place-map.tsx): drag and zoom work on the map itself. */
-.pl-map { position: relative; width: 100%; }
+.pl-map { position: relative; isolation: isolate; width: 100%; } /* 지도 SDK의 z-index가 위 고정 바를 뚫지 않게 (A23) */
 .pl-map-canvas { width: 100%; height: var(--pe-map-h); }
 .pl-map-fallback { display: grid; place-items: center; gap: var(--pe-s8); width: 100%; height: var(--pe-map-h); background: var(--pe-thumb-bg); color: var(--pe-green); text-decoration: none; }
 .bl-rich-map { display: grid; gap: var(--pe-s8); margin: 0; }
@@ -916,3 +921,6 @@
 .bl-section-popular li a { min-width: 0; overflow: hidden; color: var(--pe-ink); text-overflow: ellipsis; white-space: nowrap; }
 .bl-section-popular small { flex: none; color: var(--pe-muted); }
 .bl-edit-check-row { display: flex; align-items: center; gap: var(--pe-s6); margin-top: var(--pe-s6); color: var(--pe-ink); font-size: var(--bl-fs-meta); }
+
+/* 공지 표시 (A20) */
+.bl-post-notice { display: inline-block; margin-left: var(--pe-s8); padding: 0 var(--pe-s6); border: 1px solid currentColor; border-radius: var(--pe-s4); font-size: var(--pe-fs-small); color: var(--pe-green); }

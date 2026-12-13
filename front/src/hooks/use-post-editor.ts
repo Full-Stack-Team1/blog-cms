@@ -3,14 +3,15 @@
 import { useCallback, useState, type KeyboardEvent } from "react";
 import { newBlock, START_LOOK, type Block, type BlockType, type DocKey, type Look, type MenuKey } from "@/utils/post-editor-config";
 
-export type Popup = "publish" | "temp" | "file" | "place" | "photoEditor" | "oglink" | "markdown" | null;
+export type Popup = "publish" | "temp" | "template" | "file" | "place" | "photoEditor" | "oglink" | "markdown" | null;
 export type ViewMode = "pc" | "mobile" | "tablet";
 /** What 발행 chose. Kept in this tab only: the screen then shows the post as readers would (글 보기). */
 /** The 발행 window's 댓글·공감·검색·공유·외부 공유 checks (PostOptions in /api/posts.ts). */
 export type PublishOptions = { comment: boolean; like: boolean; search: boolean; share: boolean; external: boolean };
 export const DEFAULT_OPTIONS: PublishOptions = { comment: true, like: true, search: true, share: true, external: true };
 /** publishAt: null publishes now, an ISO time schedules the draft (예약 발행, #428). */
-export type Published = { category: string; topic: string; visibility: string; tags: string[]; options: PublishOptions; at: Date; password?: string; publishAt?: string | null };
+/** isNotice: 공지사항으로 등록, keepDefault: 이 설정을 기본값으로 유지 (A20·A22, 2026-12-13). */
+export type Published = { category: string; topic: string; visibility: string; tags: string[]; options: PublishOptions; at: Date; password?: string; publishAt?: string | null; isNotice?: boolean; keepDefault?: boolean };
 /** 보호 글 비밀번호 (#254): 4–30 characters, spaces count. */
 export const PROTECTED_PASSWORD = { min: 4, max: 30 } as const;
 /** Splits "#여행 #제주, 맛집" into ["여행", "제주", "맛집"] at spaces, commas and #; at most 30, like the measured tag box. */
@@ -33,14 +34,15 @@ export const NO_CATEGORY = "카테고리 없음";
 /** 주제 not picked: sent as null (posts.topic). */
 export const NO_TOPIC = "주제 선택 안 함";
 /** schedulable shows the 발행 시간 row (a new post or a draft, on the server); publishAt is the draft's schedule, if any (#428). */
-export type PublishStart = { visibility: string; tags: string; category: string | null; options?: PublishOptions; topic?: string; schedulable?: boolean; publishAt?: string | null };
+export type PublishStart = { visibility: string; tags: string; category: string | null; options?: PublishOptions; topic?: string; schedulable?: boolean; publishAt?: string | null; isNotice?: boolean };
 /** A new post starts as 비공개 with no tags; category null means the first of my categories (button_action.md 0-2, 8-1). */
 export const NEW_POST_START: PublishStart = { visibility: "private", tags: "", category: null };
 /** Photo kinds the pickers offer and the server takes (POST /api/media/images). */
-export const IMAGE_TYPES = "image/jpeg,image/png,image/gif,image/webp,image/heic";
+/** 서버 규칙(backend media-image.ts: JPG·PNG·WebP)과 같게 (A5, 2026-12-13). */
+export const IMAGE_TYPES = "image/jpeg,image/png,image/webp";
 /** The file pickers still let people choose "모든 파일", so a picked file is checked again before it becomes a photo. */
 export const isImageFile = (f: File) => IMAGE_TYPES.split(",").includes(f.type);
-export const NOT_IMAGE = "사진 파일(JPG·PNG·GIF·WEBP·HEIC)만 넣을 수 있어요.";
+export const NOT_IMAGE = "사진 파일(JPG·PNG·WebP)만 넣을 수 있어요.";
 /** The next view each press of the view button gives (PC → 모바일 → 태블릿 → PC). */
 const NEXT_VIEW: Record<ViewMode, ViewMode> = { pc: "mobile", mobile: "tablet", tablet: "pc" };
 export type TextMarks = { bold: boolean; italic: boolean; underline: boolean; strike: boolean; docWidth: boolean };

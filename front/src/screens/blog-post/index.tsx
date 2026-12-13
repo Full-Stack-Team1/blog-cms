@@ -10,7 +10,7 @@ import { blogPosts, canRead, dotDateTime, fileSize } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID, idOfKnownSlug, postKeyOf } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
-import { isServerId, loadComments, loadPost, loadProfile, postIdOfSlug, PROTECTED, recordRead, serverUser, useServerData } from "@/utils/server-data";
+import { isServerId, loadComments, loadPost, loadProfile, postIdOfSlug, PROTECTED, recordRead, serverUser, useServerData, relockPost } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
@@ -58,7 +58,7 @@ function PostView({ id }: { id: string }) {
     });
     // 통계: one read each time a real post is opened (not in vite dev).
     if (!usesLocalAuth()) recordRead(id);
-    return () => { live = false; };
+    return () => { live = false; relockPost(id); };
   }, [id]);
   const post = POSTS.find((p) => p.id === id);
   const author = useUser(post?.userId ?? ME);
@@ -120,6 +120,7 @@ function PostView({ id }: { id: string }) {
       )}
       <header className="bl-post-head">
         <Link className="bl-post-cat" to={blogHref.blog(post.userId, post.category)}>{post.category}</Link>
+        {post.isNotice && <span className="bl-post-notice">공지</span>}
         <h1>{post.title}</h1>
         <p className="bl-post-meta">
           <Link to={blogHref.blog(post.userId)}>{author.name}</Link>
@@ -127,7 +128,8 @@ function PostView({ id }: { id: string }) {
           {post.visibility === "private" && <><span aria-hidden>·</span><span className="bl-private"><Lock size={icon.xs} aria-hidden /> 비공개</span></>}
         </p>
       </header>
-      {post.doc ? <RichDocView doc={post.doc} title={post.title} className="bl-post-body bl-rich" /> : <div className="bl-post-body">
+      {/* 단락 앞뒤 공백 (콘텐츠 설정, A20): 문단 사이를 넓힌다. */}
+      {post.doc ? <RichDocView doc={post.doc} title={post.title} className={`bl-post-body bl-rich${share?.paragraphSpace ? " is-spaced" : ""}`} /> : <div className={`bl-post-body${share?.paragraphSpace ? " is-spaced" : ""}`}>
         {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part, i) => part.kind === "text"
           ? <p key={part.key}>{part.text}</p>
           : <img key={part.key} src={part.src} alt={`${post.title} 사진`} loading={i === 0 ? undefined : "lazy"} />)}

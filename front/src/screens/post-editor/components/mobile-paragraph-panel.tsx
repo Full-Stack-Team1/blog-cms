@@ -3,6 +3,7 @@ import { AlignCenter, AlignJustify, AlignLeft, AlignRight } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";
 import { LISTS } from "@/utils/post-editor-config";
+import { applyTextStyle } from "./apply-style";
 
 const ALIGNS = [
   { value: "left", label: "왼쪽 정렬", Icon: AlignLeft }, { value: "center", label: "가운데 정렬", Icon: AlignCenter },
@@ -10,7 +11,7 @@ const ALIGNS = [
 ];
 
 export function MobileParagraphPanel({ s }: { s: PostEditorState }) {
-  const set = (patch: Partial<typeof s.style>) => s.setStyle({ ...s.style, ...patch });
+  const set = (patch: Partial<typeof s.style>) => applyTextStyle(s, patch);
   return (
     <div className="pe-m-panel pe-m-paragraph">
       <div className="pe-m-chip-row" role="group" aria-label="정렬">

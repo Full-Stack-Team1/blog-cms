@@ -26,8 +26,8 @@ function blockNodes(b: Block): JSONContent[] {
     }
     case "code": return b.text.trim() ? [{ type: "codeBlock", attrs: { variant: b.variant, ...aligned(b) }, content: [{ type: "text", text: b.text }] }] : [];
     case "divider": return [{ type: "horizontalRule", attrs: { variant: b.variant, ...aligned(b) } }];
-    case "table": return b.rows.some((r) => r.some((c) => c.trim())) ? [{ type: "table", attrs: { width: b.arrange === "small" ? "auto" : "full", ...aligned(b) }, content: b.rows.map((r) => ({ type: "tableRow", content: r.map(cell) })) }] : [];
-    case "image": return b.src.startsWith(MEDIA) ? [{ type: "image", attrs: { src: `photo:${b.src.slice(MEDIA.length)}`, arrange: b.arrange, ...aligned(b) } }] : [];
+    case "table": return b.rows.some((r) => r.some((c) => c.trim())) ? [{ type: "table", attrs: { width: b.arrange === "small" ? "auto" : "full", ...(b.border ? { border: b.border } : {}), ...(b.borderColor ? { borderColor: b.borderColor } : {}), ...aligned(b) }, content: b.rows.map((r) => ({ type: "tableRow", content: r.map(cell) })) }] : [];
+    case "image": return b.src.startsWith(MEDIA) ? [{ type: "image", attrs: { src: `photo:${b.src.slice(MEDIA.length)}`, arrange: b.arrange, ...(b.caption?.trim() ? { title: b.caption.trim().slice(0, 180) } : {}), ...(b.width ? { width: b.width } : {}), ...(b.height ? { height: b.height } : {}), ...aligned(b) } }] : [];
     case "place": return b.place ? [{ type: "place", attrs: { ...b.place, mapType: b.variant === "text" ? "text" : "image", ...aligned(b) } }] : [];
     case "file": return b.src.startsWith("file:") ? [{ type: "file", attrs: { src: b.src, name: b.sub, size: b.size ?? 0, ...aligned(b) } }] : [];
     case "oglink": return b.link ? [{ type: "oglink", attrs: { url: b.link.url, title: b.link.title?.slice(0, 100), description: b.link.description?.slice(0, 300), image: b.link.image, siteName: b.link.siteName?.slice(0, 100), ...aligned(b) } }] : [];
@@ -58,7 +58,7 @@ export function toBlocks(doc: JSONContent): Block[] {
     const a = n.attrs ?? {};
     const before = out.length;
     const src = typeof a.src === "string" ? a.src : "";
-    if (n.type === "image" && src.startsWith("photo:")) out.push({ ...newBlock("image"), src: `${MEDIA}${src.slice(6)}`, arrange: a.arrange ?? "doc" });
+    if (n.type === "image" && src.startsWith("photo:")) out.push({ ...newBlock("image"), src: `${MEDIA}${src.slice(6)}`, arrange: a.arrange ?? "doc", caption: typeof a.title === "string" ? a.title : "", width: typeof a.width === "number" ? a.width : undefined, height: typeof a.height === "number" ? a.height : undefined });
     else if (n.type === "file" && src.startsWith("file:")) out.push({ ...newBlock("file"), src, sub: a.name ?? "파일", size: a.size ?? 0 });
     else if (n.type === "oglink" && typeof a.url === "string") out.push({ ...newBlock("oglink"), link: { url: a.url, title: a.title ?? null, description: a.description ?? null, image: a.image ?? null, siteName: a.siteName ?? null } });
     else if (n.type === "place" && typeof a.lat === "number" && typeof a.lng === "number") {
@@ -70,7 +70,7 @@ export function toBlocks(doc: JSONContent): Block[] {
       out.push({ ...newBlock("quotation", a.variant ?? "default"), text: lines.join("\n"), sub: cite });
     } else if (n.type === "codeBlock") out.push({ ...newBlock("code", a.variant ?? "default"), text: plainText(n) });
     else if (n.type === "horizontalRule") out.push(newBlock("divider", a.variant ?? "default"));
-    else if (n.type === "table") out.push({ ...newBlock("table"), arrange: n.attrs?.width === "full" ? "doc" : "small", rows: (n.content ?? []).map((r) => (r.content ?? []).map((c) => plainText(c))) });
+    else if (n.type === "table") out.push({ ...newBlock("table"), arrange: n.attrs?.width === "full" ? "doc" : "small", border: typeof a.border === "string" ? a.border : undefined, borderColor: typeof a.borderColor === "string" ? a.borderColor : undefined, rows: (n.content ?? []).map((r) => (r.content ?? []).map((c) => plainText(c))) });
     else if (plainText(n).trim()) out.push({ ...newBlock("text"), text: plainText(n) });
     // A saved 정렬 wins over the block's default (quotes start centred, the rest left).
     if (out.length > before && n.type !== "paragraph" && (a.align === "left" || a.align === "center" || a.align === "right")) out[out.length - 1] = { ...out[out.length - 1], align: a.align };

@@ -381,3 +381,11 @@
 /* 보호 글 비밀번호 칸 (#254): under the 공개 설정 choices when 보호 is picked. */
 .pe-publish-password { margin-top: var(--pe-s8); max-width: var(--bl-protected-w); }
 .pe-publish-when { margin-top: var(--pe-s8); max-width: var(--bl-protected-w); font: inherit; }
+
+/* 표 테두리 (A2, 2026-12-13): 선 모양 is-border-*, 색 --pe-table-border. 편집기(.pe-table)와 글 화면(.bl-rich-table)이 같다. */
+:is(.pe-table, .bl-rich-table).is-border-thin :is(td, th) { border: 1px solid var(--pe-table-border, var(--pe-line)); }
+:is(.pe-table, .bl-rich-table).is-border-thick :is(td, th) { border: 2px solid var(--pe-table-border, var(--pe-line)); }
+:is(.pe-table, .bl-rich-table).is-border-dotted :is(td, th) { border: 1px dotted var(--pe-table-border, var(--pe-line)); }
+:is(.pe-table, .bl-rich-table).is-border-double :is(td, th) { border: var(--pe-s3) double var(--pe-table-border, var(--pe-line)); }
+:is(.pe-table, .bl-rich-table).is-border-double-thick :is(td, th) { border: var(--pe-s5) double var(--pe-table-border, var(--pe-line)); }
+:is(.pe-table, .bl-rich-table):not([class*="is-border-"])[style] :is(td, th) { border-color: var(--pe-table-border); }

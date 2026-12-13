@@ -177,8 +177,15 @@ export function readContentShare(stored: string | null): ContentShare {
   } catch {
     // blog_settings checks json_valid; a broken value would read as "never saved"
   }
-  const { rightClick, source, ccl } = withDefaults(saved).share;
-  return { noRightClick: rightClick === "사용", source: source === "사용", ccl: ccl === "사용" };
+  const all = withDefaults(saved);
+  const { rightClick, source, ccl } = all.share;
+  // 콘텐츠 설정(contents)의 CCL 표시·단락 앞뒤 공백도 글 화면이 쓴다 (A20, 정민성 시나리오 2026-12-11).
+  return {
+    noRightClick: rightClick === "사용",
+    source: source === "사용",
+    ccl: ccl === "사용" || all.contents.ccl === "표시합니다",
+    paragraphSpace: all.contents.paragraphSpace === "사용합니다",
+  };
 }
 
 /** Both sections in answer order from the stored JSON; a section never saved (or unreadable JSON) is visible. */
