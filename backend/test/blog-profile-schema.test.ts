@@ -45,7 +45,7 @@ const saved: ProfileRow = {
 };
 /** What the answer shows for #390 boxes never saved. */
 const ALL_SHOWN = [{ key: "intro", visible: true }, { key: "popular", visible: true }];
-const homeAnswer = { phone: null, sections: ALL_SHOWN, defaultView: "card", neighborCount: 0, categoryDisplay: { nameLength: 27, showCount: true }, contentShare: { noRightClick: false, source: true, ccl: false }, featuredPostIds: [] };
+const homeAnswer = { phone: null, sections: ALL_SHOWN, defaultView: "card", neighborCount: 0, categoryDisplay: { nameLength: 27, showCount: true }, contentShare: { noRightClick: false, source: true, ccl: false, paragraphSpace: false }, featuredPostIds: [] };
 const P1 = "0b8c2a4e-5f6d-4e7a-9b1c-2d3e4f5a6b7c";
 const P2 = "1c9d3b5f-6a7e-4f8b-8c2d-3e4f5a6b7c8d";
 
@@ -304,9 +304,10 @@ describe("블로그 정보: 이웃 수·카테고리 표시 설정 (#400)", () =
   });
 
   it("contentShare: 콘텐츠 공유 설정을 글 보기가 쓸 모양으로(유저 시나리오 B 서체·공유 문제 1)", () => {
-    expect(readContentShare(null)).toEqual({ noRightClick: false, source: true, ccl: false });
-    expect(readContentShare(JSON.stringify({ share: { rightClick: "사용", source: "사용 안 함", ccl: "사용" } }))).toEqual({ noRightClick: true, source: false, ccl: true });
-    expect(readContentShare("not json")).toEqual({ noRightClick: false, source: true, ccl: false });
+    expect(readContentShare(null)).toEqual({ noRightClick: false, source: true, ccl: false, paragraphSpace: false });
+    expect(readContentShare(JSON.stringify({ contents: { paragraphSpace: "사용합니다", ccl: "표시합니다" } }))).toMatchObject({ ccl: true, paragraphSpace: true });
+    expect(readContentShare(JSON.stringify({ share: { rightClick: "사용", source: "사용 안 함", ccl: "사용" } }))).toEqual({ noRightClick: true, source: false, ccl: true, paragraphSpace: false });
+    expect(readContentShare("not json")).toEqual({ noRightClick: false, source: true, ccl: false, paragraphSpace: false });
   });
 
   it("PATCH /api/blog cannot change them (unknown boxes)", () => {

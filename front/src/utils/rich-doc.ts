@@ -32,7 +32,7 @@ const NODE_ATTRS: Record<string, Record<string, Check>> = {
   blockquote: { align: BLOCK_ALIGN, variant: STYLE_NAME },
   horizontalRule: { align: BLOCK_ALIGN, variant: STYLE_NAME },
   codeBlock: { language: pattern(/^[A-Za-z0-9+#-]{1,30}$/), align: BLOCK_ALIGN, variant: STYLE_NAME },
-  table: { align: BLOCK_ALIGN, variant: STYLE_NAME, border: STYLE_NAME, width: oneOf("auto", "full") },
+  table: { align: BLOCK_ALIGN, variant: STYLE_NAME, border: STYLE_NAME, borderColor: COLOR, width: oneOf("auto", "full") },
   tableRow: {},
   tableHeader: { colspan: int(1, 100), rowspan: int(1, 100), cellBg: COLOR },
   tableCell: { colspan: int(1, 100), rowspan: int(1, 100), cellBg: COLOR },

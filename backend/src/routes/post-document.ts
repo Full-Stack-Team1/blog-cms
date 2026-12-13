@@ -49,7 +49,7 @@ export const ATTRS: Record<string, Record<string, Check>> = {
   horizontalRule: { align: BLOCK_ALIGN, variant: STYLE_NAME },
   codeBlock: { language: pattern(/^[A-Za-z0-9+#-]{1,30}$/), align: BLOCK_ALIGN, variant: STYLE_NAME },
   // width: 표 너비 버튼(2026-12-11 팀장), auto = 내용 너비 · full = 문서 너비.
-  table: { align: BLOCK_ALIGN, variant: STYLE_NAME, border: STYLE_NAME, width: oneOf("auto", "full") },
+  table: { align: BLOCK_ALIGN, variant: STYLE_NAME, border: STYLE_NAME, borderColor: COLOR, width: oneOf("auto", "full") }, // borderColor: 표 테두리 색(A2, 2026-12-13)
   tableRow: {},
   tableHeader: { colspan: int(1, 100), rowspan: int(1, 100), colwidth: (v) => Array.isArray(v) && v.length <= 100 && v.every(num(0, 5000)), cellBg: COLOR },
   tableCell: { colspan: int(1, 100), rowspan: int(1, 100), colwidth: (v) => Array.isArray(v) && v.length <= 100 && v.every(num(0, 5000)), cellBg: COLOR },

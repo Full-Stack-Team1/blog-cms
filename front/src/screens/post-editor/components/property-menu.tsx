@@ -2,10 +2,10 @@
 import { useState } from "react";
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Check } from "lucide-react";
 import { EDITOR_PALETTE, icon } from "@/ui/theme";
-import { RESIZE_START } from "@/dummy/post-editor";
 import type { PostEditorState, TextStyle } from "@/hooks/use-post-editor";
+import { applyTextStyle } from "./apply-style";
 import {
-  FONT_FAMILY, FONTS, FORMATS, LISTS, SPECIAL_LETTERS, TABLE_BORDERS, TABLE_STYLES, TEXT_ARRANGE, type MenuKey,
+  FONT_FAMILY, FONTS, FORMATS, LISTS, SPECIAL_LETTERS, TABLE_BORDER_KEY, TABLE_BORDERS, TABLE_STYLES, TEXT_ARRANGE, type MenuKey,
 } from "@/utils/post-editor-config";
 
 const ALIGN_OPTIONS = [
@@ -16,7 +16,7 @@ const ALIGN_OPTIONS = [
 export function PropertyMenu({ s, menu }: { s: PostEditorState; menu: MenuKey }) {
   const [tab, setTab] = useState(0);
   const [url, setUrl] = useState("");
-  const pick = (patch: Partial<TextStyle>) => { s.setStyle({ ...s.style, ...patch }); s.setMenu(null); };
+  const pick = (patch: Partial<TextStyle>) => { applyTextStyle(s, patch); s.setMenu(null); };
   const list = (values: readonly string[], field: keyof TextStyle) => (
     <ul className={`pe-menu-list is-${menu}`} role="listbox">
       {values.map((v) => {
@@ -109,33 +109,79 @@ export function PropertyMenu({ s, menu }: { s: PostEditorState; menu: MenuKey })
         </div>
       );
     case "tableBorder":
-      return (
-        <div className="pe-layer pe-table-border" role="dialog" aria-label="표 테두리">
-          <strong>표 테두리</strong>
-          <div className="pe-layer-row">
-            <select aria-label="선 모양" defaultValue={TABLE_BORDERS[0]}>{TABLE_BORDERS.map((b) => <option key={b}>{b}</option>)}</select>
-            <input type="color" aria-label="선 색" />
-          </div>
-          <button type="button" className="pe-layer-confirm" onClick={() => s.setMenu(null)}>확인</button>
-        </div>
-      );
+      return <TableBorderLayer s={s} />;
     case "textArrange":
       return list(TEXT_ARRANGE, "align");
     case "resize":
-      return (
-        <div className="pe-layer pe-resize" role="dialog" aria-label="크기 변경">
-          <div className="pe-layer-row">
-            <label><span>W</span><input defaultValue={RESIZE_START.w} inputMode="numeric" aria-label="너비" /></label>
-            <label><span>H</span><input defaultValue={RESIZE_START.h} inputMode="numeric" aria-label="높이" /></label>
-          </div>
-          <div className="pe-layer-row">
-            <label className="pe-check"><input type="checkbox" /> 모든사진 적용</label>
-            <button type="button" className="pe-link-button">초기화</button>
-          </div>
-          <button type="button" className="pe-layer-confirm" onClick={() => s.setMenu(null)}>확인</button>
-        </div>
-      );
+      return <ResizeLayer s={s} />;
     default:
       return null;
   }
+}
+
+/** 표 테두리 (A2): 고른 선 모양·색을 [확인]에서 표에 저장한다(table.border·borderColor). */
+function TableBorderLayer({ s }: { s: PostEditorState }) {
+  const nameOf = (key?: string) => TABLE_BORDERS.find((b) => TABLE_BORDER_KEY[b] === key) ?? TABLE_BORDERS[0];
+  const [shape, setShape] = useState<string>(nameOf(s.current?.border));
+  const [color, setColor] = useState(s.current?.borderColor || "");
+  return (
+    <div className="pe-layer pe-table-border" role="dialog" aria-label="표 테두리">
+      <strong>표 테두리</strong>
+      <div className="pe-layer-row">
+        <select aria-label="선 모양" value={shape} onChange={(e) => setShape(e.target.value)}>{TABLE_BORDERS.map((b) => <option key={b}>{b}</option>)}</select>
+        <input type="color" aria-label="선 색" defaultValue={color || undefined} onChange={(e) => setColor(e.target.value)} />
+      </div>
+      <button type="button" className="pe-layer-confirm" onClick={() => {
+        if (s.current) s.update(s.current.id, { border: TABLE_BORDER_KEY[shape as keyof typeof TABLE_BORDER_KEY], borderColor: color });
+        s.setMenu(null);
+      }}>확인</button>
+    </div>
+  );
+}
+
+/** 사진 원래 크기(편집기에 그려진 img에서 읽는다). */
+function naturalSize(id: string): { w: number; h: number } | null {
+  const img = document.querySelector<HTMLImageElement>(`[data-block="${CSS.escape(id)}"] img`);
+  return img?.naturalWidth ? { w: img.naturalWidth, h: img.naturalHeight } : null;
+}
+
+/**
+ * 사진 크기 (A6): 너비를 바꾸면 높이는 원래 비율대로 따라간다. [확인]은 이 사진(또는 "모든사진 적용"이면 글의 사진 전부)에,
+ * [초기화]는 크기를 지워 칸 너비에 맞춘다. 저장은 image.width·height.
+ */
+function ResizeLayer({ s }: { s: PostEditorState }) {
+  const id = s.current?.id ?? "";
+  const nat = naturalSize(id);
+  const start = { w: s.current?.width ?? nat?.w ?? 400, h: s.current?.height ?? nat?.h ?? 300 };
+  const [w, setW] = useState(String(start.w));
+  const [h, setH] = useState(String(start.h));
+  const [all, setAll] = useState(false);
+  const ratio = nat ? nat.h / nat.w : start.h / start.w;
+  const ok = (v: string) => /^\d{1,5}$/.test(v) && Number(v) >= 1 && Number(v) <= 10_000;
+  const targets = () => (all ? s.blocks.filter((b) => b.type === "image").map((b) => b.id) : id ? [id] : []);
+  return (
+    <div className="pe-layer pe-resize" role="dialog" aria-label="크기 변경">
+      <div className="pe-layer-row">
+        <label><span>W</span><input value={w} inputMode="numeric" aria-label="너비" onChange={(e) => { setW(e.target.value); if (ok(e.target.value)) setH(String(Math.round(Number(e.target.value) * ratio))); }} /></label>
+        <label><span>H</span><input value={h} inputMode="numeric" aria-label="높이" onChange={(e) => { setH(e.target.value); if (ok(e.target.value)) setW(String(Math.round(Number(e.target.value) / ratio))); }} /></label>
+      </div>
+      <div className="pe-layer-row">
+        <label className="pe-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> 모든사진 적용</label>
+        <button type="button" className="pe-link-button" onClick={() => {
+          for (const t of targets()) s.update(t, { width: undefined, height: undefined });
+          s.say("사진 크기를 처음대로 되돌렸어요.");
+          s.setMenu(null);
+        }}>초기화</button>
+      </div>
+      <button type="button" className="pe-layer-confirm" onClick={() => {
+        if (!ok(w) || !ok(h)) return s.say("너비·높이는 1부터 10000 사이 숫자로 적어 주세요.");
+        for (const t of targets()) {
+          const n = naturalSize(t);
+          const width = Number(w);
+          s.update(t, { width, height: all && n ? Math.round(width * (n.h / n.w)) : Number(h) });
+        }
+        s.setMenu(null);
+      }}>확인</button>
+    </div>
+  );
 }

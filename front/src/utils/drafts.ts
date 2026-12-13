@@ -98,3 +98,18 @@ export async function draftPublished(): Promise<void> {
   current = null;
   await loadDrafts();
 }
+
+/** 서식 불러오기 (A18): 내 서식 목록(GET /api/manage/templates, 최근 저장 순 첫 쪽). */
+export async function loadTemplates(): Promise<DraftItem[] | { error: string }> {
+  const r = await api<{ items: DraftItem[] }>("GET", "/api/manage/templates?page=1");
+  return r.ok && r.data ? r.data.items : { error: r.error ?? "서식 목록을 불러오지 못했어요." };
+}
+
+/**
+ * 서식 하나의 제목·본문. openDraft와 달리 지금 쓰는 글(current)로 삼지 않는다: 불러온 내용은 새 글로 복사되고,
+ * 서식 자체는 그대로 남는다.
+ */
+export async function readTemplate(id: string): Promise<{ title: string; doc: Doc } | null> {
+  const r = await api<{ title: string; doc: Doc }>("GET", `/api/posts/drafts/${encodeURIComponent(id)}`);
+  return r.ok && r.data ? r.data : null;
+}

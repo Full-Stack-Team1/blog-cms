@@ -30,10 +30,15 @@ export function PostActions({ post, more = true }: { post: BlogPost; more?: bool
   const comments = shownComments(post.id, commentCount(commentsOf(post.id, b.added)));
   const share = async () => {
     const url = `${window.location.origin}${blogHref.post(post.id)}`;
-    if (navigator.share) {
+    // 발행 설정의 공유 허용 (A22): 외부 공유를 끈 글은 기기 공유 창을, 블로그/카페 공유를 끈 글은 주소 복사를 막는다.
+    const external = post.allowExternal !== false;
+    const link = post.allowShare !== false;
+    if (!external && !link) { b.say("작성자가 공유를 허용하지 않은 글이에요."); return; }
+    if (external && navigator.share) {
       try { await navigator.share({ title: post.title, url }); } catch { /* closed by the user */ }
       return;
     }
+    if (!link) { b.say("작성자가 주소 복사를 허용하지 않은 글이에요."); return; }
     try { await navigator.clipboard.writeText(url); b.say("글 주소를 복사했어요."); } catch { b.say(url); }
   };
   // Phones open the room on the 메시지 screen; wide screens open it in the box over this page.

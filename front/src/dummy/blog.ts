@@ -15,7 +15,7 @@ export type BlogUser = {
   neighborCount?: number;
   categoryDisplay?: { nameLength: number; showCount: boolean };
   /** 콘텐츠 공유 설정 (GET /api/blogs/:id contentShare): 글 보기가 이 블로그 글에 적용한다. */
-  contentShare?: { noRightClick: boolean; source: boolean; ccl: boolean };
+  contentShare?: { noRightClick: boolean; source: boolean; ccl: boolean; paragraphSpace?: boolean };
   /** 대표글 (GET /api/blogs/:id featuredPostIds), in order. */
   featured?: string[];
 };
@@ -29,6 +29,11 @@ export type BlogPost = {
   files?: PostFile[];
   /** The whole TipTap 본문 of a post read from the server (drawn with its formatting); the dummy posts have none. */
   doc?: JSONContent;
+  /** 발행 설정의 공유 허용 (A22): share = 블로그/카페 공유(링크 복사), external = 외부 공유(기기 공유 창). 없으면 허용. */
+  allowShare?: boolean;
+  /** 공지사항으로 등록한 글 (A20): 글 화면 제목 위에 "공지". */
+  isNotice?: boolean;
+  allowExternal?: boolean;
 };
 export type BlogNotice = { id: string; kind: "like" | "comment" | "neighbor"; userId: string; postId?: string; at: string; read: boolean };
 export type Neighbor = { userId: string; mutual: boolean; addedAt: string; /** My group for this neighbor (내가 추가한 only). */ groupId?: string | null };

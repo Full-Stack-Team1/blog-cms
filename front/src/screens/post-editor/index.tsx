@@ -8,7 +8,7 @@ import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { currentDraft, draftPublished, draftScheduled, forgetDraft, loadDrafts, openDraft, saveDraft, setNewKind } from "@/utils/drafts";
 import { scheduleText } from "@/utils/schedule";
-import { categoryIdOf, categoryLabel, loadForEdit, publishPost, updatePost, uploadFile, uploadPhoto, type EditablePost } from "@/utils/server-data";
+import { categoryIdOf, categoryLabel, loadForEdit, loadPublishDefaults, publishPost, updatePost, uploadFile, uploadPhoto, type EditablePost } from "@/utils/server-data";
 import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { usePageTitle } from "@/hooks/use-page-title";
@@ -23,6 +23,7 @@ import { EditorCanvas } from "./components/editor-canvas";
 import { EditorUtils } from "./components/editor-utils";
 import { PublishLayer } from "./components/publish-layer";
 import { TempSaveList } from "./components/temp-save-list";
+import { TemplateList } from "./components/template-list";
 import { FilePopup } from "./components/file-popup";
 import { PlacePopup } from "./components/place-popup";
 import { PhotoEditorOverlay } from "./components/photo-editor-overlay";
@@ -56,11 +57,23 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
   const editing = useRef<EditablePost | null>(null);
   // The 발행 window starts from the saved post's 공개 설정·태그·카테고리, else 발행 would turn it private and drop its tags.
   // State, not a ref: the post arrives after the first render.
-  const [editStart, setEditStart] = useState<{ visibility: string; tags: string; categoryId: string | null; options: PublishOptions; topic: string | null } | null>(null);
+  const [editStart, setEditStart] = useState<{ visibility: string; tags: string; categoryId: string | null; options: PublishOptions; topic: string | null; isNotice?: boolean } | null>(null);
+  // 새 글의 발행 창 시작 값 (A20·A22): "이 설정을 기본값으로 유지"로 저장한 값, 없으면 콘텐츠 설정의 기본 글 상태
+  // (GET /api/posts/publish-defaults). 오기 전에는 NEW_POST_START(비공개).
+  const [defaults, setDefaults] = useState<PublishStart | null>(null);
+  useEffect(() => {
+    if (editId || usesLocalAuth()) return;
+    let live = true;
+    void loadPublishDefaults().then((d) => {
+      if (!live || !d) return;
+      setDefaults({ visibility: d.visibility, tags: "", category: d.categoryId ? categoryLabel(d.categoryId) || null : null, options: d.options, topic: d.topic ?? NO_TOPIC, isNotice: type === "notice" });
+    });
+    return () => { live = false; };
+  }, [editId, type]);
   // The category name is looked up when the window opens: my category list may arrive after the post.
   const publishStart: PublishStart = editStart
-    ? { visibility: editStart.visibility, tags: editStart.tags, category: editStart.categoryId ? categoryLabel(editStart.categoryId) || KEPT_CATEGORY : NO_CATEGORY, options: editStart.options, topic: editStart.topic ?? NO_TOPIC }
-    : NEW_POST_START;
+    ? { visibility: editStart.visibility, tags: editStart.tags, category: editStart.categoryId ? categoryLabel(editStart.categoryId) || KEPT_CATEGORY : NO_CATEGORY, options: editStart.options, topic: editStart.topic ?? NO_TOPIC, isNotice: editStart.isNotice }
+    : defaults ?? { ...NEW_POST_START, isNotice: type === "notice" };
   // What the 발행 window last showed: closing and reopening it (or 취소 on the phone) keeps the choices made.
   const [kept, setKept] = useState<PublishStart | null>(null);
   // 예약 발행 (#428): only a new post or a draft can be scheduled, and a scheduled draft reopens the window on its time.
@@ -76,7 +89,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       if (!live) return;
       if (!post) { tell("고칠 글을 불러오지 못했어요."); return; }
       editing.current = post;
-      setEditStart({ visibility: post.visibility, tags: tagsText(post.tags), categoryId: post.categoryId, options: post.options, topic: post.topic });
+      setEditStart({ visibility: post.visibility, tags: tagsText(post.tags), categoryId: post.categoryId, options: post.options, topic: post.topic, isNotice: post.isNotice });
       setKept(null);
       const blocks = toBlocks(post.doc);
       load(post.title, blocks, blocks.find((b) => b.type === "image" && post.coverPhotoId && b.src === `/api/media/${post.coverPhotoId}`)?.id ?? null);
@@ -165,7 +178,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       const categoryId = editId && saved && p.category === publishStart.category ? saved.categoryId : categoryIdOf(p.category);
       if (editId && saved) {
         editor.say("고친 글을 저장하는 중이에요…");
-        void updatePost(editId, saved.revision, title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic), coverPhotoId, ...secret }).then((err) => {
+        void updatePost(editId, saved.revision, title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic), coverPhotoId, ...secret, isNotice: Boolean(p.isNotice), ...(p.keepDefault ? { keepDefault: true } : {}) }).then((err) => {
           if (err) { editor.say(err); return; }
           navigate(blogHref.post(editId), { replace: true });
         });
@@ -176,7 +189,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       // A page has no category, tags or 공지 (#317); a 공지 is a post with isNotice.
       const page = kind === "page";
       publishing.current = true;
-      void publishPost(title, doc, { visibility, tags: page ? [] : p.tags, categoryId: page ? null : categoryId, options: p.options, topic: sentTopic(p.topic), coverPhotoId, ...secret, ...(publishAt ? { publishAt } : {}), ...(type === "notice" ? { isNotice: true } : {}) }, currentDraft()).then((r) => {
+      void publishPost(title, doc, { visibility, tags: page ? [] : p.tags, categoryId: page ? null : categoryId, options: p.options, topic: sentTopic(p.topic), coverPhotoId, ...secret, ...(publishAt ? { publishAt } : {}), ...(!page && (type === "notice" || p.isNotice) ? { isNotice: true } : {}), ...(p.keepDefault ? { keepDefault: true } : {}) }, currentDraft()).then((r) => {
         publishing.current = false;
         if ("error" in r) { editor.say(r.error); return; }
         // 예약: the post stays here as the scheduled draft (button_action.md 1-3 "예약 발행 화면").
@@ -238,6 +251,7 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       {phone ? <MobileToolBar s={s} dark={dark} onDark={setDark} /> : <EditorUtils s={s} />}
       {s.popup === "publish" && (phone ? <MobilePublishSheet s={s} start={windowStart} onKeep={setKept} /> : <PublishLayer s={s} start={windowStart} onKeep={setKept} />)}
       {s.popup === "temp" && <TempSaveList s={s} />}
+      {s.popup === "template" && <TemplateList s={s} />}
       {s.popup === "file" && <FilePopup s={s} />}
       {s.popup === "place" && <PlacePopup s={s} />}
       {s.popup === "photoEditor" && <PhotoEditorOverlay s={s} />}

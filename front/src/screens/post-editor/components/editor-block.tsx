@@ -17,7 +17,7 @@ export function EditorBlock({ s, block, first, dragging, onDragStart, onDragEnd,
   const isText = block.type === "text";
   return (
     <section className={`pe-block is-${block.type} align-${block.align}${selected ? " is-selected" : ""}${dragging ? " is-drag-source" : ""}`}
-      draggable={!isText} aria-label={`${block.type} 블록`}
+      data-block={block.id} draggable={!isText} aria-label={`${block.type} 블록`}
       onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; onDragStart(); }} onDragEnd={onDragEnd}
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onDropHere(); }}
       onClick={(e) => { e.stopPropagation(); s.setSelected(block.id); s.setMenu(null); }}>

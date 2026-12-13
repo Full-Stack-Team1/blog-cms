@@ -17,7 +17,7 @@ import { kindBody } from "@/utils/drafts";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; staff?: "admin" | "manager" | "user"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
-type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null; slug?: string | null };
+type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null; slug?: string | null; options?: Partial<PublishOptions>; isNotice?: boolean };
 type ProtectedPostPreview = { id: string; authorId: string; title: string; visibility: "protected"; protected: true; publishedAt: string };
 type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null; slug?: string | null };
 type ServerComment = { id: string; postId: string; parentId: string | null; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; likeCount?: number; liked?: boolean; replies?: ServerComment[] };
@@ -223,6 +223,9 @@ export async function loadPost(id: string): Promise<boolean> {
     const { title, authorId, publishedAt } = r.data;
     if (authorId !== me?.id) knowUser(authorId, null);
     PROTECTED.set(id, { title, authorId, publishedAt });
+    // 전에 열어 둔 본문이 남아 있으면 지운다(다시 비밀번호를 묻게, A11).
+    const at = POSTS.findIndex((p) => p.id === id);
+    if (at >= 0) POSTS.splice(at, 1);
     changed();
     return false;
   }
@@ -234,6 +237,23 @@ export async function loadPost(id: string): Promise<boolean> {
 
 export type UnlockResult = { ok: true } | { ok: false; message: string };
 
+/** 비밀번호로 연 남의 보호 글 (A11): 글 화면을 떠나면 본문을 지우고 다시 잠근다. */
+const UNLOCKED = new Map<string, { title: string; authorId: string; publishedAt: string }>();
+
+/**
+ * 보호 글을 다시 잠근다 (A11, 정민성 시나리오 2026-12-11): 연 글을 화면 메모리에 두면 같은 화면에서 다시 열 때 비밀번호를 묻지
+ * 않았다. 글 화면을 떠날 때 부른다. 연 적 없는 글이면 아무것도 안 한다.
+ */
+export function relockPost(id: string): void {
+  const preview = UNLOCKED.get(id);
+  if (!preview) return;
+  UNLOCKED.delete(id);
+  const at = POSTS.findIndex((p) => p.id === id);
+  if (at >= 0) POSTS.splice(at, 1);
+  PROTECTED.set(id, preview);
+  changed();
+}
+
 /**
  * 보호 글 열기 (#254): POST /api/posts/:id/unlock with the password answers the whole post. A wrong password is 403,
  * too many tries 429 (10 a minute); the server remembers nothing, so opening the post again asks again.
@@ -241,6 +261,7 @@ export type UnlockResult = { ok: true } | { ok: false; message: string };
 export async function unlockPost(id: string, password: string): Promise<UnlockResult> {
   const r = await api<ServerPost>("POST", `/api/posts/${encodeURIComponent(id)}/unlock`, { password });
   if (r.ok) {
+    UNLOCKED.set(id, PROTECTED.get(id)!);
     PROTECTED.delete(id);
     putServerPost(r.data);
     await loadLikes([id]);
@@ -260,6 +281,9 @@ function putServerPost(p: ServerPost) {
   post.files = fileList(p.doc);
   post.doc = p.doc;
   post.category = categoryName(p.categoryId);
+  post.allowShare = p.options?.share !== false;
+  post.allowExternal = p.options?.external !== false;
+  post.isNotice = p.isNotice === true;
   putPost(post);
 }
 
@@ -304,7 +328,7 @@ export async function addComment(postId: string, text: string, parentId: string 
 /** 발행: a draft first (POST /api/posts/drafts), then publish it. Returns the new post id, or the server's sentence. */
 /** What 발행 and 수정 발행 send besides the title and body (PostEditBody in /api/posts.ts). */
 /** publishAt schedules the draft instead (예약 발행, #328·#428): it stays a draft and the reply carries the schedule and new revision. */
-export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; coverPhotoId?: string | null; password?: string; publishAt?: string | null; isNotice?: boolean };
+export type PublishFields = { visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; coverPhotoId?: string | null; password?: string; publishAt?: string | null; isNotice?: boolean; keepDefault?: boolean };
 export type Publishing = { id: string; revision: number; publishAt: string | null };
 export async function publishPost(title: string, doc: Node, fields: PublishFields, saved: { id: string; revision: number } | null = null): Promise<Publishing | { error: string }> {
   // A draft saved with [저장] is published itself; otherwise one is made now.
@@ -755,7 +779,7 @@ export async function loadBlog(userId: string): Promise<void> {
 
 // ---- 카테고리·블로그 프로필·글 삭제·댓글 고치기/지우기·신고·테마 ----
 
-type CategoryNode = { id: string; name: string; children: { id: string; name: string }[] };
+type CategoryNode = { id: string; name: string; count?: number; children: { id: string; name: string; count?: number }[] };
 /**
  * Category id → name, for every blog read so far. A post without a category reads 카테고리 없음, as in 글 관리
  * (2026-12-09; it used to read 게시판 here). An id whose blog's list has not arrived yet still shows 게시판.
@@ -801,7 +825,7 @@ type Profile = {
   userId: string; title: string | null; nickname: string | null; intro: string;
   phone?: string | null; sections?: BlogSection[]; defaultView?: BlogView;
   neighborCount?: number; categoryDisplay?: { nameLength: number; showCount: boolean };
-  contentShare?: { noRightClick: boolean; source: boolean; ccl: boolean };
+  contentShare?: { noRightClick: boolean; source: boolean; ccl: boolean; paragraphSpace?: boolean };
   featuredPostIds?: string[];
 } & Partial<ProfilePhotos>;
 /** GET /api/blog: mine, with the saved phone whatever its public flag. */
@@ -940,10 +964,16 @@ export const uploadEditedPhoto = (file: File, editedFrom: string) => upload<{ id
 /** 파일 첨부 (POST /api/media/files, 3-5). Returns the file's id, name and size or the server's sentence. */
 export const uploadFile = (file: File) => upload<{ id: string; fileName: string; bytes: number }>("/api/media/files", file, "파일을 올리지 못했어요.");
 
-export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; revision: number; adminLocked: boolean; coverPhotoId?: string | null };
+export type EditablePost = { title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; revision: number; adminLocked: boolean; coverPhotoId?: string | null; isNotice?: boolean };
+/** 발행 창 시작 값 (A20·A22): GET /api/posts/publish-defaults. "기본값으로 유지"로 저장한 값, 없으면 콘텐츠 설정의 기본 글 상태. */
+export async function loadPublishDefaults(): Promise<{ categoryId: string | null; visibility: string; options: PublishOptions; topic: string | null } | null> {
+  const r = await api<{ categoryId: string | null; visibility: string; options: PublishOptions; topic: string | null }>("GET", "/api/posts/publish-defaults");
+  return r.ok && r.data ? r.data : null;
+}
+
 /** 수정하기: my post as the editor needs it (GET /api/posts/:id?for=edit, with its revision). */
 export async function loadForEdit(id: string): Promise<EditablePost | null> {
-  const r = await api<{ title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; adminLocked?: boolean; coverPhotoId?: string | null }>("GET", `/api/posts/${encodeURIComponent(id)}?for=edit`);
+  const r = await api<{ title: string; doc: Node; visibility: string; tags: string[]; categoryId: string | null; options: PublishOptions; topic: string | null; adminLocked?: boolean; coverPhotoId?: string | null; isNotice?: boolean }>("GET", `/api/posts/${encodeURIComponent(id)}?for=edit`);
   if (!r.ok) return null;
   return { ...r.data, adminLocked: r.data.adminLocked === true, revision: r.revision ?? 1 };
 }
@@ -967,8 +997,8 @@ export async function changePosts(ids: string[], change: { visibility?: "public"
 
 // ---- 글 관리 목록 (GET /api/manage/posts, 8-13) ----
 
-export type ManageQuery = { state: "all" | "public" | "private" | "protected"; category?: string; field: "title" | "content" | "tag"; q: string; sort: "latest" | "oldest"; page: number };
-export type ManageRow = { id: string; title: string; categoryId: string | null; visibility: "public" | "private" | "protected" | "neighbor" | "mutual"; publishedAt: string; adminLocked: boolean; slug?: string | null };
+export type ManageQuery = { state: "all" | "public" | "private" | "protected" | "scheduled"; category?: string; field: "title" | "content" | "tag"; q: string; sort: "latest" | "oldest"; page: number };
+export type ManageRow = { id: string; title: string; categoryId: string | null; visibility: "public" | "private" | "protected" | "neighbor" | "mutual"; publishedAt: string; adminLocked: boolean; slug?: string | null; publishAt?: string | null };
 export type ManagePage = { items: ManageRow[]; total: number; page: number; pageSize: number };
 /** My category's name for a manage row; "" when the post has none (the screen shows "카테고리 없음"). */
 export const categoryLabel = (id: string | null) => (id ? categoryNames.get(id) ?? "" : "");
