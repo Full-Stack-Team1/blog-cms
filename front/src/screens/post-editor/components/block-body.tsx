@@ -46,24 +46,24 @@ export function BlockBody({ s, block, first }: { s: PostEditorState; block: Bloc
       const isRep = (s.blocks.some((b) => b.id === s.cover) ? s.cover : s.blocks.find((b) => b.type === "image")?.id) === block.id;
       return (
         <figure className={`pe-media pe-image is-${block.arrange}`}>
-          {block.src ? <img loading="lazy" src={block.src} alt={block.sub || "사진"} /> : <div className="pe-media-empty" aria-hidden />}
+          {block.src ? <img loading="lazy" src={block.src} alt={block.sub || "사진"} style={block.width ? { width: block.width, maxWidth: "100%", height: "auto" } : undefined} /> : <div className="pe-media-empty" aria-hidden />}
           <button type="button" className={`pe-rep${isRep ? " is-selected" : ""}`} onClick={(e) => { e.stopPropagation(); s.setCover(block.id); s.say("대표 사진으로 정했어요."); }}>
             {isRep && <Check size={icon.xs} aria-hidden />} 대표
           </button>
-          <figcaption><TextEditable className="pe-caption" value="" label="사진 설명" placeholder="사진 설명을 입력하세요." onChange={() => undefined} /></figcaption>
+          <figcaption><TextEditable className="pe-caption" value={block.caption ?? ""} label="사진 설명" placeholder="사진 설명을 입력하세요." onChange={(caption) => set({ caption })} /></figcaption>
         </figure>
       );
     }
     case "code":
       return (
         <div className={`pe-code is-${block.variant}`}>
-          <textarea value={block.text} placeholder="내용을 입력하세요." aria-label="소스코드" spellCheck={false} onChange={(e) => set({ text: e.target.value })} />
+          <textarea value={block.text} placeholder="내용을 입력하세요." aria-label="소스코드" spellCheck={false} style={{ textAlign: block.align }} onChange={(e) => set({ text: e.target.value })} />
         </div>
       );
     case "table":
       return (
         <div className={`pe-table-wrap is-${block.variant}${block.arrange === "small" ? " is-fit" : ""}`}>
-          <table className="pe-table">
+          <table className={`pe-table${block.border ? ` is-border-${block.border}` : ""}`} style={block.borderColor ? ({ "--pe-table-border": block.borderColor } as CSSProperties) : undefined}>
             <tbody>
               {block.rows.map((row, r) => (
                 <tr key={r}>

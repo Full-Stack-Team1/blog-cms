@@ -1,5 +1,6 @@
 // Top bar: logo, autosave time, theme, [save|count], publish. The ⋮ menu was left out (Tistory has none).
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { usesLocalAuth } from "@/utils/local-auth";
 import { FileText, Moon, Sun } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";
@@ -11,6 +12,9 @@ const timeLabel = (d: Date) => d.toLocaleTimeString("ko-KR", { hour: "2-digit", 
 
 export function EditorTopBar({ s, dark, onDark }: { s: PostEditorState; dark: boolean; onDark: (dark: boolean) => void }) {
   const drafts = useDrafts().count;
+  // 서식 불러오기 (A18): 새 글·임시저장 글에서만(서식을 쓰는 중이거나 발행한 글을 고칠 때는 없다).
+  const [params] = useSearchParams();
+  const canUseTemplate = !usesLocalAuth() && params.get("type") !== "template" && !params.get("edit");
   return (
     <div className="pe-topbar">
       <Link className="pe-logo" to={blogHref.feed} aria-label="블로그 홈">
@@ -24,6 +28,7 @@ export function EditorTopBar({ s, dark, onDark }: { s: PostEditorState; dark: bo
           {dark ? <Sun size={icon.md} aria-hidden /> : <Moon size={icon.md} aria-hidden />}
           <ToolbarTip text={dark ? "라이트 테마" : "다크 테마"} />
         </button>
+        {canUseTemplate && <button type="button" className="pe-save pe-template-open" onClick={() => s.setPopup("template")}>서식</button>}
         <button type="button" className="pe-save" onClick={s.saveDraft}>저장</button>
         <button type="button" className="pe-save-count" aria-haspopup="true" aria-label={`임시저장된 글 보기, ${drafts}개`}
           onClick={() => s.setPopup("temp")}>{drafts}</button>

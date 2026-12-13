@@ -49,15 +49,18 @@ function draw(node: JSONContent, key: string, title: string): ReactNode {
     case "listItem": return <li key={key}>{kids()}</li>;
     case "blockquote": return <blockquote key={key} className={`bl-rich-quote is-${a.variant ?? "default"}`}>{kids()}</blockquote>;
     case "horizontalRule": return <hr key={key} className={`bl-rich-hr is-${a.variant ?? "default"}`} />;
-    case "codeBlock": return <pre key={key} className="bl-rich-code"><code>{(node.content ?? []).map((c) => c.text ?? "").join("")}</code></pre>;
-    case "table": return <table key={key} className={`bl-rich-table${a.width === "full" ? " is-full" : ""}`}><tbody>{kids()}</tbody></table>;
+    case "codeBlock": return <pre key={key} className="bl-rich-code" style={a.align ? { textAlign: a.align } : undefined}><code>{(node.content ?? []).map((c) => c.text ?? "").join("")}</code></pre>;
+    case "table": return <table key={key} className={`bl-rich-table${a.width === "full" ? " is-full" : ""}${a.border ? ` is-border-${a.border}` : ""}`} style={a.borderColor ? ({ "--pe-table-border": a.borderColor } as CSSProperties) : undefined}><tbody>{kids()}</tbody></table>;
     case "tableRow": return <tr key={key}>{kids()}</tr>;
     case "tableHeader": return <th key={key} colSpan={a.colspan} rowSpan={a.rowspan} style={{ background: a.cellBg }}>{kids()}</th>;
     case "tableCell": return <td key={key} colSpan={a.colspan} rowSpan={a.rowspan} style={{ background: a.cellBg }}>{kids()}</td>;
-    case "image": return typeof a.src === "string" && a.src.startsWith("photo:")
-      ? <img key={key} className={`bl-rich-image is-${a.arrange ?? "doc"}`} src={`/api/media/${encodeURIComponent(a.src.slice(6))}`} alt={a.alt || `${title} 사진`} loading="lazy"
-        width={a.width} height={a.height} />
-      : null;
+    case "image": {
+      if (typeof a.src !== "string" || !a.src.startsWith("photo:")) return null;
+      const img = <img key={key} className={`bl-rich-image is-${a.arrange ?? "doc"}`} src={`/api/media/${encodeURIComponent(a.src.slice(6))}`} alt={a.alt || a.title || `${title} 사진`} loading="lazy"
+        width={a.width} height={a.height} style={a.width ? { width: a.width } : undefined} />;
+      // 사진 설명 (A5): 편집기에서 쓴 설명(image.title)을 사진 아래에.
+      return a.title ? <figure key={key} className="bl-rich-figure">{img}<figcaption>{a.title}</figcaption></figure> : img;
+    }
     case "place": {
       const line = <p className="bl-rich-place"><MapPin size={icon.sm} aria-hidden /> <b>{a.name}</b>{a.address ? ` · ${a.address}` : ""}</p>;
       if (a.mapType === "text" || typeof a.lat !== "number" || typeof a.lng !== "number") return <div key={key}>{line}</div>;

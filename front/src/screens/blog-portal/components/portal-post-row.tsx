@@ -20,6 +20,7 @@ export function PortalPostRow({ post, recommended = false }: { post: BlogPost; r
   const comments = shownComments(post.id, commentCount(commentsOf(post.id, b.added)));
   const share = async () => {
     const url = `${window.location.origin}${blogHref.post(post.id)}`;
+    if (post.allowShare === false) { b.say("작성자가 주소 복사를 허용하지 않은 글이에요."); return; }
     try { await navigator.clipboard.writeText(url); b.say("글 주소를 복사했어요."); } catch { b.say(url); }
   };
   return (
