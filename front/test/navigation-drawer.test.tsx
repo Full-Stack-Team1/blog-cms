@@ -13,11 +13,11 @@ const drawer = (extra: Partial<Parameters<typeof NavigationDrawer>[0]> = {}) => 
   return { navigate, close };
 };
 
-it("맨 위 '다이어리' 묶음은 홈 화면·내 블로그·검색·기록 분석·북마크·설정 순서이고, '일기 관리'에는 새 글 쓰기만 있다", () => {
+it("맨 위 '다이어리' 묶음은 홈 화면·내 블로그·검색·기록 분석·북마크·휴지통·설정 순서이고, '일기 관리'에는 새 글 쓰기만 있다", () => {
   drawer();
   const [main, write] = screen.getAllByRole("group");
   expect(main.getAttribute("aria-label")).toBe("다이어리");
-  expect(within(main).getAllByRole("button").map((b) => b.textContent?.trim())).toEqual(["홈 화면", "내 블로그", "검색", "기록 분석", "북마크", "설정"]);
+  expect(within(main).getAllByRole("button").map((b) => b.textContent?.trim())).toEqual(["홈 화면", "내 블로그", "검색", "기록 분석", "북마크", "휴지통", "설정"]);
   expect(within(write).getAllByRole("button").map((b) => b.textContent?.trim())).toEqual(["새 글 쓰기"]);
 });
 
@@ -28,7 +28,7 @@ it("마이페이지 · 캘린더 · 로그 북 · 내 장소 · 여행 항목은
   expect(screen.queryByLabelText("일기 선택")).toBeNull();
 });
 
-it.each([["홈 화면", "/blog"], ["내 블로그", "/blog/me"], ["검색", "/blog/explore"], ["기록 분석", "/blog/me/stats"], ["북마크", "/blog/bookmarks"], ["설정", "/blog/me/settings"], ["새 글 쓰기", "/blog/write"]])(
+it.each([["홈 화면", "/blog"], ["내 블로그", "/blog/me"], ["검색", "/blog/explore"], ["기록 분석", "/blog/me/stats"], ["북마크", "/blog/bookmarks"], ["휴지통", "/blog/manage/posts/trash"], ["설정", "/blog/me/settings"], ["새 글 쓰기", "/blog/write"]])(
   "'%s'을 누르면 메뉴를 닫고 %s 로 간다", async (name, href) => {
     const { navigate, close } = drawer();
     fireEvent.click(screen.getByRole("button", { name }));
