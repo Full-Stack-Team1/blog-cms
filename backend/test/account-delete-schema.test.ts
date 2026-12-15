@@ -21,6 +21,8 @@ describe("회원 탈퇴 (C19)", () => {
     expect(list.some((s) => s.startsWith("UPDATE comments SET text = ''"))).toBe(true);
     expect(list.some((s) => s.startsWith("DELETE FROM comments"))).toBe(false);
     expect(list).toContain("DELETE FROM post_likes WHERE user_id = ?1");
+    // blog's issue 댓글은 답글이 없어 자리를 남기지 않고 지운다.
+    expect(list).toContain("DELETE FROM site_issue_comments WHERE author_id = ?1");
     // 없는 표는 건너뛴다.
     expect(list.some((s) => s.includes("post_reads"))).toBe(false);
   });
