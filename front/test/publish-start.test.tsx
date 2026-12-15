@@ -57,7 +57,7 @@ describe("글 수정 때 발행 창", () => {
     render(<Window start={{ ...EDITED, category: NO_CATEGORY }} onPublish={sent} />);
     const layer = screen.getByRole("dialog", { name: "발행 설정" });
     fireEvent.click(within(layer).getByRole("button", { name: new RegExp(NO_CATEGORY) }));
-    expect(within(layer).getAllByRole("option").map((o) => o.textContent)).toEqual([...EDITOR_CATEGORIES, NO_CATEGORY]);
+    expect(within(layer).getAllByRole("option").map((o) => o.textContent)).toEqual(["직접입력", ...EDITOR_CATEGORIES, NO_CATEGORY]);
     fireEvent.click(within(layer).getByRole("button", { name: "발행" }));
     expect(sent).toHaveBeenCalledWith(expect.objectContaining({ category: NO_CATEGORY }));
   });

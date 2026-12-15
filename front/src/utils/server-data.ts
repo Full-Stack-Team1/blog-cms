@@ -17,7 +17,9 @@ import { kindBody } from "@/utils/drafts";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; staff?: "admin" | "manager" | "user"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
-type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null; slug?: string | null; options?: Partial<PublishOptions>; isNotice?: boolean };
+type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null; slug?: string | null; options?: Partial<PublishOptions>; isNotice?: boolean; categoryNotice?: CategoryNotice };
+/** 운영자가 지운 카테고리 안내: the server sends it to the author until [확인]. */
+export type CategoryNotice = { name: string; reason: string };
 type ProtectedPostPreview = { id: string; authorId: string; title: string; visibility: "protected"; protected: true; publishedAt: string };
 type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null; slug?: string | null; coverPhotoId?: string | null };
 /** The 대표 사진 of a blog list row, for its thumbnail. */
@@ -263,10 +265,22 @@ export async function loadPost(id: string): Promise<boolean> {
     changed();
     return false;
   }
-  putServerPost(r.data as ServerPost);
+  const post = r.data as ServerPost;
+  if (post.categoryNotice) CATEGORY_NOTICES.set(id, post.categoryNotice); else CATEGORY_NOTICES.delete(id);
+  putServerPost(post);
   await loadLikes([id]);
   changed();
   return true;
+}
+
+/** Posts of mine whose category an admin deleted, not confirmed yet. */
+const CATEGORY_NOTICES = new Map<string, CategoryNotice>();
+export const categoryNoticeOf = (id: string) => CATEGORY_NOTICES.get(id);
+/** [확인]: closes at once. When the server misses it, the notice simply shows again next time. */
+export function confirmCategoryNotice(id: string): void {
+  if (!CATEGORY_NOTICES.delete(id)) return;
+  changed();
+  void api("DELETE", `/api/posts/${encodeURIComponent(id)}/category-notice`);
 }
 
 export type UnlockResult = { ok: true } | { ok: false; message: string };
@@ -834,7 +848,33 @@ const categoryName = (id: string | null | undefined) => (id ? categoryNames.get(
 /** My tree as the server has it, and its revision for the next save (If-Match). */
 let myTree: { tree: CategoryNode[]; revision: number } = { tree: [], revision: 1 };
 export const myCategoryTree = () => myTree;
-export const categoryIdOf = (name: string) => [...categoryNames.entries()].find(([, n]) => n === name)?.[0] ?? null;
+/** My own category with this name. Only mine: other blogs have categories of the same name, and the server takes only my ids. */
+export const categoryIdOf = (name: string) => myTree.tree.flatMap((c) => [c, ...(c.children ?? [])]).find((c) => c.name === name)?.id ?? null;
+
+/** 함께 쓰는 카테고리 (팀장 2026-12-16): every member's category names, most used first (GET /api/categories/shared). */
+let sharedNames: string[] = [];
+export const sharedCategories = () => sharedNames;
+export async function loadSharedCategories(): Promise<void> {
+  if (usesLocalAuth()) return;
+  const r = await api<{ names: string[] }>("GET", "/api/categories/shared");
+  if (!r.ok || !r.data) return;
+  sharedNames = r.data.names;
+  changed();
+}
+
+export const CATEGORY_NAME_MAX = 40;
+/** [직접입력] → [저장], and a shared name my blog does not have yet (POST /api/categories). Answers the saved name and id. */
+export async function addCategory(name: string): Promise<{ id: string; name: string } | { error: string }> {
+  if (usesLocalAuth()) {
+    sharedNames = [...new Set([...sharedNames, name.trim()])];
+    changed();
+    return { id: name.trim(), name: name.trim() };
+  }
+  const r = await api<{ id: string; name: string }>("POST", "/api/categories", { name });
+  if (!r.ok || !r.data) return { error: r.fields[0]?.message ?? r.error ?? "카테고리를 저장하지 못했어요." };
+  if (me) await loadCategories(me.id);
+  return r.data;
+}
 
 /** A blog's categories (GET /api/blogs/:id/categories; mine from GET /api/categories with its revision). */
 export async function loadCategories(userId: string): Promise<void> {

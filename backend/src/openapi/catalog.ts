@@ -31,7 +31,7 @@ export const CRUD: Record<string, string> = {
 
 /** 그 밖의 필수 명세와 이어진 API. */
 export const SPEC: Record<string, string> = {
-  "GET /api/categories": "(1)-필수2", "PUT /api/categories": "(1)-필수2", "GET /api/tags": "(1)-필수2",
+  "GET /api/categories": "(1)-필수2", "PUT /api/categories": "(1)-필수2", "POST /api/categories": "(1)-필수2", "GET /api/tags": "(1)-필수2",
   "GET /api/blogs/:userId/categories": "(1)-필수2", "GET /api/blogs/:userId/tags": "(1)-필수2",
   "POST /api/auth/signup": "(2)-필수1", "POST /api/auth/login": "(2)-필수1", "GET /api/blog": "(2)-필수1",
   "PATCH /api/blog": "(2)-필수1", "PATCH /api/me": "(2)-필수1",
@@ -81,6 +81,9 @@ DELETE /api/manage/trash | 휴지통 글 완전 삭제 | 회원
 # 카테고리 · 태그
 GET /api/categories | 내 카테고리 목록 | 회원
 PUT /api/categories | 카테고리 저장(순서·이름·추가·삭제 전체) | 회원
+GET /api/categories/shared | 함께 쓰는 카테고리 이름(모든 회원이 만든 것) | 회원
+POST /api/categories | 카테고리 직접입력 저장(모두가 함께 쓴다) | 회원
+DELETE /api/posts/:id/category-notice | 카테고리 삭제 안내 확인 | 회원
 GET /api/blogs/:userId/categories | 블로그의 카테고리 목록 | 누구나
 GET /api/tags | 내 블로그 태그 | 회원 | sort
 GET /api/blogs/:userId/tags | 블로그의 태그 | 누구나 | sort
@@ -247,6 +250,8 @@ POST /api/admin/comments/:kind/:id/restore | 댓글·방명록 되살리기 | �
 GET /api/admin/reports | 신고 목록 | 운영자 | kind targetType status user cursor
 GET /api/admin/reports/:id | 신고 상세 | 운영자
 POST /api/admin/reports/:id/resolve | 신고 처리(조치·기각) | 운영자
+GET /api/admin/categories | 전체 카테고리와 삭제 기록 | 운영자
+POST /api/admin/categories/delete | 카테고리 지우기(삭제 사유 필수, 글은 카테고리 없음) | 운영자
 GET /api/admin/banned-words | 금칙어 목록 | 운영자
 PUT /api/admin/banned-words | 금칙어 저장 | 운영자
 GET /api/admin/dm/rooms | 전체 대화방 | 운영자 | tab q cursor

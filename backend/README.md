@@ -447,11 +447,17 @@ import type { DraftSaved } from "@api/posts";
 | --- | --- | --- |
 | 내 카테고리 트리(발행 창·블로그 관리) | `GET /api/categories` | 200 `{ data: [{ id, name, children: [{ id, name }] }], revision }` |
 | [변경사항 저장] | `PUT /api/categories { tree: [{ id?, name, children? }] }` | 200 저장된 트리(새 카테고리 id 포함) + 다음 `revision` |
+| 함께 쓰는 이름(발행 창) | `GET /api/categories/shared` | 200 `{ data: { names } }`(많이 쓰는 순, 500개까지) |
+| 직접입력 [저장] | `POST /api/categories { name }` (`Idempotency-Key`) | 201 새 카테고리 `{ id, name }`, 내게 이미 있으면 200 |
+| 삭제 안내 [확인] | `DELETE /api/posts/:id/category-notice` | 200(작성자 것만 지움) |
+| 운영자 목록 | `GET /api/admin/categories` | 200 `{ items, removals }` |
+| 운영자 삭제 | `POST /api/admin/categories/delete { name, reason }` (`Idempotency-Key`) | 200 `{ postCount }`, 없으면 404 |
 | 블로그 카테고리 창·왼쪽 메뉴 | `GET /api/blogs/:userId/categories` | 200 `{ data: [{ id, parentId, name, count, hasNew }] }` |
 
 - 내 트리 조회·저장은 로그인 필수(`requireUser`). 저장은 `Idempotency-Key`와 `If-Match`(revision)가 필요합니다. 한 번도 저장하지 않은 사람은 빈 트리, revision 1입니다.
 - 저장은 **트리 전체**를 화면 순서대로 보냅니다. `id`가 없으면 새 카테고리, 있으면 이름 변경·이동이고, 보내지 않은 id는 지웁니다.
 - 입력 규칙(400): 2단까지(하위 카테고리 아래에 또 있으면 "카테고리는 2단까지 만들 수 있어요."), 위·하위 합쳐 500개, 이름 1~40자(앞뒤 공백 제거), 같은 id 두 번, 남의·없는 id, 모르는 칸.
+- 함께 쓰는 카테고리(`src/routes/shared-categories.ts`, 팀장 2026-12-16): 줄은 그대로 회원마다 있고 같은 이름(대소문자 무시)을 한 카테고리로 봅니다. 운영자가 이름을 지우면 모든 블로그의 줄을 지우고 글은 `category_id = NULL`로 남기며, `category_removals`(기록)와 `post_category_notices`(작성자 안내, 0045)에 사유를 남깁니다.
 - 표: `0004_categories.sql`의 `categories`(사용자·위 단·이름·순서)와 `category_trees`(사용자별 revision). 줄은 `json_each`로 한 번에 묶어 500개도 값 몇 개로 저장합니다(D1 쿼리당 값 100개 한도).
 - 삭제(409): 지우는 카테고리에 휴지통 밖 글(공개·비공개·임시저장)이 있으면 409. 휴지통 글만 있으면 지우고, 그 글의 `category_id`를 같은 `saveOnce` 묶음에서 NULL로 바꿉니다(되살려도 없는 카테고리를 가리키지 않게). 검사 뒤 그 카테고리에 글이 들어오면 마지막 revision 줄이 0줄이 되어 묶음 전체가 되돌려지고 같은 409입니다.
 - 블로그 목록: 로그인 없어도 됩니다. 화면 순서(위 단 → 그 하위)로 펼치고, `count`는 그 카테고리에 직접 넣은 발행 글(휴지통 제외) 수입니다. 주인은 모든 발행 글, 남은 그 사람이 읽을 수 있는 글만 셉니다(8-1 이웃 규칙 포함, 태그 목록과 같음). `hasNew`는 그중 새 글 기간 안에 발행한 글이 있으면 `true`(8-5 빨간 N).
