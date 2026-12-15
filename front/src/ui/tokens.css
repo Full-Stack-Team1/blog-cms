@@ -181,6 +181,9 @@
   --pe-green-strong: var(--dl-accent);
   --pe-line: var(--dl-line);
   --pe-border: var(--dl-timeline);
+  /* 입력칸: 누르지 않아도 칸이 보이게 배경보다 밝은 바탕과 또렷한 테두리 (팀장 2026-12-15) */
+  --pe-field-bg: #ffffff;
+  --pe-field-line: #a39384;
   --pe-border-strong: var(--dl-timeline);
   --pe-border-option: var(--dl-timeline);
   --pe-hairline: color-mix(in srgb, var(--dl-body) 12%, transparent);
@@ -387,6 +390,8 @@
 /* The specific selector keeps dark error text independent of later token blocks. */
 :root[data-theme="dark"] {
   --pe-error: #ff6b6b;
+  --pe-field-bg: #241e1a;
+  --pe-field-line: #7d6e62;
 }
 /* Write screen on phones (Naver blog app captures from the user; 1080 image px = 360 CSS px). */
 :root {

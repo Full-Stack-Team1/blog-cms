@@ -25,9 +25,11 @@
 .bs-control { display: grid; gap: var(--pe-s8); }
 .bs-help { margin: 0; padding-top: var(--pe-s12); color: var(--pe-muted); font-size: var(--bl-fs-body); line-height: var(--bl-lh-body); }
 .bs-text { padding-top: var(--pe-s12); word-break: break-all; }
-.bs-input, .bs-select { width: 100%; min-height: var(--bs-input-h); padding: 0 var(--pe-s14); border: 1px solid var(--pe-border); background: var(--pe-surface); color: var(--pe-ink); font-size: var(--bl-fs-body); }
-textarea.bs-input { padding: var(--pe-s12) var(--pe-s14); resize: vertical; }
-textarea.bs-input.is-tall { min-height: var(--bs-textarea-h); }
+/* .bl을 붙인다: blog.css의 `.bl input` 초기화(테두리·바탕 없음)가 더 세서, 없으면 눌러야만 칸이 보인다. */
+.bl .bs-input, .bl .bs-select { width: 100%; min-height: var(--bs-input-h); padding: 0 var(--pe-s14); border: 1px solid var(--pe-field-line); border-radius: var(--pe-radius-sm); background: var(--pe-field-bg); color: var(--pe-ink); font-size: var(--bl-fs-body); }
+.bl .bs-input:hover, .bl .bs-select:hover, .bl .bs-input:focus { border-color: var(--pe-ink); }
+.bl textarea.bs-input { padding: var(--pe-s12) var(--pe-s14); resize: vertical; }
+.bl textarea.bs-input.is-tall { min-height: var(--bs-textarea-h); }
 .bs-pic { display: flex; align-items: center; gap: var(--pe-s16); }
 .bs-pic img { width: var(--bs-pic); height: var(--bs-pic); border-radius: var(--pe-radius-round); object-fit: cover; }
 .bs-button { min-height: var(--bs-button-h); padding: 0 var(--pe-s20); border: 1px solid var(--pe-border); background: var(--pe-surface); color: var(--pe-ink); font-size: var(--bl-fs-body); }
