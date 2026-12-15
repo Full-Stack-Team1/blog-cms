@@ -19,7 +19,9 @@ export type SignedIn = { id: string; email: string; loginId: string | null; nick
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
 type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null; slug?: string | null; options?: Partial<PublishOptions>; isNotice?: boolean };
 type ProtectedPostPreview = { id: string; authorId: string; title: string; visibility: "protected"; protected: true; publishedAt: string };
-type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null; slug?: string | null };
+type ListItem = { id: string; title: string; excerpt: string; visibility: string; publishedAt: string; categoryId?: string | null; slug?: string | null; coverPhotoId?: string | null };
+/** The 대표 사진 of a blog list row, for its thumbnail. */
+const coverOf = (item: ListItem) => (item.coverPhotoId ? `/api/media/${item.coverPhotoId}` : null);
 type ServerComment = { id: string; postId: string; parentId: string | null; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; likeCount?: number; liked?: boolean; replies?: ServerComment[] };
 
 /** Real ids are UUIDs; the dummy posts have short ids like "p1". */
@@ -214,7 +216,8 @@ export async function loadMyPosts(): Promise<void> {
   for (let i = POSTS.length - 1; i >= 0; i -= 1) if (POSTS[i].userId === ME && !isServerId(POSTS[i].id)) POSTS.splice(i, 1);
   for (const item of [...r.data].reverse()) {
     const known = POSTS.find((p) => p.id === item.id);
-    putPost({ ...toPost(item.id, ME, item.title, known?.body.length ? known.body : [item.excerpt], item.visibility, item.publishedAt), category: categoryName(item.categoryId), photos: known?.photos ?? [], files: known?.files, tags: known?.tags });
+    const cover = coverOf(item);
+    putPost({ ...toPost(item.id, ME, item.title, known?.body.length ? known.body : [item.excerpt], item.visibility, item.publishedAt), category: categoryName(item.categoryId), photos: known?.photos.length ? known.photos : cover ? [cover] : [], files: known?.files, tags: known?.tags });
   }
   await loadLikes(r.data.map((item) => item.id));
   changed();
@@ -811,7 +814,7 @@ export async function loadBlog(userId: string): Promise<void> {
   const r = await blogList(userId);
   if (!r.ok) return;
   for (const item of [...r.data].reverse()) {
-    putListPost(item.id, userId, item.title, item.excerpt, item.visibility, item.publishedAt);
+    putListPost(item.id, userId, item.title, item.excerpt, item.visibility, item.publishedAt, coverOf(item));
     const p = POSTS.find((x) => x.id === item.id);
     if (p) p.category = categoryName(item.categoryId);
   }
@@ -1089,7 +1092,7 @@ export async function loadBlogPostOrder(owner: string, query: { tag: string | nu
   const r = await blogList(serverUser(owner), params.toString());
   if (!r.ok) return null;
   for (const item of [...r.data].reverse()) {
-    if (!POSTS.some((p) => p.id === item.id)) putListPost(item.id, owner, item.title, item.excerpt, item.visibility, item.publishedAt);
+    if (!POSTS.some((p) => p.id === item.id)) putListPost(item.id, owner, item.title, item.excerpt, item.visibility, item.publishedAt, coverOf(item));
     const p = POSTS.find((x) => x.id === item.id);
     if (p) p.category = categoryName(item.categoryId);
   }

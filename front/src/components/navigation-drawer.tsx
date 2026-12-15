@@ -1,7 +1,7 @@
 // ☰ menu of the blog (opened from the theme · log-out · ☰ buttons at the top right).
 // Same groups, order and look as before the move to plain React; choosing an item closes the menu and goes there.
 import { useEffect, useRef } from "react";
-import { Bookmark, ChartNoAxesCombined, Home, PenLine, Search, Settings, User, X, type LucideIcon } from "lucide-react";
+import { Bookmark, ChartNoAxesCombined, Home, PenLine, Search, Settings, Trash2, User, X, type LucideIcon } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { IconButton } from "@/ui/components/icon-button";
 import { blogHref } from "@/utils/blog-routes";
@@ -12,13 +12,14 @@ type MenuItem = { key: string; href: string; label: string; Icon: LucideIcon };
 /** Group titles kept from the original menu. */
 const MAIN_GROUP = "다이어리";
 const WRITE_GROUP = "일기 관리";
-/** 홈 화면 → blog home, 내 블로그 → my blog (user 2026-11-21: was 마이페이지), then search, stats, bookmarks and settings. */
+/** 홈 화면 → blog home, 내 블로그 → my blog (user 2026-11-21: was 마이페이지), then search, stats, bookmarks, 글 휴지통 (팀장 2026-12-15) and settings. */
 export const MENU: MenuItem[] = [
   { key: "home", href: blogHref.feed, label: "홈 화면", Icon: Home },
   { key: "myBlog", href: blogHref.blog(ME), label: "내 블로그", Icon: User },
   { key: "search", href: blogHref.explore, label: "검색", Icon: Search },
   { key: "stats", href: blogHref.stats, label: "기록 분석", Icon: ChartNoAxesCombined },
   { key: "bookmarks", href: blogHref.bookmarks, label: "북마크", Icon: Bookmark },
+  { key: "trash", href: blogHref.manage("posts/trash"), label: "휴지통", Icon: Trash2 },
   { key: "settings", href: blogHref.settings(), label: "설정", Icon: Settings },
 ];
 
