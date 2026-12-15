@@ -2,6 +2,7 @@
 // 30일이 지나면 서버의 1시간 작업이 완전히 지운다. 민성 님 유저 시나리오 A "글 삭제와 휴지통"에서 찾은 후보(복구·휴지통 화면이 없었음).
 // Server: GET /api/manage/trash?page=&q=, POST /api/manage/trash/restore { ids }. vite dev has no trash.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFirstPageOn, usePageParam } from "@/hooks/use-page-param";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { useBlogCtx } from "@/contexts/blog-context";
@@ -20,13 +21,13 @@ export function ManagePostTrash() {
   const [rows, setRows] = useState<PostTrashRow[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePageParam();
   const [paging, setPaging] = useState({ total: 0, pages: 1, loading: server });
   const [again, setAgain] = useState(0);
   const sayRef = useRef(b.say);
   sayRef.current = b.say;
   const say = useCallback((text: string) => sayRef.current(text), []);
-  useEffect(() => { setPage(1); }, [q]);
+  useFirstPageOn([q], page, setPage);
   useEffect(() => {
     if (!server) return;
     let live = true;
