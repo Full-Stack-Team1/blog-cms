@@ -1,4 +1,5 @@
 // 통계 inputs, days and sorting of referrers (button_action.md 8-8). No Workers imports, so it is unit-tested.
+import { z } from "zod";
 import type { StatsChannel, StatsInflow, StatsMetric, StatsPeriod } from "@api/stats";
 import { ApiError } from "../http/errors";
 
@@ -228,3 +229,6 @@ export function parseReferrerQuery(query: Record<string, unknown>): { days: numb
   if (sort !== "latest" && sort !== "count") throw bad("sort는 latest 또는 count로 보내 주세요.");
   return { days, sort };
 }
+
+/** POST /api/posts/:id/read body: the page the reader came from. */
+export const PostReadBody = z.strictObject({ referrer: z.string({ error: "referrer는 주소 글자로 보내 주세요." }).max(2000).nullable().optional() });

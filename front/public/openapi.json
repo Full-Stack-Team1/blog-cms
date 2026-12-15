@@ -1,0 +1,9662 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "registro API",
+  "version": "1.0.0",
+  "description": "블로그 서비스 레지스트로의 REST API 188개. 맨 위 \"필수 · 게시글 CRUD REST API\"가 과제 명세 (1)-필수1이다.\n\n저장하는 요청은 대부분 Idempotency-Key 헤더를 함께 보낸다(같은 요청이 두 번 저장되지 않게)."
+ },
+ "servers": [
+  {
+   "url": "https://blog-cms.choisw0404coconut.workers.dev",
+   "description": "운영"
+  }
+ ],
+ "tags": [
+  {
+   "name": "필수 · 게시글 CRUD REST API"
+  },
+  {
+   "name": "글쓰기 · 글"
+  },
+  {
+   "name": "글 관리 · 휴지통"
+  },
+  {
+   "name": "카테고리 · 태그"
+  },
+  {
+   "name": "회원가입 · 로그인"
+  },
+  {
+   "name": "블로그 프로필 · 설정"
+  },
+  {
+   "name": "팀블로그"
+  },
+  {
+   "name": "댓글 · 방명록"
+  },
+  {
+   "name": "공감 · 북마크 · 이웃"
+  },
+  {
+   "name": "블로그 홈 · 검색"
+  },
+  {
+   "name": "1:1 대화 (실시간 채팅)"
+  },
+  {
+   "name": "알림 · 쪽지"
+  },
+  {
+   "name": "사진 · 파일"
+  },
+  {
+   "name": "장소 · 지도"
+  },
+  {
+   "name": "통계"
+  },
+  {
+   "name": "신고 · 고객센터 · 소식"
+  },
+  {
+   "name": "사이트 · 상태"
+  },
+  {
+   "name": "운영자 · 사용자"
+  },
+  {
+   "name": "운영자 · 글 · 댓글 · 신고"
+  },
+  {
+   "name": "운영자 · 사이트 관리"
+  }
+ ],
+ "paths": {
+  "/api/posts/drafts": {
+   "post": {
+    "tags": [
+     "필수 · 게시글 CRUD REST API"
+    ],
+    "summary": "글 만들기 1단계: 새 글을 임시저장한다",
+    "operationId": "postPostsDrafts",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (1)-필수1\n\nCRUD: Create",
+    "x-access": "회원",
+    "x-spec": "(1)-필수1",
+    "x-crud": "Create",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "maxLength": 100
+         },
+         "doc": {},
+         "kind": {
+          "default": "post",
+          "type": "string",
+          "enum": [
+           "post",
+           "page",
+           "template"
+          ]
+         }
+        },
+        "required": [
+         "title",
+         "doc"
+        ],
+        "additionalProperties": false
+       },
+       "example": {
+        "title": "제주 여행 첫째 날",
+        "doc": {
+         "type": "doc",
+         "content": [
+          {
+           "type": "heading",
+           "attrs": {
+            "level": 2
+           },
+           "content": [
+            {
+             "type": "text",
+             "text": "제주 여행"
+            }
+           ]
+          },
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "성산일출봉에 다녀왔어요.",
+             "marks": [
+              {
+               "type": "bold"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "$ref": "#/components/responses/Ok"
+     },
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "get": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "임시저장 글 목록",
+    "operationId": "getPostsDrafts",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "description": "정렬",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "latest",
+        "oldest"
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/{id}/publish": {
+   "post": {
+    "tags": [
+     "필수 · 게시글 CRUD REST API"
+    ],
+    "summary": "글 만들기 2단계: 임시저장한 글을 발행한다(카테고리·태그·공개 범위·예약)",
+    "operationId": "postPostsIdPublish",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (1)-필수1\n\nCRUD: Create",
+    "x-access": "회원",
+    "x-spec": "(1)-필수1",
+    "x-crud": "Create",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "maxLength": 100
+         },
+         "doc": {},
+         "categoryId": {
+          "default": null,
+          "nullable": true,
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+         },
+         "topic": {
+          "default": null,
+          "nullable": true,
+          "type": "string",
+          "maxLength": 30
+         },
+         "visibility": {
+          "type": "string"
+         },
+         "options": {
+          "default": {
+           "comment": true,
+           "like": true,
+           "search": true,
+           "share": true,
+           "external": true
+          },
+          "type": "object",
+          "properties": {
+           "comment": {
+            "type": "boolean"
+           },
+           "like": {
+            "type": "boolean"
+           },
+           "search": {
+            "type": "boolean"
+           },
+           "share": {
+            "type": "boolean"
+           },
+           "external": {
+            "type": "boolean"
+           }
+          },
+          "required": [
+           "comment",
+           "like",
+           "search",
+           "share",
+           "external"
+          ],
+          "additionalProperties": false
+         },
+         "tags": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "isNotice": {
+          "default": false,
+          "type": "boolean"
+         },
+         "coverPhotoId": {
+          "default": null,
+          "nullable": true,
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+         },
+         "keepDefault": {
+          "type": "boolean"
+         },
+         "password": {
+          "type": "string"
+         },
+         "publishAt": {
+          "default": null,
+          "nullable": true,
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         }
+        },
+        "required": [
+         "title",
+         "doc",
+         "visibility"
+        ],
+        "additionalProperties": false
+       },
+       "example": {
+        "title": "제주 여행 첫째 날",
+        "doc": {
+         "type": "doc",
+         "content": [
+          {
+           "type": "heading",
+           "attrs": {
+            "level": 2
+           },
+           "content": [
+            {
+             "type": "text",
+             "text": "제주 여행"
+            }
+           ]
+          },
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "성산일출봉에 다녀왔어요.",
+             "marks": [
+              {
+               "type": "bold"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "visibility": "public",
+        "categoryId": null,
+        "tags": [
+         "제주",
+         "여행"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/manage/posts": {
+   "get": {
+    "tags": [
+     "필수 · 게시글 CRUD REST API"
+    ],
+    "summary": "내 글 목록 읽기: 페이지 번호·정렬·검색",
+    "operationId": "getManagePosts",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (1)-필수1\n\nCRUD: Read",
+    "x-access": "회원",
+    "x-spec": "(1)-필수1",
+    "x-crud": "Read",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "description": "정렬",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "latest",
+        "oldest"
+       ]
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "description": "공개 범위 등 상태",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "all",
+        "public",
+        "neighbor",
+        "mutual",
+        "private",
+        "protected",
+        "scheduled"
+       ]
+      }
+     },
+     {
+      "name": "category",
+      "in": "query",
+      "required": false,
+      "description": "카테고리 id",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "field",
+      "in": "query",
+      "required": false,
+      "description": "검색할 칸",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "title",
+        "content",
+        "tag"
+       ]
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blogs/{userId}/posts": {
+   "get": {
+    "tags": [
+     "필수 · 게시글 CRUD REST API"
+    ],
+    "summary": "블로그 글 목록 읽기: 정렬·카테고리·태그·다음 쪽",
+    "operationId": "getBlogsUserIdPosts",
+    "description": "사용할 수 있는 사람: 누구나\n\n과제 명세: (1)-필수1\n\nCRUD: Read",
+    "x-access": "누구나",
+    "x-spec": "(1)-필수1",
+    "x-crud": "Read",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "description": "정렬",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "latest",
+        "oldest"
+       ]
+      }
+     },
+     {
+      "name": "category",
+      "in": "query",
+      "required": false,
+      "description": "카테고리 id",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tag",
+      "in": "query",
+      "required": false,
+      "description": "태그",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/posts/{id}": {
+   "get": {
+    "tags": [
+     "필수 · 게시글 CRUD REST API"
+    ],
+    "summary": "글 상세 읽기",
+    "operationId": "getPostsId",
+    "description": "사용할 수 있는 사람: 누구나\n\n과제 명세: (1)-필수1\n\nCRUD: Read",
+    "x-access": "누구나",
+    "x-spec": "(1)-필수1",
+    "x-crud": "Read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "for",
+      "in": "query",
+      "required": false,
+      "description": "edit이면 글쓴이가 고칠 때 쓰는 값(revision 포함)",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "edit"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   },
+   "patch": {
+    "tags": [
+     "필수 · 게시글 CRUD REST API"
+    ],
+    "summary": "발행한 글 고치기",
+    "operationId": "patchPostsId",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (1)-필수1\n\nCRUD: Update",
+    "x-access": "회원",
+    "x-spec": "(1)-필수1",
+    "x-crud": "Update",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "maxLength": 100
+         },
+         "doc": {},
+         "categoryId": {
+          "default": null,
+          "nullable": true,
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+         },
+         "topic": {
+          "default": null,
+          "nullable": true,
+          "type": "string",
+          "maxLength": 30
+         },
+         "visibility": {
+          "type": "string"
+         },
+         "options": {
+          "default": {
+           "comment": true,
+           "like": true,
+           "search": true,
+           "share": true,
+           "external": true
+          },
+          "type": "object",
+          "properties": {
+           "comment": {
+            "type": "boolean"
+           },
+           "like": {
+            "type": "boolean"
+           },
+           "search": {
+            "type": "boolean"
+           },
+           "share": {
+            "type": "boolean"
+           },
+           "external": {
+            "type": "boolean"
+           }
+          },
+          "required": [
+           "comment",
+           "like",
+           "search",
+           "share",
+           "external"
+          ],
+          "additionalProperties": false
+         },
+         "tags": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "isNotice": {
+          "default": false,
+          "type": "boolean"
+         },
+         "coverPhotoId": {
+          "default": null,
+          "nullable": true,
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+         },
+         "keepDefault": {
+          "type": "boolean"
+         },
+         "password": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "title",
+         "doc",
+         "visibility"
+        ],
+        "additionalProperties": false
+       },
+       "example": {
+        "title": "제주 여행 첫째 날 (고침)",
+        "doc": {
+         "type": "doc",
+         "content": [
+          {
+           "type": "heading",
+           "attrs": {
+            "level": 2
+           },
+           "content": [
+            {
+             "type": "text",
+             "text": "제주 여행"
+            }
+           ]
+          },
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "성산일출봉에 다녀왔어요.",
+             "marks": [
+              {
+               "type": "bold"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "visibility": "public",
+        "categoryId": null,
+        "tags": [
+         "제주",
+         "여행"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts": {
+   "delete": {
+    "tags": [
+     "필수 · 게시글 CRUD REST API"
+    ],
+    "summary": "글 지우기(휴지통으로, 여러 개 한 번에)",
+    "operationId": "deletePosts",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (1)-필수1\n\nCRUD: Delete",
+    "x-access": "회원",
+    "x-spec": "(1)-필수1",
+    "x-crud": "Delete",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       },
+       "example": {
+        "ids": [
+         "지울 글 id"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/drafts/count": {
+   "get": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "임시저장 글 개수",
+    "operationId": "getPostsDraftsCount",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/drafts/{id}": {
+   "get": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "임시저장 글 불러오기",
+    "operationId": "getPostsDraftsId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "임시저장 글 덮어쓰기(자동저장)",
+    "operationId": "putPostsDraftsId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "maxLength": 100
+         },
+         "doc": {}
+        },
+        "required": [
+         "title",
+         "doc"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "임시저장 글 지우기",
+    "operationId": "deletePostsDraftsId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/publish-defaults": {
+   "get": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "발행 창 기본값(지난 설정)",
+    "operationId": "getPostsPublishDefaults",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/{id}/schedule": {
+   "delete": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "예약 발행 취소",
+    "operationId": "deletePostsIdSchedule",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/bulk": {
+   "patch": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "여러 글의 공개 범위·카테고리 한 번에 바꾸기",
+    "operationId": "patchPostsBulk",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         },
+         "visibility": {
+          "type": "string"
+         },
+         "categoryId": {
+          "nullable": true,
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/{id}/unlock": {
+   "post": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "보호 글을 비밀번호로 열기",
+    "operationId": "postPostsIdUnlock",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "password": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+         }
+        },
+        "required": [
+         "password"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/{id}/revisions": {
+   "get": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "글 수정 이력 목록",
+    "operationId": "getPostsIdRevisions",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/{id}/revisions/{rev}": {
+   "get": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "글 수정 이력 한 판의 본문",
+    "operationId": "getPostsIdRevisionsRev",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "rev",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/{id}/revisions/{rev}/restore": {
+   "post": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "글을 이전 판으로 되돌리기",
+    "operationId": "postPostsIdRevisionsRevRestore",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "rev",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/link-preview": {
+   "post": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "링크 카드 미리보기(제목·설명·사진)",
+    "operationId": "postLinkPreview",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+         }
+        },
+        "required": [
+         "url"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/post-slug/{key}": {
+   "get": {
+    "tags": [
+     "글쓰기 · 글"
+    ],
+    "summary": "글 id와 글 주소(슬러그) 서로 찾기",
+    "operationId": "getPostSlugKey",
+    "description": "사용할 수 있는 사람: 누구나\n\n과제 명세: (3)-필수2",
+    "x-access": "누구나",
+    "x-spec": "(3)-필수2",
+    "parameters": [
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/manage/notices": {
+   "get": {
+    "tags": [
+     "글 관리 · 휴지통"
+    ],
+    "summary": "공지 글 목록",
+    "operationId": "getManageNotices",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "글 관리 · 휴지통"
+    ],
+    "summary": "공지 글 지우기",
+    "operationId": "deleteManageNotices",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/manage/pages": {
+   "get": {
+    "tags": [
+     "글 관리 · 휴지통"
+    ],
+    "summary": "페이지 목록",
+    "operationId": "getManagePages",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "글 관리 · 휴지통"
+    ],
+    "summary": "페이지 지우기",
+    "operationId": "deleteManagePages",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/manage/templates": {
+   "get": {
+    "tags": [
+     "글 관리 · 휴지통"
+    ],
+    "summary": "서식 목록",
+    "operationId": "getManageTemplates",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "글 관리 · 휴지통"
+    ],
+    "summary": "서식 지우기",
+    "operationId": "deleteManageTemplates",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/manage/trash": {
+   "get": {
+    "tags": [
+     "글 관리 · 휴지통"
+    ],
+    "summary": "휴지통 글 목록",
+    "operationId": "getManageTrash",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/manage/trash/restore": {
+   "post": {
+    "tags": [
+     "글 관리 · 휴지통"
+    ],
+    "summary": "휴지통 글 되살리기",
+    "operationId": "postManageTrashRestore",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/categories": {
+   "get": {
+    "tags": [
+     "카테고리 · 태그"
+    ],
+    "summary": "내 카테고리 목록",
+    "operationId": "getCategories",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (1)-필수2",
+    "x-access": "회원",
+    "x-spec": "(1)-필수2",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "카테고리 · 태그"
+    ],
+    "summary": "카테고리 저장(순서·이름·추가·삭제 전체)",
+    "operationId": "putCategories",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (1)-필수2",
+    "x-access": "회원",
+    "x-spec": "(1)-필수2",
+    "parameters": [
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "tree": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "name": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 40
+            },
+            "children": {
+             "default": [],
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+               },
+               "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+               },
+               "children": {
+                "maxItems": 0,
+                "type": "array",
+                "items": {}
+               }
+              },
+              "required": [
+               "name"
+              ],
+              "additionalProperties": false
+             }
+            }
+           },
+           "required": [
+            "name"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "tree"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blogs/{userId}/categories": {
+   "get": {
+    "tags": [
+     "카테고리 · 태그"
+    ],
+    "summary": "블로그의 카테고리 목록",
+    "operationId": "getBlogsUserIdCategories",
+    "description": "사용할 수 있는 사람: 누구나\n\n과제 명세: (1)-필수2",
+    "x-access": "누구나",
+    "x-spec": "(1)-필수2",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/tags": {
+   "get": {
+    "tags": [
+     "카테고리 · 태그"
+    ],
+    "summary": "내 블로그 태그",
+    "operationId": "getTags",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (1)-필수2",
+    "x-access": "회원",
+    "x-spec": "(1)-필수2",
+    "parameters": [
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "description": "정렬",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blogs/{userId}/tags": {
+   "get": {
+    "tags": [
+     "카테고리 · 태그"
+    ],
+    "summary": "블로그의 태그",
+    "operationId": "getBlogsUserIdTags",
+    "description": "사용할 수 있는 사람: 누구나\n\n과제 명세: (1)-필수2",
+    "x-access": "누구나",
+    "x-spec": "(1)-필수2",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "description": "정렬",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/auth/signup": {
+   "post": {
+    "tags": [
+     "회원가입 · 로그인"
+    ],
+    "summary": "이메일·비밀번호 회원가입",
+    "operationId": "postAuthSignup",
+    "description": "사용할 수 있는 사람: 누구나\n\n과제 명세: (2)-필수1",
+    "x-access": "누구나",
+    "x-spec": "(2)-필수1",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "nickname": {
+          "type": "string"
+         },
+         "loginId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 30,
+          "pattern": "^[a-z0-9._-]+$"
+         },
+         "email": {
+          "type": "string",
+          "maxLength": 254
+         },
+         "password": {
+          "type": "string",
+          "minLength": 8
+         }
+        },
+        "required": [
+         "nickname",
+         "loginId",
+         "email",
+         "password"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/auth/login": {
+   "post": {
+    "tags": [
+     "회원가입 · 로그인"
+    ],
+    "summary": "로그인(JWT를 HttpOnly 쿠키로 발급)",
+    "operationId": "postAuthLogin",
+    "description": "사용할 수 있는 사람: 누구나\n\n과제 명세: (2)-필수1",
+    "x-access": "누구나",
+    "x-spec": "(2)-필수1",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "loginId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 254
+         },
+         "password": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "loginId",
+         "password"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/session": {
+   "delete": {
+    "tags": [
+     "회원가입 · 로그인"
+    ],
+    "summary": "로그아웃",
+    "operationId": "deleteSession",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/auth/google/start": {
+   "get": {
+    "tags": [
+     "회원가입 · 로그인"
+    ],
+    "summary": "Google 로그인 시작(Google 화면으로 이동)",
+    "operationId": "getAuthGoogleStart",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "next",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/auth/google/callback": {
+   "get": {
+    "tags": [
+     "회원가입 · 로그인"
+    ],
+    "summary": "Google 로그인이 끝나고 돌아오는 주소",
+    "operationId": "getAuthGoogleCallback",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "description": "공개 범위 등 상태",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "error",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/me": {
+   "get": {
+    "tags": [
+     "회원가입 · 로그인"
+    ],
+    "summary": "로그인한 나의 정보",
+    "operationId": "getMe",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "patch": {
+    "tags": [
+     "회원가입 · 로그인"
+    ],
+    "summary": "내 화면 테마 바꾸기",
+    "operationId": "patchMe",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (2)-필수1",
+    "x-access": "회원",
+    "x-spec": "(2)-필수1",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "theme": {
+          "type": "string",
+          "enum": [
+           "light",
+           "dark"
+          ]
+         }
+        },
+        "required": [
+         "theme"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "회원가입 · 로그인"
+    ],
+    "summary": "회원 탈퇴",
+    "operationId": "deleteMe",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "confirm": {
+          "type": "string",
+          "enum": [
+           "탈퇴합니다"
+          ]
+         }
+        },
+        "required": [
+         "confirm"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blogs/{userId}": {
+   "get": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "블로그 프로필(이름·별명·소개·사진)",
+    "operationId": "getBlogsUserId",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/blog": {
+   "get": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "내 블로그 프로필",
+    "operationId": "getBlog",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (2)-필수1",
+    "x-access": "회원",
+    "x-spec": "(2)-필수1",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "patch": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "내 프로필 수정(블로그명·별명·소개·사진)",
+    "operationId": "patchBlog",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (2)-필수1",
+    "x-access": "회원",
+    "x-spec": "(2)-필수1",
+    "parameters": [
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string"
+         },
+         "nickname": {
+          "type": "string"
+         },
+         "intro": {
+          "type": "string"
+         },
+         "image": {
+          "nullable": true,
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+         },
+         "cover": {
+          "nullable": true,
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+         },
+         "icon": {
+          "nullable": true,
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+         },
+         "favicon": {
+          "nullable": true,
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+         },
+         "phone": {
+          "nullable": true,
+          "type": "string"
+         },
+         "phoneConsent": {
+          "type": "boolean"
+         },
+         "phonePublic": {
+          "type": "boolean"
+         },
+         "sections": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "key": {
+             "type": "string",
+             "enum": [
+              "intro",
+              "popular"
+             ]
+            },
+            "visible": {
+             "type": "boolean"
+            }
+           },
+           "required": [
+            "key",
+            "visible"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "defaultView": {
+          "type": "string",
+          "enum": [
+           "grid",
+           "list",
+           "card"
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blog/settings": {
+   "get": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "내 블로그 설정",
+    "operationId": "getBlogSettings",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "patch": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "내 블로그 설정 바꾸기",
+    "operationId": "patchBlogSettings",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "sidebar": {
+          "type": "object",
+          "properties": {
+           "posts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+           },
+           "postLength": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+           },
+           "comments": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+           },
+           "commentLength": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+           },
+           "notices": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+           },
+           "noticeLength": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+           },
+           "archiveMonths": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+           },
+           "linkLength": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+           },
+           "tags": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+           },
+           "tagOrder": {
+            "type": "string",
+            "enum": [
+             "임의순",
+             "이름순",
+             "인기순"
+            ]
+           }
+          },
+          "additionalProperties": false
+         },
+         "mobile": {
+          "type": "object",
+          "properties": {
+           "autoLink": {
+            "type": "string",
+            "enum": [
+             "사용합니다.",
+             "사용하지 않습니다."
+            ]
+           }
+          },
+          "additionalProperties": false
+         },
+         "contents": {
+          "type": "object",
+          "properties": {
+           "defaultState": {
+            "type": "string",
+            "enum": [
+             "공개",
+             "보호",
+             "비공개"
+            ]
+           },
+           "paragraphSpace": {
+            "type": "string",
+            "enum": [
+             "사용합니다",
+             "사용하지 않습니다"
+            ]
+           },
+           "ccl": {
+            "type": "string",
+            "enum": [
+             "표시합니다",
+             "표시하지 않습니다"
+            ]
+           }
+          },
+          "additionalProperties": false
+         },
+         "font": {
+          "type": "object",
+          "properties": {
+           "font": {
+            "type": "string",
+            "enum": [
+             "기본서체",
+             "나눔고딕",
+             "나눔명조",
+             "나눔바른고딕",
+             "나눔스퀘어",
+             "마루부리",
+             "다시시작해",
+             "바른히피",
+             "우리딸손글씨"
+            ]
+           },
+           "size": {
+            "type": "string",
+            "enum": [
+             "11",
+             "13",
+             "15",
+             "16",
+             "19",
+             "24"
+            ]
+           }
+          },
+          "additionalProperties": false
+         },
+         "share": {
+          "type": "object",
+          "properties": {
+           "rightClick": {
+            "type": "string",
+            "enum": [
+             "사용",
+             "사용 안 함"
+            ]
+           },
+           "source": {
+            "type": "string",
+            "enum": [
+             "사용",
+             "사용 안 함"
+            ]
+           },
+           "ccl": {
+            "type": "string",
+            "enum": [
+             "사용",
+             "사용 안 함"
+            ]
+           }
+          },
+          "additionalProperties": false
+         },
+         "timezone": {
+          "type": "string"
+         },
+         "comments": {
+          "type": "object",
+          "properties": {
+           "spamToTrash": {
+            "type": "boolean"
+           },
+           "commentAudience": {
+            "type": "string",
+            "enum": [
+             "public",
+             "neighbor",
+             "mutual",
+             "none"
+            ]
+           },
+           "guestbookAudience": {
+            "type": "string",
+            "enum": [
+             "public",
+             "neighbor",
+             "mutual",
+             "none"
+            ]
+           }
+          },
+          "additionalProperties": false
+         },
+         "category": {
+          "type": "object",
+          "properties": {
+           "nameLength": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+           },
+           "showCount": {
+            "type": "boolean"
+           },
+           "showNew": {
+            "type": "boolean"
+           },
+           "newDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+           }
+          },
+          "additionalProperties": false
+         },
+         "featured": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blog/sidebar": {
+   "put": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "사이드바 구성 저장",
+    "operationId": "putBlogSidebar",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "modules": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "enum": [
+            "프로필",
+            "방문자 수",
+            "검색",
+            "카테고리",
+            "블로그 메뉴",
+            "링크",
+            "공지사항",
+            "인기 글",
+            "태그",
+            "최근 댓글",
+            "최근 글",
+            "[플러그인] 검색창"
+           ]
+          }
+         }
+        },
+        "required": [
+         "modules"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blog/menu": {
+   "put": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "메뉴 저장",
+    "operationId": "putBlogMenu",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "items": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 20
+          }
+         }
+        },
+        "required": [
+         "items"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blog/links": {
+   "put": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "링크 목록 저장",
+    "operationId": "putBlogLinks",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "url": {
+             "type": "string",
+             "maxLength": 2000
+            },
+            "name": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 50
+            }
+           },
+           "required": [
+            "url",
+            "name"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "items"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blog/plugins/{id}": {
+   "put": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "플러그인 켜기·끄기",
+    "operationId": "putBlogPluginsId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "on": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "on"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blog/feed-hidden": {
+   "put": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "추천에서 숨길 글·블로그 저장",
+    "operationId": "putBlogFeedHidden",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "description": "마지막으로 받은 revision. 그사이 바뀌었으면 409",
+      "schema": {
+       "type": "string"
+      },
+      "example": "1"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "posts": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[0-9a-f-]{36}$"
+          }
+         },
+         "blogs": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[0-9a-f-]{36}$"
+          }
+         }
+        },
+        "required": [
+         "posts",
+         "blogs"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blog/reset": {
+   "post": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "블로그 초기화(내 글·댓글·설정 삭제)",
+    "operationId": "postBlogReset",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "confirm": {
+          "type": "string",
+          "enum": [
+           "블로그 초기화"
+          ]
+         }
+        },
+        "required": [
+         "confirm"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/users/{id}": {
+   "get": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "회원 이름",
+    "operationId": "getUsersId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/avatars": {
+   "get": {
+    "tags": [
+     "블로그 프로필 · 설정"
+    ],
+    "summary": "여러 회원의 프로필 사진 한 번에",
+    "operationId": "getAvatars",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "ids",
+      "in": "query",
+      "required": false,
+      "description": "id 여러 개(쉼표로 구분)",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/blog/members": {
+   "get": {
+    "tags": [
+     "팀블로그"
+    ],
+    "summary": "내 팀블로그 구성원 목록",
+    "operationId": "getBlogMembers",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blog/members/invite": {
+   "post": {
+    "tags": [
+     "팀블로그"
+    ],
+    "summary": "구성원 초대",
+    "operationId": "postBlogMembersInvite",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "loginId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 30
+         },
+         "role": {
+          "type": "string",
+          "enum": [
+           "manager",
+           "editor"
+          ]
+         }
+        },
+        "required": [
+         "loginId"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blog/members/{userId}": {
+   "patch": {
+    "tags": [
+     "팀블로그"
+    ],
+    "summary": "구성원 역할 바꾸기",
+    "operationId": "patchBlogMembersUserId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "role": {
+          "type": "string",
+          "enum": [
+           "manager",
+           "editor"
+          ]
+         }
+        },
+        "required": [
+         "role"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "팀블로그"
+    ],
+    "summary": "구성원 내보내기",
+    "operationId": "deleteBlogMembersUserId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/me/teams": {
+   "get": {
+    "tags": [
+     "팀블로그"
+    ],
+    "summary": "내가 받은 초대와 속한 팀",
+    "operationId": "getMeTeams",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/me/teams/{blogId}/accept": {
+   "post": {
+    "tags": [
+     "팀블로그"
+    ],
+    "summary": "초대 받아들이기",
+    "operationId": "postMeTeamsBlogIdAccept",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "blogId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/me/teams/{blogId}": {
+   "delete": {
+    "tags": [
+     "팀블로그"
+    ],
+    "summary": "초대 거절·팀 나가기",
+    "operationId": "deleteMeTeamsBlogId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "blogId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/{postId}/comments": {
+   "get": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "글의 댓글·답글 목록",
+    "operationId": "getPostsPostIdComments",
+    "description": "사용할 수 있는 사람: 누구나\n\n과제 명세: (2)-필수2",
+    "x-access": "누구나",
+    "x-spec": "(2)-필수2",
+    "parameters": [
+     {
+      "name": "postId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   },
+   "post": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "댓글·답글 쓰기",
+    "operationId": "postPostsPostIdComments",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (2)-필수2",
+    "x-access": "회원",
+    "x-spec": "(2)-필수2",
+    "parameters": [
+     {
+      "name": "postId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         },
+         "parentId": {
+          "nullable": true,
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/comments/{id}": {
+   "patch": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "댓글 고치기",
+    "operationId": "patchCommentsId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "댓글 지우기",
+    "operationId": "deleteCommentsId",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (2)-필수2",
+    "x-access": "회원",
+    "x-spec": "(2)-필수2",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/comments/{id}/like": {
+   "post": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "댓글 공감",
+    "operationId": "postCommentsIdLike",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "댓글 공감 취소",
+    "operationId": "deleteCommentsIdLike",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/me/comments": {
+   "get": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "내가 쓴 댓글",
+    "operationId": "getMeComments",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/manage/comments": {
+   "get": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "내 블로그 댓글 관리 목록",
+    "operationId": "getManageComments",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "view",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "trash",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "휴지통 댓글 완전 삭제",
+    "operationId": "deleteManageComments",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/manage/comments/trash": {
+   "post": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "댓글 여러 개 휴지통으로",
+    "operationId": "postManageCommentsTrash",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/manage/comments/restore": {
+   "post": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "댓글 되살리기",
+    "operationId": "postManageCommentsRestore",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blogs/{userId}/guestbook": {
+   "get": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "방명록 보기",
+    "operationId": "getBlogsUserIdGuestbook",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   },
+   "post": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "방명록 쓰기",
+    "operationId": "postBlogsUserIdGuestbook",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blogs/{userId}/guestbook/{id}": {
+   "delete": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "방명록 지우기",
+    "operationId": "deleteBlogsUserIdGuestbookId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/manage/guestbook": {
+   "get": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "내 방명록 관리 목록",
+    "operationId": "getManageGuestbook",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "trash",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "휴지통 방명록 완전 삭제",
+    "operationId": "deleteManageGuestbook",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/manage/guestbook/trash": {
+   "post": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "방명록 여러 개 휴지통으로",
+    "operationId": "postManageGuestbookTrash",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/manage/guestbook/restore": {
+   "post": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "방명록 되살리기",
+    "operationId": "postManageGuestbookRestore",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blog/spam-filters": {
+   "get": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "댓글 차단 설정",
+    "operationId": "getBlogSpamFilters",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "댓글 차단 설정 저장(낱말·주소)",
+    "operationId": "putBlogSpamFilters",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ip": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 45
+          }
+         },
+         "site": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 200
+          }
+         },
+         "body": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 50
+          }
+         },
+         "name": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 30
+          }
+         }
+        },
+        "required": [
+         "ip",
+         "site",
+         "body",
+         "name"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/blog/blocked": {
+   "get": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "차단된 댓글 목록",
+    "operationId": "getBlogBlocked",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/{id}/like": {
+   "post": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "글 공감",
+    "operationId": "postPostsIdLike",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "글 공감 취소",
+    "operationId": "deletePostsIdLike",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/post-counts": {
+   "get": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "여러 글의 공감·댓글 수 한 번에",
+    "operationId": "getPostCounts",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "ids",
+      "in": "query",
+      "required": false,
+      "description": "id 여러 개(쉼표로 구분)",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/bookmarks": {
+   "get": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "내 북마크 목록",
+    "operationId": "getBookmarks",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/bookmarks/{postId}": {
+   "put": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "북마크 추가",
+    "operationId": "putBookmarksPostId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "postId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "북마크 취소",
+    "operationId": "deleteBookmarksPostId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "postId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/neighbors": {
+   "get": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "이웃 목록(내가 추가한·나를 추가한)",
+    "operationId": "getNeighbors",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "direction",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/neighbors/requests": {
+   "get": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "서로이웃 신청 목록",
+    "operationId": "getNeighborsRequests",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/neighbors/{userId}": {
+   "post": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "이웃 추가",
+    "operationId": "postNeighborsUserId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "patch": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "이웃 그룹 옮기기",
+    "operationId": "patchNeighborsUserId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "groupId": {
+          "nullable": true,
+          "type": "string",
+          "pattern": "^[A-Za-z0-9-]{1,64}$"
+         }
+        },
+        "required": [
+         "groupId"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "이웃 끊기",
+    "operationId": "deleteNeighborsUserId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/neighbor-groups": {
+   "get": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "이웃 그룹 목록",
+    "operationId": "getNeighborGroups",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "이웃 그룹 만들기",
+    "operationId": "postNeighborGroups",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+         }
+        },
+        "required": [
+         "name"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/neighbor-groups/{id}": {
+   "patch": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "이웃 그룹 이름 바꾸기",
+    "operationId": "patchNeighborGroupsId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+         }
+        },
+        "required": [
+         "name"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "공감 · 북마크 · 이웃"
+    ],
+    "summary": "이웃 그룹 지우기",
+    "operationId": "deleteNeighborGroupsId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/feed": {
+   "get": {
+    "tags": [
+     "블로그 홈 · 검색"
+    ],
+    "summary": "전체 공개 새 글",
+    "operationId": "getFeed",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "responses": {
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/home/layout": {
+   "get": {
+    "tags": [
+     "블로그 홈 · 검색"
+    ],
+    "summary": "블로그 홈 영역 순서·주제",
+    "operationId": "getHomeLayout",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "responses": {
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/home/picks": {
+   "get": {
+    "tags": [
+     "블로그 홈 · 검색"
+    ],
+    "summary": "운영자가 고른 홈 글",
+    "operationId": "getHomePicks",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "responses": {
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/home/hot-topics": {
+   "get": {
+    "tags": [
+     "블로그 홈 · 검색"
+    ],
+    "summary": "핫토픽",
+    "operationId": "getHomeHotTopics",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "responses": {
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/home/monthly-blogs": {
+   "get": {
+    "tags": [
+     "블로그 홈 · 검색"
+    ],
+    "summary": "이달의 블로그",
+    "operationId": "getHomeMonthlyBlogs",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "month",
+      "in": "query",
+      "required": false,
+      "description": "달(YYYY-MM)",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/search": {
+   "get": {
+    "tags": [
+     "블로그 홈 · 검색"
+    ],
+    "summary": "글 검색",
+    "operationId": "getSearch",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "description": "정렬",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "topic",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/dm/socket": {
+   "get": {
+    "tags": [
+     "1:1 대화 (실시간 채팅)"
+    ],
+    "summary": "실시간 채팅 연결(WebSocket)",
+    "operationId": "getDmSocket",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/dm/rooms": {
+   "get": {
+    "tags": [
+     "1:1 대화 (실시간 채팅)"
+    ],
+    "summary": "내 대화방 목록",
+    "operationId": "getDmRooms",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "1:1 대화 (실시간 채팅)"
+    ],
+    "summary": "대화방 열기",
+    "operationId": "postDmRooms",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "targetUserId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+         }
+        },
+        "required": [
+         "targetUserId"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/dm/rooms/{id}/messages": {
+   "get": {
+    "tags": [
+     "1:1 대화 (실시간 채팅)"
+    ],
+    "summary": "대화 내용",
+    "operationId": "getDmRoomsIdMessages",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "description": "이 시각 앞의 메시지",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "한 번에 받을 개수",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "1:1 대화 (실시간 채팅)"
+    ],
+    "summary": "메시지 보내기",
+    "operationId": "postDmRoomsIdMessages",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "items": {
+          "minItems": 1,
+          "maxItems": 2,
+          "type": "array",
+          "items": {
+           "oneOf": [
+            {
+             "type": "object",
+             "properties": {
+              "kind": {
+               "type": "string",
+               "enum": [
+                "text"
+               ]
+              },
+              "body": {
+               "type": "string"
+              }
+             },
+             "required": [
+              "kind",
+              "body"
+             ],
+             "additionalProperties": false
+            },
+            {
+             "type": "object",
+             "properties": {
+              "kind": {
+               "type": "string",
+               "enum": [
+                "post"
+               ]
+              },
+              "postId": {
+               "type": "string",
+               "minLength": 1,
+               "maxLength": 64
+              }
+             },
+             "required": [
+              "kind",
+              "postId"
+             ],
+             "additionalProperties": false
+            }
+           ]
+          }
+         }
+        },
+        "required": [
+         "items"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/dm/rooms/{id}/read": {
+   "post": {
+    "tags": [
+     "1:1 대화 (실시간 채팅)"
+    ],
+    "summary": "읽음 표시",
+    "operationId": "postDmRoomsIdRead",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "upTo": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+         }
+        },
+        "required": [
+         "upTo"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/dm/rooms/{id}/hide": {
+   "post": {
+    "tags": [
+     "1:1 대화 (실시간 채팅)"
+    ],
+    "summary": "내 목록에서 대화방 빼기",
+    "operationId": "postDmRoomsIdHide",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/dm/unread": {
+   "get": {
+    "tags": [
+     "1:1 대화 (실시간 채팅)"
+    ],
+    "summary": "안 읽은 대화 수",
+    "operationId": "getDmUnread",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/dm/users": {
+   "get": {
+    "tags": [
+     "1:1 대화 (실시간 채팅)"
+    ],
+    "summary": "받는 사람 찾기",
+    "operationId": "getDmUsers",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/users/{id}/block": {
+   "put": {
+    "tags": [
+     "1:1 대화 (실시간 채팅)"
+    ],
+    "summary": "상대 차단",
+    "operationId": "putUsersIdBlock",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "1:1 대화 (실시간 채팅)"
+    ],
+    "summary": "차단 풀기",
+    "operationId": "deleteUsersIdBlock",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/notifications": {
+   "get": {
+    "tags": [
+     "알림 · 쪽지"
+    ],
+    "summary": "내 알림 목록",
+    "operationId": "getNotifications",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "알림 · 쪽지"
+    ],
+    "summary": "알림 모두 삭제",
+    "operationId": "deleteNotifications",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/notifications/read": {
+   "post": {
+    "tags": [
+     "알림 · 쪽지"
+    ],
+    "summary": "알림 읽음 표시",
+    "operationId": "postNotificationsRead",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 64
+          }
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/notifications/{id}": {
+   "delete": {
+    "tags": [
+     "알림 · 쪽지"
+    ],
+    "summary": "알림 하나 삭제",
+    "operationId": "deleteNotificationsId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/notes": {
+   "get": {
+    "tags": [
+     "알림 · 쪽지"
+    ],
+    "summary": "운영자가 보낸 쪽지",
+    "operationId": "getNotes",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/notes/read": {
+   "post": {
+    "tags": [
+     "알림 · 쪽지"
+    ],
+    "summary": "쪽지 읽음 표시",
+    "operationId": "postNotesRead",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/media/images": {
+   "post": {
+    "tags": [
+     "사진 · 파일"
+    ],
+    "summary": "사진 올리기",
+    "operationId": "postMediaImages",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "file"
+        ],
+        "properties": {
+         "file": {
+          "type": "string",
+          "format": "binary"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/media/files": {
+   "post": {
+    "tags": [
+     "사진 · 파일"
+    ],
+    "summary": "첨부 파일 올리기",
+    "operationId": "postMediaFiles",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "file"
+        ],
+        "properties": {
+         "file": {
+          "type": "string",
+          "format": "binary"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/media/{id}": {
+   "get": {
+    "tags": [
+     "사진 · 파일"
+    ],
+    "summary": "사진 보기",
+    "operationId": "getMediaId",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/media/{id}/download": {
+   "get": {
+    "tags": [
+     "사진 · 파일"
+    ],
+    "summary": "첨부 파일 내려받기",
+    "operationId": "getMediaIdDownload",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/places/config": {
+   "get": {
+    "tags": [
+     "장소 · 지도"
+    ],
+    "summary": "지도 설정",
+    "operationId": "getPlacesConfig",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "responses": {
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/places/search": {
+   "get": {
+    "tags": [
+     "장소 · 지도"
+    ],
+    "summary": "장소 검색",
+    "operationId": "getPlacesSearch",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "provider",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/places/route": {
+   "get": {
+    "tags": [
+     "장소 · 지도"
+    ],
+    "summary": "길찾기(자동차·도보)",
+    "operationId": "getPlacesRoute",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "mode",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/places/transit-call": {
+   "post": {
+    "tags": [
+     "장소 · 지도"
+    ],
+    "summary": "대중교통 길찾기 사용 횟수 세기",
+    "operationId": "postPlacesTransitCall",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/{id}/read": {
+   "post": {
+    "tags": [
+     "통계"
+    ],
+    "summary": "글 조회 기록",
+    "operationId": "postPostsIdRead",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "referrer": {
+          "nullable": true,
+          "type": "string",
+          "maxLength": 2000
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/stats/summary": {
+   "get": {
+    "tags": [
+     "통계"
+    ],
+    "summary": "블로그 관리 홈 요약",
+    "operationId": "getStatsSummary",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/stats": {
+   "get": {
+    "tags": [
+     "통계"
+    ],
+    "summary": "조회수·방문자 통계",
+    "operationId": "getStats",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "metric",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "count",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/stats/referrers": {
+   "get": {
+    "tags": [
+     "통계"
+    ],
+    "summary": "유입 경로",
+    "operationId": "getStatsReferrers",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "description": "정렬",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/reports": {
+   "post": {
+    "tags": [
+     "신고 · 고객센터 · 소식"
+    ],
+    "summary": "글·댓글·대화 신고하기",
+    "operationId": "postReports",
+    "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (2)-필수2",
+    "x-access": "회원",
+    "x-spec": "(2)-필수2",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "targetType": {
+          "type": "string",
+          "enum": [
+           "post",
+           "comment",
+           "dm_room",
+           "dm_message"
+          ]
+         },
+         "targetId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+         },
+         "reason": {
+          "type": "string",
+          "enum": [
+           "spam",
+           "abuse",
+           "sexual",
+           "privacy",
+           "copyright",
+           "illegal",
+           "other"
+          ]
+         },
+         "detail": {
+          "nullable": true,
+          "type": "string",
+          "maxLength": 500
+         }
+        },
+        "required": [
+         "targetType",
+         "targetId",
+         "reason"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/support/threads": {
+   "get": {
+    "tags": [
+     "신고 · 고객센터 · 소식"
+    ],
+    "summary": "내 문의 목록",
+    "operationId": "getSupportThreads",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "신고 · 고객센터 · 소식"
+    ],
+    "summary": "문의하기",
+    "operationId": "postSupportThreads",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "subject": {
+          "type": "string"
+         },
+         "body": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "subject",
+         "body"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/support/threads/{id}": {
+   "get": {
+    "tags": [
+     "신고 · 고객센터 · 소식"
+    ],
+    "summary": "문의 내용",
+    "operationId": "getSupportThreadsId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/support/threads/{id}/messages": {
+   "post": {
+    "tags": [
+     "신고 · 고객센터 · 소식"
+    ],
+    "summary": "문의에 글 더 남기기",
+    "operationId": "postSupportThreadsIdMessages",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "body": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "body"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/issues": {
+   "get": {
+    "tags": [
+     "신고 · 고객센터 · 소식"
+    ],
+    "summary": "레지스트로 소식 목록",
+    "operationId": "getIssues",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/issues/{id}": {
+   "get": {
+    "tags": [
+     "신고 · 고객센터 · 소식"
+    ],
+    "summary": "레지스트로 소식 보기",
+    "operationId": "getIssuesId",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/issues/{id}/comments": {
+   "post": {
+    "tags": [
+     "신고 · 고객센터 · 소식"
+    ],
+    "summary": "소식에 댓글 쓰기",
+    "operationId": "postIssuesIdComments",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "body": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "body"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/issues/{id}/comments/{commentId}": {
+   "delete": {
+    "tags": [
+     "신고 · 고객센터 · 소식"
+    ],
+    "summary": "소식 댓글 지우기",
+    "operationId": "deleteIssuesIdCommentsCommentId",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "commentId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/site-settings": {
+   "get": {
+    "tags": [
+     "사이트 · 상태"
+    ],
+    "summary": "사이트 정보",
+    "operationId": "getSiteSettings",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "responses": {
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/health": {
+   "get": {
+    "tags": [
+     "사이트 · 상태"
+    ],
+    "summary": "서버·DB 상태 확인",
+    "operationId": "getHealth",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "responses": {
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/admin/users": {
+   "get": {
+    "tags": [
+     "운영자 · 사용자"
+    ],
+    "summary": "회원 목록",
+    "operationId": "getAdminUsers",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "운영자 · 사용자"
+    ],
+    "summary": "회원 만들기",
+    "operationId": "postAdminUsers",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "nickname": {
+          "type": "string"
+         },
+         "loginId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 30,
+          "pattern": "^[a-z0-9._-]+$"
+         },
+         "email": {
+          "type": "string",
+          "maxLength": 254
+         },
+         "password": {
+          "type": "string",
+          "minLength": 8
+         }
+        },
+        "required": [
+         "nickname",
+         "loginId",
+         "email",
+         "password"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/users/{id}": {
+   "get": {
+    "tags": [
+     "운영자 · 사용자"
+    ],
+    "summary": "회원 상세",
+    "operationId": "getAdminUsersId",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "patch": {
+    "tags": [
+     "운영자 · 사용자"
+    ],
+    "summary": "회원 권한 바꾸기",
+    "operationId": "patchAdminUsersId",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "role": {
+          "type": "string",
+          "enum": [
+           "user",
+           "manager",
+           "admin"
+          ]
+         }
+        },
+        "required": [
+         "role"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/users/{id}/sanction": {
+   "put": {
+    "tags": [
+     "운영자 · 사용자"
+    ],
+    "summary": "회원 차단·활동정지",
+    "operationId": "putAdminUsersIdSanction",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "ban",
+           "suspend"
+          ]
+         },
+         "days": {
+          "nullable": true,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "kind",
+         "days",
+         "reason"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "운영자 · 사용자"
+    ],
+    "summary": "차단·활동정지 풀기",
+    "operationId": "deleteAdminUsersIdSanction",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/notes": {
+   "get": {
+    "tags": [
+     "운영자 · 사용자"
+    ],
+    "summary": "보낸 쪽지 목록",
+    "operationId": "getAdminNotes",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "운영자 · 사용자"
+    ],
+    "summary": "회원에게 쪽지 보내기",
+    "operationId": "postAdminNotes",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+         },
+         "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+         },
+         "userIds": {
+          "minItems": 1,
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "title",
+         "body",
+         "userIds"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/monthly-blogs": {
+   "get": {
+    "tags": [
+     "운영자 · 사용자"
+    ],
+    "summary": "이달의 블로그 고른 목록",
+    "operationId": "getAdminMonthlyBlogs",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "month",
+      "in": "query",
+      "required": false,
+      "description": "달(YYYY-MM)",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "운영자 · 사용자"
+    ],
+    "summary": "이달의 블로그 정하기",
+    "operationId": "putAdminMonthlyBlogs",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+         },
+         "userIds": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         }
+        },
+        "required": [
+         "month",
+         "userIds"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/posts": {
+   "get": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "전체 글 목록",
+    "operationId": "getAdminPosts",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "tab",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/posts/summary": {
+   "get": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "글 관리 위 숫자",
+    "operationId": "getAdminPostsSummary",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/posts/{id}/hide": {
+   "post": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "글 숨기기",
+    "operationId": "postAdminPostsIdHide",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/posts/{id}/unhide": {
+   "post": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "글 숨김 풀기",
+    "operationId": "postAdminPostsIdUnhide",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/posts/scheduled": {
+   "get": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "예약 글 목록",
+    "operationId": "getAdminPostsScheduled",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/posts/scheduled/{id}": {
+   "get": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "예약 글 내용",
+    "operationId": "getAdminPostsScheduledId",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/posts/scheduled/cancel": {
+   "post": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "예약 글 취소",
+    "operationId": "postAdminPostsScheduledCancel",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         },
+         "reason": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "ids",
+         "reason"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/comments": {
+   "get": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "전체 댓글·방명록",
+    "operationId": "getAdminComments",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "description": "공개 범위 등 상태",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/comments/{kind}/{id}/delete": {
+   "post": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "댓글·방명록 지우기",
+    "operationId": "postAdminCommentsKindIdDelete",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/comments/{kind}/{id}/restore": {
+   "post": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "댓글·방명록 되살리기",
+    "operationId": "postAdminCommentsKindIdRestore",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/reports": {
+   "get": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "신고 목록",
+    "operationId": "getAdminReports",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "targetType",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "user",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/reports/{id}": {
+   "get": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "신고 상세",
+    "operationId": "getAdminReportsId",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/reports/{id}/resolve": {
+   "post": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "신고 처리(조치·기각)",
+    "operationId": "postAdminReportsIdResolve",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "type": "string",
+          "enum": [
+           "dismiss",
+           "act"
+          ]
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+         }
+        },
+        "required": [
+         "action",
+         "reason"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/banned-words": {
+   "get": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "금칙어 목록",
+    "operationId": "getAdminBannedWords",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "금칙어 저장",
+    "operationId": "putAdminBannedWords",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "words": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "required": [
+         "words"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/dm/rooms": {
+   "get": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "전체 대화방",
+    "operationId": "getAdminDmRooms",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "tab",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "검색어",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/dm/rooms/{id}/messages": {
+   "get": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "대화 내용 열람",
+    "operationId": "getAdminDmRoomsIdMessages",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "description": "이 시각 앞의 메시지",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "한 번에 받을 개수",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/dm/rooms/{id}/block": {
+   "post": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "대화방 차단·풀기",
+    "operationId": "postAdminDmRoomsIdBlock",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "blocked": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+         }
+        },
+        "required": [
+         "blocked",
+         "reason"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/dm/rooms/{id}": {
+   "delete": {
+    "tags": [
+     "운영자 · 글 · 댓글 · 신고"
+    ],
+    "summary": "대화방 완전 삭제",
+    "operationId": "deleteAdminDmRoomsId",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "reason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+         }
+        },
+        "required": [
+         "reason"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/metrics": {
+   "get": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "운영 홈 지표",
+    "operationId": "getAdminMetrics",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "range",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/home-layout": {
+   "get": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "홈 영역 설정",
+    "operationId": "getAdminHomeLayout",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "홈 영역 설정 저장",
+    "operationId": "putAdminHomeLayout",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "sections": {
+          "minItems": 4,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "key": {
+             "type": "string",
+             "enum": [
+              "hot",
+              "popular",
+              "neighbor",
+              "focus"
+             ]
+            },
+            "visible": {
+             "type": "boolean"
+            }
+           },
+           "required": [
+            "key",
+            "visible"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "topics": {
+          "minItems": 1,
+          "maxItems": 60,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "group": {
+             "anyOf": [
+              {
+               "type": "number",
+               "enum": [
+                1
+               ]
+              },
+              {
+               "type": "number",
+               "enum": [
+                2
+               ]
+              },
+              {
+               "type": "number",
+               "enum": [
+                3
+               ]
+              },
+              {
+               "type": "number",
+               "enum": [
+                4
+               ]
+              }
+             ]
+            },
+            "hidden": {
+             "type": "boolean"
+            },
+            "was": {
+             "nullable": true,
+             "type": "string"
+            }
+           },
+           "required": [
+            "name",
+            "group",
+            "hidden",
+            "was"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "sections",
+         "topics"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/home-picks": {
+   "get": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "홈에 고른 글",
+    "operationId": "getAdminHomePicks",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "홈 글 고르기 저장",
+    "operationId": "putAdminHomePicks",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "featured": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+         },
+         "collections": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "kind": {
+             "type": "string",
+             "enum": [
+              "hot",
+              "focus"
+             ]
+            },
+            "title": {
+             "type": "string"
+            },
+            "lead": {
+             "type": "string"
+            },
+            "postIds": {
+             "minItems": 1,
+             "type": "array",
+             "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+             }
+            }
+           },
+           "required": [
+            "kind",
+            "title",
+            "lead",
+            "postIds"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "featured",
+         "collections"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/site-settings": {
+   "get": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "사이트 정보",
+    "operationId": "getAdminSiteSettings",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "사이트 정보 저장",
+    "operationId": "putAdminSiteSettings",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "serviceIntro": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         },
+         "operatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+         },
+         "contactEmail": {
+          "type": "string",
+          "maxLength": 254
+         },
+         "privacyOfficer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+         },
+         "privacyEmail": {
+          "type": "string",
+          "maxLength": 254
+         },
+         "siteDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+         },
+         "shareImageId": {
+          "anyOf": [
+           {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+             null
+            ]
+           },
+           {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+           }
+          ]
+         }
+        },
+        "required": [
+         "serviceIntro",
+         "operatorName",
+         "contactEmail",
+         "privacyOfficer",
+         "privacyEmail",
+         "siteDescription",
+         "shareImageId"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/issues": {
+   "get": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "소식 관리 목록",
+    "operationId": "getAdminIssues",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "소식 쓰기",
+    "operationId": "postAdminIssues",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string"
+         },
+         "body": {
+          "type": "string"
+         },
+         "commentsAllowed": {
+          "type": "boolean"
+         },
+         "pinned": {
+          "default": false,
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "title",
+         "body",
+         "commentsAllowed"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/issues/{id}": {
+   "patch": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "소식 고치기",
+    "operationId": "patchAdminIssuesId",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string"
+         },
+         "body": {
+          "type": "string"
+         },
+         "commentsAllowed": {
+          "type": "boolean"
+         },
+         "pinned": {
+          "default": false,
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "title",
+         "body",
+         "commentsAllowed"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "소식 지우기",
+    "operationId": "deleteAdminIssuesId",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/support/threads": {
+   "get": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "문의 목록",
+    "operationId": "getAdminSupportThreads",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "description": "페이지 번호(1부터)",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/support/threads/{id}": {
+   "get": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "문의 내용",
+    "operationId": "getAdminSupportThreadsId",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   },
+   "patch": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "문의 닫기·다시 열기",
+    "operationId": "patchAdminSupportThreadsId",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "status": {
+          "type": "string",
+          "enum": [
+           "closed",
+           "open"
+          ]
+         }
+        },
+        "required": [
+         "status"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/admin/support/threads/{id}/messages": {
+   "post": {
+    "tags": [
+     "운영자 · 사이트 관리"
+    ],
+    "summary": "문의에 답하기",
+    "operationId": "postAdminSupportThreadsIdMessages",
+    "description": "사용할 수 있는 사람: 운영자",
+    "x-access": "운영자",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "body": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "body"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "loginCookie": {
+    "type": "apiKey",
+    "in": "cookie",
+    "name": "session",
+    "description": "로그인하면 받는 HttpOnly JWT 쿠키"
+   }
+  },
+  "schemas": {
+   "Ok": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "description": "결과. API마다 다르다"
+     },
+     "revision": {
+      "type": "integer",
+      "description": "다음 저장 때 If-Match로 보낼 번호(있는 API만)"
+     },
+     "nextCursor": {
+      "type": "string",
+      "nullable": true,
+      "description": "다음 쪽 표시(목록만)"
+     }
+    }
+   },
+   "Error": {
+    "type": "object",
+    "required": [
+     "error",
+     "code"
+    ],
+    "properties": {
+     "error": {
+      "type": "string",
+      "description": "화면에 보여 줄 말"
+     },
+     "code": {
+      "type": "string",
+      "example": "VALIDATION_FAILED"
+     }
+    }
+   }
+  },
+  "responses": {
+   "Ok": {
+    "description": "성공",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Ok"
+      }
+     }
+    }
+   },
+   "BadRequest": {
+    "description": "보낸 값이 올바르지 않음",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "Unauthorized": {
+    "description": "로그인이 필요함",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "Forbidden": {
+    "description": "운영자만 할 수 있음",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "NotFound": {
+    "description": "찾을 수 없음",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "Conflict": {
+    "description": "그사이 다른 곳에서 먼저 저장됨",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  }
+ }
+}

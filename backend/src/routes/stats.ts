@@ -3,7 +3,6 @@
 // Every number is my own blog's: there is no way to ask for someone else's.
 import { Router } from "express";
 import { env } from "cloudflare:workers";
-import { z } from "zod";
 import type { PostReadResult, StatsPoint, StatsReferrer, StatsSummary } from "@api/stats";
 import type { PostVisibility } from "@api/posts";
 import { requireUser } from "../http/auth";
@@ -12,6 +11,7 @@ import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { canRead, neighborColumns, parsePostId, postNotFound, type NeighborFlags } from "./posts-schema";
 import {
+  PostReadBody,
   addDays, cleanReferrer, dayStartUtc, daysUntil, deviceOf, kstDay, KST_DAY_SQL, parseReferrerQuery, parseStatsQuery, periodLabels,
   periodLabelSql, POPULAR_MAX, READ_AGAIN_MINUTES, RECENT_DAYS, RECENT_POSTS, REFERRER_ROWS_MAX, REFERRERS_MAX, SUMMARY_DAYS,
   toChannels, toInflow, toKeywords,
@@ -19,7 +19,6 @@ import {
 
 const LIVE_POST = "p.status = 'PUBLISHED' AND p.deleted_at IS NULL";
 const EXCERPT = 150;
-const ReadBody = z.strictObject({ referrer: z.string({ error: "referrer는 주소 글자로 보내 주세요." }).max(2000).nullable().optional() });
 
 export const postReadRouter = Router();
 
@@ -27,7 +26,7 @@ export const postReadRouter = Router();
 postReadRouter.post("/:id/read", idempotent, async (req, res) => {
   const me = requireUser(res);
   const id = parsePostId(String(req.params.id), postNotFound);
-  const { referrer } = parseInput(ReadBody, req.body ?? {});
+  const { referrer } = parseInput(PostReadBody, req.body ?? {});
   const post = await env.DB.prepare(`SELECT p.author_id, p.visibility, ${neighborColumns("p")} FROM posts p WHERE p.id = ? AND ${LIVE_POST}`)
     .bind(me, me, id)
     .first<{ author_id: string; visibility: PostVisibility } & NeighborFlags>();

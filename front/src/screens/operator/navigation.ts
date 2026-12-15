@@ -47,7 +47,14 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
       // 외부 블로그 가져오기·공지 팝업은 뺐다(#436). 공지는 레지스트로 소식으로 한다
     ],
   },
-  { href: "/moderator/site-settings", label: "사이트 정보" },
+  {
+    label: "사이트 관리",
+    items: [
+      { href: "/moderator/site-settings", label: "사이트 정보" },
+      // API 관리: 우리 API 전체를 기능별로 보고 찾는다. 원본은 backend/src/openapi/catalog.ts(/openapi.json)
+      { href: "/moderator/api", label: "API 관리" },
+    ],
+  },
 ];
 
 /**
