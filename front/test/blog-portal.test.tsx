@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { render } from "./render";
-import { ME, MONTHLY_BLOGS, MY_NEIGHBORS, POSTS } from "../src/dummy/blog";
+import { ME, MONTHLY_BLOGS, MY_NEIGHBORS, NOTICES, POSTS, USERS } from "../src/dummy/blog";
 import { feedItems } from "../src/utils/blog-view";
 import BlogApp from "../src/screens/blog";
 
@@ -54,6 +54,27 @@ describe("넓은 화면 블로그 첫 화면", () => {
     const section = screen.getByRole("heading", { name: "이웃새글" }).closest("section")!;
     const titles = within(section).getAllByRole("article").map((a) => a.getAttribute("aria-label"));
     expect(titles.every((t) => mutual.includes(POSTS.find((p) => p.title === t)!.userId))).toBe(true);
+  });
+
+  it("내 소식은 '○○님 · 이웃으로 추가했어요'로 나온다(님이 겹치지 않는다)", () => {
+    const before = NOTICES.slice();
+    const [userId] = Object.keys(USERS).filter((id) => id !== ME);
+    NOTICES.splice(0, NOTICES.length, { ...before[0], id: "n-neighbor", kind: "neighbor", userId, postId: undefined });
+    render(<BlogApp slug={[]} category={null} />);
+    const card = screen.getByRole("complementary", { name: "내 블로그" });
+    expect(card.textContent).toContain(`${USERS[userId].name}님 · 이웃으로 추가했어요`);
+    NOTICES.splice(0, NOTICES.length, ...before);
+  });
+
+  it("추천할 블로그가 없으면 '추천 블로거' 제목도 없다", () => {
+    const before = MY_NEIGHBORS.slice();
+    render(<BlogApp slug={[]} category={null} />);
+    expect(screen.getByRole("heading", { name: "추천 블로거" })).toBeTruthy();
+    cleanup();
+    MY_NEIGHBORS.splice(0, MY_NEIGHBORS.length, ...Object.keys(USERS).filter((id) => id !== ME).map((userId) => ({ ...before[0], userId })));
+    render(<BlogApp slug={[]} category={null} />);
+    expect(screen.queryByRole("heading", { name: "추천 블로거" })).toBeNull();
+    MY_NEIGHBORS.splice(0, MY_NEIGHBORS.length, ...before);
   });
 
   it("오른쪽 카드에 [내 블로그] [글쓰기], 조회수 · 방문자, 내 소식 탭이 있고 ✕로 소식을 지운다", () => {
