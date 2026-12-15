@@ -2,7 +2,7 @@
 // distance, fare, the route line on the map and step-by-step directions. Moved from vscodereader/harugil
 // (planner.tsx 출발지 → 장소 비교, route-steps.tsx, map-canvas.tsx). Routes need sign-in (GET /api/places/route).
 import { useMemo, useState, type CSSProperties, type FormEvent } from "react";
-import { Crosshair, Navigation, Search, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Crosshair, Navigation, Search, X } from "lucide-react";
 import { icon, mapRoute } from "@/ui/theme";
 import { api } from "@/utils/api";
 import { PlaceMap, type MapPlace } from "./place-map";
@@ -14,8 +14,15 @@ import {
 type Origin = Coordinate & { name: string };
 type Found = Origin & { id: string; address: string };
 
-/** Step-by-step directions (harugil route-steps.tsx). */
+/** A longer route starts folded to this many steps (팀장 2026-12-16: 걷는 길은 100단계가 넘기도 한다). */
+const STEPS_SHOWN = 5;
+
+/** Step-by-step directions (harugil route-steps.tsx). Opened, a long list scrolls in its own box so [접기] stays near. */
 export function RouteSteps({ route }: { route: RouteResult }) {
+  const [open, setOpen] = useState(false);
+  const total = route.steps.length;
+  const long = total > STEPS_SHOWN + 1; // one step more is shown rather than hidden behind a button
+  const steps = long && !open ? route.steps.slice(0, STEPS_SHOWN) : route.steps;
   return (
     <>
       {(route.departAt || route.arriveAt) && (
@@ -25,8 +32,8 @@ export function RouteSteps({ route }: { route: RouteResult }) {
           {route.arriveAt && <span>{route.arriveAt} 하차</span>}
         </p>
       )}
-      <ol className="pl-route-steps">
-        {route.steps.length ? route.steps.map((s, i) => s.kind === "transit" ? (
+      <ol className={`pl-route-steps${long && open ? " is-open" : ""}`} tabIndex={long && open ? 0 : undefined} aria-label="길 안내">
+        {steps.length ? steps.map((s, i) => s.kind === "transit" ? (
           <li key={i} className="is-transit" style={{ "--line-bg": s.lineColor, "--line-ink": s.lineTextColor } as CSSProperties}>
             <div className="pl-step-head">
               {s.line && <b className="pl-line-chip">{s.line}</b>}
@@ -52,6 +59,11 @@ export function RouteSteps({ route }: { route: RouteResult }) {
           </li>
         )) : <li><span>출발지에서 도착지까지 지도 경로를 확인해 주세요.</span></li>}
       </ol>
+      {long && (
+        <button type="button" className="pl-route-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? <><ChevronUp size={icon.sm} aria-hidden /> 접기</> : <><ChevronDown size={icon.sm} aria-hidden /> 전체 {total}단계 보기</>}
+        </button>
+      )}
     </>
   );
 }
@@ -153,7 +165,7 @@ export function PlaceDirections({ place, className = "" }: { place: MapPlace; cl
                         {route.fare !== undefined && <span>{route.fareLabel ?? "요금"} {route.fare.toLocaleString("ko-KR")}원</span>}
                         <small>{route.provider}</small>
                       </p>
-                      <RouteSteps route={route} />
+                      <RouteSteps key={mode} route={route} />
                       {route.warning && <p className="pl-dir-warn">{route.warning}</p>}
                     </>
                   ) : null}
