@@ -42,6 +42,7 @@ import { homeRouter } from "./routes/home";
 import { searchRouter } from "./routes/search";
 // [자리] reaction
 import { postCountsRouter, postLikeRouter } from "./routes/post-likes";
+import { avatarsRouter } from "./routes/avatars";
 import { bookmarksRouter } from "./routes/bookmarks";
 // [자리] neighbor
 import { neighborGroupsRouter } from "./routes/neighbor-groups";
@@ -148,6 +149,7 @@ app.use("/api/me/teams", myTeamsRouter);
 app.use("/api/dm", dmRouter);
 app.use("/api/users", blockRouter);
 app.use("/api/users", usersRouter);
+app.use("/api/avatars", avatarsRouter);
 app.use("/api/admin/dm", adminDmRouter);
 // [자리] report
 app.use("/api/reports", reportsRouter);
