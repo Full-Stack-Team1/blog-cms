@@ -28,6 +28,8 @@ export function withdrawStatements(present: ReadonlySet<string>): string[] {
     `UPDATE comments SET text = '', deleted_at = ${NOW}, deleted_by = ?1 WHERE user_id = ?1 AND deleted_at IS NULL`,
     `UPDATE guestbook SET text = '', deleted_at = ${NOW}, deleted_by = ?1 WHERE user_id = ?1 AND deleted_at IS NULL`,
     "DELETE FROM guestbook WHERE blog_id = ?1",
+    // blog's issue에 단 댓글(0040): 답글이 없는 한 줄 목록이라 자리를 남기지 않고 지운다.
+    "DELETE FROM site_issue_comments WHERE author_id = ?1",
     "DELETE FROM notifications WHERE user_id = ?1 OR actor_id = ?1",
     "DELETE FROM neighbors WHERE user_id = ?1 OR target_id = ?1",
     "DELETE FROM neighbor_groups WHERE user_id = ?1",
