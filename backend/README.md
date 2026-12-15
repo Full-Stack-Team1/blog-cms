@@ -91,7 +91,7 @@ postsRouter.get("/:id", async (req, res) => {
 - **목록 다음 페이지:** `nextCursor`는 `src/http/cursor.ts`의 `encodeCursor`로 만들고, `?cursor=`는 `cursorParam(req.query.cursor)`로 읽습니다. 주소에 그대로 넣을 수 있는 base64url이라 프론트가 따로 인코딩하지 않아도 됩니다.
 
 - **같은 출처:** `Origin` 헤더가 서버 주소와 다르면 403 `CROSS_ORIGIN`. 프론트 개발 서버처럼 다른 주소를 허용하려면 맨 위 `/.dev.vars`에 `ALLOWED_ORIGINS=http://localhost:5173`처럼 적습니다.
-- **요청 수:** 접속자(로그인 뒤에는 사용자)마다 1분에 120번. 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." 한도는 `/wrangler.jsonc`의 `ratelimits`.
+- **요청 수:** 접속자(로그인 뒤에는 사용자)마다 1분에 600번. 넘으면 429 "요청이 많습니다. 1분 후 다시 시도해 주세요." 한도는 `/wrangler.jsonc`의 `ratelimits`.
 
 ## 쓰기 API: 중복 저장 방지와 동시 수정 (Idempotency-Key · If-Match)
 
@@ -665,7 +665,7 @@ import type { DraftSaved } from "@api/posts";
 | `env.DB` | D1(`blog-cms-db`) |
 | `env.MEDIA` | R2(`blog-cms-media`) |
 | `env.ASSETS` | 화면 파일(`front/dist`) |
-| `env.API_RATE_LIMITER` | 요청 수 제한(1분 120번) |
+| `env.API_RATE_LIMITER` | 요청 수 제한(1분 600번) |
 | `env.ALLOWED_ORIGINS` | 같은 출처 확인에서 추가로 허용할 주소 |
 
 비밀 값은 저장소 맨 위 `/.dev.vars`(커밋 금지)에 둡니다. `/wrangler.jsonc`와 같은 위치여야 wrangler가 읽습니다. 키 이름만 `/.dev.vars.example`에 값 없이 적습니다.
