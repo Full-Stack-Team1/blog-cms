@@ -2,10 +2,11 @@
 // Phone: cover + "게시판 ⌄" + 3 views (photo mine 1·2). Wide: a centred title head + list, like Tistory.
 // ?tag= (사이드바·카테고리 창의 태그) shows only the posts with that tag, as the server lists them.
 // ?sort=oldest (정렬 ⌄, 과제 명세 (1)-필수1) lists them oldest first; the server gives the order (8-5).
+// My blog has a 글쓰기 button above the list on wide screens (팀장 2026-12-15); the phone has it in the bottom tabs.
 // 전체글 shows the owner's 소개 and 인기글 above the list unless 홈편집 hid them, and the list opens in the owner's 기본 뷰 (#410).
 import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { ChevronLeft, LayoutList, Menu, ScanSearch } from "lucide-react";
+import { ChevronLeft, LayoutList, Menu, PenLine, ScanSearch } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME } from "@/dummy/blog";
 import { blogPosts } from "@/utils/blog-view";
@@ -90,6 +91,7 @@ export function BlogHome({ owner, category }: { owner: string; category: string 
           {phone && <Link className="bl-board-guestbook" to={blogHref.guestbook(owner)}>방명록</Link>}
           <SortSwitch sort={sort} onChange={setSort} />
           <ViewSwitch />
+          {!phone && owner === ME && <Link className="bl-board-write" to={blogHref.write}><PenLine size={icon.md} aria-hidden /> 글쓰기</Link>}
         </div>
       </div>
       {posts.length === 0 ? <p className="bl-empty">{fromServer && !order ? "불러오는 중이에요…" : tag ? "이 태그가 붙은 글이 없어요." : owner === ME ? "아직 쓴 글이 없어요." : "공개된 글이 없어요."}</p>
