@@ -42,6 +42,8 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
       { href: "/moderator/support", label: "고객센터" },
       // 댓글 관리·금칙어·운영자 매뉴얼은 가져온 화면을 지우고 블로그에 맞게 새로 썼다(#436)
       { href: "/moderator/comments", label: "댓글 관리" },
+      // 카테고리: 회원들이 함께 쓰는 카테고리를 보고 사유를 적어 지운다(팀장 2026-12-16)
+      { href: "/moderator/categories", label: "카테고리" },
       { href: "/moderator/banned-words", label: "금칙어" },
       { href: "/moderator/manual", label: "운영자 매뉴얼" },
       // 외부 블로그 가져오기·공지 팝업은 뺐다(#436). 공지는 레지스트로 소식으로 한다

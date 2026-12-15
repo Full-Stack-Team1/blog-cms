@@ -46,3 +46,61 @@ export interface BlogCategory {
   count: number;
   hasNew: boolean;
 }
+
+// ---- 함께 쓰는 카테고리와 운영자 삭제 (button_action.md 1-3·10-15, 팀장 2026-12-16) ----
+
+/** GET /api/categories/shared → data: every member's category names, most used first. */
+export interface SharedCategories {
+  names: string[];
+}
+
+/** POST /api/categories body ([직접입력] → [저장], and picking a shared name that my blog does not have yet). */
+export interface CategoryAddBody {
+  name: string;
+}
+
+/** POST /api/categories → data: my category with that name (201 when new, 200 when I already had it). */
+export type CategoryAdded = CategoryLeaf;
+
+/** Author only, once: an admin deleted this post's category. */
+export interface CategoryNotice {
+  name: string;
+  reason: string;
+}
+
+/** One name of GET /api/admin/categories: the same name on several blogs is one row. */
+export interface AdminCategory {
+  name: string;
+  /** Blogs that have it, and posts in it (trash left out). */
+  blogCount: number;
+  postCount: number;
+  /** The first member who made it. null = the account is gone. */
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface AdminCategoryRemoval {
+  id: string;
+  name: string;
+  reason: string;
+  postCount: number;
+  removedByName: string | null;
+  removedAt: string;
+}
+
+/** GET /api/admin/categories → data. removals: the latest 50. */
+export interface AdminCategories {
+  items: AdminCategory[];
+  removals: AdminCategoryRemoval[];
+}
+
+/** POST /api/admin/categories/delete body. */
+export interface AdminCategoryDeleteBody {
+  name: string;
+  reason: string;
+}
+
+/** Its data: how many posts became 카테고리 없음. */
+export interface AdminCategoryDeleted {
+  postCount: number;
+}

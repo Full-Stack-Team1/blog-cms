@@ -6,7 +6,7 @@
 .pe-m-category { position: relative; }
 .pe .pe-m-category > button { display: inline-flex; align-items: center; gap: var(--pe-s4); font-weight: var(--pe-fw-bold); color: var(--pe-ink); }
 .pe-m-dot { color: var(--pe-faint); }
-.pe-m-category .pe-menu-list { left: 50%; transform: translateX(-50%); }
+.pe-m-category .pe-menu-list { left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - var(--pe-s40)); max-height: var(--pe-category-list-max-h); overflow-y: auto; }
 .pe .pe-m-submit { justify-self: end; color: var(--pe-faint); font-size: var(--pe-m-fs-header); }
 .pe .pe-m-submit.is-ready { color: var(--pe-ink); font-weight: var(--pe-fw-bold); }
 .pe.is-phone .pe-canvas { padding: 0 var(--pe-m-side) var(--pe-m-panel-max-h); }

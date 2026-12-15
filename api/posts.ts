@@ -1,6 +1,8 @@
 // 글·임시저장 (button_action.md 0-1 본문 형식, 1-1·1-2·1-4 임시저장). Types only.
 // 본문은 TipTap 문서 JSON이다(과제 명세 (1)-필수2, 공동작업규칙 1절에서 TipTap으로 결정).
 
+import type { CategoryNotice } from "./categories";
+
 /** A TipTap mark on text (bold, link, textStyle, ...). The server accepts only the marks in button_action.md 0-1. */
 export interface TipTapMark {
   type: string;
@@ -192,6 +194,8 @@ export interface Post {
   slug: string | null;
   /** Only with ?for=edit: the post was made private by an admin (#190), so the editor must not offer "공개". */
   adminLocked?: boolean;
+  /** Author only, until confirmed: an admin deleted this post's category (DELETE /api/posts/:id/category-notice). */
+  categoryNotice?: CategoryNotice;
 }
 
 /**
