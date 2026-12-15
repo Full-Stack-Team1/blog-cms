@@ -5,6 +5,7 @@
 // Signed out, 이웃새글 asks to sign in, as Naver does.
 // A box with nothing to show draws nothing (#434), so BlogPortal's empty .bp-box is hidden.
 import { useState } from "react";
+import { usePageParam } from "@/hooks/use-page-param";
 import { FOCUS, ME, MY_NEIGHBORS, POSTS } from "@/dummy/blog";
 import { feedItems } from "@/utils/blog-view";
 import { useBlogCtx } from "@/contexts/blog-context";
@@ -34,11 +35,12 @@ export function PortalNeighbor() {
   const { b } = useBlogCtx();
   const guest = isGuest();
   const [scope, setScope] = useState<Scope>("all");
-  const [page, setPage] = useState(0);
+  const [asked, setPage] = usePageParam();
   const mutual = new Set(MY_NEIGHBORS.filter((n) => n.mutual).map((n) => n.userId));
   const all = feedItems(ME, b.hidden);
   const neighbors = all.filter(({ recommended, post }) => scope === "all" || (scope === "neighbors" ? !recommended : mutual.has(post.userId)));
   const pages = Math.max(1, Math.ceil(neighbors.length / PAGE_SIZE));
+  const page = Math.min(asked, pages) - 1;
   const shown = neighbors.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   // Signed in with no post at all (전체 is empty): the box goes. A narrower pick that finds none still says so.
   if (!guest && all.length === 0) return null;
@@ -47,7 +49,7 @@ export function PortalNeighbor() {
       <header className="bp-section-head">
         <h2 id="bp-neighbor-title">이웃새글</h2>
         {!guest && (
-          <select aria-label="이웃 고르기" value={scope} onChange={(e) => { setScope(e.target.value as Scope); setPage(0); }}>
+          <select aria-label="이웃 고르기" value={scope} onChange={(e) => { setScope(e.target.value as Scope); if (asked > 1) setPage(1, { replace: true }); }}>
             <option value="all">전체</option>
             <option value="neighbors">이웃만</option>
             <option value="mutual">서로이웃</option>
@@ -64,7 +66,7 @@ export function PortalNeighbor() {
           {shown.length ? shown.map(({ post, recommended }) => <PortalPostRow key={post.id} post={post} recommended={recommended} />) : <p className="bl-empty">새 글이 없어요.</p>}
           {pages > 1 && (
             <nav className="bp-pages" aria-label="이웃새글 페이지" data-guest-ok>
-              {Array.from({ length: pages }, (_, n) => <button key={n} type="button" aria-current={n === page ? "page" : undefined} onClick={() => setPage(n)}>{n + 1}</button>)}
+              {Array.from({ length: pages }, (_, n) => <button key={n} type="button" aria-current={n === page ? "page" : undefined} onClick={() => { if (n !== page) setPage(n + 1); }}>{n + 1}</button>)}
             </nav>
           )}
         </>

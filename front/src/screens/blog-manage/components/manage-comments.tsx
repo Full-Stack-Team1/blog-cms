@@ -4,6 +4,7 @@
 // (휴지통으로 · 복구 · 영구 삭제) are ours (button_action.md 8-13).
 // On the server (#266): GET /api/manage/comments?trash=&view=&q=&page= (20 a page), POST …/trash · …/restore, DELETE.
 // vite dev (local sign-in) keeps the dummy comments on screen only.
+import { useFirstPageOn, usePageParam } from "@/hooks/use-page-param";
 import { Link } from "react-router-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -38,13 +39,13 @@ export function ManageComments({ trash }: { trash: boolean }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [view, setView] = useState<View>("all");
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePageParam();
   const [paging, setPaging] = useState({ total: 0, pages: 1, loading: !local });
   const [again, setAgain] = useState(0);
   const sayRef = useRef(b.say);
   sayRef.current = b.say;
   const say = useCallback((text: string) => sayRef.current(text), []);
-  useEffect(() => { setPage(1); }, [view, q, trash]);
+  useFirstPageOn([view, q], page, setPage);
   useEffect(() => {
     if (local) return;
     let live = true;

@@ -2,6 +2,7 @@
 // 카테고리 변경) · 보기 ⌄ (모든 글 보기, 상태별, 카테고리별) · 검색 (제목/내용/태그). Each row: ☐, title, category (accent) · author · date;
 // hovering shows [수정] [삭제] [통계] and the state picker. Page numbers below. On the server the list is GET /api/manage/posts
 // (보기·검색·정렬·페이지 there); in the vite dev mode the dummy posts are filtered here and changes stay in this tab (button_action.md 8-13).
+import { useFirstPageOn, usePageParam } from "@/hooks/use-page-param";
 import { Link } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, PenLine } from "lucide-react";
@@ -45,10 +46,10 @@ export function ManagePosts() {
   const [cat, setCat] = useState<string | null>(null);
   const [query, setQuery] = useState<{ field: string; q: string }>({ field: "제목", q: "" });
   const [sort, setSort] = useState<Sort>("latest");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePageParam();
   const [paging, setPaging] = useState({ total: 0, pages: 1, loading: server });
   // A new filter starts again from page 1.
-  useEffect(() => { setPage(1); }, [state, cat, query, sort]);
+  useFirstPageOn([state, cat, query, sort], page, setPage);
   // On the server: the page the filters ask for (GET /api/manage/posts). Each change (version) reads it again.
   useEffect(() => {
     if (!server) return;
@@ -62,10 +63,10 @@ export function ManagePosts() {
       setPaging({ total: r.total, pages: Math.max(1, Math.ceil(r.total / r.pageSize)), loading: false });
       setPicked(new Set());
       // A page emptied by a delete goes back one.
-      if (r.items.length === 0 && page > 1) setPage(page - 1);
+      if (r.items.length === 0 && page > 1) setPage(page - 1, { replace: true });
     });
     return () => { live = false; };
-  }, [server, state, cat, query, sort, page, version, say]);
+  }, [server, state, cat, query, sort, page, version, say, setPage]);
   const shown = useMemo(() => server ? rows : rows.filter((r) => (!state || r.state === state) && (!cat || (cat === NO_CATEGORY ? !r.category : r.category === cat))
     && (!query.q || (query.field === "내용" ? r.body : query.field === "태그" ? "" : r.title).includes(query.q)))
     .sort((a, c) => (sort === "latest" ? c.at.localeCompare(a.at) : a.at.localeCompare(c.at))), [server, rows, state, cat, query, sort]);

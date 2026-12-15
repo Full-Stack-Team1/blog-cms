@@ -4,7 +4,7 @@
 import { ME, POSTS, USERS } from "@/dummy/blog";
 import { canRead } from "@/utils/blog-view";
 import { usesLocalAuth } from "@/utils/local-auth";
-import type { BlogRoute, ManagePage, SettingPage } from "@/utils/blog-routes";
+import { postIdOfKey, type BlogRoute, type ManagePage, type SettingPage } from "@/utils/blog-routes";
 import { ISSUE_TITLE } from "@/utils/brand";
 
 /** Title when the post is missing or may not be read. */
@@ -48,7 +48,7 @@ export function pageTitle(route: BlogRoute, meName: string, posts = POSTS): stri
       return route.category ? `${route.category} - ${name}` : name;
     }
     case "post": {
-      const post = posts.find((p) => p.id === route.id);
+      const post = posts.find((p) => p.id === postIdOfKey(route.id));
       return canRead(post, ME) ? post.title : POST_FALLBACK;
     }
     case "guestbook": {

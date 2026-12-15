@@ -1,6 +1,7 @@
 // 차단된 글목록 (8-15, #398): 스팸 필터에 걸려 내 댓글 휴지통으로 간 댓글(GET /api/blog/blocked?page=), 최신순 20개씩.
 // 줄마다 쓴 사람 · 글 제목 · 댓글 · 시각 · 걸린 필터. 복구·영구 삭제는 블로그 관리 → 댓글 관리 휴지통에서 한다.
 import { useEffect, useState } from "react";
+import { usePageParam } from "@/hooks/use-page-param";
 import { Link } from "react-router-dom";
 import { blogHref } from "@/utils/blog-routes";
 import { dotDateTime } from "@/utils/blog-view";
@@ -8,7 +9,7 @@ import { SPAM_FIELD_LABEL, loadBlockedComments, type BlockedPage } from "@/utils
 import { SettingsHead } from "./settings-head";
 
 export function SettingsBlocked() {
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePageParam();
   const [data, setData] = useState<BlockedPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -45,9 +46,9 @@ export function SettingsBlocked() {
         )}
       {pages > 1 && (
         <div className="bs-pager">
-          <button type="button" className="bs-button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>이전</button>
+          <button type="button" className="bs-button" disabled={page <= 1} onClick={() => setPage(page - 1)}>이전</button>
           <span>{page} / {pages}</span>
-          <button type="button" className="bs-button" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>다음</button>
+          <button type="button" className="bs-button" disabled={page >= pages} onClick={() => setPage(page + 1)}>다음</button>
         </div>
       )}
     </section>

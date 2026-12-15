@@ -376,6 +376,9 @@
 .bl-side-title { display: block; margin: var(--pe-s20) 0 var(--pe-s16); color: var(--pe-ink); font-weight: var(--pe-fw-bold); }
 .bl-side-list { display: grid; gap: var(--pe-s16); }
 .bl-side-list a { color: var(--pe-muted); }
+/* 꾸미기 메뉴(홈·태그·방명록): 프로필 위 한 줄 */
+.bl-side-menu { margin-bottom: var(--pe-s29); }
+.bl-side-menu .bl-side-list { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--pe-s8) var(--pe-s16); }
 .bl-side a[aria-current="page"] { color: var(--pe-ink); font-weight: var(--pe-fw-bold); }
 .bl-floating { position: fixed; right: var(--pe-s29); bottom: var(--pe-s29); z-index: var(--pe-z-float); display: flex; gap: var(--pe-s10); }
 /* 메시지 버튼이 있는 화면에서는 [맨 위로]를 그 위로 올린다(같은 자리에 덮여 안 눌리던 것, 유저 시나리오 B 사이드바 문제 1). */

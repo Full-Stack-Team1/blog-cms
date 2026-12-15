@@ -11,7 +11,7 @@ import { usesLocalAuth } from "@/utils/local-auth";
 import { loadHomeIssue } from "@/utils/issues";
 import { loadHomeLayout } from "@/utils/home-layout";
 import { NO_CATEGORY, type PublishOptions } from "@/hooks/use-post-editor";
-import { rememberSlug } from "@/utils/blog-routes";
+import { postIdOfKey, rememberSlug } from "@/utils/blog-routes";
 import { loadMySettings } from "@/utils/blog-settings";
 import { kindBody } from "@/utils/drafts";
 
@@ -211,6 +211,12 @@ export async function postIdOfSlug(key: string): Promise<string | null> {
  * The post screen shows these with a password box (screens/blog-post/components/protected-gate.tsx).
  */
 export const PROTECTED = new Map<string, { title: string; authorId: string; publishedAt: string }>();
+
+/** Whose blog a /blog/p/<slug or id> address belongs to; null until the post is read (or when there is none). */
+export function postOwner(key: string): string | null {
+  const id = postIdOfKey(key);
+  return POSTS.find((p) => p.id === id)?.userId ?? PROTECTED.get(id)?.authorId ?? null;
+}
 
 /**
  * One post with its whole text (GET /api/posts/:id). false when it is missing or not readable, and also for a 보호 글 of
