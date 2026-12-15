@@ -29,6 +29,8 @@ export type BlogPost = {
   at: string; visibility: Visibility; likes: number; shares: number; reads: number;
   /** 첨부파일 (button_action.md 3-5); the dummy posts have none. */
   files?: PostFile[];
+  /** 발행할 때 넣은 태그. 글 하나를 서버에서 읽었을 때만 있다(목록 응답에는 없다). */
+  tags?: string[];
   /** The whole TipTap 본문 of a post read from the server (drawn with its formatting); the dummy posts have none. */
   doc?: JSONContent;
   /** 발행 설정의 공유 허용 (A22): share = 블로그/카페 공유(링크 복사), external = 외부 공유(기기 공유 창). 없으면 허용. */

@@ -192,6 +192,18 @@
 .pe-media.is-inline { display: inline-block; max-width: none; }
 .pe-media.is-inline img { width: auto; height: var(--pe-inline-photo-h); }
 .pe-media img { display: block; width: 100%; height: auto; }
+/* 고른 사진의 크기 조절 점 (image-block.tsx) */
+.pe-image-box { position: relative; }
+.pe .pe-image-handle { position: absolute; width: var(--pe-s12); height: var(--pe-s12); border: 2px solid var(--pe-surface); border-radius: var(--pe-radius-round); background: var(--pe-green); touch-action: none; transform: translate(-50%, -50%); }
+.pe .pe-image-handle::after { content: ""; position: absolute; inset: calc(-1 * var(--pe-s10)); }
+.pe .pe-image-handle:is(.is-nw, .is-w, .is-sw) { left: 0; }
+.pe .pe-image-handle:is(.is-ne, .is-e, .is-se) { left: 100%; }
+.pe .pe-image-handle:is(.is-nw, .is-ne) { top: 0; }
+.pe .pe-image-handle:is(.is-e, .is-w) { top: 50%; cursor: ew-resize; }
+.pe .pe-image-handle:is(.is-sw, .is-se) { top: 100%; }
+.pe .pe-image-handle:is(.is-nw, .is-se) { cursor: nwse-resize; }
+.pe .pe-image-handle:is(.is-ne, .is-sw) { cursor: nesw-resize; }
+.pe-image-size { position: absolute; right: var(--pe-s8); bottom: var(--pe-s8); padding: 2px var(--pe-s8); background: var(--pe-photo-editor-bg); color: var(--pe-photo-editor-ink); font-size: var(--pe-fs-small); }
 .pe-media-empty { aspect-ratio: var(--pe-ratio-photo); background: var(--pe-thumb-bg); }
 .pe .pe-rep { position: absolute; top: var(--pe-s8); left: var(--pe-s8); display: inline-flex; align-items: center; gap: 2px; padding: var(--pe-rep-pad); border: 1px solid var(--pe-border); background: var(--pe-surface); font-size: var(--pe-fs-ui); line-height: 1; }
 .pe .pe-rep.is-selected { background: var(--pe-green); border-color: var(--pe-green); color: var(--pe-on-primary); }
@@ -272,19 +284,41 @@
 .pe-map-scale { position: absolute; left: var(--pe-s10); bottom: var(--pe-s10); font-size: var(--pe-fs-label); color: var(--pe-label); }
 
 /* Photo editor */
-.pe-photo-editor { position: fixed; inset: 0; z-index: var(--pe-z-overlay); display: flex; flex-direction: column; background: var(--pe-photo-editor-bg); color: var(--pe-photo-editor-ink); }
+/* The page behind must not keep its own scroll bar while the photo editor covers it. */
+html:has(.pe-photo-editor) { overflow: hidden; }
+/* The main action colour is dark in light mode and vanished on this dark screen: here it is the light ink. */
+.pe-photo-editor { --pe-green: var(--pe-photo-editor-ink); --pe-on-primary: var(--pe-photo-editor-bg); position: fixed; inset: 0; z-index: var(--pe-z-overlay); display: flex; flex-direction: column; background: var(--pe-photo-editor-bg); color: var(--pe-photo-editor-ink); }
 .pe-photo-head { display: flex; align-items: center; gap: var(--pe-s8); height: calc(var(--pe-photo-head-h) + 1px); padding: 0 var(--pe-s20); }
 .pe .pe-photo-head button { min-width: var(--pe-photo-btn-w); height: var(--pe-s30); border: 1px solid var(--pe-label); }
 .pe .pe-photo-head button.is-primary, .pe .pe-photo-actions .is-primary { background: var(--pe-green); border-color: var(--pe-green); color: var(--pe-on-primary); }
 .pe-photo-main { flex: 1; display: flex; min-height: 0; }
-.pe-photo-stage { flex: 1; display: grid; place-items: center; min-width: 0; padding: var(--pe-s40); }
+.pe-photo-stage { container-type: size; flex: 1; display: grid; place-items: center; min-width: 0; padding: var(--pe-s40); }
+/* The whole picture always fits the stage: its own size, or smaller when the stage is narrower or lower. */
+.pe-photo-fit { position: relative; width: min(var(--pe-fit-w), 100cqw, 100cqh * var(--pe-fit-ratio)); aspect-ratio: var(--pe-fit-ratio); }
+/* 자르기: only the bright area stays. */
+.pe-crop { position: absolute; inset: 0; overflow: hidden; }
+.pe-crop-box { position: absolute; border: 2px solid var(--pe-photo-editor-ink); box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--pe-photo-editor-bg) 65%, transparent); cursor: move; touch-action: none; }
+.pe .pe-crop-handle { position: absolute; width: var(--pe-s30); height: var(--pe-s30); border: 0 solid var(--pe-photo-editor-ink); background: transparent; touch-action: none; }
+.pe .pe-crop-handle:is(.is-n, .is-s) { left: var(--pe-s30); right: var(--pe-s30); width: auto; height: var(--pe-s20); cursor: ns-resize; }
+.pe .pe-crop-handle:is(.is-e, .is-w) { top: var(--pe-s30); bottom: var(--pe-s30); width: var(--pe-s20); height: auto; cursor: ew-resize; }
+.pe .pe-crop-handle:is(.is-nw, .is-se) { cursor: nwse-resize; }
+.pe .pe-crop-handle:is(.is-ne, .is-sw) { cursor: nesw-resize; }
+.pe .pe-crop-handle:is(.is-n, .is-nw, .is-ne) { top: 0; }
+.pe .pe-crop-handle:is(.is-s, .is-sw, .is-se) { bottom: 0; }
+.pe .pe-crop-handle:is(.is-w, .is-nw, .is-sw) { left: 0; }
+.pe .pe-crop-handle:is(.is-e, .is-ne, .is-se) { right: 0; }
+.pe .pe-crop-handle:is(.is-nw, .is-ne) { border-top-width: var(--pe-s4); }
+.pe .pe-crop-handle:is(.is-sw, .is-se) { border-bottom-width: var(--pe-s4); }
+.pe .pe-crop-handle:is(.is-nw, .is-sw) { border-left-width: var(--pe-s4); }
+.pe .pe-crop-handle:is(.is-ne, .is-se) { border-right-width: var(--pe-s4); }
 .pe-photo-stage img { max-width: 100%; max-height: 100%; }
-.pe-photo-stage canvas { max-width: 100%; max-height: 100%; touch-action: none; }
+.pe-photo-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .pe-photo-stage canvas.is-placing { cursor: crosshair; }
 .pe-photo-panel { flex: none; display: grid; align-content: start; gap: var(--pe-s12); width: var(--pe-photo-panel-w); padding: var(--pe-s20); background: var(--pe-photo-editor-panel); }
 .pe-photo-options { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pe-s8); }
 .pe .pe-photo-options button, .pe .pe-photo-wide, .pe .pe-photo-actions button { height: var(--pe-s30); border: 1px solid var(--pe-label); font-size: var(--pe-fs-ui); }
-.pe .pe-photo-options button.is-selected, .pe .pe-photo-wide.is-selected { border-color: var(--pe-green); color: var(--pe-green); }
+.pe .pe-photo-options button.is-selected, .pe .pe-photo-wide.is-selected { border-color: var(--pe-green); background: var(--pe-green); color: var(--pe-on-primary); }
+.pe .pe-photo-options button:disabled { opacity: var(--pe-disabled-opacity); cursor: default; }
 .pe-photo-actions { display: flex; gap: var(--pe-s8); }
 .pe-photo-actions button { flex: 1; }
 .pe-photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pe-s8); }

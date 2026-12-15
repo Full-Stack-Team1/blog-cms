@@ -11,7 +11,7 @@ vi.mock("@/utils/local-auth", async (importOriginal) => ({ ...(await importOrigi
 const ID = "3f9a2c1b-0000-4000-8000-000000000001";
 const SLUG = "슬러그-글-3f9a2c1b";
 const POST = {
-  id: ID, authorId: "u-slug", title: "슬러그로 연 글", visibility: "public", tags: [], publishedAt: "2026-12-10T00:00:00.000Z", categoryId: null,
+  id: ID, authorId: "u-slug", title: "슬러그로 연 글", visibility: "public", tags: ["제주", "여행 메모"], publishedAt: "2026-12-10T00:00:00.000Z", categoryId: null,
   doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "본문입니다" }] }] },
 };
 
@@ -43,6 +43,15 @@ describe("슬러그 주소(#353)", () => {
     expect(await screen.findByText("슬러그로 연 글")).toBeTruthy();
     expect(calls).toContain(`/api/post-slug/${SLUG}`);
     expect(calls).toContain(`/api/posts/${ID}`);
+  });
+
+  it("본문 아래에 이 글의 태그가 보이고, 누르면 글쓴이 블로그의 그 태그 글로 간다", async () => {
+    serve();
+    render(<BlogApp slug={["p", ID]} category={null} />, `/blog/p/${ID}`);
+    const tags = await screen.findByRole("list", { name: "이 글의 태그" });
+    const links = [...tags.querySelectorAll("a")];
+    expect(links.map((a) => a.textContent)).toEqual(["#제주", "#여행 메모"]);
+    expect(links[1].getAttribute("href")).toBe(`/blog/u/u-slug?tag=${encodeURIComponent("여행 메모")}`);
   });
 
   it("id 주소는 슬러그를 묻지 않는다", async () => {
