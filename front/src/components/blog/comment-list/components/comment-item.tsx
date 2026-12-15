@@ -1,6 +1,6 @@
-// One comment (photo post 3·4): avatar, name, ⋮, text, date and time, [답글], [♡ n]. Replies are indented on a grey background.
+// One comment (photo post 3·4): avatar, name, 깃발(신고)·⋮, text, date and time, [답글], [♡ n]. Replies are indented on a grey background.
 import { useState } from "react";
-import { EllipsisVertical, Heart } from "lucide-react";
+import { EllipsisVertical, Flag, Heart } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME, type BlogComment } from "@/dummy/blog";
 import { ReportDialog } from "@/components/blog/report-dialog";
@@ -58,9 +58,17 @@ export function CommentItem({ c, reply = false, onReply }: { c: BlogComment; rep
       <div className="bl-comment-body">
         <div className="bl-comment-head">
           <b>{u.name}</b>
-          <button type="button" className="bl-icon-button" aria-label={`${u.name} 댓글 메뉴`} aria-expanded={menu} onClick={() => (real && !gone ? setMenu((o) => !o) : b.say(gone ? "삭제된 댓글이에요." : "예시 댓글이에요."))}>
-            <EllipsisVertical size={icon.lg} aria-hidden />
-          </button>
+          <span className="bl-comment-tools">
+            {/* 남의 댓글은 ⋮ 옆 깃발로 바로 신고한다(팀장 2026-12-16). */}
+            {!mine && !gone && (
+              <button type="button" className="bl-icon-button" title="신고" aria-label={`${u.name} 댓글 신고`} onClick={() => { setMenu(false); if (real) setReport(true); else b.say("예시 댓글이에요."); }}>
+                <Flag size={icon.md} aria-hidden />
+              </button>
+            )}
+            <button type="button" className="bl-icon-button" aria-label={`${u.name} 댓글 메뉴`} aria-expanded={menu} onClick={() => (real && !gone ? setMenu((o) => !o) : b.say(gone ? "삭제된 댓글이에요." : "예시 댓글이에요."))}>
+              <EllipsisVertical size={icon.lg} aria-hidden />
+            </button>
+          </span>
         </div>
         {menu && (
           <ul className="bl-comment-menu" role="menu">
