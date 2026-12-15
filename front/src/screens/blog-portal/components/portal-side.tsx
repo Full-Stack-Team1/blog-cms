@@ -10,7 +10,7 @@ import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { Segmented } from "@/ui/components/segmented";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { deleteNotices, isGuest } from "@/utils/server-data";
+import { deleteNotices, isGuest, isServerId } from "@/utils/server-data";
 import { GuestLoginLink } from "@/components/blog/guest-login";
 
 /** Rows per page in the 내 소식 box. */
@@ -45,7 +45,8 @@ export function PortalSide() {
     void deleteNotices(all ? undefined : ids[0]).then((err) => b.say(err ?? (all ? "알림을 모두 지웠어요." : "알림을 지웠어요.")));
   };
   const shown = rows.slice(page * BOX_SIZE, (page + 1) * BOX_SIZE);
-  const recommend = Object.values(USERS).filter((u) => u.id !== ME && !MY_NEIGHBORS.some((n) => n.userId === u.id));
+  // 추천 블로거 (유저 시나리오 C10): 서버에 있는 회원만. 연습용 예시 블로그(hana 등)는 눌러도 없는 블로그라 뺀다.
+  const recommend = Object.values(USERS).filter((u) => u.id !== ME && !MY_NEIGHBORS.some((n) => n.userId === u.id) && (usesLocalAuth() || isServerId(u.id)));
   const monthly = MONTHLY_BLOGS.map((id) => USERS[id]);
   // Signed out (#417): a sign-in box in place of my card and 추천 블로거; 이달의 블로그 stays.
   const guest = isGuest();

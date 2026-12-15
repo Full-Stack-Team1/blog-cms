@@ -29,6 +29,8 @@ export type BlogSettings = {
   timezone: string;
   category: { nameLength: number; showCount: boolean; showNew: boolean; newDays: number };
   comments: CommentSettings;
+  /** 피드에서 숨긴 글·블로그 (유저 시나리오 C8, PUT /api/blog/feed-hidden). 한 번도 숨긴 적 없으면 없음. */
+  feedHidden?: { posts: string[]; blogs: string[] };
 };
 
 /** The sections PATCH /api/blog/settings takes; each may be partial. */
@@ -49,7 +51,8 @@ export type SettingsPut =
   | { path: "/api/blog/sidebar"; body: { modules: string[] } }
   | { path: "/api/blog/menu"; body: { items: string[] } }
   | { path: "/api/blog/links"; body: { items: BlogLink[] } }
-  | { path: `/api/blog/plugins/${string}`; body: { on: boolean } };
+  | { path: `/api/blog/plugins/${string}`; body: { on: boolean } }
+  | { path: "/api/blog/feed-hidden"; body: { posts: string[]; blogs: string[] } };
 
 /** The settings revision this tab last saw; null until a GET or save told us. */
 let revision: number | null = null;
@@ -125,11 +128,43 @@ export function applyMySettings(s: { timezone?: string; font?: Partial<BlogSetti
 export async function loadMySettings(): Promise<void> {
   if (usesLocalAuth()) return;
   const r = await api<BlogSettings>("GET", "/api/blog/settings");
-  if (r.ok) applyMySettings(r.data);
+  if (!r.ok) return;
+  applyMySettings(r.data);
+  revision = r.revision ?? revision;
+  feedHidden = { posts: [...(r.data.feedHidden?.posts ?? [])], blogs: [...(r.data.feedHidden?.blogs ?? [])] };
+}
+
+/** 피드 숨기기 (유저 시나리오 C8): 계정에 저장된 숨긴 글·블로그. 화면 키는 글 id, 블로그는 "blog:<id>". */
+let feedHidden: { posts: string[]; blogs: string[] } = { posts: [], blogs: [] };
+const BLOG_KEY = "blog:";
+const SERVER_ID = /^[0-9a-f-]{36}$/;
+export function feedHiddenKeys(): string[] {
+  return [...feedHidden.posts, ...feedHidden.blogs.map((id) => BLOG_KEY + id)];
+}
+
+/** 하나를 더 숨기고 저장한다(최근 것부터 500개). 예시 글·블로그는 저장하지 않는다. 실패하면 서버 문구. */
+export async function saveFeedHidden(key: string): Promise<string | null> {
+  if (usesLocalAuth()) return null;
+  const blog = key.startsWith(BLOG_KEY);
+  const id = blog ? key.slice(BLOG_KEY.length) : key;
+  if (!SERVER_ID.test(id)) return null;
+  const list = blog ? feedHidden.blogs : feedHidden.posts;
+  if (list.includes(id)) return null;
+  const next = { posts: [...feedHidden.posts], blogs: [...feedHidden.blogs] };
+  (blog ? next.blogs : next.posts).unshift(id);
+  next.posts = next.posts.slice(0, 500);
+  next.blogs = next.blogs.slice(0, 500);
+  let err = await send("PUT", "/api/blog/feed-hidden", next);
+  // 다른 화면이 먼저 설정을 저장했으면(409) 최신 revision으로 한 번 더.
+  if (err) { revision = null; err = await send("PUT", "/api/blog/feed-hidden", next); }
+  if (!err) feedHidden = next;
+  return err ? "숨긴 것을 저장하지 못했어요. 새로고침하면 다시 보일 수 있어요." : null;
 }
 
 /** Same as saveSettingsThen for a list saved with PUT. */
 export function putSettingsThen(put: SettingsPut, done: () => void, say: (text: string) => void) {
   if (usesLocalAuth()) { done(); return; }
-  void send("PUT", put.path, put.body).then(settle(done, say));
+  // 사이드바·메뉴·나의 링크는 블로그 사이드바가 그리므로 (유저 시나리오 C15) 저장되면 내 프로필을 다시 읽는다.
+  const after = () => { done(); void import("./server-data").then((m) => m.reloadMyProfile()); };
+  void send("PUT", put.path, put.body).then(settle(after, say));
 }

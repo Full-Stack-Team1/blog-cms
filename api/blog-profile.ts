@@ -38,6 +38,15 @@ export interface BlogProfile {
   contentShare: ContentShare;
   /** 대표글 (홈편집, PATCH /api/blog/settings { featured }): post ids in order; the screen shows those this reader can see. */
   featuredPostIds: string[];
+  /** 블로그 꾸미기 (유저 시나리오 C15): 사이드바 모듈 순서·메뉴·나의 링크. */
+  sidebarLayout: SidebarLayout;
+}
+
+/** 관리 > 꾸미기에서 저장한 사이드바 모듈(순서대로)·메뉴·나의 링크. 저장 전이면 기본값. */
+export interface SidebarLayout {
+  modules: string[];
+  menu: string[];
+  links: { url: string; name: string }[];
 }
 
 /**

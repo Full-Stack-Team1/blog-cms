@@ -34,7 +34,7 @@ export function ManagePlugins() {
       <div className="bm-box bm-box-note is-split">
         {q !== null
           ? <form className="bm-inline-search" role="search" onSubmit={(e) => e.preventDefault()}><input autoFocus value={q} placeholder="플러그인 검색" aria-label="플러그인 검색" onChange={(e) => setQ(e.target.value)} /><button type="button" className="bm-text-button" onClick={() => setQ(null)}>닫기</button></form>
-          : <p>기본 기능 외에 플러그인으로 블로그를 더욱 풍성하게 사용할 수 있습니다.</p>}
+          : <p>기본 기능 외에 플러그인으로 블로그를 더욱 풍성하게 사용할 수 있습니다.<small>지금은 "마우스 오른쪽 클릭 금지"만 블로그 글 화면에 적용되고, 나머지 플러그인은 켜고 끈 상태만 저장돼요.</small></p>}
         <ManageDropdown label="보기" align="right" groups={[{ items: PLUGIN_KINDS.map((k) => ({ label: k, on: kind === k, onClick: () => setKind(k) })) }]} />
         <button type="button" className="bm-text-button" onClick={() => setQ("")}>검색 <Search size={icon.lg} aria-hidden /></button>
       </div>

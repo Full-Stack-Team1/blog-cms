@@ -30,6 +30,7 @@
 .bl-empty { padding: var(--pe-s40) var(--bl-side); color: var(--pe-muted); font-size: var(--bl-fs-body); text-align: center; }
 /* A link inside a muted sentence: dark and underlined so it reads as a link (Lighthouse contrast·link-in-text-block, #456). */
 .bl-empty a { color: var(--pe-ink); text-decoration: underline; }
+.bl-empty button { margin-top: var(--pe-s8); color: var(--pe-ink); text-decoration: underline; }
 .bl-empty.is-page { min-height: 60dvh; display: grid; place-items: center; }
 .bl-empty.is-page.is-loading { min-height: 100dvh; }
 .bl-private { display: inline-flex; align-items: center; gap: var(--pe-s3); color: var(--pe-muted); }

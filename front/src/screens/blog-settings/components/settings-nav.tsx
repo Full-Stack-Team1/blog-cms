@@ -7,7 +7,7 @@ type Item = { label: string; page: SettingPage };
 type Group = { title: string; items: Item[] };
 export const SETTING_MENU: Group[] = [
   { title: "기본 정보 관리", items: [{ label: "블로그 정보", page: "" }, { label: "기본 서체 설정", page: "font" }] },
-  { title: "사생활 보호", items: [{ label: "블로그 초기화", page: "reset" }, { label: "콘텐츠 공유 설정", page: "share" }] },
+  { title: "사생활 보호", items: [{ label: "블로그 초기화 · 회원 탈퇴", page: "reset" }, { label: "콘텐츠 공유 설정", page: "share" }] },
   { title: "스팸 차단 관리", items: [{ label: "차단 설정", page: "block" }, { label: "차단된 글목록", page: "blocked" }, { label: "댓글·안부글 권한", page: "comment-auth" }] },
   { title: "이웃 관리", items: [{ label: "내가 추가한 이웃", page: "neighbors-mine" }, { label: "나를 추가한 이웃", page: "neighbors-me" }, { label: "서로이웃 신청", page: "mutual" }] },
 ];

@@ -11,7 +11,7 @@ import { parseIfMatch, revisionConflict } from "../http/request-guards";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import {
-  LinksBody, MenuBody, PluginBody, SettingsPatch, SidebarModulesBody, applyPatch, isPluginId, withDefaults, type SavedSettings,
+  FeedHiddenBody, LinksBody, MenuBody, PluginBody, SettingsPatch, SidebarModulesBody, applyPatch, isPluginId, withDefaults, type SavedSettings,
 } from "./blog-settings-schema";
 
 export const blogSettingsRouter = Router();
@@ -78,6 +78,12 @@ blogSettingsRouter.put("/menu", idempotent, async (req, res) => {
 blogSettingsRouter.put("/links", idempotent, async (req, res) => {
   const { items } = parseInput(LinksBody, req.body);
   await save(req, res, (s) => ({ ...s, links: items }));
+});
+
+/** 피드 숨기기 (유저 시나리오 C8): "이 추천 더 보지 않기"·"이 블로그 추천받지 않기"를 계정에 저장해 새로고침·다른 기기에서도 빠지게. */
+blogSettingsRouter.put("/feed-hidden", idempotent, async (req, res) => {
+  const { posts, blogs } = parseInput(FeedHiddenBody, req.body);
+  await save(req, res, (s) => ({ ...s, feedHidden: { posts: [...new Set(posts)], blogs: [...new Set(blogs)] } }));
 });
 
 blogSettingsRouter.put("/plugins/:id", idempotent, async (req, res) => {

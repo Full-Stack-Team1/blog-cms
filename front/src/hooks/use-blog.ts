@@ -2,6 +2,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { MY_NEIGHBORS, type BlogComment } from "@/dummy/blog";
 import { usesLocalAuth } from "@/utils/local-auth";
+import { feedHiddenKeys, saveFeedHidden } from "@/utils/blog-settings";
 import { bookmarkedOnServer, bookmarkPost, isServerId, likedOnServer, likePost, setNeighbor } from "@/utils/server-data";
 
 export type ListView = "grid" | "list" | "card";
@@ -12,7 +13,8 @@ export type Sheet = { kind: "comments"; postId: string } | { kind: "more"; postI
 export function useBlog() {
   const [liked, setLiked] = useState<ReadonlySet<string>>(new Set());
   const [added, setAdded] = useState<BlogComment[]>([]);
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  // 피드 숨기기 (유저 시나리오 C8): 계정에 저장된 것부터 시작하고, 숨길 때마다 PUT /api/blog/feed-hidden.
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set(feedHiddenKeys()));
   const [follows, setFollows] = useState<ReadonlySet<string>>(new Set());
   const [view, setView] = useState<ListView>("card");
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -51,7 +53,10 @@ export function useBlog() {
     const on = !bookmarkedOnServer(postId);
     void bookmarkPost(postId, on).then((err) => setNotice(err ?? (on ? BOOKMARK_ON : BOOKMARK_OFF)));
   }, [bookmarks]);
-  const hide = useCallback((key: string) => setHidden((s) => new Set(s).add(key)), []);
+  const hide = useCallback((key: string) => {
+    setHidden((s) => new Set(s).add(key));
+    void saveFeedHidden(key).then((err) => { if (err) setNotice(err); });
+  }, []);
   const addComment = useCallback((postId: string, text: string, userId: string) => {
     setAdded((list) => [...list, { id: `new-${list.length + 1}`, postId, userId, text, at: new Date().toISOString(), likes: 0, replies: [] }]);
   }, []);
