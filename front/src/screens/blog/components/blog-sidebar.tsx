@@ -11,12 +11,13 @@ import { blogHref, type BlogRoute } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { TagList, useBlogTags } from "@/components/blog/tag-list";
 import { useCategoryDisplay } from "@/hooks/use-category-display";
+import { ISSUE_TITLE } from "@/utils/brand";
 
 const MENU = [
   { label: "홈", href: blogHref.feed, screen: "feed" },
   { label: "탐색", href: blogHref.explore, screen: "explore" },
   { label: "이달의 블로그", href: blogHref.monthly, screen: "monthly" },
-  { label: "blog's issue", href: blogHref.issue(), screen: "issue" },
+  { label: ISSUE_TITLE, href: blogHref.issue(), screen: "issue" },
   { label: "알림", href: blogHref.notice, screen: "notice" },
   { label: "글쓰기", href: blogHref.write, screen: "" },
   { label: "이웃목록", href: blogHref.neighbors, screen: "neighbors" },

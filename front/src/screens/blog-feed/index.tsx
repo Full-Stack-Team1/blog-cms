@@ -16,12 +16,13 @@ import { GuestLoginLink } from "@/components/blog/guest-login";
 import { isGuest } from "@/utils/server-data";
 import { useHomeLayout } from "@/utils/home-layout";
 import { LegalFooter } from "@/screens/legal/legal-footer";
+import { ISSUE_TITLE, LOGO_WORD } from "@/utils/brand";
 
 /** What "blog ⌄" lists. Not in the photos, so this is a stand-in: moving between the main places (button_action.md 8절, 확인 필요). */
 const LOGO_MENU = [
   { label: "홈 피드", href: blogHref.feed },
   { label: "이달의 블로그", href: blogHref.monthly },
-  { label: "blog's issue", href: blogHref.issue() },
+  { label: ISSUE_TITLE, href: blogHref.issue() },
   { label: "내 블로그", href: blogHref.blog(ME) },
   { label: "글쓰기", href: blogHref.write },
 ];
@@ -38,7 +39,7 @@ export function BlogFeed() {
         <header className="bl-top is-feed">
           <div className="bl-logo-wrap">
             <button type="button" className="bl-logo" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(!menu)}>
-              blog <ChevronDown size={icon.lg} aria-hidden />
+              {LOGO_WORD} <ChevronDown size={icon.lg} aria-hidden />
             </button>
             {menu && (
               <ul className="bl-menu" role="menu">

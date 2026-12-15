@@ -11,6 +11,9 @@
   --primary-hover: #155bd8;
   --soft: #edf3ff;
   --on-color: #fff;
+  /* 서비스 아이콘(펜촉): 두 테마에서 같은 색 */
+  --brand-mark-bg: #a1452f;
+  --brand-mark-nib: #fffdf8;
   --focus-ring: #79aaff;
   --backdrop: #10203566;
   --shadow-soft: #0002;
@@ -423,7 +426,7 @@
 :root {
   --bl-side: 20px;
   --bl-top-h: 60px;
-  --bl-logo-fs: 28px;
+  --bl-logo-fs: 24px;
   --bl-logo-track: -0.02em;
   --bl-bar-label: 7rem;
   --bl-icon-hit: 40px;

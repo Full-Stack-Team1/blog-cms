@@ -21,7 +21,7 @@
 /* Top bar */
 .pe-topbar { position: sticky; top: 0; z-index: var(--pe-z-sticky); display: flex; align-items: center; height: var(--pe-topbar-h); padding: 0 var(--pe-s4) 0 var(--pe-s13); background: var(--pe-surface); }
 .pe-logo { display: flex; align-items: center; gap: var(--pe-s4); color: var(--pe-ink); text-decoration: none; font-weight: var(--pe-fw-bold); font-size: var(--pe-fs-input); }
-.pe-logo-mark { display: grid; place-items: center; width: var(--pe-logo-naver-w); height: var(--pe-logo-naver-w); border-radius: var(--pe-radius-round); background: var(--pe-green); color: var(--pe-on-primary); font-size: var(--pe-fs-ui); }
+.pe-logo-mark { flex: none; width: var(--pe-logo-naver-w); height: var(--pe-logo-naver-w); }
 .pe-topbar-menu { margin-left: auto; display: flex; align-items: center; }
 .pe-autosave { margin-right: var(--pe-s10); color: var(--pe-muted); font-size: var(--pe-fs-ui); }
 .pe .pe-theme-toggle { position: relative; display: grid; place-items: center; width: var(--pe-topbtn-h); height: var(--pe-topbtn-h); margin-right: var(--pe-s6); border: 1px solid var(--pe-hairline); background: var(--pe-surface); color: var(--pe-label); }

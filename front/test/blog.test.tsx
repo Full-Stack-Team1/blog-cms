@@ -127,9 +127,9 @@ describe("휴대폰 화면", () => {
     expect(screen.getByRole("dialog", { name: "카테고리" })).toBeTruthy();
   });
 
-  it("휴대폰에서도 'blog ⌄' 메뉴로 이달의 블로그 화면에 갈 수 있다", () => {
+  it("휴대폰에서도 로고 ⌄ 메뉴로 이달의 블로그 화면에 갈 수 있다", () => {
     render(<BlogApp slug={[]} category={null} />);
-    fireEvent.click(screen.getByRole("button", { name: /blog/ }));
+    fireEvent.click(screen.getByRole("button", { name: /registro/ }));
     expect(screen.getByRole("menuitem", { name: "이달의 블로그" }).getAttribute("href")).toBe("/blog/monthly");
   });
 

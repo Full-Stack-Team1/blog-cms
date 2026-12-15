@@ -1,4 +1,4 @@
-// blog's issue (/blog/issue, /blog/issue/:id; #433, button_action.md 8-18): blog news an operator posts (Bambi-app 공지사항 규칙).
+// 레지스트로 소식 (/blog/issue, /blog/issue/:id; #433, button_action.md 8-18): blog news an operator posts (공지 게시판 규칙).
 // The list shows 10 a page, pinned posts first (#434) then newest; a post shows its text as written (line breaks kept) and, when the operator allowed it,
 // members' comments: anyone signed in may add one, and remove their own (operators may remove any).
 import { type FormEvent, useEffect, useState } from "react";
@@ -11,8 +11,9 @@ import {
   ISSUE_COMMENT_MAX, type IssueDetail, type IssuePage, addIssueComment, deleteIssueComment, issueDate, loadIssue, loadIssues,
 } from "@/utils/issues";
 import { PageHead } from "@/components/blog/page-head";
+import { ISSUE_TITLE } from "@/utils/brand";
 
-export const ISSUE_TITLE = "blog's issue";
+export { ISSUE_TITLE };
 const CLOSED = "이 글은 댓글을 받지 않아요.";
 
 export function IssuePageScreen({ id }: { id: string | null }) {

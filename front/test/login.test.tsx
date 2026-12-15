@@ -53,7 +53,7 @@ const authCalls = (send: { mock: { calls: unknown[][] } }) =>
 describe("로그인 화면 배치", () => {
   it("브랜드·제목, 아이디·비밀번호 칸, 로그인 버튼, 회원가입 안내, 또는, Google 버튼 순서로 그린다", () => {
     render(<LoginScreen />, "/login");
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("blog 로그인");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("레지스트로 로그인");
     expect(screen.getByLabelText("아이디").getAttribute("placeholder")).toBe("아이디(이메일)를 입력해주세요.");
     expect(screen.getByLabelText("비밀번호").getAttribute("type")).toBe("password");
     expect(screen.getByText("또는")).toBeTruthy();
@@ -169,12 +169,12 @@ describe("회원가입 모드(?mode=signup)", () => {
   it("회원가입 글자를 누르면 닉네임·아이디·이메일·비밀번호·비밀번호 확인 칸이 나오고, 로그인을 누르면 돌아온다", () => {
     render(<LoginScreen />, "/login");
     fireEvent.click(screen.getByRole("button", { name: "회원가입" }));
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("blog 계정 만들기");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("레지스트로 계정 만들기");
     for (const name of ["닉네임", "아이디", "이메일", "비밀번호", "비밀번호 확인"]) expect(screen.getByLabelText(name)).toBeTruthy();
     expect(screen.getByText(LOGIN_ID_HELP)).toBeTruthy();
     expect(screen.getByText("이미 계정이 있으신가요?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "로그인" }));
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("blog 로그인");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("레지스트로 로그인");
     expect(screen.queryByLabelText("닉네임")).toBeNull();
     expect(screen.queryByLabelText("비밀번호 확인")).toBeNull();
   });

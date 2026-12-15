@@ -7,7 +7,7 @@ export const SITEMAP_MAX = 5000;
 export const POST_PATH = "/blog/p/";
 export const KEY = /^[^/\s]{1,80}$/;
 export const DESCRIPTION_MAX = 150;
-export const SITE_NAME = "blog";
+export const SITE_NAME = "레지스트로";
 
 export const postUrlOf = (origin: string, key: string) => `${origin}${POST_PATH}${encodeURIComponent(key)}`;
 
@@ -187,7 +187,7 @@ export function postArticleHtml(row: SsrPost): string {
     docToHtml(doc),
     tags.length ? `<p>${tags.map((t) => `#${escapeHtml(t)}`).join(" ")}</p>` : "",
     "</article>",
-    `<p><a href="/blog">blog 첫 화면</a></p>`,
+    `<p><a href="/blog">${SITE_NAME} 첫 화면</a></p>`,
   ].join("");
 }
 

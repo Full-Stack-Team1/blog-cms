@@ -7,7 +7,7 @@
 .lg-card { width: min(100%, var(--lg-card-w)); min-height: var(--lg-card-min-h); display: flex; flex-direction: column; gap: var(--pe-s16); padding: var(--lg-card-pad); border: 1px solid var(--dl-line); border-radius: var(--lg-card-radius); background: var(--dl-bg); box-shadow: var(--lg-card-shadow); }
 .lg-body { display: grid; gap: var(--pe-s16); margin-block: auto; }
 .lg-brand { display: flex; align-items: center; gap: var(--pe-s10); font-size: var(--bl-fs-board); font-weight: 700; }
-.lg-logo { display: grid; place-items: center; width: var(--lg-logo); height: var(--lg-logo); border-radius: var(--pe-radius-lg); background: var(--dl-primary-bg); color: var(--dl-primary-ink); font-size: var(--bl-fs-board); font-weight: 800; }
+.lg-logo { flex: none; width: var(--lg-logo); height: var(--lg-logo); }
 .lg-title { margin: 0 0 var(--lg-title-gap); font-size: var(--lg-title-fs); line-height: var(--lg-title-lh); letter-spacing: var(--tracking-title); }
 .lg-form { display: grid; gap: var(--pe-s16); }
 .lg-field { display: grid; gap: var(--pe-s8); }

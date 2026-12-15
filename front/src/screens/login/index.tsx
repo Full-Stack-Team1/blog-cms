@@ -10,6 +10,8 @@ import { AuthForm, type AuthMode } from "./components/auth-form";
 import { GoogleButton } from "./components/google-button";
 import { LoginBackdrop } from "./components/login-backdrop";
 import { LegalFooter } from "@/screens/legal/legal-footer";
+import { BrandMark } from "@/components/brand/brand-mark";
+import { LOGO_WORD, SITE_NAME } from "@/utils/brand";
 
 export default function LoginScreen() {
   const [params, setParams] = useSearchParams();
@@ -50,17 +52,17 @@ export default function LoginScreen() {
       <div className="lg-layer">
         <section className="lg-card" aria-labelledby="lg-title">
           <div className="lg-brand">
-            <span className="lg-logo" aria-hidden>B</span>
-            blog
+            <BrandMark className="lg-logo" />
+            {LOGO_WORD}
           </div>
-          <h1 id="lg-title" className="lg-title">{isSignUp ? "blog 계정 만들기" : "blog 로그인"}</h1>
+          <h1 id="lg-title" className="lg-title">{isSignUp ? `${SITE_NAME} 계정 만들기` : `${SITE_NAME} 로그인`}</h1>
           {/* The middle part takes the card's spare height above and below, so the card keeps one size in both modes. */}
           <div className="lg-body">
             {error && <p className="lg-error" role="alert">{error}</p>}
             {/* key: each mode starts with empty boxes and no old message. */}
             <AuthForm key={mode} mode={mode} next={next} />
             <p className="lg-join">
-              {isSignUp ? "이미 계정이 있으신가요?" : "blog가 처음이신가요?"}{" "}
+              {isSignUp ? "이미 계정이 있으신가요?" : `${SITE_NAME}가 처음이신가요?`}{" "}
               <button type="button" className="lg-join-link" onClick={switchMode}>{isSignUp ? "로그인" : "회원가입"}</button>
             </p>
           </div>
