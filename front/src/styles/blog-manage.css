@@ -137,7 +137,7 @@ a.bm-row-title:hover { text-decoration: underline; }
 .bm-form .is-sub::before { content: "·"; margin-right: var(--pe-s4); }
 .bm-form small { color: var(--pe-muted); font-size: var(--bl-fs-small); }
 .bm-form.is-line { border-top: 1px solid var(--bm-line); }
-.bm-num { width: var(--bm-num-w); min-height: var(--bm-button-h); padding: 0 var(--pe-s8); border: 1px solid var(--bm-line); background: var(--bm-box-bg); color: var(--pe-ink); font-size: var(--bl-fs-meta); }
+.bl .bm-num { width: var(--bm-num-w); min-height: var(--bm-button-h); padding: 0 var(--pe-s8); border: 1px solid var(--bm-line); background: var(--bm-box-bg); color: var(--pe-ink); font-size: var(--bl-fs-meta); }
 .bm-save { display: flex; align-items: center; gap: var(--pe-s8); padding: var(--pe-s12) var(--pe-s24); background: var(--bm-toolbar-bg); border-top: 1px solid var(--bm-line); }
 .bm-save > div { flex: 1; }
 .bl label.bm-field { display: grid; flex-direction: column; gap: var(--pe-s6); color: var(--pe-muted); font-size: var(--bl-fs-small); }
