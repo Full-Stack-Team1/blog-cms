@@ -25,6 +25,7 @@ const MENU = [
   { label: "댓글", href: blogHref.comments, screen: "comments" },
   { label: "통계", href: blogHref.stats, screen: "stats" },
   { label: "홈편집", href: blogHref.edit, screen: "edit" },
+  { label: "휴지통", href: blogHref.manage("posts/trash"), screen: "" },
 ];
 
 /** 꾸미기를 저장한 적 없는 블로그의 순서 (전과 같은 모양). */
