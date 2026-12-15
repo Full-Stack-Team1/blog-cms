@@ -504,7 +504,7 @@
 .bp-box > .bp-neighbor, .bp-box > .bp-focus:first-child { margin-top: 0; }
 .bp-band.is-inline { grid-template-columns: minmax(0, 1fr); padding: var(--pe-s20); border-radius: var(--pe-radius-md); }
 /* #434: the one-line news on top of the blog home (blog's issue, pinned or newest). */
-.bp-issue-line { display: flex; align-items: center; gap: var(--pe-s8); margin: var(--pe-s12) 0 0; padding: var(--pe-s10) var(--pe-s16); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-md); color: var(--pe-text); font-size: var(--bl-fs-meta); }
+.bp-issue-line { display: flex; align-items: center; gap: var(--pe-s8); width: min(var(--bp-w), calc(100% - var(--bl-side) * 2)); margin: var(--pe-s12) auto; padding: var(--pe-s10) var(--pe-s16); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-md); color: var(--pe-text); font-size: var(--bl-fs-meta); }
 .bp-issue-line em { flex: none; color: var(--pe-green); font-style: normal; font-weight: var(--pe-fw-bold); }
 .bp-issue-line span { overflow: hidden; flex: 1; white-space: nowrap; text-overflow: ellipsis; }
 .bi-pin { display: inline-flex; align-items: center; gap: var(--pe-s4); margin-right: var(--pe-s8); color: var(--pe-green); font-size: var(--bl-fs-small); vertical-align: middle; }
