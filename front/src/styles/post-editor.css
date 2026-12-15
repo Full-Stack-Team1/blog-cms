@@ -194,6 +194,10 @@
 .pe-media img { display: block; width: 100%; height: auto; }
 /* 고른 사진의 크기 조절 점 (image-block.tsx) */
 .pe-image-box { position: relative; }
+/* No width chosen: the photo's own size, as the published post shows it. */
+.pe-media.is-natural .pe-image-box { width: fit-content; max-width: 100%; }
+.pe-media.is-natural { width: fit-content; }
+.pe-media.is-natural img { width: auto; max-width: 100%; }
 .pe .pe-image-handle { position: absolute; width: var(--pe-s12); height: var(--pe-s12); border: 2px solid var(--pe-surface); border-radius: var(--pe-radius-round); background: var(--pe-green); touch-action: none; transform: translate(-50%, -50%); }
 .pe .pe-image-handle::after { content: ""; position: absolute; inset: calc(-1 * var(--pe-s10)); }
 .pe .pe-image-handle:is(.is-nw, .is-w, .is-sw) { left: 0; }
@@ -294,7 +298,10 @@ html:has(.pe-photo-editor) { overflow: hidden; }
 .pe-photo-main { flex: 1; display: flex; min-height: 0; }
 .pe-photo-stage { container-type: size; flex: 1; display: grid; place-items: center; min-width: 0; padding: var(--pe-s40); }
 /* The whole picture always fits the stage: its own size, or smaller when the stage is narrower or lower. */
-.pe-photo-fit { position: relative; width: min(var(--pe-fit-w), 100cqw, 100cqh * var(--pe-fit-ratio)); aspect-ratio: var(--pe-fit-ratio); }
+.pe-photo-fit { position: relative; grid-area: 1 / 1; width: calc(min(var(--pe-fit-w), 100cqw, 100cqh * var(--pe-fit-ratio)) * var(--pe-fit-scale, 1)); aspect-ratio: var(--pe-fit-ratio); }
+/* 크기: how wide the post is, behind the picture. */
+.pe-photo-fit.is-full { outline: 1px dashed var(--pe-label); }
+.pe .pe-photo-fit .pe-image-handle { border-color: var(--pe-photo-editor-bg); }
 /* 자르기: only the bright area stays. */
 .pe-crop { position: absolute; inset: 0; overflow: hidden; }
 .pe-crop-box { position: absolute; border: 2px solid var(--pe-photo-editor-ink); box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--pe-photo-editor-bg) 65%, transparent); cursor: move; touch-action: none; }
@@ -333,6 +340,12 @@ html:has(.pe-photo-editor) { overflow: hidden; }
 .pe-photo-tools { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--pe-photo-tool-gap); padding: var(--pe-s20) var(--pe-s16); }
 .pe .pe-photo-tools button { color: var(--pe-faint); }
 .pe .pe-photo-tools button.is-selected, .pe .pe-photo-tools button:hover { color: var(--pe-green); }
+/* Phone: the picture on top, then the panel, then the tools in one row. */
+.pe.is-phone .pe-photo-main { flex-direction: column; }
+.pe.is-phone .pe-photo-stage { min-height: 0; padding: var(--pe-s20); }
+.pe.is-phone .pe-photo-panel { width: auto; max-height: 40dvh; overflow-y: auto; padding: var(--pe-s12) var(--pe-s20); }
+.pe.is-phone .pe-photo-tools { flex-direction: row; overflow-x: auto; padding: var(--pe-s14) var(--pe-s16); }
+.pe.is-phone .pe-photo-tools button { flex: none; }
 .pe-photo-list { display: flex; align-items: center; gap: var(--pe-s20); height: var(--pe-photo-list-h); padding: 0 var(--pe-s15); border-top: 1px solid var(--pe-label); }
 .pe-photo-thumb { width: var(--pe-s46); height: var(--pe-s40); background: var(--pe-photo-editor-panel); overflow: hidden; }
 .pe-photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
