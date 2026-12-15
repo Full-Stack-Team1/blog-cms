@@ -214,7 +214,7 @@ export async function loadMyPosts(): Promise<void> {
   for (let i = POSTS.length - 1; i >= 0; i -= 1) if (POSTS[i].userId === ME && !isServerId(POSTS[i].id)) POSTS.splice(i, 1);
   for (const item of [...r.data].reverse()) {
     const known = POSTS.find((p) => p.id === item.id);
-    putPost({ ...toPost(item.id, ME, item.title, known?.body.length ? known.body : [item.excerpt], item.visibility, item.publishedAt), category: categoryName(item.categoryId), photos: known?.photos ?? [], files: known?.files });
+    putPost({ ...toPost(item.id, ME, item.title, known?.body.length ? known.body : [item.excerpt], item.visibility, item.publishedAt), category: categoryName(item.categoryId), photos: known?.photos ?? [], files: known?.files, tags: known?.tags });
   }
   await loadLikes(r.data.map((item) => item.id));
   changed();
@@ -310,6 +310,7 @@ function putServerPost(p: ServerPost) {
   const post = toPost(p.id, screenUser(p.authorId), p.title, paragraphs(p.doc), p.visibility, p.publishedAt);
   post.photos = photoUrls(p.doc);
   post.files = fileList(p.doc);
+  post.tags = p.tags;
   post.doc = p.doc;
   post.category = categoryName(p.categoryId);
   post.allowShare = p.options?.share !== false;
@@ -405,7 +406,7 @@ function putListPost(id: string, userId: string, title: string, excerpt: string,
   const post = toPost(id, userId, title, known?.body.length ? known.body : [excerpt], visibility, at);
   // A list knows less than what was read before: keep the category, photos and ♡·공유·조회 numbers already known
   // (a list card has no numbers; GET /api/post-counts filled them, #438).
-  if (known) { post.category = known.category; post.photos = known.photos; post.files = known.files; post.likes = known.likes; post.shares = known.shares; post.reads = known.reads; }
+  if (known) { post.category = known.category; post.photos = known.photos; post.files = known.files; post.tags = known.tags; post.likes = known.likes; post.shares = known.shares; post.reads = known.reads; }
   if (cover && !post.photos.length) post.photos = [cover];
   putPost(post);
 }

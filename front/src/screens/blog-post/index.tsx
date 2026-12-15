@@ -15,6 +15,7 @@ import { usesLocalAuth } from "@/utils/local-auth";
 import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
+import { tagHref } from "@/components/blog/tag-list";
 import { RichDocView } from "@/components/blog/rich-doc-view";
 import { ProtectedGate } from "./components/protected-gate";
 
@@ -142,6 +143,12 @@ function PostView({ id }: { id: string }) {
             <li key={f.id}><a href={`/api/media/${encodeURIComponent(f.id)}/download`} download={f.name}><Paperclip size={icon.sm} aria-hidden />{f.name}</a><small>{fileSize(f.size)}</small></li>
           ))}</ul>
         </section>
+      )}
+      {/* 이 글의 태그: 누르면 글쓴이 블로그에서 그 태그의 글만 보인다 (명세 (1)-필수2 태그 연결). */}
+      {post.tags && post.tags.length > 0 && (
+        <ul className="bl-post-tags" aria-label="이 글의 태그">
+          {post.tags.map((t) => <li key={t}><Link to={tagHref(post.userId, t)}>#{t}</Link></li>)}
+        </ul>
       )}
       {/* ⋯ on every post: mine opens 수정하기·삭제하기, others' 숨기기·신고하기 (more-sheet.tsx, 8-4). */}
       <PostActions post={post} />
