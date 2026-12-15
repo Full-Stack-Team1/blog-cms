@@ -1021,7 +1021,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 
 ### 8-14. ☰ 메뉴의 블로그 항목 · 책갈피(북마크) (2026-11-21 사용자)
 
-- **☰ 다이어리 묶음:** 홈 화면 · 내 블로그 · 검색 · 기록 분석 · 북마크 · 설정(→ `/blog/me/settings`, 8-15). 전체 목록은 9절.
+- **☰ 다이어리 묶음:** 홈 화면 · 내 블로그 · 검색 · 기록 분석 · 북마크 · 휴지통(→ `/blog/manage/posts/trash`, 2026-12-15) · 설정(→ `/blog/me/settings`, 8-15). 전체 목록은 9절.
   - **홈 화면**(옛 "다이어리 홈") → 블로그 첫 화면 `/blog`.
   - **검색** → 블로그 검색 `/blog/explore`.
   - **북마크** → 내 북마크 글 `/blog/bookmarks`.
@@ -1153,7 +1153,7 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - **이용약관 `/terms` · 개인정보 처리방침 `/privacy` (2026-12-07):** 읽기 전용 화면. 회원가입 동의 문장과 로그인 화면 아래 링크에서 연다. 저장하는 것(#86 사용자 표, 세션 쿠키, 글·사진·댓글), 저장 위치(Cloudflare Workers·D1·R2), 휴지통 30일을 적었다. 코드: `front/src/screens/legal/`. 운영 연락처는 서비스 공개 전에 채운다. 서버 작업 없음.
 - **로그아웃(오른쪽 위 문 모양 버튼):** 누르면 "로그아웃은 백엔드 로그인 연결 후 동작해요." 안내만 뜬다. 연결 후: `DELETE /api/session`(#115, 항상 200 + 쿠키 지우기) → `/login`.
 - **할 일(백엔드):** 이메일·비밀번호 회원가입·로그인(#86)에 닉네임·아이디 받기(위 표), Google OAuth 로그인(위 표) → 세션 쿠키. `GET /api/me`(로그인 사용자·테마), `PATCH /api/me { theme }`, `DELETE /api/session`(로그아웃 → `/login`으로)은 #115(박세웅)에서 만든다. 프론트 연결 때 로그인·가입한 뒤와 새로고침 때 `GET /api/me`로 테마·역할을 받는다. 로그인 전이면 401을 돌려주고, 앞단은 `/login?next=<지금 주소>`로 보낸다(프론트 연결 단계).
-- **☰ 메뉴:** 다이어리 묶음 = 홈 화면(`/blog`) · 내 블로그(`/blog/me`, 사용자 2026-11-21: 옛 "마이페이지") · 검색(`/blog/explore`) · 기록 분석(`/blog/me/stats`) · 북마크(`/blog/bookmarks`) · 설정(`/blog/me/settings`), 일기 관리 묶음 = 새 글 쓰기(`/blog/write`). 옛 다이어리 화면으로 가던 캘린더는 뺐다. 서버 작업 없음.
+- **☰ 메뉴:** 다이어리 묶음 = 홈 화면(`/blog`) · 내 블로그(`/blog/me`, 사용자 2026-11-21: 옛 "마이페이지") · 검색(`/blog/explore`) · 기록 분석(`/blog/me/stats`) · 북마크(`/blog/bookmarks`) · 휴지통(`/blog/manage/posts/trash`) · 설정(`/blog/me/settings`), 일기 관리 묶음 = 새 글 쓰기(`/blog/write`). 옛 다이어리 화면으로 가던 캘린더는 뺐다. 서버 작업 없음.
 
 ## 10. 운영자 화면
 
