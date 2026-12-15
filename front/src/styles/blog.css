@@ -165,9 +165,9 @@
 .bl-categories .is-all a { font-weight: var(--pe-fw-bold); }
 .bl-categories a[aria-current="page"] { color: var(--pe-green); font-weight: var(--pe-fw-bold); }
 .bl-panel-sub { padding: var(--pe-s20) var(--pe-s16) var(--pe-s8); font-size: var(--bl-fs-meta); color: var(--pe-muted); }
-.bl-panel-tags, .bl-side-tags { display: flex; flex-wrap: wrap; gap: var(--pe-s8); }
+.bl-panel-tags, .bl-side-tags, .bl-post-tags { display: flex; flex-wrap: wrap; gap: var(--pe-s8); }
 .bl-panel-tags { padding: 0 var(--pe-s16) var(--pe-s20); }
-.bl-panel-tags a, .bl-side-tags a { display: inline-block; padding: var(--pe-s4) var(--pe-s10); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-round); color: var(--pe-text); font-size: var(--bl-fs-small); }
+.bl-panel-tags a, .bl-side-tags a, .bl-post-tags a { display: inline-block; padding: var(--pe-s4) var(--pe-s10); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-round); color: var(--pe-text); font-size: var(--bl-fs-small); }
 .bl-panel-tags a[aria-current="page"], .bl-side-tags a[aria-current="page"] { border-color: var(--pe-green); color: var(--pe-green); font-weight: var(--pe-fw-bold); }
 .bl-side-tags small, .bl-panel-tags small { color: var(--pe-muted); }
 .bl-new { display: inline-grid; place-items: center; width: var(--bl-new); height: var(--bl-new); margin-left: var(--pe-s6); border-radius: var(--pe-radius-round); background: var(--pe-error); color: var(--pe-on-error); font-size: var(--bl-fs-small); font-style: normal; font-weight: var(--pe-fw-bold); vertical-align: middle; }
@@ -226,6 +226,8 @@
 .bl-post > .bl-actions { padding: 0 var(--bl-side); margin-left: 0; }
 /* 콘텐츠 공유 설정의 CCL (작성자가 켰을 때). */
 .bl-post-ccl { margin: 0 var(--bl-side) var(--pe-s16); padding: var(--pe-s8) var(--pe-s12); border-left: 2px solid var(--pe-border); color: var(--pe-muted); font-size: var(--bl-fs-meta); }
+.bl-post-tags { margin: 0 var(--bl-side) var(--pe-s16); }
+.bl.is-wide .bl-post-tags { margin-inline: 0; }
 .bl-post-files { margin: 0 var(--bl-side) var(--pe-s16); padding: var(--pe-s12) var(--pe-s16); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); }
 .bl-post-files h2 { margin-bottom: var(--pe-s6); font-size: var(--bl-fs-meta); color: var(--pe-muted); }
 .bl-post-files li { display: flex; justify-content: space-between; align-items: center; gap: var(--pe-s12); padding: var(--pe-s4) 0; font-size: var(--bl-fs-meta); }
