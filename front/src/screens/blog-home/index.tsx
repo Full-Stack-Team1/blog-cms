@@ -5,7 +5,7 @@
 // 전체글 shows the owner's 소개 and 인기글 above the list unless 홈편집 hid them, and the list opens in the owner's 기본 뷰 (#410).
 import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronLeft, LayoutList, Menu, ScanSearch } from "lucide-react";
+import { ChevronLeft, LayoutList, Menu, ScanSearch } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME } from "@/dummy/blog";
 import { blogPosts } from "@/utils/blog-view";
@@ -16,6 +16,7 @@ import { usesLocalAuth } from "@/utils/local-auth";
 import { loadBlogPostOrder, type BlogPostSort } from "@/utils/server-data";
 import { BlogCover } from "./components/blog-cover";
 import { ViewSwitch } from "./components/view-switch";
+import { CategoryDropdown } from "./components/category-dropdown";
 import { SortSwitch } from "./components/sort-switch";
 import { PostGrid } from "@/components/blog/post-grid";
 import { PostRows } from "@/components/blog/post-rows";
@@ -84,9 +85,7 @@ export function BlogHome({ owner, category }: { owner: string; category: string 
       )}
       {!heading && <BlogSections owner={owner} />}
       <div className="bl-board">
-        <button type="button" className="bl-board-name" onClick={() => b.setSheet({ kind: "category" })}>
-          {heading ?? "전체글"} <ChevronDown size={icon.lg} aria-hidden />
-        </button>
+        <CategoryDropdown owner={owner} heading={heading} current={tag ? undefined : category} />
         <div className="bl-board-tools">
           {phone && <Link className="bl-board-guestbook" to={blogHref.guestbook(owner)}>방명록</Link>}
           <SortSwitch sort={sort} onChange={setSort} />

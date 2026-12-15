@@ -187,6 +187,11 @@
 .bl-board { display: flex; align-items: center; justify-content: space-between; height: var(--bl-board-h); padding: 0 var(--bl-side); border-top: var(--pe-s6) solid var(--pe-hover-bg); }
 .bl .bl-board-name { display: inline-flex; align-items: center; gap: var(--pe-s6); white-space: nowrap; font-size: var(--bl-fs-board); font-weight: var(--pe-fw-bold); color: var(--pe-ink); }
 /* 방명록 · 정렬 ⌄ · 보기 3개 on the right; nothing wraps so the phone row stays one line. */
+/* 전체글 ⌄: the category list right under the button */
+.bl-board-pick { position: relative; }
+.bl-board-list { position: absolute; top: calc(100% + var(--pe-s8)); left: 0; z-index: var(--pe-z-option); width: min(var(--bl-board-list-w), calc(100vw - 2 * var(--bl-side))); max-height: 60vh; overflow-y: auto; border: 1px solid var(--pe-border-option); border-radius: var(--pe-radius-lg); background: var(--pe-surface); box-shadow: var(--pe-shadow-option); }
+.bl-board-list li:last-child { border-bottom: 0; }
+.bl-board-list a { height: calc(var(--bl-board-h) - var(--pe-s14)); font-size: var(--bl-fs-body); }
 .bl-board-tools { display: flex; align-items: center; margin-left: auto; white-space: nowrap; }
 .bl-board-tools .bl-board-guestbook { margin-right: var(--pe-s6); }
 .bl .bl-board-sort { height: var(--bl-icon-hit); margin-right: var(--pe-s4); padding: 0; border: 0; background: transparent; color: var(--pe-muted); font-size: var(--bl-fs-meta); cursor: pointer; }

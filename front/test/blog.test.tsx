@@ -118,13 +118,23 @@ describe("휴대폰 화면", () => {
     expect(screen.getByRole("button", { name: /이웃/ })).toBeTruthy();
   });
 
-  it("☰ 와 '전체글 ⌄' 둘 다 카테고리 창을 열고, 글 수를 보여 준다", () => {
+  it("☰ 는 카테고리 창을, '전체글 ⌄'는 버튼 바로 아래 목록을 열고, 글 수를 보여 준다", () => {
     render(<BlogApp slug={["me"]} category={null} />);
     fireEvent.click(screen.getAllByRole("button", { name: "카테고리" })[0]);
     expect(screen.getByRole("dialog", { name: "카테고리" }).textContent).toContain("전체글");
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
-    fireEvent.click(screen.getByRole("button", { name: /전체글/ }));
-    expect(screen.getByRole("dialog", { name: "카테고리" })).toBeTruthy();
+    const button = screen.getByRole("button", { name: /전체글/ });
+    fireEvent.click(button);
+    expect(screen.queryByRole("dialog", { name: "카테고리" })).toBeNull();
+    const list = screen.getByRole("navigation", { name: "카테고리 목록" });
+    expect(list.parentElement).toBe(button.parentElement);
+    expect(list.textContent).toContain(`전체글${POSTS.filter((p) => p.userId === ME).length}`);
+    expect(list.textContent).not.toContain("태그");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("navigation", { name: "카테고리 목록" })).toBeNull();
+    fireEvent.click(button);
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("navigation", { name: "카테고리 목록" })).toBeNull();
   });
 
   it("휴대폰에서도 로고 ⌄ 메뉴로 이달의 블로그 화면에 갈 수 있다", () => {
