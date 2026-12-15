@@ -38,12 +38,12 @@
   // 예약 작업: 5분마다 시간이 된 예약 발행 글을 발행하고(#318), 정각(분 0)에는 24시간 지난 Idempotency-Key 기록도 지운다. backend/src/scheduled.ts
   "triggers": { "crons": ["*/5 * * * *"] },
 
-  // 요청 수 제한: 접속자(로그인 후에는 사용자)마다 1분에 120번. backend/src/http/rate-limit.ts
+  // 요청 수 제한: 접속자(로그인 후에는 사용자)마다 1분에 600번(화면 한 번 열 때 약 40번). backend/src/http/rate-limit.ts
   "ratelimits": [
     {
       "name": "API_RATE_LIMITER",
       "namespace_id": "1001",
-      "simple": { "limit": 120, "period": 60 }
+      "simple": { "limit": 600, "period": 60 }
     },
     {
       // 보호 글 잠금 풀기(POST /api/posts/:id/unlock, #254): 비밀번호 맞히기를 사용자당 1분 10번으로 막는다.
