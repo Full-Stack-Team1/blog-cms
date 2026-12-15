@@ -22,7 +22,13 @@ export function EditorBlock({ s, block, first, dragging, onDragStart, onDragEnd,
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onDropHere(); }}
       onClick={(e) => { e.stopPropagation(); s.setSelected(block.id); s.setMenu(null); }}>
       {isText && selected && (
-        <button type="button" className="pe-add-block" aria-label="문단 추가" onClick={() => s.insert("text")}>
+        <button type="button" className="pe-add-block" aria-label="문단 추가" title="아래에 새 문단 추가" onClick={(e) => {
+          // The click must not reach the section below, which would select this block again.
+          e.stopPropagation();
+          const id = s.insert("text");
+          // The new block is drawn after this click: then the caret goes into it.
+          setTimeout(() => document.querySelector<HTMLElement>(`[data-block="${id}"] [contenteditable]`)?.focus(), 0);
+        }}>
           <Plus size={icon.lg} aria-hidden />
         </button>
       )}

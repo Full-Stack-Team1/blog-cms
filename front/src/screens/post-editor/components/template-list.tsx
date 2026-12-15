@@ -50,7 +50,7 @@ export function TemplateList({ s }: { s: PostEditorState }) {
             ))}
           </ul>
         ) : (
-          <p className="pe-temp-empty">저장한 서식이 없어요. <Link to={`${blogHref.write}?type=template`} onClick={() => s.setPopup(null)}>서식 만들기</Link></p>
+          <p className="pe-temp-empty">서식은 자주 쓰는 글 틀이에요. 한 번 만들어 두면 새 글에 제목과 본문을 그대로 불러올 수 있어요.<br />저장한 서식이 없어요. <Link to={`${blogHref.write}?type=template`} onClick={() => s.setPopup(null)}>서식 만들기</Link></p>
         )}
         <button type="button" className="pe-temp-close" aria-label="팝업닫기" onClick={() => s.setPopup(null)}><X size={icon.xl} /></button>
       </div>

@@ -10,9 +10,15 @@ export type MosaicBox = { x: number; y: number; w: number; h: number; round: boo
 export type PhotoText = Spot & { text: string; style: number };
 export type PhotoSticker = Spot & { emoji: string };
 
+/** What 자르기 keeps, as 0–1 fractions of the turned picture. */
+export type CropRect = { x: number; y: number; w: number; h: number };
+export type CropHandle = "e" | "n" | "ne" | "nw" | "s" | "se" | "sw" | "w" | "move";
+
 export type PhotoEdit = {
   width: number | null;
   ratio: string;
+  /** The area picked by dragging; null = the centre of the ratio (the whole picture for 원본). */
+  crop: CropRect | null;
   /** 0 · 90 · 180 · 270, clockwise. */
   rotate: number;
   flip: boolean;
@@ -32,13 +38,13 @@ export type PhotoEdit = {
 };
 
 export const NO_EDIT: PhotoEdit = {
-  width: null, ratio: "원본", rotate: 0, flip: false, brightness: 100, contrast: 100, saturation: 100, gray: 0, sepia: 0,
+  width: null, ratio: "원본", crop: null, rotate: 0, flip: false, brightness: 100, contrast: 100, saturation: 100, gray: 0, sepia: 0,
   frame: 0, sign: { kind: "없음", text: "" }, mosaic: 0.03, mosaics: [], texts: [], stickers: [],
 };
 
 /** Anything chosen that changes the picture (the mosaic cell size alone does not). */
 export const isEdited = (e: PhotoEdit) =>
-  e.width !== null || /^\d+:\d+$/.test(e.ratio) || e.rotate !== 0 || e.flip || e.brightness !== 100 || e.contrast !== 100 ||
+  e.width !== null || /^\d+:\d+$/.test(e.ratio) || e.crop !== null || e.rotate !== 0 || e.flip || e.brightness !== 100 || e.contrast !== 100 ||
   e.saturation !== 100 || e.gray !== 0 || e.sepia !== 0 || e.frame !== 0 || (e.sign.kind !== "없음" && signText(e) !== "") ||
   e.mosaics.length > 0 || e.texts.some((t) => t.text.trim() !== "") || e.stickers.length > 0;
 
@@ -60,6 +66,66 @@ export function cropBox(w: number, h: number, ratio: string): { x: number; y: nu
   if (w / h > want) { const cw = Math.round(h * want); return { x: Math.round((w - cw) / 2), y: 0, w: cw, h }; }
   const ch = Math.round(w / want);
   return { x: 0, y: Math.round((h - ch) / 2), w, h: ch };
+}
+
+/** The area kept, in pixels: the dragged one, else the ratio's centre. */
+export function keptBox(w: number, h: number, e: Pick<PhotoEdit, "ratio" | "crop">) {
+  if (!e.crop) return cropBox(w, h, e.ratio);
+  const x = Math.round(e.crop.x * w), y = Math.round(e.crop.y * h);
+  return { x, y, w: Math.max(1, Math.min(w - x, Math.round(e.crop.w * w))), h: Math.max(1, Math.min(h - y, Math.round(e.crop.h * h))) };
+}
+
+/** The smallest side 자르기 leaves, as a fraction of the picture. */
+export const CROP_MIN = 0.05;
+const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * The crop area after dragging a handle by dx, dy (fractions of the picture). "move" keeps the size. With an aspect
+ * (width ÷ height, in fractions) the corner opposite the handle stays and the ratio is kept.
+ */
+export function dragCrop(start: CropRect, handle: CropHandle, dx: number, dy: number, aspect: number | null): CropRect {
+  if (handle === "move") return { ...start, x: within(start.x + dx, 0, 1 - start.w), y: within(start.y + dy, 0, 1 - start.h) };
+  const right = start.x + start.w, bottom = start.y + start.h;
+  const west = handle.includes("w"), north = handle.includes("n");
+  if (aspect !== null) {
+    const roomW = west ? right : 1 - start.x, roomH = north ? bottom : 1 - start.y;
+    const byX = start.w + (west ? -dx : dx), byY = (start.h + (north ? -dy : dy)) * aspect;
+    const want = Math.abs(byX - start.w) >= Math.abs(byY - start.w) ? byX : byY;
+    const max = Math.min(roomW, roomH * aspect);
+    const w = within(want, Math.min(max, Math.max(CROP_MIN, CROP_MIN * aspect)), max);
+    const h = w / aspect;
+    return { x: west ? right - w : start.x, y: north ? bottom - h : start.y, w, h };
+  }
+  let { x, y, w, h } = start;
+  if (west) { x = within(x + dx, 0, right - CROP_MIN); w = right - x; }
+  else if (handle.includes("e")) w = within(w + dx, CROP_MIN, 1 - x);
+  if (north) { y = within(y + dy, 0, bottom - CROP_MIN); h = bottom - y; }
+  else if (handle.includes("s")) h = within(h + dy, CROP_MIN, 1 - y);
+  return { x, y, w, h };
+}
+
+/** 오른쪽으로 90°: the crop area and its ratio turn with the picture. */
+export function turnRight(e: PhotoEdit): Partial<PhotoEdit> {
+  const rotate = rotateRight(e.rotate);
+  if (!e.crop) return { rotate };
+  const m = /^(\d+):(\d+)$/.exec(e.ratio);
+  return { rotate, ratio: m ? `${m[2]}:${m[1]}` : e.ratio, crop: { x: 1 - e.crop.y - e.crop.h, y: e.crop.x, w: e.crop.h, h: e.crop.w } };
+}
+/** 좌우 반전: the crop area mirrors with the picture. A turned picture is mirrored before the turn, so up and down swap. */
+export function mirrored(e: PhotoEdit): Partial<PhotoEdit> {
+  if (!e.crop) return { flip: !e.flip };
+  const { x, y, w, h } = e.crop;
+  return { flip: !e.flip, crop: e.rotate % 180 === 0 ? { x: 1 - x - w, y, w, h } : { x, y: 1 - y - h, w, h } };
+}
+
+/** 글 속 사진 크기: the handles on a photo and the smallest width they leave. */
+export type ResizeHandle = "e" | "ne" | "nw" | "se" | "sw" | "w";
+export const PHOTO_MIN_WIDTH = 50;
+/** The width after dragging a handle; a corner follows whichever direction moved more, and the ratio is kept. */
+export function resizedWidth(handle: ResizeHandle, w: number, h: number, dx: number, dy: number, min: number, max: number): number {
+  const byX = handle.includes("w") ? -dx : dx;
+  const byY = handle.length === 2 ? (handle.includes("n") ? -dy : dy) * (w / h) : 0;
+  return Math.round(within(w + (Math.abs(byX) >= Math.abs(byY) ? byX : byY), Math.min(min, max), max));
 }
 
 // 액자 (FRAMES order): 적용 안함, 하얀, 검은, 둥근, 투명 모서리, 낡은, 종이.
@@ -129,7 +195,7 @@ export function pictureArea(w: number, h: number, frame: number) {
 /** The picture's size after 회전 · 자르기 · 크기, before the frame. */
 export function editedSize(imgW: number, imgH: number, e: PhotoEdit) {
   const t = turnedSize(imgW, imgH, e.rotate);
-  const box = cropBox(t.w, t.h, e.ratio);
+  const box = keptBox(t.w, t.h, e);
   const scale = e.width && e.width < box.w ? e.width / box.w : 1;
   return { w: Math.max(1, Math.round(box.w * scale)), h: Math.max(1, Math.round(box.h * scale)), box, turned: t };
 }
