@@ -335,6 +335,11 @@ export interface PostTrashPage {
   pageSize: number;
 }
 
+/** GET /api/manage/trash/:id → data: one deleted post of mine with its body, to read before restoring it. 404 when it is not in my trash. */
+export interface PostTrashDetail extends PostTrashItem {
+  doc: TipTapDoc;
+}
+
 /** POST /api/manage/trash/restore { ids } (1–100) → data. Any id not in my trash: nothing changes, 404. */
 export interface PostTrashRestored {
   restored: number;

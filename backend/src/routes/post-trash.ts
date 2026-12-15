@@ -2,18 +2,19 @@
 // 민성 님 유저 시나리오 A "글 삭제와 휴지통"에서 찾은 후보: 지우기(DELETE /api/posts)는 deleted_at만 남기고, 휴지통 목록·복구·
 // 30일 뒤 삭제가 없었다.
 // - GET /api/manage/trash?page=&q=: 내가 지운 글(글·공지·페이지), 지운 때 최근 순, 한 쪽 20개. purgeAt = 완전 삭제될 때.
+// - GET /api/manage/trash/:id: 지운 글 하나의 본문(되살리기 전에 읽어 보기). 내 휴지통 글이 아니면 404.
 // - POST /api/manage/trash/restore { ids }: 되살린다. 하나라도 내 휴지통 글이 아니면 아무것도 바꾸지 않고 404.
 // - purgeOldTrash (scheduled.ts, 1시간마다): 지운 지 30일이 지난 글과 그 글에만 딸린 줄을 지운다. 사진·파일은 post_media 줄이
 //   사라지면 media-cleanup이 7일 뒤 R2에서 지운다.
 import { Router } from "express";
 import { env } from "cloudflare:workers";
-import type { PostTrashPage, PostTrashRestored } from "@api/posts";
+import type { PostTrashDetail, PostTrashItem, PostTrashPage, PostTrashRestored } from "@api/posts";
 import { requireUser } from "../http/auth";
 import { ApiError } from "../http/errors";
 import { idempotent, saveOnce } from "../http/idempotency";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
-import { DeletePostsBody, parseManageListQuery } from "./posts-schema";
+import { DeletePostsBody, parseManageListQuery, parsePostId } from "./posts-schema";
 import { purgeAtOf, purgeBefore } from "./post-trash-schema";
 
 const TRASH_PAGE_SIZE = 20;
@@ -21,6 +22,16 @@ const TRASH_PAGE_SIZE = 20;
 const PURGE_BATCH = 50;
 
 const trashNotFound = () => new ApiError(404, "NOT_FOUND", "휴지통에 없는 글이 있어요.");
+
+interface TrashRow { id: string; title: string; kind: string; is_notice: number; deleted_at: string }
+const TRASH_COLUMNS = "id, title, kind, is_notice, deleted_at";
+const toItem = (r: TrashRow): PostTrashItem => ({
+  id: r.id,
+  title: r.title,
+  kind: r.kind === "page" ? "page" : r.is_notice === 1 ? "notice" : "post",
+  deletedAt: r.deleted_at,
+  purgeAt: purgeAtOf(r.deleted_at),
+});
 
 export const managePostTrashRouter = Router();
 
@@ -36,21 +47,26 @@ managePostTrashRouter.get("/", async (req, res) => {
   const filter = where.join(" AND ");
   const [count, rows] = await env.DB.batch([
     env.DB.prepare(`SELECT count(*) AS n FROM posts WHERE ${filter}`).bind(...values),
-    env.DB.prepare(`SELECT id, title, kind, is_notice, deleted_at FROM posts WHERE ${filter} ORDER BY deleted_at DESC, id DESC LIMIT ? OFFSET ?`)
+    env.DB.prepare(`SELECT ${TRASH_COLUMNS} FROM posts WHERE ${filter} ORDER BY deleted_at DESC, id DESC LIMIT ? OFFSET ?`)
       .bind(...values, TRASH_PAGE_SIZE, (page - 1) * TRASH_PAGE_SIZE),
   ]);
   const data: PostTrashPage = {
-    items: ((rows?.results ?? []) as { id: string; title: string; kind: string; is_notice: number; deleted_at: string }[]).map((r) => ({
-      id: r.id,
-      title: r.title,
-      kind: r.kind === "page" ? "page" : r.is_notice === 1 ? "notice" : "post",
-      deletedAt: r.deleted_at,
-      purgeAt: purgeAtOf(r.deleted_at),
-    })),
+    items: ((rows?.results ?? []) as TrashRow[]).map(toItem),
     total: ((count?.results ?? [])[0] as { n: number } | undefined)?.n ?? 0,
     page,
     pageSize: TRASH_PAGE_SIZE,
   };
+  ok(res, data);
+});
+
+managePostTrashRouter.get("/:id", async (req, res) => {
+  const me = requireUser(res);
+  const id = parsePostId(String(req.params.id), trashNotFound);
+  const row = await env.DB.prepare(
+    `SELECT ${TRASH_COLUMNS}, content FROM posts WHERE id = ? AND author_id = ? AND status = 'PUBLISHED' AND deleted_at IS NOT NULL`,
+  ).bind(id, me).first<TrashRow & { content: string }>();
+  if (!row) throw trashNotFound();
+  const data: PostTrashDetail = { ...toItem(row), doc: JSON.parse(row.content) as PostTrashDetail["doc"] };
   ok(res, data);
 });
 

@@ -913,7 +913,7 @@
 .bl-revisions-view { overflow-y: auto; padding: var(--pe-s16) 0; }
 .bl-revisions-view h3 { margin: 0 var(--pe-s16) var(--pe-s12); font-size: var(--bl-fs-title); }
 .bl-revisions-view .bl-post-body { padding: 0 var(--pe-s16); }
-.bl .bl-revisions-restore { margin: var(--pe-s12) var(--pe-s16) calc(var(--pe-s16) + env(safe-area-inset-bottom)); height: var(--bl-input-h); border-radius: var(--pe-radius-lg); background: var(--pe-green); color: var(--pe-on-primary); font-size: var(--bl-fs-body); font-weight: var(--pe-fw-bold); }
+.bl .bl-revisions-restore { flex: none; margin: var(--pe-s12) var(--pe-s16) calc(var(--pe-s16) + env(safe-area-inset-bottom)); height: var(--bl-input-h); border-radius: var(--pe-radius-lg); background: var(--pe-green); color: var(--pe-on-primary); font-size: var(--bl-fs-body); font-weight: var(--pe-fw-bold); }
 .bl .bl-revisions-restore:disabled { opacity: var(--pe-disabled-opacity); }
 
 /* 링크 카드 (oglink, 2-7, #342): picture on the left, title · description · site on the right. Editor, preview and post page. */

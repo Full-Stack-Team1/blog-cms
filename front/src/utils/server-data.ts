@@ -1191,6 +1191,12 @@ export async function loadPostTrash(page: number, q: string): Promise<PostTrashP
   const r = await api<PostTrashPage>("GET", `/api/manage/trash?${params}`);
   return r.ok ? r.data : { error: r.error ?? "휴지통을 불러오지 못했어요." };
 }
+export type PostTrashDetail = PostTrashRow & { doc: JSONContent };
+/** GET /api/manage/trash/:id: one deleted post with its body. A string is what to say when it could not be read. */
+export async function loadTrashPost(id: string): Promise<PostTrashDetail | string> {
+  const r = await api<PostTrashDetail>("GET", `/api/manage/trash/${encodeURIComponent(id)}`);
+  return r.ok ? r.data : r.error ?? "지운 글을 불러오지 못했어요.";
+}
 /** POST /api/manage/trash/restore { ids }: back where they were; my blog list is read again. */
 export async function restorePosts(ids: string[]): Promise<string | null> {
   const r = await api("POST", "/api/manage/trash/restore", { ids });
