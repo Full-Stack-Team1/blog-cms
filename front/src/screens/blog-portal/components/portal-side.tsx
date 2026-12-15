@@ -15,7 +15,8 @@ import { GuestLoginLink } from "@/components/blog/guest-login";
 
 /** Rows per page in the 내 소식 box. */
 const BOX_SIZE = 5;
-const NOTICE_TEXT = { like: "님이 내 글에 공감했어요", comment: "님이 댓글을 남겼어요", neighbor: "님이 이웃으로 추가했어요" } as const;
+/** 줄은 "<이름>님 · <문구>"로 그린다(글이 있는 알림은 문구 자리에 글 제목). */
+const NOTICE_TEXT = { like: "내 글에 공감했어요", comment: "댓글을 남겼어요", neighbor: "이웃으로 추가했어요" } as const;
 type Tab = "news" | "mine" | "neighbors";
 
 export function PortalSide() {
@@ -111,23 +112,26 @@ export function PortalSide() {
         </div>
       </section>
 
-      <section className="bp-side-section" aria-label="추천 블로거">
-        <h2>추천 블로거</h2>
-        <ul className="bp-bloggers">
-          {recommend.map((u) => {
-            const on = b.follows.has(u.id) || MY_NEIGHBORS.some((n) => n.userId === u.id);
-            return (
-              <li key={u.id}>
-                <Link to={blogHref.blog(u.id)}>
-                  <img className="bl-avatar is-row" src={u.avatar} alt="" loading="lazy" />
-                  <span><b>{u.blogTitle}</b><small>{u.intro}</small></span>
-                </Link>
-                <button type="button" className={`bp-follow${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => b.follow(u.id)}>{on ? "이웃" : <><Plus size={icon.sm} aria-hidden /> 이웃추가</>}</button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      {/* 모두 이웃이면 추천할 사람이 없다: 제목만 남지 않게 칸을 뺀다. */}
+      {recommend.length > 0 && (
+        <section className="bp-side-section" aria-label="추천 블로거">
+          <h2>추천 블로거</h2>
+          <ul className="bp-bloggers">
+            {recommend.map((u) => {
+              const on = b.follows.has(u.id) || MY_NEIGHBORS.some((n) => n.userId === u.id);
+              return (
+                <li key={u.id}>
+                  <Link to={blogHref.blog(u.id)}>
+                    <img className="bl-avatar is-row" src={u.avatar} alt="" loading="lazy" />
+                    <span><b>{u.blogTitle}</b><small>{u.intro}</small></span>
+                  </Link>
+                  <button type="button" className={`bp-follow${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => b.follow(u.id)}>{on ? "이웃" : <><Plus size={icon.sm} aria-hidden /> 이웃추가</>}</button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {monthlySection}
     </aside>
