@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";
 import type { Block } from "@/utils/post-editor-config";
+import { ContextToolbar } from "./context-toolbar";
 import { ResizeDots, type ResizeStart } from "./resize-dots";
 import { TextEditable } from "./text-editable";
 
@@ -23,6 +24,8 @@ export function ImageBlock({ s, block }: { s: PostEditorState; block: Block }) {
 
   return (
     <figure ref={figure} className={`pe-media pe-image is-${block.arrange}${width || inline || !block.src ? "" : " is-natural"}`} style={width ? { width, maxWidth: "100%" } : undefined}>
+      {/* Here, not on the block: the block is as wide as the post, the photo may be smaller. */}
+      {s.selected === block.id && <ContextToolbar s={s} block={block} />}
       <div className="pe-image-box">
         {block.src ? <img loading="lazy" src={block.src} alt={block.sub || "사진"} draggable={false} /> : <div className="pe-media-empty" aria-hidden />}
         {s.selected === block.id && block.src && !inline && (
