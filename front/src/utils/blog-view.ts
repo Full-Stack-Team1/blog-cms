@@ -1,5 +1,6 @@
 // Pure rules for the blog screens: who sees which post, feed order, time labels. No React, so tests can call them.
 import { COMMENTS, MY_NEIGHBORS, POSTS, type BlogComment, type BlogPost } from "@/dummy/blog";
+import { NO_CATEGORY } from "@/hooks/use-post-editor";
 
 /** Posts on `owner`'s blog as `viewer` sees them: the owner sees every post, others only 공개 posts. Newest first. */
 export function blogPosts(owner: string, viewer: string, category: string | null = null, posts = POSTS): BlogPost[] {
@@ -7,6 +8,10 @@ export function blogPosts(owner: string, viewer: string, category: string | null
     .filter((p) => p.userId === owner && (viewer === owner || p.visibility === "public") && (!category || p.category === category))
     .sort((a, b) => b.at.localeCompare(a.at));
 }
+
+/** The rows of a blog's 분류 list: its categories, then 카테고리 없음 when some shown post has none (so the counts add up to 전체보기). */
+export const shownCategories = (names: string[], posts: BlogPost[]): string[] =>
+  posts.some((p) => p.category === NO_CATEGORY) && !names.includes(NO_CATEGORY) ? [...names, NO_CATEGORY] : names;
 
 export type FeedItem = { post: BlogPost; recommended: boolean };
 

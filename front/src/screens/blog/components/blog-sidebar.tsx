@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowUp, House, PanelLeftClose, PanelLeftOpen, Search } from
 import { icon } from "@/ui/theme";
 import { CATEGORIES, DAILY_VIEWS, ME } from "@/dummy/blog";
 import { postOwner } from "@/utils/server-data";
-import { blogPosts } from "@/utils/blog-view";
+import { blogPosts, shownCategories } from "@/utils/blog-view";
 import { blogHref, type BlogRoute } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { TagList, useBlogTags } from "@/components/blog/tag-list";
@@ -100,7 +100,7 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
         <nav aria-label="분류">
           <Link className="bl-side-title" to={blogHref.blog(owner)} aria-current={route.screen === "blog" && !current ? "page" : undefined}>분류 전체보기{showCount && <> <small>({posts.length})</small></>}</Link>
           <ul className="bl-side-list">
-            {(CATEGORIES[owner] ?? []).map((c) => (
+            {shownCategories(CATEGORIES[owner] ?? [], posts).map((c) => (
               <li key={c}><Link to={blogHref.blog(owner, c)} aria-current={current === c ? "page" : undefined} title={c}>{shortName(c)}{showCount && <> <small>({posts.filter((p) => p.category === c).length})</small></>}</Link></li>
             ))}
           </ul>
