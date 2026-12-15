@@ -1,5 +1,7 @@
 // 운영자 화면 설계서 2장 "메뉴 (최종 이름)" 24개. 메뉴 이름과 주소(7장)만 바꾸고 묶음·순서·화면은 그대로다.
 // 데스크톱 머리글과 좁은 화면 메뉴가 같이 쓴다.
+import { ISSUE_TITLE } from "@/utils/brand";
+
 export type OperatorNavItem = { href: string; label: string };
 export type OperatorNavGroup = { label: string; items: OperatorNavItem[] };
 export type OperatorNavEntry = OperatorNavItem | OperatorNavGroup;
@@ -34,15 +36,15 @@ export const OPERATOR_NAV: OperatorNavEntry[] = [
       { href: "/moderator/home", label: "블로그 홈 관리" },
       // 홈 글 고르기: 오늘의 블로그·핫토픽 묶음·FOCUS 묶음(#434)
       { href: "/moderator/home-picks", label: "홈 글 고르기" },
-      // blog's issue: 운영자가 올리는 블로그 소식(#433)
-      { href: "/moderator/issues", label: "blog's issue" },
+      // 레지스트로 소식: 운영자가 올리는 블로그 소식(#433)
+      { href: "/moderator/issues", label: ISSUE_TITLE },
       // 고객센터: 회원 문의(/blog/support)에 답한다(#435). 가져온 "고객센터"와 "문의 채팅"을 하나로 묶었다
       { href: "/moderator/support", label: "고객센터" },
       // 댓글 관리·금칙어·운영자 매뉴얼은 가져온 화면을 지우고 블로그에 맞게 새로 썼다(#436)
       { href: "/moderator/comments", label: "댓글 관리" },
       { href: "/moderator/banned-words", label: "금칙어" },
       { href: "/moderator/manual", label: "운영자 매뉴얼" },
-      // 외부 블로그 가져오기·공지 팝업은 뺐다(#436). 공지는 blog's issue로 한다
+      // 외부 블로그 가져오기·공지 팝업은 뺐다(#436). 공지는 레지스트로 소식으로 한다
     ],
   },
   { href: "/moderator/site-settings", label: "사이트 정보" },

@@ -9,8 +9,8 @@ import { blogHref } from "@/utils/blog-routes";
 export function OperatorModeLink() {
   if (!isOperator()) return null;
   return (
-    <Link className="bl-operator-link" to={blogHref.operator}>
-      <ShieldCheck size={icon.sm} aria-hidden />운영자 모드
+    <Link className="bl-operator-link" to={blogHref.operator} aria-label="운영자 모드">
+      <ShieldCheck size={icon.sm} aria-hidden /><span>운영자 모드</span>
     </Link>
   );
 }

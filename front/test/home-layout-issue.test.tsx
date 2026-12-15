@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // #433: 블로그 홈 영역은 운영자가 정한 순서의 상자로 놓이고(숨긴 영역은 빠짐), 숨긴 주제는 주제 목록에서 빠지며,
-// blog's issue 목록·글·댓글(허용된 글만)이 보인다. 로컬 로그인 모드(서버 없음)로 그린다.
+// 레지스트로 소식 목록·글·댓글(허용된 글만)이 보인다. 로컬 로그인 모드(서버 없음)로 그린다.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
 import { render } from "./render";
@@ -76,7 +76,7 @@ describe("블로그 홈 배치", () => {
   });
 });
 
-describe("blog's issue", () => {
+describe("레지스트로 소식", () => {
   it("주소: /blog/issue는 목록, /blog/issue/:id는 글", () => {
     expect(parseBlogPath(["issue"])).toEqual({ screen: "issue", id: null });
     expect(parseBlogPath(["issue", "abc"])).toEqual({ screen: "issue", id: "abc" });
@@ -85,15 +85,15 @@ describe("blog's issue", () => {
 
   it("블로그 홈 맨 위에 최신 소식 한 줄이 있다", async () => {
     render(<BlogApp slug={[]} category={null} />);
-    expect((await screen.findByRole("link", { name: /blog's issue.*게시판을 열었어요/ })).getAttribute("href")).toBe("/blog/issue/issue-2");
+    expect((await screen.findByRole("link", { name: /레지스트로 소식.*게시판을 열었어요/ })).getAttribute("href")).toBe("/blog/issue/issue-2");
   });
 
   it("위 메뉴 '이달의 블로그' 옆에 있고, 목록은 새 글부터 '운영자'로 보인다", async () => {
     render(<BlogApp slug={["issue"]} category={null} />, "/blog/issue");
-    const tab = screen.getByRole("link", { name: "blog's issue" });
+    const tab = screen.getByRole("link", { name: "레지스트로 소식" });
     expect(tab.getAttribute("aria-current")).toBe("page");
     const titles = await screen.findAllByRole("link", { name: /예약 발행을 시작했어요|게시판을 열었어요/ });
-    expect(titles[0].textContent).toContain("blog's issue 게시판을 열었어요");
+    expect(titles[0].textContent).toContain("레지스트로 소식 게시판을 열었어요");
     expect(titles[1].textContent).toContain("댓글 막음");
   });
 

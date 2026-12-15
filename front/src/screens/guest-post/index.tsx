@@ -10,6 +10,8 @@ import { dotDateTime } from "@/utils/blog-view";
 import { isServerId, postIdOfSlug } from "@/utils/server-data";
 import { RichDocView } from "@/components/blog/rich-doc-view";
 import { LegalFooter } from "@/screens/legal/legal-footer";
+import { BrandMark } from "@/components/brand/brand-mark";
+import { LOGO_WORD } from "@/utils/brand";
 
 type GuestPost = { id: string; title: string; doc: JSONContent; visibility: string; publishedAt: string };
 
@@ -34,7 +36,7 @@ export function GuestPostPage({ id: key, next }: { id: string; next: string }) {
   return (
     <div className="lgl">
       <header className="lgl-head">
-        <Link className="lg-brand lgl-brand" to={login}><span className="lg-logo" aria-hidden>B</span>blog</Link>
+        <Link className="lg-brand lgl-brand" to={login}><BrandMark className="lg-logo" />{LOGO_WORD}</Link>
       </header>
       <main className="lgl-main">
         {/* A full screen tall while loading, so the footer is below the fold from the start and the post does not push it (Lighthouse CLS, #456). */}

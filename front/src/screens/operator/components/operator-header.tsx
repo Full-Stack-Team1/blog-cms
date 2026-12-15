@@ -23,14 +23,16 @@ import { cn } from "@/ui/lib/cn";
 import { blogHref } from "@/utils/blog-routes";
 import { activeHref, isNavGroup, navFor } from "../navigation";
 import { staffLevel } from "@/utils/operator";
+import { BrandMark } from "@/components/brand/brand-mark";
+import { LOGO_WORD } from "@/utils/brand";
 
 const itemClass = (active: boolean) => cn("h-auto px-3 py-2 font-bold text-muted-foreground text-sm no-underline", active && "bg-muted text-foreground");
 
 function Logo() {
   return (
     <Link aria-label="블로그 운영자 첫 화면" className="flex shrink-0 items-center gap-2 font-extrabold text-foreground text-lg no-underline" to={blogHref.operator}>
-      <span aria-hidden className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground text-sm">b</span>
-      blog
+      <BrandMark className="size-7 shrink-0" />
+      {LOGO_WORD}
     </Link>
   );
 }

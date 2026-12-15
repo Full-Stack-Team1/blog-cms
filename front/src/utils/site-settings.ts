@@ -22,12 +22,12 @@ export type SiteSettingsBody = Omit<SiteSettings, "updatedAt">;
 
 /** 서버 routes/site-settings-schema.ts SITE_DEFAULTS와 같다. */
 export const SITE_DEFAULTS: SiteSettings = {
-  serviceIntro: "blog는 글을 쓰고 이웃과 나누는 블로그 서비스입니다.",
-  operatorName: "blog 운영팀",
+  serviceIntro: "레지스트로는 글을 쓰고 이웃과 나누는 블로그 서비스입니다.",
+  operatorName: "레지스트로 운영팀",
   contactEmail: "",
-  privacyOfficer: "blog 운영팀 팀장",
+  privacyOfficer: "레지스트로 운영팀 팀장",
   privacyEmail: "",
-  siteDescription: "Full Stack Team1 블로그 및 콘텐츠 관리 시스템",
+  siteDescription: "레지스트로는 글로 기록하고 이웃과 나누는 블로그입니다.",
   shareImageId: null,
   updatedAt: null,
 };

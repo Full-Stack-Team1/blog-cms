@@ -7,6 +7,8 @@ import type { PostEditorState } from "@/hooks/use-post-editor";
 import { blogHref } from "@/utils/blog-routes";
 import { useDrafts } from "@/utils/drafts";
 import { ToolbarTip } from "./toolbar-tip";
+import { BrandMark } from "@/components/brand/brand-mark";
+import { LOGO_WORD } from "@/utils/brand";
 
 const timeLabel = (d: Date) => d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: true });
 
@@ -18,8 +20,8 @@ export function EditorTopBar({ s, dark, onDark }: { s: PostEditorState; dark: bo
   return (
     <div className="pe-topbar">
       <Link className="pe-logo" to={blogHref.feed} aria-label="블로그 홈">
-        <span className="pe-logo-mark" aria-hidden>b</span>
-        <span className="pe-logo-word">blog</span>
+        <BrandMark className="pe-logo-mark" />
+        <span className="pe-logo-word">{LOGO_WORD}</span>
       </Link>
       <div className="pe-topbar-menu">
         {s.changedAt && <span className="pe-autosave">자동저장 {timeLabel(s.changedAt)}</span>}

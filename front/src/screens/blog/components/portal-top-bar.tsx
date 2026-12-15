@@ -13,13 +13,15 @@ import { OperatorModeLink } from "@/components/blog/operator-mode-link";
 import { BlogMenuButtons } from "@/components/blog/blog-menu-buttons";
 import { GuestLoginLink } from "@/components/blog/guest-login";
 import { isGuest } from "@/utils/server-data";
+import { BrandMark } from "@/components/brand/brand-mark";
+import { ISSUE_TITLE, LOGO_WORD, SITE_NAME } from "@/utils/brand";
 
 export type PortalTab = "home" | "topic" | "monthly" | "issue";
 const TABS: { key: PortalTab; label: string; href: string }[] = [
   { key: "home", label: "블로그 홈", href: blogHref.feed },
   { key: "topic", label: "주제별 보기", href: blogHref.explore },
   { key: "monthly", label: "이달의 블로그", href: blogHref.monthly },
-  { key: "issue", label: "blog's issue", href: blogHref.issue() },
+  { key: "issue", label: ISSUE_TITLE, href: blogHref.issue() },
 ];
 /** 검색 범위 (유저 시나리오 C9): 글은 글 검색, 블로그·별명·아이디는 회원(블로그 주인)을 별명·아이디로 찾는다. */
 const SCOPES = ["글", "블로그", "별명·아이디"] as const;
@@ -34,7 +36,7 @@ export function PortalTopBar({ current }: { current: PortalTab | null }) {
   if (isGuest()) return (
     <header className="bp-top">
       <div className="bp-top-row">
-        <Link className="bp-logo" to={blogHref.feed} aria-label="blog 첫 화면" data-guest-ok><span className="bp-logo-mark" aria-hidden>b</span>blog</Link>
+        <Link className="bp-logo" to={blogHref.feed} aria-label={`${SITE_NAME} 첫 화면`} data-guest-ok><BrandMark className="bp-logo-mark" />{LOGO_WORD}</Link>
         <div className="bp-top-right"><GuestLoginLink className="bp-login" /></div>
       </div>
       <nav className="bp-tabs" aria-label="블로그 메뉴">
@@ -45,7 +47,7 @@ export function PortalTopBar({ current }: { current: PortalTab | null }) {
   return (
     <header className="bp-top">
       <div className="bp-top-row">
-        <Link className="bp-logo" to={blogHref.feed} aria-label="blog 첫 화면"><span className="bp-logo-mark" aria-hidden>b</span>blog</Link>
+        <Link className="bp-logo" to={blogHref.feed} aria-label={`${SITE_NAME} 첫 화면`}><BrandMark className="bp-logo-mark" />{LOGO_WORD}</Link>
         <form className="bp-search" role="search" onSubmit={(e) => { e.preventDefault(); const params = new URLSearchParams();
           if (q) params.set("q", q);
           if (scope !== "글") params.set("scope", "blog");

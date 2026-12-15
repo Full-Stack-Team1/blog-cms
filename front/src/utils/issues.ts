@@ -1,4 +1,4 @@
-// blog's issue 게시판 (#433, button_action.md 8-18·10-7, 서버 api/issues.ts). 운영자가 올리는 블로그 소식과 회원 댓글.
+// 레지스트로 소식 게시판 (#433, button_action.md 8-18·10-7, 서버 api/issues.ts). 운영자가 올리는 블로그 소식과 회원 댓글.
 // 로컬 로그인 모드(vite dev, 서버 없음)는 더미 소식 2개로 같은 화면을 쓰고, 쓰기는 이 탭에서만 기억한다.
 import { api } from "@/utils/api";
 import { usesLocalAuth } from "@/utils/local-auth";
@@ -24,7 +24,7 @@ const failed = <T>(r: { error: string | null; status: number; fields: { message:
 // ---- 로컬 로그인 모드 ----
 const LOCAL: IssueDetail[] = [
   {
-    id: "issue-2", title: "blog's issue 게시판을 열었어요", body: "블로그를 어떻게 고쳤는지, 어떤 기능이 새로 생겼는지 이곳에서 알려 드려요.\n궁금한 점은 댓글로 남겨 주세요.",
+    id: "issue-2", title: "레지스트로 소식 게시판을 열었어요", body: "블로그를 어떻게 고쳤는지, 어떤 기능이 새로 생겼는지 이곳에서 알려 드려요.\n궁금한 점은 댓글로 남겨 주세요.",
     commentsAllowed: true, pinned: false, createdAt: "2026-12-12T01:00:00.000Z", updatedAt: "2026-12-12T01:00:00.000Z", comments: [],
   },
   {
