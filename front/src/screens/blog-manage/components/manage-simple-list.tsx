@@ -2,6 +2,7 @@
 // toolbar ☐ · 변경 ⌄ (서식 관리: 삭제) · 검색, and the "아직 등록된 ○○가 없습니다. / 새 ○○ 쓰기" empty box.
 // On the server (#317): GET /api/manage/notices|pages|templates?page=&q= (20 a page), 삭제 = DELETE the same address —
 // notices and pages go to the trash (휴지통), templates are deleted for good. vite dev keeps the stand-in rows.
+import { useFirstPageOn, usePageParam } from "@/hooks/use-page-param";
 import { Link } from "react-router-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, PenLine } from "lucide-react";
@@ -23,14 +24,14 @@ export function ManageSimpleList({ title, noun, items, kind }: { title: string; 
   const [rows, setRows] = useState(server ? [] : items);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePageParam();
   const [paging, setPaging] = useState({ total: 0, pages: 1, loading: server });
   const [again, setAgain] = useState(0);
   const sayRef = useRef(b.say);
   sayRef.current = b.say;
   const say = useCallback((text: string) => sayRef.current(text), []);
   const write = `${blogHref.write}?type=${kind}`;
-  useEffect(() => { setPage(1); }, [q, kind]);
+  useFirstPageOn([q], page, setPage);
   useEffect(() => {
     if (!server) return;
     let live = true;

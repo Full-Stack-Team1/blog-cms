@@ -2,6 +2,7 @@
 // The list shows 10 a page, pinned posts first (#434) then newest; a post shows its text as written (line breaks kept) and, when the operator allowed it,
 // members' comments: anyone signed in may add one, and remove their own (operators may remove any).
 import { type FormEvent, useEffect, useState } from "react";
+import { usePageParam } from "@/hooks/use-page-param";
 import { Link } from "react-router-dom";
 import { MessageCircle, Pin } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -21,7 +22,7 @@ export function IssuePageScreen({ id }: { id: string | null }) {
 }
 
 function IssueList() {
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePageParam();
   const [data, setData] = useState<IssuePage | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {

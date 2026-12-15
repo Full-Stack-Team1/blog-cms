@@ -9,10 +9,10 @@ import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { pageTitle } from "@/utils/page-title";
-import { isGuest, screenUser, useServerData } from "@/utils/server-data";
+import { isGuest, postOwner, screenUser, useServerData } from "@/utils/server-data";
 import { useGuestClick } from "@/components/blog/guest-login";
 import { blogHref, parseBlogPath, type ManagePage, type SettingPage } from "@/utils/blog-routes";
-import { ME, POSTS, USERS } from "@/dummy/blog";
+import { ME, USERS } from "@/dummy/blog";
 import { useBlogFavicon } from "@/hooks/use-blog-favicon";
 import { BlogContext } from "@/contexts/blog-context";
 import { useSharedBlogState } from "@/contexts/blog-state";
@@ -84,7 +84,7 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
 
   const owner = route.screen === "blog" || route.screen === "guestbook" ? route.owner : null;
   // The tab shows the 파비콘 of the blog being read: its home, guestbook or one of its posts (#395).
-  const shownBlog = owner ?? (route.screen === "post" ? POSTS.find((p) => p.id === route.id)?.userId ?? null : null);
+  const shownBlog = owner ?? (route.screen === "post" ? postOwner(route.id) : null);
   useBlogFavicon(shownBlog ? USERS[shownBlog]?.favicon : undefined);
   const inPortal = !phone && route.screen in PORTAL;
   const portal = inPortal ? PORTAL[route.screen as keyof typeof PORTAL] : null;

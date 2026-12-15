@@ -17,7 +17,9 @@ export function restoredVisit(key: string) {
 }
 
 export function useScrollMemory() {
-  const { key } = useLocation();
+  const { key, state } = useLocation();
+  // 같은 목록에서 페이지 번호만 바꾼 이동(hooks/use-page-param.ts)은 보던 자리를 지킨다.
+  const keep = (state as { keepScroll?: boolean } | null)?.keepScroll === true;
   const type = useNavigationType();
 
   useEffect(() => {
@@ -35,8 +37,8 @@ export function useScrollMemory() {
     const save = () => { if (!holding) positions.set(key, window.scrollY); };
     window.addEventListener("scroll", save, { passive: true });
     if (saved === undefined) {
-      window.scrollTo(0, 0);
-      positions.set(key, 0);
+      if (!keep) window.scrollTo(0, 0);
+      positions.set(key, keep ? window.scrollY : 0);
       return () => window.removeEventListener("scroll", save);
     }
 
@@ -54,5 +56,5 @@ export function useScrollMemory() {
       release();
       window.removeEventListener("scroll", save);
     };
-  }, [key, type]);
+  }, [key, type, keep]);
 }

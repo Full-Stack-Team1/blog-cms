@@ -5,7 +5,8 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowUp, House, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { CATEGORIES, DAILY_VIEWS, ME, POSTS } from "@/dummy/blog";
+import { CATEGORIES, DAILY_VIEWS, ME } from "@/dummy/blog";
+import { postOwner } from "@/utils/server-data";
 import { blogPosts } from "@/utils/blog-view";
 import { blogHref, type BlogRoute } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
@@ -31,7 +32,10 @@ const DEFAULT_MODULES = ["프로필", "방문자 수", "검색", "카테고리",
 
 export function BlogSidebar({ route }: { route: BlogRoute }) {
   const navigate = useNavigate();
-  const owner = route.screen === "blog" || route.screen === "guestbook" ? route.owner : route.screen === "post" ? POSTS.find((p) => p.id === route.id)?.userId ?? ME : ME;
+  // 글 보기는 그 글 주인의 블로그를 그린다. 글을 읽기 전이나 없는 글이면 주인을 몰라서 위 단추만 둔다(전에는 내 블로그가 나왔다).
+  const writer = route.screen === "post" ? postOwner(route.id) : null;
+  const unknown = route.screen === "post" && writer === null;
+  const owner = route.screen === "blog" || route.screen === "guestbook" ? route.owner : writer ?? ME;
   const u = useUser(owner);
   const posts = blogPosts(owner, ME);
   const current = route.screen === "blog" ? route.category : null;
@@ -58,9 +62,9 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
       <Link className="bl-side-toggle" to={blogHref.feed} aria-label="블로그 홈"><House size={icon.lg} aria-hidden /></Link>
     </div>
   );
-  if (!open) {
+  if (!open || unknown) {
     return (
-      <aside className="bl-side is-closed" aria-label="블로그 사이드바">
+      <aside className={`bl-side${open ? "" : " is-closed"}`} aria-label="블로그 사이드바">
         {top}
       </aside>
     );

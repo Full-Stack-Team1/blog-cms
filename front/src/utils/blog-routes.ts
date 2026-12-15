@@ -26,6 +26,8 @@ export function rememberSlug(id: string, slug: string | null | undefined): void 
 }
 /** The post id of a slug the screen already knows (so /blog/p/<slug> opens without asking the server); undefined otherwise. */
 export const idOfKnownSlug = (slug: string) => SLUG_IDS.get(slug);
+/** The post id of a /blog/p/<key> address: a known slug's id, else the key itself (an id). */
+export const postIdOfKey = (key: string) => idOfKnownSlug(key) ?? key;
 /** The address word of a post: its slug once known, else its id. */
 export const postKeyOf = (id: string) => POST_SLUGS.get(id) ?? id;
 /** Id of the comment area on the post page. */
