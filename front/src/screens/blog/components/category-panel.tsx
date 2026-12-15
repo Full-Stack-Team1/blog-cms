@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { Settings, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { CATEGORIES, ME } from "@/dummy/blog";
-import { blogPosts } from "@/utils/blog-view";
+import { blogPosts, shownCategories } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { useCategoryDisplay } from "@/hooks/use-category-display";
@@ -38,7 +38,7 @@ export function CategoryPanel({ owner, current }: { owner: string; current: stri
           <li className="is-all">
             <Link to={blogHref.blog(owner)} aria-current={!current ? "page" : undefined} onClick={close}><span>전체글</span>{showCount && <span>{all.length}</span>}</Link>
           </li>
-          {(CATEGORIES[owner] ?? []).map((cat) => (
+          {shownCategories(CATEGORIES[owner] ?? [], all).map((cat) => (
             <li key={cat}>
               <Link to={blogHref.blog(owner, cat)} aria-current={current === cat ? "page" : undefined} onClick={close}>
                 <span title={cat}>{shortName(cat)}{isNew(cat) && <i className="bl-new" aria-label="새 글">N</i>}</span>
