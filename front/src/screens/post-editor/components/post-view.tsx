@@ -8,6 +8,8 @@ import type { PostEditorState } from "@/hooks/use-post-editor";
 import { FONT_FAMILY } from "@/utils/post-editor-config";
 import { blogHref } from "@/utils/blog-routes";
 import { PostViewBlock } from "./post-view-block";
+import { BrandMark } from "@/components/brand/brand-mark";
+import { LOGO_WORD } from "@/utils/brand";
 
 const VISIBILITY_LABEL: Record<string, string> = { public: "전체공개", neighbor: "이웃공개", mutual: "서로이웃공개", private: "비공개" };
 const MINUTE_MS = 60_000;
@@ -27,7 +29,7 @@ export function PostView({ s, author, dark, onDark }: { s: PostEditorState; auth
   return (
     <div className="pv">
       <header className="pv-top">
-        <Link className="pe-logo" to={blogHref.feed} aria-label="블로그 홈"><span className="pe-logo-mark" aria-hidden>b</span><span className="pe-logo-word">blog</span></Link>
+        <Link className="pe-logo" to={blogHref.feed} aria-label="블로그 홈"><BrandMark className="pe-logo-mark" /><span className="pe-logo-word">{LOGO_WORD}</span></Link>
         <span className="pe-grow" />
         <button type="button" className="pe-theme-toggle" aria-pressed={dark} aria-label={dark ? "라이트 테마로 바꾸기" : "다크 테마로 바꾸기"} onClick={() => onDark(!dark)}>
           {dark ? <Sun size={icon.md} aria-hidden /> : <Moon size={icon.md} aria-hidden />}

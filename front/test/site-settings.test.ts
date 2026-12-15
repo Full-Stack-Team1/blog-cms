@@ -9,8 +9,8 @@ const contact = (doc: ReturnType<typeof privacyDoc>) => doc.sections.find((s) =>
 describe("privacyDoc", () => {
   it("기본값은 지금 문구와 같다", () => {
     const doc = privacyDoc(SITE_DEFAULTS);
-    expect(doc.intro.startsWith("blog 운영팀은 ")).toBe(true);
-    expect(contact(doc)).toEqual(["개인정보 보호책임자: blog 운영팀 팀장", PRIVACY_EMAIL_PENDING]);
+    expect(doc.intro.startsWith("레지스트로 운영팀은 ")).toBe(true);
+    expect(contact(doc)).toEqual(["개인정보 보호책임자: 레지스트로 운영팀 팀장", PRIVACY_EMAIL_PENDING]);
   });
   it("운영자가 정한 값으로 채우고 받침에 맞춰 은/는을 고른다", () => {
     const doc = privacyDoc({ operatorName: "블로그", privacyOfficer: "홍길동", privacyEmail: "privacy@example.com" });

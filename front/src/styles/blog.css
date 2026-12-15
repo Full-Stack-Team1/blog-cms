@@ -44,6 +44,8 @@
 .bl-top { position: sticky; top: 0; z-index: var(--pe-z-sticky); display: flex; align-items: center; gap: var(--pe-s4); height: var(--bl-top-h); padding: 0 calc(var(--bl-side) - var(--pe-s8)) 0 var(--bl-side); background: var(--bl-glass-strong); backdrop-filter: var(--bl-blur); }
 .bl-logo-wrap { position: relative; margin-right: auto; }
 .bl .bl-logo { display: inline-flex; align-items: center; gap: var(--pe-s4); font-size: var(--bl-logo-fs); font-weight: var(--pe-fw-heavy); letter-spacing: var(--bl-logo-track); color: var(--pe-ink); }
+/* 휴대폰 머리줄: 로고(registro)와 단추들이 한 줄에 들어가게 운영자 모드는 방패만 보인다(이름은 aria-label). */
+.bl-top.is-feed .bl-operator-link span { display: none; }
 .bl-menu { position: absolute; top: 100%; left: 0; z-index: var(--pe-z-option); min-width: var(--pe-option-w); padding: var(--pe-s6) 0; border: 1px solid var(--pe-border-option); border-radius: var(--pe-radius-lg); background: var(--pe-surface); box-shadow: var(--pe-shadow-option); }
 .bl-menu a { display: block; padding: var(--pe-s10) var(--pe-s16); font-size: var(--bl-fs-body); }
 .bl-top.is-blog { position: fixed; left: 0; right: 0; background: transparent; backdrop-filter: none; color: var(--bl-on-cover); padding-left: calc(var(--bl-side) - var(--pe-s8)); }
@@ -435,7 +437,7 @@
 .bp-top-row, .bp-tabs { display: flex; align-items: center; width: min(var(--bp-w), calc(100% - var(--bl-side) * 2)); margin: 0 auto; }
 .bp-top-row { gap: var(--pe-s24); height: var(--bp-top-h); border-bottom: 1px solid var(--pe-line); }
 .bp-logo { display: inline-flex; align-items: center; gap: var(--pe-s6); color: var(--pe-ink); font-size: var(--bp-logo-fs); font-weight: var(--pe-fw-heavy); letter-spacing: var(--bl-logo-track); }
-.bp-logo-mark { display: inline-grid; place-items: center; width: var(--bp-logo-mark); height: var(--bp-logo-mark); border-radius: var(--pe-radius-round); background: var(--pe-ink); color: var(--pe-surface); font-size: var(--bl-fs-body); }
+.bp-logo-mark { flex: none; width: var(--bp-logo-mark); height: var(--bp-logo-mark); }
 .bp-search { display: flex; align-items: center; min-width: 0; width: var(--bp-search-w); height: var(--bp-search-h); padding: 0 var(--pe-s12) 0 0; border: 1px solid var(--pe-border); border-radius: var(--bp-search-h); }
 .bl .bp-search-scope { position: relative; flex: none; width: var(--bp-scope-w); height: 60%; border-right: 1px solid var(--pe-border); }
 .bp-search-scope select { width: 100%; height: 100%; padding: 0 var(--pe-s16); border: 0; background: transparent; color: var(--pe-ink); font: inherit; font-size: var(--bl-fs-body); }
@@ -503,7 +505,7 @@
 .bp-box:empty { display: none; }
 .bp-box > .bp-neighbor, .bp-box > .bp-focus:first-child { margin-top: 0; }
 .bp-band.is-inline { grid-template-columns: minmax(0, 1fr); padding: var(--pe-s20); border-radius: var(--pe-radius-md); }
-/* #434: the one-line news on top of the blog home (blog's issue, pinned or newest). */
+/* #434: the one-line news on top of the blog home (레지스트로 소식, pinned or newest). */
 .bp-issue-line { display: flex; align-items: center; gap: var(--pe-s8); width: min(var(--bp-w), calc(100% - var(--bl-side) * 2)); margin: var(--pe-s12) auto; padding: var(--pe-s10) var(--pe-s16); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-md); color: var(--pe-text); font-size: var(--bl-fs-meta); }
 .bp-issue-line em { flex: none; color: var(--pe-green); font-style: normal; font-weight: var(--pe-fw-bold); }
 .bp-issue-line span { overflow: hidden; flex: 1; white-space: nowrap; text-overflow: ellipsis; }
@@ -542,7 +544,7 @@
 .bs-closed p { margin: 0; }
 .bs-closed .bs-new { justify-self: stretch; }
 .bp-page > .lgl-footer { margin-top: var(--pe-s40); }
-/* blog's issue (#433, /blog/issue). */
+/* 레지스트로 소식 (#433, /blog/issue). */
 .bi-lead { margin: 0 0 var(--pe-s16); color: var(--pe-muted); font-size: var(--bl-fs-body); }
 .bi-list { border-top: 1px solid var(--pe-line); }
 .bi-list li { border-bottom: 1px solid var(--pe-line); }

@@ -9,6 +9,8 @@ import { useTheme } from "@/contexts/theme";
 import { safeNext } from "@/utils/login";
 import { SlideDemo } from "./components/demos";
 import { ONBOARDING_LABELS, ONBOARDING_SLIDES } from "./slides";
+import { BrandMark } from "@/components/brand/brand-mark";
+import { LOGO_WORD } from "@/utils/brand";
 
 export default function OnboardingScreen() {
   const navigate = useNavigate();
@@ -49,7 +51,7 @@ export default function OnboardingScreen() {
   return (
     <div className="ob" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { origin.current = null; }}>
       <header className="ob-head">
-        <div className="lg-brand"><span className="lg-logo" aria-hidden>B</span>blog</div>
+        <div className="lg-brand"><BrandMark className="lg-logo" />{LOGO_WORD}</div>
         <div className="ob-head-actions">
           <button type="button" className="ob-theme" aria-pressed={dark} aria-label={dark ? ONBOARDING_LABELS.toLight : ONBOARDING_LABELS.toDark} title={dark ? ONBOARDING_LABELS.toLight : ONBOARDING_LABELS.toDark} onClick={() => setDark(!dark)}>
             {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}

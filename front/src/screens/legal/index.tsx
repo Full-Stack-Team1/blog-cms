@@ -4,12 +4,14 @@ import { blogHref } from "@/utils/blog-routes";
 import { LegalFooter } from "./legal-footer";
 import { TERMS, privacyDoc, type LegalDoc } from "./content";
 import { useSiteSettings } from "@/utils/site-settings";
+import { BrandMark } from "@/components/brand/brand-mark";
+import { LOGO_WORD } from "@/utils/brand";
 
 function LegalPage({ doc }: { doc: LegalDoc }) {
   return (
     <div className="lgl">
       <header className="lgl-head">
-        <Link className="lg-brand lgl-brand" to={blogHref.feed}><span className="lg-logo" aria-hidden>B</span>blog</Link>
+        <Link className="lg-brand lgl-brand" to={blogHref.feed}><BrandMark className="lg-logo" />{LOGO_WORD}</Link>
       </header>
       <main className="lgl-main">
         <h1 className="lgl-title">{doc.title}</h1>

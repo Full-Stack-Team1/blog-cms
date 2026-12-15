@@ -10,7 +10,7 @@ export const LEGAL_EFFECTIVE = "2026년 12월 7일";
 export const TERMS: LegalDoc = {
   title: "이용약관",
   effective: LEGAL_EFFECTIVE,
-  intro: "이 약관은 blog(이하 \"서비스\")를 이용하는 회원과 운영팀 사이의 권리·의무와 책임을 정합니다.",
+  intro: "이 약관은 레지스트로(이하 \"서비스\")를 이용하는 회원과 운영팀 사이의 권리·의무와 책임을 정합니다.",
   sections: [
     { heading: "제1조 (목적)", items: ["이 약관은 서비스가 제공하는 블로그 개설·글쓰기·소통 기능의 이용 조건과 절차를 정하는 것을 목적으로 합니다."] },
     { heading: "제2조 (용어)", items: [
@@ -65,7 +65,7 @@ export const TERMS: LegalDoc = {
 export const PRIVACY: LegalDoc = {
   title: "개인정보 처리방침",
   effective: LEGAL_EFFECTIVE,
-  intro: "blog 운영팀은 회원의 개인정보를 서비스에 꼭 필요한 만큼만 모으고, 아래와 같이 처리합니다.",
+  intro: "레지스트로 운영팀은 회원의 개인정보를 서비스에 꼭 필요한 만큼만 모으고, 아래와 같이 처리합니다.",
   sections: [
     { heading: "1. 모으는 개인정보", items: [
       "필수(이메일 가입): 이메일, 비밀번호. 비밀번호는 원래 값을 저장하지 않고 bcrypt 해시로만 저장합니다.",
@@ -102,7 +102,7 @@ export const PRIVACY: LegalDoc = {
       "운영 데이터베이스는 운영팀 승인 없이 직접 고치거나 지우지 않습니다.",
     ] },
     { heading: "9. 개인정보 보호책임자와 문의", items: [
-      "개인정보 보호책임자: blog 운영팀 팀장",
+      "개인정보 보호책임자: 레지스트로 운영팀 팀장",
       "문의처: 서비스 공개 전에 운영팀 이메일을 이곳에 적습니다.",
     ] },
     { heading: "10. 변경", items: ["이 방침을 바꿀 때는 시행 7일 전부터 서비스 화면에 알립니다."] },

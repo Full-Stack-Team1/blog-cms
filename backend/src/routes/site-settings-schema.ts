@@ -5,12 +5,12 @@ import { MEDIA_ID } from "./media-image";
 
 /** 한 번도 저장하지 않았을 때(표에 줄이 없을 때) 쓰는 값. front/src/screens/legal의 지금 문구와 같다. */
 export const SITE_DEFAULTS: SiteSettings = {
-  serviceIntro: "blog는 글을 쓰고 이웃과 나누는 블로그 서비스입니다.",
-  operatorName: "blog 운영팀",
+  serviceIntro: "레지스트로는 글을 쓰고 이웃과 나누는 블로그 서비스입니다.",
+  operatorName: "레지스트로 운영팀",
   contactEmail: "",
-  privacyOfficer: "blog 운영팀 팀장",
+  privacyOfficer: "레지스트로 운영팀 팀장",
   privacyEmail: "",
-  siteDescription: "Full Stack Team1 블로그 및 콘텐츠 관리 시스템",
+  siteDescription: "레지스트로는 글로 기록하고 이웃과 나누는 블로그입니다.",
   shareImageId: null,
   updatedAt: null,
 };
