@@ -3,7 +3,7 @@
 // 네이버 대중교통은 브라우저에서 ODsay (POST /api/places/transit-call로 한도를 센 뒤).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { PlaceDirections } from "@/components/map/place-directions";
+import { PlaceDirections, RouteSteps } from "@/components/map/place-directions";
 import { transitWithUriKey } from "@/utils/place-route";
 
 const PLACE = { name: "대전 맛집", address: "대전 중구", lat: 36.3271, lng: 127.4278, provider: "naver" as const };
@@ -85,5 +85,22 @@ describe("ODsay in the browser (harugil transit-browser.ts)", () => {
     const fetcher = vi.fn() as unknown as typeof fetch;
     await expect(transitWithUriKey({ lat: 1, lng: 1 }, { lat: 2, lng: 2 }, "k", async () => { throw new Error("한도"); }, fetcher)).rejects.toThrow("한도");
     expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+describe("긴 길 안내 접기 (팀장 2026-12-16)", () => {
+  const route = (n: number) => ({ mode: "walking" as const, status: "ok" as const, provider: "T", paths: [], steps: Array.from({ length: n }, (_, i) => ({ text: `${i + 1}번째 길` })), fetchedAt: "" });
+  it("다섯 단계만 보이고 눌러서 펼치고 접는다", () => {
+    render(<RouteSteps route={route(120)} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: "전체 120단계 보기" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(120);
+    fireEvent.click(screen.getByRole("button", { name: "접기" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+  });
+  it("짧은 길에는 단추가 없다", () => {
+    render(<RouteSteps route={route(6)} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(6);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

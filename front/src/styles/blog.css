@@ -886,6 +886,8 @@
 .pl-dir-sum small { margin-left: auto; color: var(--pe-muted); }
 .pl-route-times { margin: 0; color: var(--pe-muted); }
 .pl-route-steps { display: grid; gap: var(--pe-s6); margin: 0; padding-left: var(--pe-s20); }
+.pl-route-steps.is-open { max-height: var(--pe-map-h); overflow: auto; padding-left: var(--pe-s40); }
+.pl-dir-result .pl-route-fold { display: flex; align-items: center; justify-content: center; gap: var(--pe-s4); width: 100%; padding: var(--pe-s6) 0; border: 1px solid var(--pe-border); border-radius: var(--pe-radius-sm); background: var(--pe-surface); color: var(--pe-ink); font: inherit; cursor: pointer; }
 .pl-route-steps li > small { margin-left: var(--pe-s6); color: var(--pe-muted); }
 .pl-route-steps p { margin: var(--pe-s3) 0 0; }
 .pl-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pe-s6); }
