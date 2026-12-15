@@ -159,6 +159,8 @@
 .pe-block.is-image.is-selected .pe-image-box { outline: 2px solid var(--pe-green); }
 .pe-block.is-drag-source { opacity: var(--pe-drag-source); }
 .pe-block[draggable="true"] { cursor: grab; }
+/* Typing places inside a block that can be dragged: the text cursor, not the hand. */
+.pe :is([contenteditable="true"], textarea, input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="password"]) { cursor: text; }
 .pe .pe-add-block { position: absolute; right: 100%; top: 0; margin-right: var(--pe-s24); display: grid; place-items: center; width: var(--pe-add-btn); height: var(--pe-add-btn); border: 1px solid var(--pe-border); background: var(--pe-surface); color: var(--pe-muted); }
 .pe-text { min-height: calc(var(--pe-fs-body) * var(--pe-lh-body)); outline: 0; color: var(--pe-text); white-space: pre-wrap; word-break: break-word; }
 .pe-text:empty::before, .pe-quote-text:empty::before, .pe-quote-cite:empty::before, .pe-caption:empty::before { content: attr(data-placeholder); color: var(--pe-faint); }

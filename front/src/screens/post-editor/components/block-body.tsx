@@ -7,7 +7,7 @@ import { FONT_FAMILY, type Block, type Look } from "@/utils/post-editor-config";
 import { ImageBlock } from "./image-block";
 import { TextEditable } from "./text-editable";
 import { RichTextEditable } from "./rich-text-editable";
-import { PlaceMap } from "@/components/map/place-map";
+import { PlaceDirections } from "@/components/map/place-directions";
 import { LinkCard } from "@/components/blog/link-card";
 
 const LIST_STYLE: Record<string, string> = { 기호목록: "is-bullet", 숫자목록: "is-number" };
@@ -29,7 +29,7 @@ export function BlockBody({ s, block, first }: { s: PostEditorState; block: Bloc
     case "text":
       return (
         <RichTextEditable className={`pe-text ${LIST_STYLE[block.look.list] ?? ""} ${block.look.format === "소제목" ? "is-heading" : ""}`}
-          style={lookStyle(block.look)} doc={block.doc} value={block.text} label="본문"
+          style={lookStyle(block.look)} doc={block.doc} value={block.text} label="본문" restored={s.restored}
           placeholder={first ? "나의 일상을 기록해보세요!" : ""} onChange={(doc, text) => set({ doc, text })} />
       );
     case "quotation":
@@ -79,7 +79,7 @@ export function BlockBody({ s, block, first }: { s: PostEditorState; block: Bloc
     case "place":
       return (
         <div className={`pe-place is-${block.variant}`}>
-          {block.variant !== "text" && (block.place ? <PlaceMap place={block.place} className="pe-place-live" /> : <div className="pe-place-map" aria-hidden><MapPin size={icon.hero} /></div>)}
+          {block.variant !== "text" && (block.place ? <PlaceDirections place={block.place} className="pe-place-live" /> : <div className="pe-place-map" aria-hidden><MapPin size={icon.hero} /></div>)}
           <div className="pe-place-text"><strong>{block.text || "장소"}</strong><span>{block.sub}</span></div>
         </div>
       );

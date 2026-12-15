@@ -14,7 +14,7 @@ describe("글쓰기 화면", () => {
   it("1행 툴바는 네이버·티스토리 공통 기능만 네이버 순서로 있고, 수식·일정·동영상·스티커·라이브러리는 없다", () => {
     render(<PostEditor />);
     const labels = [...document.querySelectorAll(".pe-doc-toolbar .pe-doc-label")].map((l) => l.textContent);
-    expect(labels).toEqual(["사진", "인용구", "구분선", "링크", "파일", "소스코드", "표", "마크다운", "장소"]);
+    expect(labels).toEqual(["사진", "인용구", "구분선", "링크 카드", "파일", "소스코드", "표", "마크다운", "장소"]);
   });
 
   it("처음에는 빈 본문 하나와 제목 칸이 있고, 저장 개수는 0이다", () => {

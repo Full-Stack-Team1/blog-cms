@@ -324,6 +324,8 @@ CREATE TABLE idempotency_keys (
   - 글 화면은 저장된 본문을 서식 그대로 그린다(`components/blog/rich-doc-view.tsx`). HTML로 넣지 않고 노드마다 React 요소로 만들어서, 글 속 텍스트가 태그가 되지 않는다(XSS 방지). 링크는 `http(s)`만 연다.
 - **할 일(프론트, 과제 명세 필수):** `TextEditable`(`text-editable.tsx`)을 **TipTap** 편집기로 바꾼다(2026-12-03 결정, 0-1). 툴바 버튼 모양은 그대로 두고 TipTap 명령을 부른다. 글자 단위 서식은 TipTap 마크로 저장되므로 `document.execCommand`는 쓰지 않는다.
   - 구성: `StarterKit`(문단·굵게·기울임·취소선·목록·링크) + `Image`(블록 이미지, `loading="lazy"`). 링크는 스킴 없이 쓴 주소에 `https://`를 붙이고, `target="_blank"`와 `rel="noopener noreferrer nofollow"`를 단다(회원이 건 광고·스팸 링크에 사이트 신뢰를 넘기지 않기 위해). 0-1 표의 나머지 확장도 넣는다. 저장 형식은 TipTap JSON이고, 서버는 `type: "doc"`인 JSON만 받는다.
+- **실행 취소·지우기(팀장 2026-12-16):** Ctrl+Z 실행 취소, Ctrl+Y·Ctrl+Shift+Z 다시 실행(글자·문단 추가·삭제·이동을 한 줄기로, `hooks/use-edit-history.ts`). 사진·표 등을 고르고 Delete·Backspace를 누르면 지워진다(`hooks/use-editor-keys.ts`). 화면만 바뀌고 API는 없다.
+- **글자에 링크 걸기(2행):** 고른 글자에 링크를 건다. 고른 글자가 없으면 커서 자리에 주소를 링크로 넣는다. 사진·표에는 이 단추가 없다.
 - **본문 링크:** 서버가 저장할 때 `href`가 `http(s)://`인지 다시 확인한다.
 - **서체 글꼴 파일(완성):** 서체 목록 9개 중 기본서체(기기 글꼴)를 뺀 8개의 woff2 13개를 `front/public/fonts/`에 두었다(네이버 작성기가 쓰는 파일과 같은 것, 약 4.5MB). 연결은 `app/post-editor-fonts.css`, 이름은 토큰 `--pe-font-*`, 서체 이름 → 글꼴 표는 `post-editor-config.ts`의 `FONT_FAMILY`. 서버 작업 없음.
   - **라이선스 확인 필요:** 파일 안의 저작권 표기는 NAVER(2016~2019)이고 라이선스 문구는 비어 있다. 나눔글꼴·마루부리·나눔손글씨는 무료 공개 글꼴이지만, 배포 전에 네이버 한글한글 아름답게(hangeul.naver.com) 라이선스 원문을 확인하고 `public/fonts/`에 라이선스 파일을 함께 둔다.
@@ -349,8 +351,9 @@ CREATE TABLE idempotency_keys (
 
 사용자 결정(2026-11-20)으로 템플릿 버튼·사이드바를 화면에서 뺐다. 만들지 않는다.
 
-### 2-7. 링크 카드 (1행 "링크")
+### 2-7. 링크 카드 (1행 "링크 카드")
 
+- **주소 입력(팀장 2026-12-16):** `www.naver.com`처럼 앞부분 없이 적으면 `https://`를 붙인다(`utils/web-address.ts`, 본문 링크·블로그 관리 나의 링크도 같음).
 - **지금(2026-12-11):** 주소를 넣고 [확인]·Enter → 서버 미리보기를 불러 TipTap `oglink` 노드(`url`·`title`·`description`·`image`·`siteName`·`align`)로 넣는다. 미리보기를 못 읽으면 주소만 넣고 "링크 정보를 읽지 못해 주소만 넣었어요."라고 알린다. 글 보기는 `LinkCard`(새 탭, `rel="noopener noreferrer nofollow"`)로 그린다.
 - **API:** `POST /api/link-preview` `{ url }` → `{ title, description, image, siteName }`
 - **서버(링크 미리보기, 남의 서버에 대신 접속하므로 안전 장치가 필수):**

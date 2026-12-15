@@ -12,8 +12,10 @@ let active: Editor | null = null;
 /** The 본문 box last typed in (the toolbar's 굵게·기울임·밑줄·취소선 act on it), or null. */
 export const activeRich = (): Editor | null => (active && !active.isDestroyed ? active : null);
 
-export function RichTextEditable({ doc, value, placeholder, className, style, label, onChange }: {
+export function RichTextEditable({ doc, value, placeholder, className, style, label, restored = 0, onChange }: {
   doc?: JSONContent; value: string; placeholder: string; className: string; style?: CSSProperties; label: string;
+  /** Changes when 실행 취소 put doc back (use-post-editor.ts). */
+  restored?: number;
   onChange: (doc: JSONContent, text: string) => void;
 }) {
   const send = useRef(onChange);
@@ -32,6 +34,19 @@ export function RichTextEditable({ doc, value, placeholder, className, style, la
     const next = doc ?? { type: "doc", content: textToNodes(value) };
     if (JSON.stringify(editor.getJSON()) !== JSON.stringify(next) && plainText(editor.getJSON()) !== value) editor.commands.setContent(next, { emitUpdate: false });
   }, [editor, doc, value]);
+  // 실행 취소·다시 실행: the content of that step, with the caret where it changed.
+  const want = useRef(doc);
+  want.current = doc ?? { type: "doc", content: textToNodes(value) };
+  useEffect(() => {
+    if (!restored || !editor || editor.isDestroyed || !want.current) return;
+    const before = editor.state.doc;
+    const next = editor.schema.nodeFromJSON(want.current);
+    if (before.eq(next)) return;
+    const focused = editor.isFocused;
+    const at = next.content.findDiffEnd(before.content)?.a ?? next.content.size;
+    editor.commands.setContent(want.current, { emitUpdate: false });
+    if (focused) editor.commands.setTextSelection(Math.min(at, editor.state.doc.content.size));
+  }, [editor, restored]);
   // The look (서체·크기·정렬·색) goes on the text box itself, as on the other boxes.
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;

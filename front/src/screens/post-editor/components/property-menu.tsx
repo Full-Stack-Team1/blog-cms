@@ -3,7 +3,8 @@ import { useState } from "react";
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Check } from "lucide-react";
 import { EDITOR_PALETTE, icon } from "@/ui/theme";
 import type { PostEditorState, TextStyle } from "@/hooks/use-post-editor";
-import { applyTextStyle } from "./apply-style";
+import { BAD_ADDRESS, webAddress } from "@/utils/web-address";
+import { applyLink, applyTextStyle } from "./apply-style";
 import {
   FONT_FAMILY, FONTS, FORMATS, LISTS, SPECIAL_LETTERS, TABLE_BORDER_KEY, TABLE_BORDERS, TABLE_STYLES, TEXT_ARRANGE, type MenuKey,
 } from "@/utils/post-editor-config";
@@ -86,11 +87,12 @@ export function PropertyMenu({ s, menu }: { s: PostEditorState; menu: MenuKey })
       return (
         <form className="pe-link-layer" onSubmit={(e) => {
           e.preventDefault();
-          if (!/^https?:\/\/\S+$/.test(url)) return s.say("올바른 URL을 입력해 주세요.");
-          document.execCommand?.("createLink", false, url);
+          const address = webAddress(url);
+          if (!address) return s.say(BAD_ADDRESS);
+          if (!applyLink(s, address, url.trim())) return s.say("링크를 넣을 글을 먼저 눌러 주세요.");
           s.setMenu(null);
         }}>
-          <input autoFocus value={url} placeholder="URL을 입력하세요." aria-label="링크 주소" onChange={(e) => setUrl(e.target.value)} />
+          <input autoFocus value={url} placeholder="예) www.naver.com" aria-label="링크 주소" onChange={(e) => setUrl(e.target.value)} />
           <button type="submit">확인</button>
         </form>
       );
