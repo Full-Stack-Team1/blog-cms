@@ -3,6 +3,7 @@
 // 블로그 관리 (/blog/manage/..., and 통계 on wide screens) uses the Tistory 관리 layout under the same top bar (ManageScreen).
 // Data is the dummy in dummy/blog.ts. Server hookup: button_action.md section 8.
 import { useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { useBlog } from "@/hooks/use-blog";
 import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
@@ -55,6 +56,10 @@ const PORTAL = { feed: "home", explore: "topic", notice: "home", messages: null,
 
 export default function BlogApp({ slug, category, me = "나" }: { slug: string[]; category: string | null; me?: string }) {
   const parsed = parseBlogPath(slug, category);
+  // 모르는 /blog/… 주소 (유저 시나리오 C4): 피드를 그리되 주소창도 /blog로 바꾼다(그대로 두면 새로고침·공유에 이상한 주소가 남음).
+  const navigate = useNavigate();
+  const unknownPath = parsed.screen === "feed" && slug.length > 0;
+  useEffect(() => { if (unknownPath) navigate(blogHref.feed, { replace: true }); }, [unknownPath, navigate]);
   // /blog/u/<내 id>: 내 글은 화면에서 ME로 들고 있어서 0개로 보였다. 내 블로그(/blog/me)와 같게 그린다(유저 시나리오 B 댓글 문제 3).
   const route = (parsed.screen === "blog" || parsed.screen === "guestbook") ? { ...parsed, owner: screenUser(parsed.owner) } : parsed;
   // The /blog layout's state when there is one (kept across pages); tests and other hosts get their own.

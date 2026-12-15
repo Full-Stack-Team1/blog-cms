@@ -34,7 +34,12 @@ export function MessagesPage() {
         <input type="search" value={q} placeholder="검색" aria-label="대화 상대 검색" onChange={(e) => setQ(e.target.value)} />
       </label>
       {!query && <OperatorNotesRow look="page" onOpen={() => setNotes(true)} />}
-      <ChatRoomList rooms={rooms} look="page" onOpen={chat.openRoom} emptyText={query ? "찾는 대화가 없어요." : "아직 나눈 대화가 없어요."} />
+      {chat.loadFailed && rooms.length === 0 ? (
+        <div className="bl-empty" role="alert">
+          <p>대화를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>
+          <button type="button" onClick={() => void chat.reload()}>다시 시도</button>
+        </div>
+      ) : <ChatRoomList rooms={rooms} look="page" onOpen={chat.openRoom} emptyText={query ? "찾는 대화가 없어요." : "아직 나눈 대화가 없어요."} />}
     </div>
   );
 }

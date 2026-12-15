@@ -570,6 +570,13 @@ export async function resetBlog(): Promise<string | null> {
   return r.ok ? null : r.error ?? "블로그를 초기화하지 못했어요.";
 }
 
+/** 회원 탈퇴 (유저 시나리오 C19, DELETE /api/me): 화면이 그대로 보내는 확인 문구. */
+export const WITHDRAW_CONFIRM = "탈퇴합니다";
+export async function withdrawAccount(): Promise<string | null> {
+  const r = await api("DELETE", "/api/me", { confirm: WITHDRAW_CONFIRM });
+  return r.ok ? null : r.error ?? "탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.";
+}
+
 type StatsSummary = {
   at: string; views: { today: number; yesterday: number; total: number }; visitors: { today: number; yesterday: number; total: number };
   subscribers: number; daily: { date: string; views: number; visitors: number }[]; popular: { postId: string; title: string; reads: number }[];
@@ -580,6 +587,8 @@ type StatsSummary = {
 type StatsPoint = { label: string; total: number; follower: number; mutual: number; other: number };
 /** 누적 조회수·방문자 and 구독자 from the server (null until loaded or in vite dev): the screens sum the 30 days otherwise. */
 export let STATS_TOTAL: { views: number; visitors: number; subscribers: number } | null = null;
+/** 최근 7일 조회수 순위 (GET /api/stats/summary popular): 휴대폰 통계 순위 탭이 그린다 (유저 시나리오 C18). */
+export const STATS_POPULAR: { postId: string; title: string; reads: number }[] = [];
 /** Days the 방문분석 split (피이웃·서로이웃) is worked out over. */
 const SPLIT_DAYS = 30;
 /**
@@ -608,6 +617,7 @@ export async function loadStats(): Promise<void> {
   }
   STATS_TOTAL = { views: d.views.total, visitors: d.visitors.total, subscribers: d.subscribers };
   for (const p of POSTS) if (p.userId === ME) p.reads = 0;
+  STATS_POPULAR.splice(0, STATS_POPULAR.length, ...d.popular);
   for (const p of d.popular) { const post = POSTS.find((x) => x.id === p.postId); if (post) post.reads = p.reads; }
   if (split.ok) {
     const sum = split.data.reduce((a, p) => ({ total: a.total + p.total, follower: a.follower + p.follower, mutual: a.mutual + p.mutual }), { total: 0, follower: 0, mutual: 0 });
@@ -827,6 +837,7 @@ type Profile = {
   neighborCount?: number; categoryDisplay?: { nameLength: number; showCount: boolean };
   contentShare?: { noRightClick: boolean; source: boolean; ccl: boolean; paragraphSpace?: boolean };
   featuredPostIds?: string[];
+  sidebarLayout?: { modules: string[]; menu: string[]; links: { url: string; name: string }[] };
 } & Partial<ProfilePhotos>;
 /** GET /api/blog: mine, with the saved phone whatever its public flag. */
 export type MyBlogProfile = Profile & { titleSaved: boolean; phonePublic: boolean };
@@ -850,8 +861,14 @@ export async function loadProfile(userId: string): Promise<void> {
     avatar: image ?? DEFAULT_AVATAR, image, cover: photoUrl(r.data.cover), icon: photoUrl(r.data.icon), favicon: photoUrl(r.data.favicon),
     phone: r.data.phone ?? null, sections: shownSections(r.data.sections), defaultView: r.data.defaultView,
     neighborCount: r.data.neighborCount, categoryDisplay: r.data.categoryDisplay, contentShare: r.data.contentShare, featured: r.data.featuredPostIds ?? [],
+    sidebarLayout: r.data.sidebarLayout,
   };
   changed();
+}
+
+/** 꾸미기를 저장한 뒤 (유저 시나리오 C15) 내 블로그 사이드바가 바로 새 설정으로 그리게 내 프로필을 다시 읽는다. */
+export function reloadMyProfile(): void {
+  if (me) void loadProfile(me.id);
 }
 
 /** 홈편집이 여는 내 블로그 정보 (GET /api/blog, #390): 공개 여부와 관계없이 저장한 전화번호와 공개 여부까지. null when it failed. */
@@ -935,10 +952,13 @@ export async function sendReport(targetType: string, targetId: string, reason: s
 }
 
 /** 테마 저장 (PATCH /api/me { theme }); the account remembers it. */
-export async function saveTheme(dark: boolean): Promise<void> {
-  if (!me) return;
-  await api("PATCH", "/api/me", { theme: dark ? "dark" : "light" });
+/** 테마 저장 (PATCH /api/me). 저장하지 못하면 false (유저 시나리오 C6: 요청이 막혀도 안내 없이 넘어가던 것). */
+export async function saveTheme(dark: boolean): Promise<boolean> {
+  if (!me) return true;
+  const r = await api("PATCH", "/api/me", { theme: dark ? "dark" : "light" });
+  if (!r.ok) return false;
   me = { ...me, theme: dark ? "dark" : "light" };
+  return true;
 }
 
 // ---- 글쓰기: 사진 올리기·수정하기 ----

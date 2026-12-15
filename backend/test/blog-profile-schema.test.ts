@@ -5,6 +5,7 @@ import { parseInput } from "../src/http/validate";
 import { NICKNAME_MAX, NICKNAME_MIN } from "../src/routes/auth-schema";
 import { cleanupSql } from "../src/media-cleanup";
 import { resetStatements } from "../src/routes/blog-reset-schema";
+import { readSidebarLayout } from "../src/routes/blog-profile-schema";
 import {
   BlogProfilePatch,
   HOME_SELECT,
@@ -45,7 +46,7 @@ const saved: ProfileRow = {
 };
 /** What the answer shows for #390 boxes never saved. */
 const ALL_SHOWN = [{ key: "intro", visible: true }, { key: "popular", visible: true }];
-const homeAnswer = { phone: null, sections: ALL_SHOWN, defaultView: "card", neighborCount: 0, categoryDisplay: { nameLength: 27, showCount: true }, contentShare: { noRightClick: false, source: true, ccl: false, paragraphSpace: false }, featuredPostIds: [] };
+const homeAnswer = { phone: null, sections: ALL_SHOWN, defaultView: "card", neighborCount: 0, categoryDisplay: { nameLength: 27, showCount: true }, contentShare: { noRightClick: false, source: true, ccl: false, paragraphSpace: false }, featuredPostIds: [], sidebarLayout: readSidebarLayout(null) };
 const P1 = "0b8c2a4e-5f6d-4e7a-9b1c-2d3e4f5a6b7c";
 const P2 = "1c9d3b5f-6a7e-4f8b-8c2d-3e4f5a6b7c8d";
 

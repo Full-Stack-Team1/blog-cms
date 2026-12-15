@@ -46,9 +46,10 @@ function fill(email: string, password: string) {
 }
 
 
-/** Server calls other than the footer's GET /api/site-settings (LegalFooter reads the operator's 사이트 정보). */
+/** Server calls other than the footer's GET /api/site-settings (LegalFooter reads the operator's 사이트 정보)
+ * and the first GET /api/me (이미 로그인돼 있는지, 유저 시나리오 C1). */
 const authCalls = (send: { mock: { calls: unknown[][] } }) =>
-  (send.mock.calls as unknown as [string, RequestInit][]).filter(([url]) => url !== "/api/site-settings");
+  (send.mock.calls as unknown as [string, RequestInit][]).filter(([url, init]) => url !== "/api/site-settings" && !(url === "/api/me" && (!init?.method || init.method === "GET")));
 describe("로그인 화면 배치", () => {
   it("브랜드·제목, 아이디·비밀번호 칸, 로그인 버튼, 회원가입 안내, 또는, Google 버튼 순서로 그린다", () => {
     render(<LoginScreen />, "/login");
@@ -118,6 +119,16 @@ describe("프론트만 쓰는 로컬 로그인(개발 서버)", () => {
   });
 });
 
+describe("이미 로그인한 사람 (유저 시나리오 C1)", () => {
+  it("백엔드 모드: 로그인돼 있으면 가입·로그인 폼 대신 ?next= 주소로 보낸다", async () => {
+    vi.stubEnv("VITE_AUTH_MODE", "api");
+    vi.stubGlobal("fetch", vi.fn(async () => answer(200, { data: { id: "u1" } })));
+    drawWithTarget("/login?mode=signup&next=%2Fblog%2Fwrite");
+    await screen.findByTestId("at");
+    expect(screen.getByTestId("at").textContent).toBe("/blog/write");
+  });
+});
+
 describe("아이디·비밀번호 로그인", () => {
   it("빈 칸은 보내지 않고 안내하고, 한 칸에 아이디도 이메일도 받는다", () => {
     render(<LoginScreen />, "/login");
@@ -129,7 +140,8 @@ describe("아이디·비밀번호 로그인", () => {
 
   it("백엔드 모드: 맞으면 아이디·비밀번호를 로그인 API로 보내고 ?next= 주소로 간다", async () => {
     vi.stubEnv("VITE_AUTH_MODE", "api");
-    const send = vi.fn(async () => answer(200, { data: { id: "u1" } }));
+    // 처음 GET /api/me는 로그아웃 상태(401): 로그인돼 있으면 /login을 떠나므로 (유저 시나리오 C1).
+    const send = vi.fn(async (url: string, init?: RequestInit) => (url === "/api/me" && (!init?.method || init.method === "GET") ? answer(401, { error: "로그인이 필요합니다.", code: "UNAUTHORIZED" }) : answer(200, { data: { id: "u1" } })));
     vi.stubGlobal("fetch", send);
     drawWithTarget("/login?next=%2Fblog%2Fwrite");
     fill("  Me@Example.com ", "password1");
@@ -221,7 +233,7 @@ describe("회원가입 모드(?mode=signup)", () => {
 
   it("백엔드 모드: 약관에 동의하면 이메일·비밀번호만 가입 API로 보낸 뒤(가입하면 바로 로그인) 온보딩으로 간다", async () => {
     vi.stubEnv("VITE_AUTH_MODE", "api");
-    const send = vi.fn(async () => answer(201, { data: { id: "u1" } }));
+    const send = vi.fn(async (url: string, init?: RequestInit) => (url === "/api/me" && (!init?.method || init.method === "GET") ? answer(401, { error: "로그인이 필요합니다.", code: "UNAUTHORIZED" }) : answer(201, { data: { id: "u1" } })));
     vi.stubGlobal("fetch", send);
     drawWithTarget("/login?mode=signup&next=%2Fblog%2Fwrite");
     fillSignup();

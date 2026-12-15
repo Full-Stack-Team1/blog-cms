@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { BLOG_RESET_CONFIRM, resetBlog } from "@/utils/server-data";
+import { BLOG_RESET_CONFIRM, WITHDRAW_CONFIRM, resetBlog, withdrawAccount } from "@/utils/server-data";
 import { ME } from "@/dummy/blog";
 import { SettingsHead } from "./settings-head";
 
@@ -39,6 +39,43 @@ export function SettingsReset() {
       <div className="bs-save">
         <button type="button" className="bs-button is-danger" disabled={!ready} onClick={reset}>{busy ? "초기화하는 중…" : "블로그 초기화"}</button>
       </div>
+      <SettingsWithdraw />
     </section>
+  );
+}
+
+/**
+ * 회원 탈퇴 (유저 시나리오 C19, 약관 제10조 "언제든 탈퇴"): 확인 문구를 입력하고 한 번 더 확인하면 DELETE /api/me로
+ * 계정과 블로그(글·사진·댓글·이웃·메시지)를 지우고 첫 화면으로 간다. 운영자 계정은 서버가 막고 이유를 알린다.
+ */
+function SettingsWithdraw() {
+  const { b } = useBlogCtx();
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ready = typed.trim() === WITHDRAW_CONFIRM && !busy;
+  const withdraw = () => {
+    if (!window.confirm("계정과 블로그의 모든 글 · 사진 · 댓글 · 이웃 · 메시지가 지워지고 되돌릴 수 없습니다. 정말 탈퇴할까요?")) return;
+    if (usesLocalAuth()) { b.say("탈퇴는 서버에 로그인했을 때만 돼요."); return; }
+    setBusy(true);
+    void withdrawAccount().then((err) => {
+      if (err) { setBusy(false); b.say(err); return; }
+      window.location.assign("/login");
+    });
+  };
+  return (
+    <>
+      <SettingsHead title="회원 탈퇴" />
+      <div className="bs-note">
+        <p>탈퇴하면 계정과 블로그가 지워집니다. 내 글 · 사진 · 동영상 · 카테고리 · 설정, 이웃 · 메시지 · 알림이 모두 지워지고, 다른 사람 글에 단 댓글은 "삭제된 댓글"로 남습니다.</p>
+        <p>탈퇴한 계정과 지운 내용은 다시 되돌릴 수 없습니다.</p>
+        <label className="bs-confirm">
+          <span>확인을 위해 <b>{WITHDRAW_CONFIRM}</b>를 입력해 주세요.</span>
+          <input className="bs-input" value={typed} placeholder={WITHDRAW_CONFIRM} aria-label="탈퇴 확인 문구" onChange={(e) => setTyped(e.target.value)} />
+        </label>
+      </div>
+      <div className="bs-save">
+        <button type="button" className="bs-button is-danger" disabled={!ready} onClick={withdraw}>{busy ? "탈퇴하는 중…" : "회원 탈퇴"}</button>
+      </div>
+    </>
   );
 }

@@ -1,9 +1,11 @@
 // Sign-in screen (/login): one card over a blurred copy of the blog. ?mode=signup switches the same card to sign-up,
 // so a refresh or a shared link opens the same mode. What each part does: button_action.md 9.
 import { useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { api } from "@/utils/api";
+import { usesLocalAuth } from "@/utils/local-auth";
 import { announceSanction, sanctionFromLoginParams } from "@/utils/sanction";
-import { loginError } from "@/utils/login";
+import { loginError, safeNext } from "@/utils/login";
 import { AuthForm, type AuthMode } from "./components/auth-form";
 import { GoogleButton } from "./components/google-button";
 import { LoginBackdrop } from "./components/login-backdrop";
@@ -22,6 +24,16 @@ export default function LoginScreen() {
     const s = sanctionFromLoginParams(new URLSearchParams(bannedKey));
     if (s) announceSanction(s);
   }, [bannedKey]);
+
+  // 이미 로그인돼 있으면 (유저 시나리오 C1) 가입·로그인 폼을 보여 주지 않고 ?next= 또는 블로그로 보낸다.
+  // 그대로 두면 로그인한 채로 가입했을 때 원래 로그인이 안내 없이 새 계정으로 바뀐다.
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (usesLocalAuth() || bannedKey) return;
+    let live = true;
+    void api("GET", "/api/me").then((r) => { if (live && r.ok) navigate(safeNext(next), { replace: true }); });
+    return () => { live = false; };
+  }, [bannedKey, next, navigate]);
 
   // Switching mode only changes the address (replace: no extra Back step); ?next= stays, ?error= goes with the old mode.
   function switchMode() {

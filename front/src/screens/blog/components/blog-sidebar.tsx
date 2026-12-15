@@ -2,7 +2,7 @@
 // tags (server), blog menu, and a back-to-top button bottom right. The theme, log out and ☰ buttons sit top right of the page (BlogApp).
 // Top row (팀장 2026-12-12): [←] goes back, then the panel icon folds the sidebar to a thin rail (and opens it again), then [⌂] goes to 블로그 홈.
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowUp, House, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { CATEGORIES, DAILY_VIEWS, ME, POSTS } from "@/dummy/blog";
@@ -24,6 +24,9 @@ const MENU = [
   { label: "통계", href: blogHref.stats, screen: "stats" },
   { label: "홈편집", href: blogHref.edit, screen: "edit" },
 ];
+
+/** 꾸미기를 저장한 적 없는 블로그의 순서 (전과 같은 모양). */
+const DEFAULT_MODULES = ["프로필", "방문자 수", "검색", "카테고리", "태그", "블로그 메뉴"];
 
 export function BlogSidebar({ route }: { route: BlogRoute }) {
   const navigate = useNavigate();
@@ -61,48 +64,89 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
       </aside>
     );
   }
-  return (
-    <aside className="bl-side" aria-label="블로그 사이드바">
-      {top}
-      <Link className="bl-side-profile" to={blogHref.blog(owner)}>
+  // 블로그 꾸미기 (유저 시나리오 C15): 주인이 저장한 사이드바 모듈 순서·메뉴·나의 링크대로 그린다. 이 화면이 그릴 수 없는 모듈
+  // (공지사항·인기 글·최근 글 등)은 건너뛴다. 저장 전이거나 예시 블로그면 전과 같은 순서.
+  const layout = u.sidebarLayout;
+  const modules = layout?.modules ?? DEFAULT_MODULES;
+  const section: Record<string, ReactNode> = {
+    "프로필": (
+      <Link key="프로필" className="bl-side-profile" to={blogHref.blog(owner)}>
         <img loading="eager" className="bl-avatar is-side" src={u.avatar} alt="" />
         <b>{u.blogTitle}</b>
         <small>{u.name}</small>
         {u.neighborCount !== undefined && <small>{u.neighborCount}명의 이웃</small>}
       </Link>
-      <dl className="bl-side-count">
+    ),
+    "방문자 수": (
+      <dl key="방문자 수" className="bl-side-count">
         <div><dt>전체</dt><dd>{owner === ME ? DAILY_VIEWS.reduce((s, n) => s + n, 0) : posts.length}</dd></div>
         <div className="is-right"><dt>오늘</dt><dd>{today}</dd></div>
         <div className="is-right"><dt>어제</dt><dd>{yesterday}</dd></div>
       </dl>
-      <form className="bl-side-search" role="search" onSubmit={(e) => { e.preventDefault(); navigate(`${blogHref.explore}${q ? `?q=${encodeURIComponent(q)}` : ""}`); }}>
+    ),
+    "검색": (
+      <form key="검색" className="bl-side-search" role="search" onSubmit={(e) => { e.preventDefault(); navigate(`${blogHref.explore}${q ? `?q=${encodeURIComponent(q)}` : ""}`); }}>
         <Search size={icon.md} aria-hidden />
         <input value={q} aria-label="블로그 검색" onChange={(e) => setQ(e.target.value)} />
       </form>
-      <nav aria-label="분류">
-        <Link className="bl-side-title" to={blogHref.blog(owner)} aria-current={route.screen === "blog" && !current ? "page" : undefined}>분류 전체보기{showCount && <> <small>({posts.length})</small></>}</Link>
+    ),
+    "카테고리": (
+      <div key="카테고리">
+        <nav aria-label="분류">
+          <Link className="bl-side-title" to={blogHref.blog(owner)} aria-current={route.screen === "blog" && !current ? "page" : undefined}>분류 전체보기{showCount && <> <small>({posts.length})</small></>}</Link>
+          <ul className="bl-side-list">
+            {(CATEGORIES[owner] ?? []).map((c) => (
+              <li key={c}><Link to={blogHref.blog(owner, c)} aria-current={current === c ? "page" : undefined} title={c}>{shortName(c)}{showCount && <> <small>({posts.filter((p) => p.category === c).length})</small></>}</Link></li>
+            ))}
+          </ul>
+        </nav>
+        <nav aria-label="방명록">
+          <Link className="bl-side-title" to={blogHref.guestbook(owner)} aria-current={route.screen === "guestbook" ? "page" : undefined}>방명록</Link>
+        </nav>
+      </div>
+    ),
+    "태그": tags.length > 0 ? (
+      <nav key="태그" id="side-tags" aria-label="태그">
+        <p className="bl-side-title">태그</p>
+        <TagList owner={owner} tags={tags} current={tag} className="bl-side-tags" />
+      </nav>
+    ) : null,
+    "링크": layout && layout.links.length > 0 ? (
+      <nav key="링크" aria-label="나의 링크">
+        <p className="bl-side-title">링크</p>
         <ul className="bl-side-list">
-          {(CATEGORIES[owner] ?? []).map((c) => (
-            <li key={c}><Link to={blogHref.blog(owner, c)} aria-current={current === c ? "page" : undefined} title={c}>{shortName(c)}{showCount && <> <small>({posts.filter((p) => p.category === c).length})</small></>}</Link></li>
-          ))}
+          {layout.links.map((l) => <li key={l.url + l.name}><a href={l.url} target="_blank" rel="noopener noreferrer nofollow">{l.name}</a></li>)}
         </ul>
       </nav>
-      <nav aria-label="방명록">
-        <Link className="bl-side-title" to={blogHref.guestbook(owner)} aria-current={route.screen === "guestbook" ? "page" : undefined}>방명록</Link>
-      </nav>
-      {tags.length > 0 && (
-        <nav aria-label="태그">
-          <p className="bl-side-title">태그</p>
-          <TagList owner={owner} tags={tags} current={tag} className="bl-side-tags" />
-        </nav>
-      )}
-      <nav aria-label="블로그 메뉴">
+    ) : null,
+    "블로그 메뉴": (
+      <nav key="블로그 메뉴" aria-label="블로그 메뉴">
         <p className="bl-side-title">블로그 메뉴</p>
         <ul className="bl-side-list">
           <li><Link to={blogHref.blog(ME)} aria-current={route.screen === "blog" && route.owner === ME ? "page" : undefined}>내 블로그</Link></li>
           {MENU.map((m) => <li key={m.label}><Link to={m.href} aria-current={route.screen === m.screen ? "page" : undefined}>{m.label}</Link></li>)}
         </ul>
       </nav>
+    ),
+  };
+  section["[플러그인] 검색창"] = section["검색"];
+  // 메뉴 설정 (관리 > 꾸미기 > 메뉴): 홈·태그·방명록은 그 자리로, 직접 넣은 이름은 글자만.
+  const menuHref = (label: string) => (label === "홈" ? blogHref.blog(owner) : label === "방명록" ? blogHref.guestbook(owner) : null);
+  const shown = [...new Set(modules.map((m) => (m === "[플러그인] 검색창" ? "검색" : m)))];
+  return (
+    <aside className="bl-side" aria-label="블로그 사이드바">
+      {top}
+      {layout && layout.menu.length > 0 && (
+        <nav aria-label="메뉴" className="bl-side-menu">
+          <ul className="bl-side-list">
+            {layout.menu.map((m) => {
+              const href = menuHref(m);
+              return <li key={m}>{href ? <Link to={href}>{m}</Link> : m === "태그" ? <a href="#side-tags">{m}</a> : <span>{m}</span>}</li>;
+            })}
+          </ul>
+        </nav>
+      )}
+      {shown.map((m) => section[m] ?? null)}
       <div className="bl-floating">
         <button type="button" aria-label="맨 위로" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><ArrowUp size={icon.md} aria-hidden /></button>
       </div>

@@ -1,11 +1,15 @@
 // Stats (photo mine 9~14): tabs 일간현황 · 방문분석 · 사용자분석 · 순위, sub-tabs, ‹ date 📅 ›, day/week/month, chart, table.
-// Numbers are dummy (DAILY_VIEWS). Naver-only parts (Creator Advisor button, blue notice band) were left out. Real counting: button_action.md 8-8.
+// 서버에 로그인했으면 조회수·방문자·구독자·유입·기기·조회수 순위는 GET /api/stats/summary 값 (유저 시나리오 C18). 서버에 없는 칸
+// (공감·댓글·이웃증감, 시간대·성별연령·이웃방문, 공감·댓글 순위)은 더미 값 대신 빼거나 "준비 중"으로 둔다. vite dev는 예시 값. Naver-only parts (Creator Advisor button, blue notice band) were left out. Real counting: button_action.md 8-8.
 import { useStats } from "@/hooks/use-stats";
 import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { COMMENTS, DAILY_VIEWS, ME, POSTS, TODAY_DATE, TODAY_STATS, USER_BARS, VISIT_SPLIT } from "@/dummy/blog";
+import { COMMENTS, DAILY_VIEWS, DAILY_VISITORS, INFLOW_CHANNELS, ME, POSTS, TODAY_DATE, TODAY_STATS, USER_BARS, VISIT_SPLIT } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
+import { usesLocalAuth } from "@/utils/local-auth";
+import { INFLOW_DETAIL } from "@/dummy/blog-manage";
+import { STATS_POPULAR, STATS_TOTAL } from "@/utils/server-data";
 import { Segmented } from "@/ui/components/segmented";
 import { PageHead } from "@/components/blog/page-head";
 import { LineChart } from "@/components/blog/line-chart";
@@ -24,8 +28,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKS = 4, MONTHS = 6, WEEK = 7;
 const fmt = (d: Date) => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}.`;
 
+/** 서버에 있는 사용자분석 칸: 유입분석(검색·SNS·기타 %)과 기기별 분포(PC·모바일 %). */
+function serverBars(name: string): [string, number][] | null {
+  if (name === "유입분석") return INFLOW_CHANNELS.map(([k, v]): [string, number] => [k, v]);
+  if (name === "기기별 분포") return INFLOW_DETAIL.device.map(([k, v]): [string, number] => [k, v]);
+  return null;
+}
+
 export function StatsPage({ back: backHref = blogHref.blog(ME) }: { back?: string }) {
   useStats();
+  const server = !usesLocalAuth();
   const [tab, setTab] = useState<Tab>("daily");
   const [sub, setSub] = useState(0);
   const [period, setPeriod] = useState<Period>("day");
@@ -43,7 +55,8 @@ export function StatsPage({ back: backHref = blogHref.blog(ME) }: { back?: strin
       : Array.from({ length: MONTHS }, (_, m) => ({ v: m === MONTHS - 1 ? DAILY_VIEWS.reduce((s, n) => s + n, 0) : 0, l: `${((today.getMonth() - (MONTHS - 1) + m + 12) % 12) + 1}월` }));
   const picked = series.length - 1;
   const myPosts = POSTS.filter((p) => p.userId === ME);
-  const subs = TABS[tab].subs;
+  // 서버 순위는 조회수만 있다 (공감·댓글 순위 칸은 서버에 없음).
+  const subs = server && tab === "rank" ? ["조회수순위"] : TABS[tab].subs;
 
   const dateNav = (
     <div className="bl-date-nav">
@@ -88,11 +101,19 @@ export function StatsPage({ back: backHref = blogHref.blog(ME) }: { back?: strin
           <h2>오늘 조회수 <span className="bl-pill">실시간</span><small>{fmt(day)} 기준</small></h2>
           <p className="bl-big">{DAILY_VIEWS[idx]}</p>
           <h2>오늘 지표<small>{fmt(day)} 기준</small></h2>
-          <dl className="bl-stat-grid">
-            <div><dt>공감수</dt><dd>{back === 0 ? TODAY_STATS.likes : 0}</dd></div>
-            <div><dt>댓글수</dt><dd>{back === 0 ? COMMENTS.filter((c) => myPosts.some((p) => p.id === c.postId)).length : 0}</dd></div>
-            <div><dt>이웃증감수</dt><dd>{back === 0 ? TODAY_STATS.neighborChange : 0}</dd></div>
-          </dl>
+          {server ? (
+            <dl className="bl-stat-grid">
+              <div><dt>방문자수</dt><dd>{DAILY_VISITORS[idx] ?? 0}</dd></div>
+              <div><dt>전체 조회수</dt><dd>{STATS_TOTAL?.views ?? 0}</dd></div>
+              <div><dt>구독자수</dt><dd>{STATS_TOTAL?.subscribers ?? 0}</dd></div>
+            </dl>
+          ) : (
+            <dl className="bl-stat-grid">
+              <div><dt>공감수</dt><dd>{back === 0 ? TODAY_STATS.likes : 0}</dd></div>
+              <div><dt>댓글수</dt><dd>{back === 0 ? COMMENTS.filter((c) => myPosts.some((p) => p.id === c.postId)).length : 0}</dd></div>
+              <div><dt>이웃증감수</dt><dd>{back === 0 ? TODAY_STATS.neighborChange : 0}</dd></div>
+            </dl>
+          )}
           <LineChart values={series.map((s) => s.v)} labels={series.map((s) => s.l)} picked={picked} label="최근 조회수 그래프" />
         </section>
       )}
@@ -118,20 +139,28 @@ export function StatsPage({ back: backHref = blogHref.blog(ME) }: { back?: strin
       {tab === "user" && (
         <section>
           {periods}
-          <ul className="bl-bars">
-            {USER_BARS[subs[sub]].map(([k, v]) => <li key={k}><span>{k}</span><i style={{ width: `${v}%` }} /><b>{v}%</b></li>)}
-          </ul>
+          {(() => {
+            const bars = server ? serverBars(subs[sub]) : USER_BARS[subs[sub]];
+            if (!bars) return <p className="bl-empty">이 분석은 준비 중이에요. 유입분석·기기별 분포를 먼저 볼 수 있어요.</p>;
+            return <ul className="bl-bars">{bars.map(([k, v]) => <li key={k}><span>{k}</span><i style={{ width: `${v}%` }} /><b>{v}%</b></li>)}</ul>;
+          })()}
         </section>
       )}
 
       {tab === "rank" && (
         <section>
           {periods}
-          <ol className="bl-rank">
+          {server ? (
+            STATS_POPULAR.length === 0 ? <p className="bl-empty">최근 7일 동안 읽힌 글이 없어요.</p> : (
+              <ol className="bl-rank">
+                {STATS_POPULAR.map((p, i) => <li key={p.postId}><i>{i + 1}</i><span>{p.title}</span><b>{p.reads}</b></li>)}
+              </ol>
+            )
+          ) : <ol className="bl-rank">
             {[...myPosts.filter((p) => p.visibility === "public")]
               .sort((a, b) => (sub === 0 ? b.reads - a.reads : sub === 1 ? b.likes - a.likes : COMMENTS.filter((c) => c.postId === b.id).length - COMMENTS.filter((c) => c.postId === a.id).length))
               .map((p, i) => <li key={p.id}><i>{i + 1}</i><span>{p.title}</span><b>{sub === 0 ? p.reads : sub === 1 ? p.likes : COMMENTS.filter((c) => c.postId === p.id).length}</b></li>)}
-          </ol>
+          </ol>}
         </section>
       )}
     </div>
