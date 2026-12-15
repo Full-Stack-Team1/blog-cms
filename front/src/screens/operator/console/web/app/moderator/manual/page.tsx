@@ -14,6 +14,7 @@ const SECTIONS: Section[] = [
   { id: "issues", title: ISSUE_TITLE, href: "/moderator/issues", what: "운영자가 올리는 블로그 소식·공지예요. 홈 맨 위 한 줄에 가장 위 글이 보여요.", how: ["[위에 고정]을 켜면 목록 맨 위에 남아요.", "댓글을 막을 수도 있어요."] },
   { id: "support", title: "고객센터", href: "/moderator/support", what: "회원이 블로그 홈 맨 아래 [문의하기]로 남긴 1:1 문의에 답해요.", how: ["답변 대기 탭부터 확인하세요. 답하면 답변함으로 옮겨져요.", "끝난 문의는 [문의 닫기]. 닫힌 문의에는 회원이 더 쓸 수 없고 새 문의를 남겨야 해요."] },
   { id: "comments", title: "댓글 관리", href: "/moderator/comments", what: "사이트 전체의 댓글과 방명록을 최신순으로 보고 지우거나 되살려요.", how: ["내용이나 작성자로 찾을 수 있어요.", "운영자가 지운 글은 블로그 주인의 휴지통에도 보여요."] },
+  { id: "categories", title: "카테고리", href: "/moderator/categories", what: "회원들이 함께 쓰는 카테고리를 보고 지워요.", how: ["[새로 추가]에서 최근 7일 안에 생긴 것을 볼 수 있어요.", "지우려면 삭제 사유를 골라야 해요. 글은 사라지지 않고 카테고리 없음이 돼요.", "작성자는 그 글을 처음 열 때 사유를 봐요. 지운 것은 [삭제 기록]에 남아요."] },
   { id: "banned-words", title: "금칙어", href: "/moderator/banned-words", what: "사이트 전체에서 쓸 수 없는 말을 정해요.", how: ["넣고 [저장]하면 그 말이 든 댓글·방명록·글 발행·문의가 막혀요.", "이미 올라온 글은 그대로예요. 필요하면 댓글 관리·글 관리에서 정리하세요."] },
   { id: "site-settings", title: "사이트 정보", href: "/moderator/site-settings", what: "서비스 소개, 운영 주체, 문의 이메일, 약관을 정해요. 블로그 홈·로그인 화면 맨 아래 푸터에 보여요.", how: ["바꾸면 바로 모든 화면 푸터에 반영돼요."] },
   { id: "api", title: "API 관리", href: "/moderator/api", what: "우리 서비스의 API 전체를 기능별로 보고 찾아요.", how: ["맨 위에 과제 필수인 게시글 CRUD REST API가 따로 있어요.", "[Swagger에서 열기]를 누르면 Swagger 화면에서 같은 목록과 보내는 값·응답 형식을 볼 수 있어요."] },

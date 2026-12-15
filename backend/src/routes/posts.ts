@@ -5,6 +5,7 @@
 import { refuseSanctioned } from "../http/sanctions";
 import { Router, type Response } from "express";
 import { env } from "cloudflare:workers";
+import type { CategoryNotice } from "@api/categories";
 import type { BulkPostsResult, Draft, DraftCount, DraftSaved, ManagePostPage, ManageTemplatePage, Post, PostSaved, PublishDefaults } from "@api/posts";
 import { optionalUser, requireUser } from "../http/auth";
 import { cursorParam } from "../http/cursor";
@@ -518,11 +519,15 @@ postsRouter.get("/:id", async (req, res) => {
   if (req.query.for !== undefined && !forEdit) throw new ApiError(400, "VALIDATION_FAILED", "for는 edit만 보낼 수 있어요.");
   const me = forEdit ? requireUser(res) : optionalUser(res);
   const id = parsePostId(String(req.params.id), postNotFound);
-  const [post, tags] = await env.DB.batch([
+  const [post, tags, notices] = await env.DB.batch([
     env.DB.prepare(
       `SELECT ${POST_COLUMNS}, ${neighborColumns("posts")} FROM posts WHERE id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL`,
     ).bind(me, me, id),
     env.DB.prepare("SELECT tag FROM post_tags WHERE post_id = ? ORDER BY rowid").bind(id),
+    // 운영자가 지운 카테고리 안내: the author only, until [확인] (shared-categories.ts) or a new category.
+    env.DB.prepare(
+      "SELECT n.name, n.reason FROM post_category_notices n JOIN posts p ON p.id = n.post_id WHERE n.post_id = ? AND p.author_id = ? AND p.category_id IS NULL",
+    ).bind(id, me),
   ]);
   const row = (post?.results as (PostRow & { revision: number })[] | undefined)?.[0];
   if (row && !forEdit && !canRead(row, me, false) && row.is_protected === 1 && row.admin_locked === 0) {
@@ -530,6 +535,8 @@ postsRouter.get("/:id", async (req, res) => {
   }
   if (!row || !canRead(row, me, forEdit)) throw postNotFound();
   const data: Post = toPost(row, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag), forEdit);
+  const notice = notices?.results[0] as CategoryNotice | undefined;
+  if (notice) data.categoryNotice = notice;
   ok(res, data, forEdit ? { revision: row.revision } : {});
 });
 

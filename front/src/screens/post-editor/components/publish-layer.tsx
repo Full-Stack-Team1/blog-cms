@@ -5,9 +5,10 @@ import { ChevronDown, CircleHelp, ChevronUp } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { DEFAULT_OPTIONS, endTagOnEnter, NO_CATEGORY, NO_TOPIC, parseTags, PROTECTED_PASSWORD, TAG_MAX, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
 import { shownTopicColumns, useHomeLayout } from "@/utils/home-layout";
-import { myCategoryTree } from "@/utils/server-data";
+import { loadSharedCategories, myCategoryTree, sharedCategories, useServerData } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { EDITOR_CATEGORIES } from "@/dummy/post-editor";
+import { CategoryInput, DIRECT_INPUT } from "./category-input";
 import { pickPublishAt, scheduleBounds, startScheduleInput } from "@/utils/schedule";
 
 const VISIBILITY = [
@@ -26,9 +27,11 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
   const [screen, setScreen] = useState<"main" | "topic">("main");
   // 운영자가 숨긴 주제는 고를 수 없다(#433).
   const topicColumns = shownTopicColumns(useHomeLayout());
-  const categories = editorCategories(start.category);
+  const categories = useEditorCategories(start.category);
   const [category, setCategory] = useState<string>(start.category ?? categories[0]);
   const [categoryOpen, setCategoryOpen] = useState(false);
+  // 직접입력 (팀장 2026-12-16): the name box between 카테고리 and 주제.
+  const [typing, setTyping] = useState(false);
   const [topic, setTopic] = useState(start.topic ?? NO_TOPIC);
   const [picked, setPicked] = useState(topic);
   const [visibility, setVisibility] = useState<string>(start.visibility);
@@ -74,11 +77,18 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
           <button type="button" className="pe-select-button" aria-expanded={categoryOpen} onClick={() => setCategoryOpen(!categoryOpen)}>{category}<ChevronDown size={icon.xs} aria-hidden /></button>
           {categoryOpen && (
             <ul className="pe-menu-list" role="listbox">
-              {categories.map((c) => <li key={c}><button type="button" role="option" aria-selected={category === c} onClick={() => { setCategory(c); setCategoryOpen(false); }}>{c}</button></li>)}
+              <li><button type="button" role="option" aria-selected={typing} onClick={() => { setTyping(true); setCategoryOpen(false); }}>{DIRECT_INPUT}</button></li>
+              {categories.map((c) => <li key={c}><button type="button" role="option" aria-selected={category === c} onClick={() => { setCategory(c); setTyping(false); setCategoryOpen(false); }}>{c}</button></li>)}
             </ul>
           )}
         </div>
       </div>
+      {typing && (
+        <div className="pe-publish-row">
+          <span className="pe-publish-label">{DIRECT_INPUT}</span>
+          <CategoryInput onSaved={(name) => { setCategory(name); setTyping(false); s.say(`‘${name}’ 카테고리를 저장하고 골랐어요.`); }} />
+        </div>
+      )}
       <div className="pe-publish-row">
         <span className="pe-publish-label">주제</span>
         <button type="button" className="pe-link-button" onClick={() => { setPicked(topic); setScreen("topic"); }}>{topic} &gt;</button>
@@ -138,12 +148,21 @@ export function PublishLayer({ s, start, onKeep }: { s: PostEditorState; start: 
   );
 }
 
+/** editorCategories, kept current: the shared names are read when the window opens. */
+export function useEditorCategories(startCategory: string | null): readonly string[] {
+  useServerData();
+  useEffect(() => { void loadSharedCategories(); }, []);
+  return editorCategories(startCategory);
+}
+
 /**
  * My categories from the server (GET /api/categories); the stand-in list in vite dev, then 카테고리 없음 (sent as
  * categoryId null). A post being edited keeps its own choice in the list too, even before my list has loaded.
  */
 export function editorCategories(startCategory: string | null): readonly string[] {
   const mine: readonly string[] = usesLocalAuth() ? EDITOR_CATEGORIES : myCategoryTree().tree.flatMap((c) => [c.name, ...(c.children ?? []).map((l) => l.name)]);
-  const all = [...mine, NO_CATEGORY];
+  // 함께 쓰는 카테고리: the other members' names after 카테고리 없음, so a new post still starts on my own first one.
+  const has = new Set([...mine, NO_CATEGORY].map((c) => c.toLowerCase()));
+  const all = [...mine, NO_CATEGORY, ...sharedCategories().filter((c) => !has.has(c.toLowerCase()))];
   return startCategory === null || all.includes(startCategory) ? all : [...all, startCategory];
 }

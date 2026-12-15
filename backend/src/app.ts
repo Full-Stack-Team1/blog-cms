@@ -28,6 +28,7 @@ import { linkPreviewRouter } from "./routes/link-preview";
 import { blogTagsRouter, tagsRouter } from "./routes/tags";
 // [자리] category
 import { blogCategoriesRouter, categoriesRouter } from "./routes/categories";
+import { adminCategoriesRouter, categoryNoticeRouter, sharedCategoriesRouter } from "./routes/shared-categories";
 // [자리] media
 import { mediaRouter } from "./routes/media";
 // [자리] editor
@@ -111,6 +112,9 @@ app.use("/api/manage/templates", manageTemplatesRouter);
 app.use("/api/manage/trash", managePostTrashRouter);
 // [자리] category
 app.use("/api/categories", categoriesRouter);
+app.use("/api/categories", sharedCategoriesRouter);
+app.use("/api/posts", categoryNoticeRouter);
+app.use("/api/admin/categories", adminCategoriesRouter);
 app.use("/api/blogs/:userId/categories", blogCategoriesRouter);
 // [자리] media
 app.use("/api/media", mediaRouter);

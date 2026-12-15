@@ -6,7 +6,8 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { DEFAULT_OPTIONS, endTagOnEnter, NO_TOPIC, parseTags, PROTECTED_PASSWORD, type PostEditorState, type PublishOptions, type PublishStart } from "@/hooks/use-post-editor";
 import { shownTopicColumns, useHomeLayout } from "@/utils/home-layout";
-import { editorCategories } from "./publish-layer";
+import { CategoryInput, DIRECT_INPUT } from "./category-input";
+import { useEditorCategories } from "./publish-layer";
 import { pickPublishAt, scheduleBounds, startScheduleInput } from "@/utils/schedule";
 
 const VISIBILITY = [
@@ -39,9 +40,10 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
   const [when, setWhen] = useState<"now" | "reserve">(start.publishAt ? "reserve" : "now");
   const [at, setAt] = useState(() => startScheduleInput(start.publishAt));
   const reserve = Boolean(start.schedulable) && when === "reserve";
-  const categories = editorCategories(start.category);
+  const categories = useEditorCategories(start.category);
   const [category, setCategory] = useState<string>(start.category ?? categories[0]);
   useEffect(() => { onKeep?.({ visibility, tags, category, options, topic }); }, [visibility, tags, category, options, topic, onKeep]);
+  const [typing, setTyping] = useState(false); // 카테고리 직접입력
   const close = () => s.setPopup(null);
   const toggle = (label: string, on: boolean, change: (on: boolean) => void) => (
     <label className="pe-m-row">
@@ -59,6 +61,9 @@ export function MobilePublishSheet({ s, start, onKeep }: { s: PostEditorState; s
         </header>
         {page === "category" ? (
           <div className="pe-m-rows">
+            {typing
+              ? <div className="pe-m-row is-block"><span>{DIRECT_INPUT}</span><CategoryInput onSaved={(name) => { setCategory(name); setTyping(false); setPage("main"); }} /></div>
+              : <button type="button" className="pe-m-row" onClick={() => setTyping(true)}><span>{DIRECT_INPUT}</span><ChevronRight size={icon.md} aria-hidden /></button>}
             {categories.map((c) => (
               <label key={c} className="pe-m-row"><span>{c}</span><input type="radio" name="pe-m-category" checked={category === c} onChange={() => { setCategory(c); setPage("main"); }} /></label>
             ))}

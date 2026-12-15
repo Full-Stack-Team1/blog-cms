@@ -8,7 +8,7 @@ import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { currentDraft, draftPublished, draftScheduled, forgetDraft, loadDrafts, openDraft, saveDraft, setNewKind } from "@/utils/drafts";
 import { scheduleText } from "@/utils/schedule";
-import { categoryIdOf, categoryLabel, loadForEdit, loadPublishDefaults, publishPost, updatePost, uploadFile, uploadPhoto, type EditablePost } from "@/utils/server-data";
+import { addCategory, categoryIdOf, categoryLabel, loadForEdit, loadPublishDefaults, publishPost, updatePost, uploadFile, uploadPhoto, type EditablePost } from "@/utils/server-data";
 import { useTheme } from "@/contexts/theme";
 import { usePhoneLayout } from "@/hooks/use-phone-layout";
 import { usePageTitle } from "@/hooks/use-page-title";
@@ -175,7 +175,9 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
       }
       const secret = visibility === "protected" && password ? { password } : {};
       // An edited post whose category was left as it started keeps its own id, whatever name the window showed.
-      const categoryId = editId && saved && p.category === publishStart.category ? saved.categoryId : categoryIdOf(p.category);
+      const keptId = editId && saved && p.category === publishStart.category;
+      const mine = keptId ? saved.categoryId : categoryIdOf(p.category);
+      const send = (categoryId: string | null) => {
       if (editId && saved) {
         editor.say("고친 글을 저장하는 중이에요…");
         void updatePost(editId, saved.revision, title, doc, { visibility, tags: p.tags, categoryId, options: p.options, topic: sentTopic(p.topic), coverPhotoId, ...secret, isNotice: Boolean(p.isNotice), ...(p.keepDefault ? { keepDefault: true } : {}) }).then((err) => {
@@ -201,6 +203,14 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
         }
         void draftPublished();
         navigate(blogHref.post(r.id), { replace: true });
+      });
+      };
+      if (keptId || mine !== null || p.category === NO_CATEGORY || kind === "page") { send(mine); return; }
+      // 함께 쓰는 카테고리 my blog does not have yet: it is added to my blog first.
+      publishing.current = true;
+      void addCategory(p.category).then((r) => {
+        publishing.current = false;
+        if ("error" in r) editor.say(r.error); else send(r.id);
       });
     },
   }, [editor, navigate, editId, publishStart.category, kind, type]);

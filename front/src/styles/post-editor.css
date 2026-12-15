@@ -362,7 +362,14 @@ html:has(.pe-photo-editor) { overflow: hidden; }
 .pe-publish-label { flex: none; width: var(--pe-publish-label-w); padding-top: var(--pe-s4); font-weight: var(--pe-fw-bold); color: var(--pe-text); }
 .pe-select-box { position: relative; flex: 1; }
 .pe .pe-select-button { display: flex; align-items: center; justify-content: space-between; width: min(var(--pe-publish-select-w), 100%); height: var(--pe-publish-select-h); padding: 0 var(--pe-s10); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-xs); }
-.pe-select-box .pe-menu-list { width: min(var(--pe-publish-select-w), 100%); }
+.pe-select-box .pe-menu-list { width: min(var(--pe-publish-select-w), 100%); max-height: var(--pe-category-list-max-h); overflow-y: auto; }
+.pe-category-input { flex: 1; display: grid; gap: var(--pe-s6); }
+.pe-category-input > div { display: flex; gap: var(--pe-s6); width: min(var(--pe-publish-select-w), 100%); }
+.pe .pe-category-input input, .pe .pe-menu-list .pe-category-input input { flex: 1; min-width: 0; width: auto; height: var(--pe-publish-select-h); padding: 0 var(--pe-s10); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-xs); font-size: var(--pe-fs-small); }
+.pe .pe-category-input button, .pe .pe-menu-list .pe-category-input button { flex: none; display: block; width: auto; height: var(--pe-publish-select-h); padding: 0 var(--pe-s16); border-radius: var(--pe-radius-xs); background: var(--pe-green); color: var(--pe-on-primary); font-size: var(--pe-fs-small); text-align: center; }
+.pe .pe-category-input button:disabled { background: var(--pe-hover-bg); color: var(--pe-faint); }
+.pe-category-input p { margin: 0; color: var(--pe-muted); font-size: var(--pe-fs-ui); white-space: normal; }
+.pe-category-input p[role="alert"] { color: var(--pe-error); }
 .pe-radio-row { display: flex; flex-wrap: wrap; gap: var(--pe-s16) var(--pe-s30); }
 .pe-publish-hint { margin: var(--pe-s8) 0 0; color: var(--pe-muted); }
 .pe-check-grid { display: grid; grid-template-columns: repeat(3, auto); gap: var(--pe-s10) var(--pe-s16); padding-right: var(--pe-s30); }

@@ -10,13 +10,14 @@ import { blogPosts, canRead, dotDateTime, fileSize } from "@/utils/blog-view";
 import { blogHref, COMMENTS_ID, idOfKnownSlug, postKeyOf } from "@/utils/blog-routes";
 import { useBlogCtx, useUser } from "@/contexts/blog-context";
 import { useGoBack } from "@/hooks/use-go-back";
-import { isServerId, loadComments, loadPost, loadProfile, postIdOfSlug, PROTECTED, recordRead, serverUser, useServerData, relockPost } from "@/utils/server-data";
+import { categoryNoticeOf, isServerId, loadComments, loadPost, loadProfile, postIdOfSlug, PROTECTED, recordRead, serverUser, useServerData, relockPost } from "@/utils/server-data";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
 import { tagHref } from "@/components/blog/tag-list";
 import { RichDocView } from "@/components/blog/rich-doc-view";
+import { CategoryNoticeAlert } from "./components/category-notice-alert";
 import { ProtectedGate } from "./components/protected-gate";
 
 /**
@@ -110,6 +111,8 @@ function PostView({ id }: { id: string }) {
   const body = post.body.flatMap((text, i) => [{ kind: "text" as const, text, key: `t${i}` }, ...(post.photos[i] ? [{ kind: "photo" as const, src: post.photos[i], key: `p${i}` }] : [])]);
   const rest = post.photos.slice(post.body.length);
 
+  const notice = categoryNoticeOf(post.id);
+
   return (
     <article className="bl-post" aria-label={post.title} onContextMenu={noRightClick ? (e) => e.preventDefault() : undefined} onCopy={withSource ? copyWithSource : undefined}>
       <span className="bl-progress" style={{ transform: `scaleX(${progress})` }} aria-hidden />
@@ -163,6 +166,7 @@ function PostView({ id }: { id: string }) {
         <span><b>{author.name}</b><small>{author.intro}</small></span>
       </Link>
       {!phone && <section className="bl-post-comments" id={COMMENTS_ID} aria-label="댓글"><CommentList postId={post.id} /></section>}
+      {notice && <CategoryNoticeAlert id={post.id} notice={notice} />}
     </article>
   );
 }
