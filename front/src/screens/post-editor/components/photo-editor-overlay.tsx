@@ -1,10 +1,10 @@
 // Photo editor "SmartEditor": covers the screen, top bar (cancel, done), 10 tools down the right,
 // a panel per tool, and the image strip at the bottom (undo, redo, original, save).
-// Every tool really changes the picture (3-2): 크기 · 자르기 · 회전(+ 좌우 반전) · 필터(흑백 · 세피아) · 보정(밝기 · 대비 · 채도) ·
+// Every tool really changes the picture (3-2): 크기 · 자르기(drag the bright area, crop-overlay.tsx) · 회전(+ 좌우 반전) · 필터(흑백 · 세피아) · 보정(밝기 · 대비 · 채도) ·
 // 액자 · 서명 · 모자이크(drag a box on the picture) · 텍스트 · 스티커(press the picture to put it there). The stage shows the
 // result drawn on a canvas. [완료] draws it full size and, on the server, saves it as a new photo with editedFrom = the
 // original (POST /api/media/images, #347); the block then shows the new photo.
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import {
   Brush, Crop, Frame, Grid2x2, Image as ImageIcon, PenTool, Redo2, RotateCcw, RotateCw, Save, Scaling, SlidersHorizontal, Smile, Type, Undo2, X,
 } from "lucide-react";
@@ -12,10 +12,12 @@ import { icon, PHOTO_SAMPLE_STROKE } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";
 import { CROP_RATIOS, FRAMES, PHOTO_TOOLS, RESIZE_PRESETS } from "@/utils/post-editor-config";
 import {
-  boxBetween, drawEdit, editedSize, isEdited, NO_EDIT, pictureArea, renderEdit, rotateRight, STICKERS, TEXT_STYLES, type PhotoEdit, type Spot,
+  boxBetween, drawEdit, editedSize, isEdited, keptBox, mirrored, NO_EDIT, PHOTO_MIN_WIDTH, pictureArea, renderEdit, STICKERS, TEXT_STYLES, turnedSize, turnRight,
+  type CropRect, type PhotoEdit, type Spot,
 } from "@/utils/photo-edit";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { uploadEditedPhoto } from "@/utils/server-data";
+import { CropOverlay } from "./crop-overlay";
 
 const MEDIA = "/api/media/";
 
@@ -26,6 +28,9 @@ const STICKER_TABS = Object.keys(STICKERS);
 const STAGE_LONG_EDGE = 900;
 /** Undo keeps this many steps. */
 const HISTORY_MAX = 50;
+/** 자유 starts a little inside the picture, so the area to drag is seen at once. */
+const FREE_START: CropRect = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
+const isWhole = (c: CropRect) => c.w > 0.995 && c.h > 0.995;
 
 export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
   const [tool, setTool] = useState(0);
@@ -36,9 +41,20 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
   const [sticker, setSticker] = useState({ tab: STICKER_TABS[0], emoji: STICKERS[STICKER_TABS[0]][0] });
   const [round, setRound] = useState(false);
   const [drag, setDrag] = useState<{ from: Spot; to: Spot } | null>(null);
+  /** The crop area while it is being dragged. */
+  const [cropLive, setCropLive] = useState<CropRect | null>(null);
+  const [shownSize, setShownSize] = useState({ w: 1, h: 1 });
   const stage = useRef<HTMLCanvasElement>(null);
   const area = useRef({ x: 0, y: 0, w: 1, h: 1 });
   const edit = history.list[history.at];
+  const toolName = PHOTO_TOOLS[tool];
+  const cropping = toolName === "자르기";
+  // 자르기: the area kept now, as fractions of the turned picture, and the fixed ratio (if any) in those fractions.
+  const turned = img ? turnedSize(img.naturalWidth, img.naturalHeight, edit.rotate) : { w: 1, h: 1 };
+  const kept = keptBox(turned.w, turned.h, edit);
+  const cropRect: CropRect = cropLive ?? edit.crop ?? { x: kept.x / turned.w, y: kept.y / turned.h, w: kept.w / turned.w, h: kept.h / turned.h };
+  const fixed = /^(\d+):(\d+)$/.exec(edit.ratio);
+  const cropAspect = fixed ? (Number(fixed[1]) / Number(fixed[2])) * (turned.h / turned.w) : null;
   const photo = s.current?.type === "image" ? s.current : s.blocks.find((b) => b.type === "image");
 
   const change = (patch: Partial<PhotoEdit>) =>
@@ -65,16 +81,19 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
   useEffect(() => {
     const c = stage.current;
     if (!img || !c) return;
-    const full = editedSize(img.naturalWidth, img.naturalHeight, edit);
+    // 자르기 shows the whole turned picture (colours only); the area to keep is drawn over it.
+    const base: PhotoEdit = cropping ? { ...NO_EDIT, rotate: edit.rotate, flip: edit.flip, brightness: edit.brightness, contrast: edit.contrast, saturation: edit.saturation, gray: edit.gray, sepia: edit.sepia } : edit;
+    const full = editedSize(img.naturalWidth, img.naturalHeight, base);
     const scale = Math.min(1, STAGE_LONG_EDGE / Math.max(full.w, full.h));
-    const shown = drag ? { ...edit, mosaics: [...edit.mosaics, boxBetween(drag.from, drag.to, round)] } : edit;
+    const shown = drag ? { ...edit, mosaics: [...edit.mosaics, boxBetween(drag.from, drag.to, round)] } : base;
     const drawn = drawEdit(img, shown, scale);
-    const a = pictureArea(Math.max(1, Math.round(full.w * scale)), Math.max(1, Math.round(full.h * scale)), edit.frame);
+    const a = pictureArea(Math.max(1, Math.round(full.w * scale)), Math.max(1, Math.round(full.h * scale)), base.frame);
     area.current = { x: a.x, y: a.y, w: a.w, h: a.h };
     c.width = drawn.width;
     c.height = drawn.height;
     c.getContext("2d")?.drawImage(drawn, 0, 0);
-  }, [img, edit, drag, round]);
+    setShownSize({ w: drawn.width, h: drawn.height });
+  }, [img, edit, drag, round, cropping]);
 
   /** Where the pointer is on the picture, as 0–1 fractions. */
   const spotOf = (e: PointerEvent<HTMLCanvasElement>): Spot => {
@@ -84,7 +103,6 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
     const a = area.current;
     return { x: Math.min(1, Math.max(0, (px - a.x) / a.w)), y: Math.min(1, Math.max(0, (py - a.y) / a.h)) };
   };
-  const toolName = PHOTO_TOOLS[tool];
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
     const at = spotOf(e);
     if (toolName === "모자이크") { e.currentTarget.setPointerCapture(e.pointerId); setDrag({ from: at, to: at }); }
@@ -118,14 +136,17 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
       case "크기": return (
         <>
           <button type="button" className={`pe-photo-wide${edit.width === null ? " is-selected" : ""}`} onClick={() => change({ width: null })}>{img ? `원본 ${img.naturalWidth} x ${img.naturalHeight}` : "원본"}</button>
-          <div className="pe-photo-options">{RESIZE_PRESETS.map((w) => <button key={w} type="button" className={edit.width === Number(w) ? "is-selected" : ""} onClick={() => change({ width: Number(w) })}>{w}</button>)}</div>
+          <div className="pe-photo-options">{RESIZE_PRESETS.map((w) => <button key={w} type="button" disabled={!!img && Number(w) > kept.w} className={edit.width === Number(w) ? "is-selected" : ""} onClick={() => change({ width: Number(w) })}>{w}</button>)}</div>
+          {img && kept.w > PHOTO_MIN_WIDTH && <label className="pe-photo-range">너비 {Math.min(edit.width ?? kept.w, kept.w)}px<input type="range" min={PHOTO_MIN_WIDTH} max={kept.w} value={Math.min(edit.width ?? kept.w, kept.w)} aria-label="너비" onChange={(e) => change({ width: Number(e.target.value) })} /></label>}
+          <p className="pe-photo-hint">완료를 누르면 글에서도 이 너비로 보여요.</p>
         </>
       );
       case "자르기": return (
         <>
-          <div className="pe-photo-options">{CROP_RATIOS.map((r) => <button key={r} type="button" className={edit.ratio === r ? "is-selected" : ""} onClick={() => change({ ratio: r })}>{r}</button>)}</div>
-          <p className="pe-photo-hint">가운데를 기준으로 비율에 맞게 잘라요.</p>
-          <div className="pe-photo-actions"><button type="button" onClick={() => change({ ratio: "원본" })}>재설정</button></div>
+          <div className="pe-photo-options">{CROP_RATIOS.map((r) => <button key={r} type="button" className={edit.ratio === r ? "is-selected" : ""} onClick={() => change(r === "자유" ? { ratio: r, crop: edit.crop ?? (isWhole(cropRect) ? FREE_START : cropRect) } : { ratio: r, crop: null })}>{r}</button>)}</div>
+          <p className="pe-photo-hint">밝은 영역만 남아요. 모서리나 테두리를 끌어 크기를, 안쪽을 끌어 자리를 정하세요.</p>
+          <p className="pe-photo-hint" aria-live="polite">{Math.round(cropRect.w * turned.w)} x {Math.round(cropRect.h * turned.h)} px</p>
+          <div className="pe-photo-actions"><button type="button" onClick={() => change({ ratio: "원본", crop: null })}>재설정</button></div>
         </>
       );
       case "필터": return <>{range("흑백", "gray", 0, 100)}{range("세피아", "sepia", 0, 100)}<div className="pe-photo-actions"><button type="button" onClick={() => change({ gray: 0, sepia: 0 })}>재설정</button></div></>;
@@ -178,8 +199,8 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
       );
       default: return (
         <div className="pe-photo-options">
-          <button type="button" onClick={() => change({ rotate: rotateRight(edit.rotate) })}>오른쪽으로 90°</button>
-          <button type="button" className={edit.flip ? "is-selected" : ""} aria-pressed={edit.flip} onClick={() => change({ flip: !edit.flip })}>좌우 반전</button>
+          <button type="button" onClick={() => change(turnRight(edit))}>오른쪽으로 90°</button>
+          <button type="button" className={edit.flip ? "is-selected" : ""} aria-pressed={edit.flip} onClick={() => change(mirrored(edit))}>좌우 반전</button>
         </div>
       );
     }
@@ -189,13 +210,18 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
     if (!photo?.src || !isEdited(edit)) { s.setPopup(null); return; }
     setSaving(true);
     try {
+      // 크기를 골랐으면 글에서도 그 너비로, 전에 정한 너비가 있으면 그 너비에 새 비율로 보인다.
+      const natural = img ? editedSize(img.naturalWidth, img.naturalHeight, edit) : null;
+      const out = natural ? pictureArea(natural.w, natural.h, edit.frame) : null;
+      const width = edit.width !== null && out ? out.totalW : photo.width;
+      const shown = out && width ? { width, height: Math.max(1, Math.round(width * (out.totalH / out.totalW))) } : {};
       const file = await renderEdit(photo.src, edit, photo.sub || "photo.jpg");
       if (usesLocalAuth() || !photo.src.startsWith(MEDIA)) {
-        s.update(photo.id, { src: URL.createObjectURL(file) });
+        s.update(photo.id, { src: URL.createObjectURL(file), ...shown });
       } else {
         const r = await uploadEditedPhoto(file, photo.src.slice(MEDIA.length));
         if ("error" in r) { s.say(r.error); return; }
-        s.update(photo.id, { src: `${MEDIA}${r.id}` });
+        s.update(photo.id, { src: `${MEDIA}${r.id}`, ...shown });
       }
       s.say("편집한 사진을 저장했어요.");
       s.setPopup(null);
@@ -217,8 +243,14 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
       <div className="pe-photo-main">
         <div className="pe-photo-stage">
           {photo?.src
-            ? <canvas ref={stage} role="img" aria-label="편집 미리보기" className={placing ? "is-placing" : undefined}
-                onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} />
+            ? (
+              <div className="pe-photo-fit" style={{ "--pe-fit-w": `${shownSize.w}px`, "--pe-fit-ratio": shownSize.w / shownSize.h } as CSSProperties}>
+                <canvas ref={stage} role="img" aria-label="편집 미리보기" className={placing ? "is-placing" : undefined}
+                  onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} />
+                {cropping && img && <CropOverlay rect={cropRect} aspect={cropAspect} label={edit.ratio} onDrag={setCropLive}
+                  onDone={(r) => { setCropLive(null); if (r !== cropRect || cropLive) change(isWhole(r) ? { ratio: "원본", crop: null } : { ratio: fixed ? edit.ratio : "자유", crop: r }); }} />}
+              </div>
+            )
             : <ImageIcon size={icon.hero} aria-label="사진 없음" />}
         </div>
         <div className="pe-photo-panel"><b>{toolName}</b>{panel()}</div>

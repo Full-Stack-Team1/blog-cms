@@ -2,7 +2,7 @@
 // 글쓰기 화면(네이버식 UI): 버튼이 실측 순서대로 있고, 화면 안의 동작(블록 넣기·창 열기·닫기)이 되며
 // 서버에 연결되지 않은 버튼은 안내만 하는지 검사한다.
 import { afterEach, describe, expect, it } from "vitest";
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { render } from "./render";
 import PostEditor from "../src/screens/post-editor";
 
@@ -32,6 +32,16 @@ describe("글쓰기 화면", () => {
     expect(blocks()).toEqual(["text", "quotation", "table", "divider", "text"]);
     // 표는 3열×3행으로 들어간다 (NAVER-UI 3-12).
     expect(document.querySelectorAll(".pe-table td")).toHaveLength(9);
+  });
+
+  it("문단 옆 +를 누르면 바로 아래에 새 문단이 생기고 커서가 그 문단으로 간다", async () => {
+    render(<PostEditor />);
+    const section = document.querySelector(".pe-block") as HTMLElement;
+    fireEvent.click(section);
+    fireEvent.click(screen.getByRole("button", { name: "문단 추가" }));
+    expect(blocks()).toEqual(["text", "text"]);
+    await waitFor(() => expect(document.activeElement?.closest(".pe-block")).toBe(document.querySelectorAll(".pe-block")[1]));
+    expect(document.querySelectorAll(".pe-block")[1].className).toContain("is-selected");
   });
 
   it("고른 블록 종류에 따라 2행 툴바가 바뀌고, 떠 있는 툴바의 삭제로 블록이 빠진다", () => {

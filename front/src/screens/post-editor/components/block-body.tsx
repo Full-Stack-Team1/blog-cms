@@ -4,6 +4,7 @@ import { Check, FolderOpen, MapPin, Plus } from "lucide-react";
 import { icon } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";
 import { FONT_FAMILY, type Block, type Look } from "@/utils/post-editor-config";
+import { ImageBlock } from "./image-block";
 import { TextEditable } from "./text-editable";
 import { RichTextEditable } from "./rich-text-editable";
 import { PlaceMap } from "@/components/map/place-map";
@@ -42,18 +43,7 @@ export function BlockBody({ s, block, first }: { s: PostEditorState; block: Bloc
       );
     case "divider":
       return <div className={`pe-divider is-${block.variant}`}><hr /></div>;
-    case "image": {
-      const isRep = (s.blocks.some((b) => b.id === s.cover) ? s.cover : s.blocks.find((b) => b.type === "image")?.id) === block.id;
-      return (
-        <figure className={`pe-media pe-image is-${block.arrange}`}>
-          {block.src ? <img loading="lazy" src={block.src} alt={block.sub || "사진"} style={block.width ? { width: block.width, maxWidth: "100%", height: "auto" } : undefined} /> : <div className="pe-media-empty" aria-hidden />}
-          <button type="button" className={`pe-rep${isRep ? " is-selected" : ""}`} onClick={(e) => { e.stopPropagation(); s.setCover(block.id); s.say("대표 사진으로 정했어요."); }}>
-            {isRep && <Check size={icon.xs} aria-hidden />} 대표
-          </button>
-          <figcaption><TextEditable className="pe-caption" value={block.caption ?? ""} label="사진 설명" placeholder="사진 설명을 입력하세요." onChange={(caption) => set({ caption })} /></figcaption>
-        </figure>
-      );
-    }
+    case "image": return <ImageBlock s={s} block={block} />;
     case "code":
       return (
         <div className={`pe-code is-${block.variant}`}>
