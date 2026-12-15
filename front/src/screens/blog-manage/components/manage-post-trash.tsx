@@ -1,6 +1,7 @@
 // 글 휴지통 (/blog/manage/posts/trash, 약관 제9조): 지운 글·공지·페이지가 30일 동안 남고, 고른 글을 [복구]로 되살린다.
+// 제목을 누르면 지운 글의 내용을 읽고 거기서도 되살린다(trash-post-dialog.tsx, 팀장 2026-12-15).
 // 30일이 지나면 서버의 1시간 작업이 완전히 지운다. 민성 님 유저 시나리오 A "글 삭제와 휴지통"에서 찾은 후보(복구·휴지통 화면이 없었음).
-// Server: GET /api/manage/trash?page=&q=, POST /api/manage/trash/restore { ids }. vite dev has no trash.
+// Server: GET /api/manage/trash?page=&q=, GET /api/manage/trash/:id, POST /api/manage/trash/restore { ids }. vite dev has no trash.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFirstPageOn, usePageParam } from "@/hooks/use-page-param";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -12,6 +13,7 @@ import { loadPostTrash, restorePosts, type PostTrashRow } from "@/utils/server-d
 import { ManageHead } from "./manage-head";
 import { ManageToolbar } from "./manage-toolbar";
 import { ManageEmpty } from "./manage-empty";
+import { TrashPostDialog } from "./trash-post-dialog";
 
 const KIND_LABEL: Record<PostTrashRow["kind"], string> = { post: "글", notice: "공지", page: "페이지" };
 
@@ -20,6 +22,7 @@ export function ManagePostTrash() {
   const server = !usesLocalAuth();
   const [rows, setRows] = useState<PostTrashRow[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState<PostTrashRow | null>(null);
   const [q, setQ] = useState("");
   const [page, setPage] = usePageParam();
   const [paging, setPaging] = useState({ total: 0, pages: 1, loading: server });
@@ -68,7 +71,7 @@ export function ManagePostTrash() {
               <li key={r.id} className="bm-row">
                 <label className="bm-check"><input type="checkbox" checked={picked.has(r.id)} aria-label={`${r.title} 선택`} onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(r.id); else n.delete(r.id); return n; })} /></label>
                 <div className="bm-row-text">
-                  <b className="bm-row-title">{r.title || "제목 없음"}</b>
+                  <button type="button" className="bm-row-title bm-row-open" onClick={() => setOpen(r)}>{r.title || "제목 없음"}</button>
                   <p className="bm-row-meta"><span>{KIND_LABEL[r.kind]}</span><span>지운 때 {dashDateTime(r.deletedAt)}</span><span>완전 삭제 {dashDateTime(r.purgeAt)}</span></p>
                 </div>
               </li>
@@ -76,6 +79,12 @@ export function ManagePostTrash() {
           </ul>
         )}
       </div>
+      {open && (
+        <TrashPostDialog
+          row={open} onClose={() => setOpen(null)}
+          onRestored={() => { setOpen(null); say("글을 되살렸어요."); setAgain((n) => n + 1); }}
+        />
+      )}
       {paging.pages > 1 && (
         <nav className="bm-pages" aria-label="페이지">
           <button type="button" aria-label="이전 페이지" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={icon.md} aria-hidden /></button>
