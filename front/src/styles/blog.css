@@ -124,6 +124,7 @@
 .bl-comment.is-reply { padding-left: calc(var(--pe-s16) + var(--bl-avatar-comment) + var(--pe-s12)); background: var(--pe-hover-bg); }
 .bl-comment-body { flex: 1; min-width: 0; }
 .bl-comment-head { display: flex; align-items: center; justify-content: space-between; margin-top: calc(var(--pe-s8) * -1); }
+.bl-comment-tools { display: inline-flex; flex: none; align-items: center; }
 .bl-comment-head b { font-size: var(--bl-fs-name); }
 .bl-comment-text { color: var(--pe-text); font-size: var(--bl-fs-body); line-height: var(--bl-lh-body); white-space: pre-wrap; word-break: break-all; }
 .bl-comment-time { display: block; margin-top: var(--pe-s4); color: var(--pe-muted); font-size: var(--bl-fs-meta); }
