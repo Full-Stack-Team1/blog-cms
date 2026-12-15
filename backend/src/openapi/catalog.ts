@@ -76,6 +76,7 @@ DELETE /api/manage/templates | 서식 지우기 | 회원
 GET /api/manage/trash | 휴지통 글 목록 | 회원 | page q
 GET /api/manage/trash/:id | 휴지통 글 하나 읽기 | 회원
 POST /api/manage/trash/restore | 휴지통 글 되살리기 | 회원
+DELETE /api/manage/trash | 휴지통 글 완전 삭제 | 회원
 
 # 카테고리 · 태그
 GET /api/categories | 내 카테고리 목록 | 회원
