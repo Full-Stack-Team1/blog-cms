@@ -89,6 +89,31 @@ export function knowUser(id: string, nickname: string | null) {
   if (id === me?.id || USERS[id]) return;
   const name = nickname ?? "알 수 없음";
   USERS[id] = { id, name, blogTitle: `${name}님의 블로그`, avatar: DEFAULT_AVATAR, intro: "" };
+  askAvatar(id);
+}
+
+/** GET /api/avatars가 한 번에 받는 회원 수. */
+const AVATAR_BATCH = 50;
+const avatarsToAsk = new Set<string>();
+let avatarsAsked: Promise<void> | null = null;
+/**
+ * 목록 응답(글 · 댓글 · 이웃 · 이달의 블로그)에는 작성자의 프로필 사진이 없다. 처음 보는 회원을 모았다가 한 번에 묻고
+ * (GET /api/avatars), 사진을 올린 회원만 기본 그림을 바꾼다. 못 받으면 기본 그림 그대로다.
+ */
+function askAvatar(id: string) {
+  if (usesLocalAuth() || !isServerId(id)) return;
+  avatarsToAsk.add(id);
+  avatarsAsked ??= Promise.resolve().then(async () => {
+    const ids = [...avatarsToAsk];
+    avatarsToAsk.clear();
+    avatarsAsked = null;
+    for (let i = 0; i < ids.length; i += AVATAR_BATCH) {
+      const r = await api<{ items: { userId: string; image: string }[] }>("GET", `/api/avatars?ids=${ids.slice(i, i + AVATAR_BATCH).join(",")}`);
+      if (!r.ok || !r.data?.items?.length) continue;
+      for (const { userId, image } of r.data.items) if (USERS[userId]) USERS[userId] = { ...USERS[userId], avatar: mediaUrl(image), image: mediaUrl(image) };
+      changed();
+    }
+  });
 }
 /** Server user id → the id the screens use (ME for me). */
 export const screenUser = (id: string) => (id === me?.id ? ME : id);
