@@ -154,7 +154,9 @@
 .pe-title-input::placeholder { color: var(--pe-faint); }
 .pe-block { position: relative; margin-top: var(--pe-s8); border: 2px solid transparent; }
 .pe-block:not(.is-text) { margin-top: var(--pe-block-gap); }
-.pe-block.is-selected:not(.is-text) { border-color: var(--pe-green); }
+.pe-block.is-selected:not(.is-text, .is-image) { border-color: var(--pe-green); }
+/* A photo may be narrower than the post: the line goes around the photo only. */
+.pe-block.is-image.is-selected .pe-image-box { outline: 2px solid var(--pe-green); }
 .pe-block.is-drag-source { opacity: var(--pe-drag-source); }
 .pe-block[draggable="true"] { cursor: grab; }
 .pe .pe-add-block { position: absolute; right: 100%; top: 0; margin-right: var(--pe-s24); display: grid; place-items: center; width: var(--pe-add-btn); height: var(--pe-add-btn); border: 1px solid var(--pe-border); background: var(--pe-surface); color: var(--pe-muted); }
@@ -237,6 +239,9 @@
 
 /* Floating block toolbar */
 .pe-context-toolbar { position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, calc(-1 * var(--pe-s10))); z-index: var(--pe-z-float); display: flex; align-items: center; height: var(--pe-ctx-h); margin: 0; padding: 0 var(--pe-s4); list-style: none; background: var(--pe-surface); border: 1px solid var(--pe-border); box-shadow: var(--pe-shadow-option); }
+/* Over the photo's middle, but a small photo at the edge does not push it out of the post. */
+.pe-block.align-left .pe-media > .pe-context-toolbar { left: max(50%, var(--pe-ctx-photo-half)); }
+.pe-block.align-right .pe-media > .pe-context-toolbar { left: auto; right: max(50%, var(--pe-ctx-photo-half)); transform: translate(50%, calc(-1 * var(--pe-s10))); }
 .pe .pe-ctx-button { position: relative; display: grid; place-items: center; width: var(--pe-ctx-btn); height: var(--pe-ctx-btn); margin: 0 2px; color: var(--pe-label); }
 .pe .pe-ctx-button:hover, .pe .pe-ctx-button.is-selected { color: var(--pe-green); }
 .pe-ctx-sep { width: 1px; height: var(--pe-prop-sep-h); margin: 0 var(--pe-s3); background: var(--pe-line); }

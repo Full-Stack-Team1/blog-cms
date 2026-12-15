@@ -6,8 +6,8 @@ import type { Block } from "@/utils/post-editor-config";
 import { BlockBody } from "./block-body";
 import { ContextToolbar } from "./context-toolbar";
 
-/** Blocks the measured editor shows a floating toolbar for. */
-const WITH_CONTEXT = new Set(["image", "code", "place", "file", "divider"]);
+/** Blocks the measured editor shows a floating toolbar for. A photo draws its own, over the photo (image-block.tsx). */
+const WITH_CONTEXT = new Set(["code", "place", "file", "divider"]);
 
 export function EditorBlock({ s, block, first, dragging, onDragStart, onDragEnd, onDropHere }: {
   s: PostEditorState; block: Block; first: boolean; dragging: boolean;
