@@ -597,6 +597,8 @@
 .bp-card-buttons a { display: inline-flex; align-items: center; justify-content: center; gap: var(--pe-s4); height: var(--bp-btn-h); border-radius: var(--pe-radius-sm); font-size: var(--bl-fs-body); font-weight: var(--pe-fw-bold); }
 .bp-card-buttons .is-soft { background: var(--pe-hover-bg); color: var(--pe-ink); }
 .bp-card-buttons .is-solid { background: var(--pe-green); color: var(--pe-on-primary); }
+.bp-card-buttons .is-line { grid-column: 1 / -1; border: 1px solid var(--pe-border); color: var(--pe-ink); }
+.bp-card-buttons .is-line:hover { background: var(--pe-hover-bg); }
 .bp-card-stats { margin: 0; padding: 0 var(--pe-s20); border-top: 1px solid var(--pe-line); }
 .bp-card-stats div { display: flex; align-items: center; justify-content: space-between; height: var(--bp-box-tab-h); font-size: var(--bl-fs-meta); }
 .bp-card-stats div + div { border-top: 1px solid var(--pe-line); }

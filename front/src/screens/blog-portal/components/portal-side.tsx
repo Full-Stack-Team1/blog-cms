@@ -2,7 +2,7 @@
 // (✕ per row, 모두 삭제 and ‹ › below). Added from Tistory: the views/visitors line, recommended bloggers (subscribe = 이웃추가) and 이달의 블로그.
 import { Link } from "react-router-dom";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, CornerDownRight, PenLine, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CornerDownRight, PenLine, Settings, Plus, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { COMMENTS, DAILY_VIEWS, ME, MONTHLY_BLOGS, MY_NEIGHBORS, NOTICES, POSTS, USERS } from "@/dummy/blog";
 import { relTime } from "@/utils/blog-view";
@@ -85,6 +85,7 @@ export function PortalSide() {
         <div className="bp-card-buttons">
           <Link to={blogHref.blog(ME)} className="is-soft">내 블로그</Link>
           <Link to={blogHref.write} className="is-solid"><PenLine size={icon.md} aria-hidden /> 글쓰기</Link>
+          <Link to={blogHref.settings()} className="is-line"><Settings size={icon.md} aria-hidden /> 프로필 설정</Link>
         </div>
         <dl className="bp-card-stats">
           <div><dt>조회수</dt><dd><Link to={blogHref.stats}>{total}회 <ChevronRight size={icon.sm} aria-hidden /></Link></dd></div>
