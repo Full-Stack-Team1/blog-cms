@@ -1,6 +1,6 @@
 // 블로그 프로필 입력 검사와 응답 모양 (명세 (2)-필수1 "프로필 수정", #108). No Workers imports, so it is unit-tested.
 import { z } from "zod";
-import type { BlogProfile, CategoryDisplay, ContentShare, BlogSection, BlogSectionKey, BlogView, MyBlogProfile } from "@api/blog-profile";
+import type { BlogProfile, CategoryDisplay, ContentShare, BlogSection, BlogSectionKey, BlogView, MyBlogProfile, SidebarLayout } from "@api/blog-profile";
 import { ApiError } from "../http/errors";
 import { Nickname, characters } from "./auth-schema";
 import { withDefaults, type SavedSettings } from "./blog-settings-schema";
@@ -180,12 +180,25 @@ export function readContentShare(stored: string | null): ContentShare {
   const all = withDefaults(saved);
   const { rightClick, source, ccl } = all.share;
   // 콘텐츠 설정(contents)의 CCL 표시·단락 앞뒤 공백도 글 화면이 쓴다 (A20, 정민성 시나리오 2026-12-11).
+  // 플러그인 "마우스 오른쪽 클릭 금지"를 켜도 같은 효과 (유저 시나리오 C16, 팀장 2026-12-15 결정).
   return {
-    noRightClick: rightClick === "사용",
+    noRightClick: rightClick === "사용" || all.plugins.rightclick?.on === true,
     source: source === "사용",
     ccl: ccl === "사용" || all.contents.ccl === "표시합니다",
     paragraphSpace: all.contents.paragraphSpace === "사용합니다",
   };
+}
+
+/** 블로그 꾸미기 (유저 시나리오 C15): 사이드바 모듈 순서·메뉴·나의 링크를 블로그 사이드바가 그린다. 저장 전이면 기본값. */
+export function readSidebarLayout(stored: string | null): SidebarLayout {
+  let saved: SavedSettings | null = null;
+  try {
+    saved = stored ? (JSON.parse(stored) as SavedSettings) : null;
+  } catch {
+    // a broken value reads as "never saved"
+  }
+  const all = withDefaults(saved);
+  return { modules: all.sidebarModules, menu: all.menu, links: all.links };
 }
 
 /** Both sections in answer order from the stored JSON; a section never saved (or unreadable JSON) is visible. */
@@ -237,6 +250,7 @@ export const toBlogProfile = (row: ProfileRow): BlogProfile => ({
   categoryDisplay: readCategoryDisplay(row.settings),
   contentShare: readContentShare(row.settings),
   featuredPostIds: readFeatured(row.settings),
+  sidebarLayout: readSidebarLayout(row.settings),
 });
 
 /** What others see of the phone (#390): only when the owner made it public and shows the intro section it sits in. */

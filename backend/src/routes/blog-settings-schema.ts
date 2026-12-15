@@ -166,6 +166,14 @@ export const LinksBody = z.strictObject({
     .max(LIMITS.links, `링크는 ${LIMITS.links}개까지 넣을 수 있습니다.`),
 });
 
+/** 피드에서 숨긴 글·블로그 (유저 시나리오 C8). 늘 통째로 보내고, 최근 것부터 각 500개까지. */
+const HIDE_ID = z.string().regex(/^[0-9a-f-]{36}$/, { error: "숨길 글·블로그 id가 올바르지 않아요." });
+export const FEED_HIDDEN_MAX = 500;
+export const FeedHiddenBody = z.strictObject({
+  posts: z.array(HIDE_ID).max(FEED_HIDDEN_MAX, { error: `숨긴 글은 ${FEED_HIDDEN_MAX}개까지예요.` }),
+  blogs: z.array(HIDE_ID).max(FEED_HIDDEN_MAX, { error: `숨긴 블로그는 ${FEED_HIDDEN_MAX}개까지예요.` }),
+});
+
 export const PluginBody = z.strictObject({ on: z.boolean({ error: "켜기(true)·끄기(false)로 보내 주세요." }) });
 
 export const isPluginId = (id: string): id is (typeof PLUGIN_IDS)[number] => (PLUGIN_IDS as readonly string[]).includes(id);

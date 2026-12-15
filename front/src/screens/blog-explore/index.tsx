@@ -2,10 +2,10 @@
 // Signed in to the server, the posts come from GET /api/search (button_action.md 8-9): 20 a page with [더 보기], 최신순 or 인기순,
 // the chips are the 주제 of the 발행 window. In vite dev without a server it keeps filtering the stand-in posts.
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { CATEGORIES, ME, POSTS, type BlogPost } from "@/dummy/blog";
+import { CATEGORIES, ME, POSTS, USERS, type BlogPost } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { shownTopicColumns, useHomeLayout } from "@/utils/home-layout";
@@ -13,6 +13,7 @@ import { searchPosts, useServerData, type SearchSort } from "@/utils/server-data
 import { PageHead } from "@/components/blog/page-head";
 import { PostRows } from "@/components/blog/post-rows";
 import { PostGrid } from "@/components/blog/post-grid";
+import { searchDmUsers } from "@/hooks/use-server-chat";
 
 /** Wait after the last key before asking the server. */
 const TYPE_PAUSE_MS = 300;
@@ -23,9 +24,45 @@ export function ExplorePage() {
   const [q, setQ] = useState(params.get("q") ?? "");
   // The top bar's search sends a new ?q= while this page is open.
   useEffect(() => setQ(params.get("q") ?? ""), [params]);
+  const server = !usesLocalAuth();
+  // 위 막대 검색 범위가 블로그·별명·아이디면 (유저 시나리오 C9) 글 대신 블로그(회원) 목록을 보인다.
+  const blogScope = params.get("scope") === "blog";
+  if (server && blogScope) return <BlogSearch q={q} setQ={setQ} />;
+  return <PostSearch q={q} setQ={setQ} server={server} />;
+}
+
+/** 블로그 찾기: 별명·아이디가 이 말로 시작하는 회원의 블로그 (GET /api/dm/users?q=, 쪽지 받는 사람 찾기와 같은 검색). */
+function BlogSearch({ q, setQ }: { q: string; setQ: (q: string) => void }) {
+  const [ids, setIds] = useState<string[] | null>(null);
+  useEffect(() => {
+    const words = q.trim();
+    if (!words) { setIds([]); return; }
+    let latest = true;
+    setIds(null);
+    const t = setTimeout(() => { void searchDmUsers(words).then((found) => { if (latest) setIds(found); }); }, TYPE_PAUSE_MS);
+    return () => { latest = false; clearTimeout(t); };
+  }, [q]);
+  return (
+    <div className="bl-subpage">
+      <PageHead title="블로그 검색" back={blogHref.feed} />
+      <label className="bl-search">
+        <Search size={icon.lg} aria-hidden />
+        <input type="search" value={q} maxLength={100} placeholder="별명이나 아이디로 블로그를 찾아보세요." aria-label="블로그 검색" onChange={(e) => setQ(e.target.value)} />
+      </label>
+      {ids === null ? <p className="bl-empty">찾는 중이에요…</p>
+        : ids.length === 0 ? <p className="bl-empty">{q.trim() ? "찾는 블로그가 없어요." : "별명이나 아이디를 입력해 주세요."}</p>
+        : (
+          <ul className="bl-people">
+            {ids.map((id) => <li key={id}><Link to={blogHref.blog(id)}><span><b>{USERS[id]?.name ?? id}</b><small>{USERS[id]?.blogTitle ?? ""}</small></span></Link></li>)}
+          </ul>
+        )}
+    </div>
+  );
+}
+
+function PostSearch({ q, setQ, server }: { q: string; setQ: (q: string) => void; server: boolean }) {
   const [topic, setTopic] = useState<string | null>(null);
   const [sort, setSort] = useState<SearchSort>("latest");
-  const server = !usesLocalAuth();
   const found = useServerSearch(server, q, topic, sort);
   // 운영자가 숨긴 주제는 칩에서 빠진다(#433). 검색도 서버가 빈 목록으로 답한다.
   const layout = useHomeLayout();

@@ -16,9 +16,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // Signed in: start from the account's theme (GET /api/me) and save each change (PATCH /api/me).
   const version = useServerData();
   useEffect(() => { const me = signedIn(); if (me) setDarkState(me.theme === "dark"); }, [version > 0 && signedIn()?.id]);
-  const setDark = useCallback((d: boolean) => { setDarkState(d); if (!usesLocalAuth() && signedIn()) void saveTheme(d); }, []);
+  // 저장하지 못하면 (유저 시나리오 C6: 429 등) 원래 테마로 되돌리고 잠깐 알린다. 그대로 두면 새로고침 때 말없이 바뀐다.
+  const [failed, setFailed] = useState(false);
+  const setDark = useCallback((d: boolean) => {
+    setDarkState(d);
+    if (usesLocalAuth() || !signedIn()) return;
+    void saveTheme(d).then((saved) => { if (!saved) { setDarkState(!d); setFailed(true); } });
+  }, []);
+  useEffect(() => {
+    if (!failed) return;
+    const timer = window.setTimeout(() => setFailed(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [failed]);
   const value = useMemo(() => [dark, setDark] as const, [dark, setDark]);
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      {children}
+      {failed && <p className="bl-notice" role="status">테마를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
+    </ThemeContext.Provider>
+  );
 }
 
 /** [dark, setDark]. Outside a ThemeProvider (single-screen tests) each screen keeps its own. */

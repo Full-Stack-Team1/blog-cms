@@ -35,10 +35,23 @@ export function ManageSidebarModules() {
     setOn((o) => (to === "on" ? [...o, m] : o.filter((x) => x !== m)));
     setDirty(true);
   };
-  const drop = (target: string) => {
-    if (!drag || drag === target || !on.includes(drag)) return;
-    setOn((o) => { const n = o.filter((x) => x !== drag); n.splice(n.indexOf(target), 0, drag); return n; });
+  // 끌어 놓기 (유저 시나리오 C15 문제 2): 사이드바1 안에서는 순서 바꾸기, 기본 모듈을 사이드바1에 놓으면 그 자리에 넣기,
+  // 사이드바1 모듈을 기본 모듈 쪽에 놓으면 빼기. 전에는 기본 모듈을 끌어 넣어도 상태에 안 들어가 저장되지 않았다.
+  const drop = (target: string | null) => {
+    if (!drag || drag === target) { setDrag(null); return; }
+    const fromFree = !on.includes(drag);
+    if (fromFree) setFree((f) => f.filter((x) => x !== drag));
+    setOn((o) => {
+      const n = o.filter((x) => x !== drag);
+      const at = target === null ? n.length : n.indexOf(target);
+      n.splice(at < 0 ? n.length : at, 0, drag);
+      return n;
+    });
     setDrag(null); setDirty(true);
+  };
+  const dropToFree = () => {
+    if (drag && on.includes(drag)) move(drag, "free");
+    setDrag(null);
   };
   const num = (k: keyof typeof s, label: string) => (
     <input className="bm-num" type="number" value={s[k] as number} aria-label={label} onChange={(e) => { setS((x) => ({ ...x, [k]: Number(e.target.value) })); setSDirty(true); }} />
@@ -51,14 +64,14 @@ export function ManageSidebarModules() {
         <div className="bm-modules">
           <div className="bm-module-col">
             <p className="bm-module-head">기본 모듈</p>
-            <ul>{free.map((m) => <li key={m}><GripVertical size={icon.md} aria-hidden /><span>{m}</span><button type="button" aria-label={`${m} 추가`} onClick={() => move(m, "on")}><Plus size={icon.md} aria-hidden /></button></li>)}</ul>
+            <ul aria-label="기본 모듈" onDragOver={(e) => e.preventDefault()} onDrop={dropToFree}>{free.map((m) => <li key={m} draggable onDragStart={() => setDrag(m)} onDragEnd={() => setDrag(null)} className={drag === m ? "is-dragging" : undefined}><GripVertical size={icon.md} aria-hidden /><span>{m}</span><button type="button" aria-label={`${m} 추가`} onClick={() => move(m, "on")}><Plus size={icon.md} aria-hidden /></button></li>)}</ul>
             <p className="bm-module-head">사용자 모듈</p>
           </div>
           <div className="bm-module-col is-on">
             <p className="bm-module-head">사이드바1</p>
-            <ul aria-label="사이드바1">
+            <ul aria-label="사이드바1" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { if (e.target === e.currentTarget) drop(null); }}>
               {on.map((m) => (
-                <li key={m} draggable onDragStart={() => setDrag(m)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(m)} className={drag === m ? "is-dragging" : undefined}>
+                <li key={m} draggable onDragStart={() => setDrag(m)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); drop(m); }} onDragEnd={() => setDrag(null)} className={drag === m ? "is-dragging" : undefined}>
                   <GripVertical size={icon.md} aria-hidden /><span>{m}</span>
                   <button type="button" aria-label={`${m} 삭제`} onClick={() => move(m, "free")}><Minus size={icon.md} aria-hidden /></button>
                 </li>

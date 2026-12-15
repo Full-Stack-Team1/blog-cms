@@ -21,6 +21,7 @@ const TABS: { key: PortalTab; label: string; href: string }[] = [
   { key: "monthly", label: "이달의 블로그", href: blogHref.monthly },
   { key: "issue", label: "blog's issue", href: blogHref.issue() },
 ];
+/** 검색 범위 (유저 시나리오 C9): 글은 글 검색, 블로그·별명·아이디는 회원(블로그 주인)을 별명·아이디로 찾는다. */
 const SCOPES = ["글", "블로그", "별명·아이디"] as const;
 
 export function PortalTopBar({ current }: { current: PortalTab | null }) {
@@ -45,7 +46,11 @@ export function PortalTopBar({ current }: { current: PortalTab | null }) {
     <header className="bp-top">
       <div className="bp-top-row">
         <Link className="bp-logo" to={blogHref.feed} aria-label="blog 첫 화면"><span className="bp-logo-mark" aria-hidden>b</span>blog</Link>
-        <form className="bp-search" role="search" onSubmit={(e) => { e.preventDefault(); navigate(`${blogHref.explore}${q ? `?q=${encodeURIComponent(q)}` : ""}`); }}>
+        <form className="bp-search" role="search" onSubmit={(e) => { e.preventDefault(); const params = new URLSearchParams();
+          if (q) params.set("q", q);
+          if (scope !== "글") params.set("scope", "blog");
+          const query = params.toString();
+          navigate(`${blogHref.explore}${query ? `?${query}` : ""}`); }}>
           <label className="bp-search-scope">
             <span className="pe-sr">검색 범위</span>
             <select value={scope} onChange={(e) => setScope(e.target.value as (typeof SCOPES)[number])}>{SCOPES.map((s) => <option key={s}>{s}</option>)}</select>

@@ -146,7 +146,7 @@ function useLocalChat() {
   }, []);
 
   return useMemo(() => ({
-    summaries, unreadTotal, open, view, room, roomId, roomMessages, pendingPost, drafts, error: null as string | null,
+    summaries, unreadTotal, open, view, room, roomId, roomMessages, pendingPost, drafts, error: null as string | null, loadFailed: false, reload: async () => {},
     toggle, close, openRoom, openRoomWith, openWithPost, showList, showNew, send, hide, setBlocked, setDraft, clearError: () => {}, clearPending: () => setPendingPost(null),
   }), [summaries, unreadTotal, open, view, room, roomId, roomMessages, pendingPost, drafts, toggle, close, openRoom, openRoomWith, openWithPost, showList, showNew, send, hide, setBlocked, setDraft]);
 }

@@ -70,10 +70,16 @@ export function useServerChat() {
     });
   }, []);
 
+  // [나가기]한 방 (유저 시나리오 C17): 나간 뒤 서버가 보내는 dm:room:updated로 loadRoom이 방을 다시 넣어
+  // 새로고침 전까지 목록에 남았다. 새 메시지가 오거나 내가 다시 대화를 열 때만 다시 넣는다.
+  const leftRooms = useRef(new Set<string>());
+
   /** One room and its latest messages (GET /api/dm/rooms/:id/messages). */
   const loadRoom = useCallback(async (id: string): Promise<boolean> => {
+    if (leftRooms.current.has(id)) return true;
     const r = await api<DmPage>("GET", `/api/dm/rooms/${encodeURIComponent(id)}/messages`);
     if (!r.ok) return false;
+    if (leftRooms.current.has(id)) return true;
     const { room, items, otherLastReadAt } = r.data;
     knowUser(room.other.id, nameOf(room.other));
     const list = items.map(toMessage);
@@ -87,6 +93,8 @@ export function useServerChat() {
   /** My whole list (GET /api/dm/rooms), each room with its messages. */
   // The badge's number from the server (GET /api/dm/unread, then dm:unread:updated); null until it answers.
   const [serverUnread, setServerUnread] = useState<number | null>(null);
+  // 대화 목록을 못 읽었으면 (유저 시나리오 C12: 429 등) "대화 없음" 대신 오류와 [다시 시도]를 보인다.
+  const [loadFailed, setLoadFailed] = useState(false);
   const loadAll = useCallback(async () => {
     void api<{ total: number }>("GET", "/api/dm/unread").then((u) => { if (u.ok) setServerUnread(u.data.total); });
     // Rooms come a page at a time (nextCursor); read on so older conversations are in the list too.
@@ -94,7 +102,8 @@ export function useServerChat() {
     let cursor: string | null = null;
     for (let page = 0; page < ROOM_PAGES; page += 1) {
       const r: ApiResult<{ items: DmRoom[] } | DmRoom[]> = await api("GET", `/api/dm/rooms${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
-      if (!r.ok) break;
+      if (!r.ok) { setLoadFailed(true); return; }
+      setLoadFailed(false);
       items.push(...(Array.isArray(r.data) ? r.data : r.data.items));
       cursor = r.nextCursor;
       if (!cursor) break;
@@ -129,6 +138,7 @@ export function useServerChat() {
         const ev = JSON.parse(String(e.data)) as SocketEvent;
         if (ev.type === "dm:message:created" && "message" in ev) {
           const m = toMessage(ev.message);
+          leftRooms.current.delete(ev.roomId);
           setRooms((rs) => {
             if (!rs.some((r) => r.id === ev.roomId)) void loadRoom(ev.roomId);
             return rs;
@@ -180,6 +190,7 @@ export function useServerChat() {
   const openRoomWith = useCallback(async (userId: string) => {
     const r = await api<{ id: string }>("POST", "/api/dm/rooms", { targetUserId: serverUser(userId) });
     if (!r.ok) { setError(r.error ?? "대화방을 열지 못했어요."); return null; }
+    leftRooms.current.delete(r.data.id);
     await loadRoom(r.data.id);
     setRoomId(r.data.id); setView("room"); setOpen(true);
     markRead(r.data.id);
@@ -220,8 +231,10 @@ export function useServerChat() {
 
   /** D8: out of my list only (POST .../hide); a new message brings it back. */
   const hide = useCallback((id: string) => {
+    leftRooms.current.add(id);
     void api("POST", `/api/dm/rooms/${encodeURIComponent(id)}/hide`);
     setRooms((rs) => rs.filter((r) => r.id !== id));
+    setMessages((ms) => ms.filter((m) => m.roomId !== id));
     setView("list"); setRoomId(null);
   }, []);
 
@@ -238,9 +251,9 @@ export function useServerChat() {
   const clearError = useCallback(() => setError(null), []);
 
   return useMemo(() => ({
-    summaries, unreadTotal, open, view, room, roomId, roomMessages, pendingPost, drafts, error,
+    summaries, unreadTotal, open, view, room, roomId, roomMessages, pendingPost, drafts, error, loadFailed, reload: loadAll,
     toggle, close, openRoom, openRoomWith, openWithPost, showList, showNew, send, hide, setBlocked, setDraft, clearError, clearPending: () => setPendingPost(null),
-  }), [summaries, unreadTotal, open, view, room, roomId, roomMessages, pendingPost, drafts, error, toggle, close, openRoom, openRoomWith, openWithPost, showList, showNew, send, hide, setBlocked, setDraft, clearError]);
+  }), [summaries, unreadTotal, open, view, room, roomId, roomMessages, pendingPost, drafts, error, loadFailed, loadAll, toggle, close, openRoom, openRoomWith, openWithPost, showList, showNew, send, hide, setBlocked, setDraft, clearError]);
 }
 
 /** GET /api/dm/users?q=: people I can write to. They are put in USERS so the list can draw them. */

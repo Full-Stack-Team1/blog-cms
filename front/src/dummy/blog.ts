@@ -18,6 +18,8 @@ export type BlogUser = {
   contentShare?: { noRightClick: boolean; source: boolean; ccl: boolean; paragraphSpace?: boolean };
   /** 대표글 (GET /api/blogs/:id featuredPostIds), in order. */
   featured?: string[];
+  /** 블로그 꾸미기 (GET /api/blogs/:id sidebarLayout, 유저 시나리오 C15): 사이드바 모듈 순서·메뉴·나의 링크. 예시 블로그는 없음. */
+  sidebarLayout?: { modules: string[]; menu: string[]; links: { url: string; name: string }[] };
 };
 export type BlogComment = { id: string; postId: string; userId: string; text: string; at: string; likes: number; replies: BlogComment[] };
 /** A file attached to a post (서버 글만): downloaded from /api/media/<id>/download. */

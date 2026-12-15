@@ -9,6 +9,9 @@ import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { clearedSessionCookie } from "./auth-jwt";
 import { ME_COLUMNS, PatchMeBody, meFromRow, type MeRow } from "./auth-schema";
+import { idempotent } from "../http/idempotency";
+import { WITHDRAW_OPTIONAL_TABLES, WithdrawBody, withdrawStatements } from "./account-delete-schema";
+import { OPTIONAL_TABLES, chunks, resetStatements } from "./blog-reset-schema";
 
 /**
  * The answer for a users row. The role comes from the table, not the JWT, because the JWT keeps the role it was
@@ -44,6 +47,35 @@ meRouter.patch("/", async (req, res) => {
     .bind(theme, userId)
     .first<MeRow>();
   ok(res, answerMe(res, row));
+});
+
+/**
+ * 회원 탈퇴 (유저 시나리오 C19, 약관 제10조). 확인 문구를 받고, 블로그 초기화와 같은 방법으로 내 글·사진·카테고리·설정을 지운 뒤
+ * 다른 영역에 남은 내 흔적과 users 행을 한 batch로 지운다(전부 되거나 하나도 안 됨). 사진 파일(R2)은 행을 지운 뒤 지우고,
+ * 실패하면 기록만 남긴다. 운영자 계정은 사이트를 맡는 사람이 없어지지 않게 탈퇴할 수 없다. 끝나면 로그인 쿠키를 지운다.
+ */
+meRouter.delete("/", idempotent, async (req, res) => {
+  const me = requireUser(res);
+  parseInput(WithdrawBody, req.body);
+  const user = await env.DB.prepare("SELECT role FROM users WHERE id = ?").bind(me).first<{ role: string }>();
+  if (!user) throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.");
+  if (user.role === "admin") throw new ApiError(403, "FORBIDDEN", "운영자 계정은 탈퇴할 수 없어요. 다른 운영자에게 권한을 넘긴 뒤 다시 해 주세요.");
+  const names = [...new Set([...OPTIONAL_TABLES, ...WITHDRAW_OPTIONAL_TABLES])];
+  const [tables, keys] = await env.DB.batch([
+    env.DB.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${names.map(() => "?").join(", ")})`).bind(...names),
+    env.DB.prepare("SELECT storage_key FROM media WHERE owner_id = ?").bind(me),
+  ]);
+  const present = new Set((tables.results as { name: string }[]).map((t) => t.name));
+  await env.DB.batch([...resetStatements(present), ...withdrawStatements(present)].map((sql) => env.DB.prepare(sql).bind(me)));
+  for (const part of chunks((keys.results as { storage_key: string }[]).map((k) => k.storage_key))) {
+    try {
+      await env.MEDIA.delete(part);
+    } catch (error) {
+      console.error("withdraw: R2 delete failed", { user: me, files: part.length, error: String(error) });
+    }
+  }
+  res.append("Set-Cookie", clearedSessionCookie());
+  ok(res, null);
 });
 
 export const sessionRouter = Router();
