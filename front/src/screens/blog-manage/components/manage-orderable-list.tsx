@@ -6,6 +6,7 @@ import { GripVertical, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { putSettingsThen, useBlogSettings, type BlogLink } from "@/utils/blog-settings";
+import { BAD_ADDRESS, webAddress } from "@/utils/web-address";
 import { ManageHead } from "./manage-head";
 import { ManageSave } from "./manage-save";
 import { ManageAddRow } from "./manage-add-row";
@@ -35,10 +36,11 @@ export function ManageOrderableList({ kind, title, note, items, addLabel, fields
   };
   // 링크 fields are [url, name]; 메뉴 has the name only.
   const add = (v: string[]) => {
-    // 나의 링크는 http(s) 주소만 (유저 시나리오 C15 문제 3): 저장 때 서버가 막기 전에 추가할 때 알린다.
-    if (kind === "links" && !/^https?:\/\/\S+$/i.test(v[0]?.trim() ?? "")) { b.say("http:// 또는 https://로 시작하는 주소만 넣을 수 있어요."); return; }
+    // 나의 링크는 http(s) 주소만 (유저 시나리오 C15 문제 3). 앞부분 없이 적으면 https://를 붙인다.
+    const url = kind === "links" ? webAddress(v[0] ?? "") : "";
+    if (url === null) { b.say(BAD_ADDRESS); return; }
     if (kind === "links" && !v[1]?.trim()) { b.say("링크 이름을 입력해 주세요."); return; }
-    setRows((x) => [...x, kind === "links" ? linkRow({ url: v[0].trim(), name: v[1].trim() }) : { label: v[0] }]); setDirty(true);
+    setRows((x) => [...x, kind === "links" ? linkRow({ url, name: v[1].trim() }) : { label: v[0] }]); setDirty(true);
   };
   const save = () => {
     const done = () => setDirty(false);

@@ -62,3 +62,11 @@ export function applyTextStyle(s: PostEditorState, patch: Partial<TextStyle>): v
   }
   if (Object.keys(rest).length) s.setStyle({ ...s.style, ...rest });
 }
+
+/** 글자에 링크 걸기: 고른 글자에 건다. 고른 글자가 없으면 커서 자리에 적은 주소를 링크로 넣는다. 본문 칸이 없으면 false. */
+export function applyLink(s: PostEditorState, href: string, typed: string): boolean {
+  const ed = editorOf(s);
+  if (!ed) return false;
+  if (!ed.state.selection.empty) return ed.chain().focus().setLink({ href }).run();
+  return ed.chain().focus().insertContent([{ type: "text", text: typed, marks: [{ type: "link", attrs: { href } }] }, { type: "text", text: " " }]).run();
+}

@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { isImageFile, NEW_POST_START, NO_CATEGORY, NO_TOPIC, NOT_IMAGE, tagsText, usePostEditor, type PublishOptions, type PublishStart, type Published, PROTECTED_PASSWORD } from "@/hooks/use-post-editor";
+import { useEditorKeys } from "@/hooks/use-editor-keys";
 import { blogHref } from "@/utils/blog-routes";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { currentDraft, draftPublished, draftScheduled, forgetDraft, loadDrafts, openDraft, saveDraft, setNewKind } from "@/utils/drafts";
@@ -229,6 +230,9 @@ export default function PostEditor({ author = "나" }: { author?: string }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [s]);
+
+  // Ctrl+Z·Ctrl+Y, Delete (팀장 2026-12-16).
+  useEditorKeys(s);
 
   // Phones get the blog app's arrangement (top 취소·카테고리·등록, bottom tool bar); PC keeps the editor's.
   const layout = usePhoneLayout();
