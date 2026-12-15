@@ -1,10 +1,11 @@
 // 글 휴지통 (/blog/manage/posts/trash, 약관 제9조): 지운 글·공지·페이지가 30일 동안 남고, 고른 글을 [복구]로 되살린다.
 // 제목을 누르면 지운 글의 내용을 읽고 거기서도 되살린다(trash-post-dialog.tsx, 팀장 2026-12-15).
+// 줄 오른쪽 휴지통 아이콘은 확인 창(purge-post-alert.tsx)을 거쳐 바로 완전 삭제한다(팀장 2026-12-15).
 // 30일이 지나면 서버의 1시간 작업이 완전히 지운다. 민성 님 유저 시나리오 A "글 삭제와 휴지통"에서 찾은 후보(복구·휴지통 화면이 없었음).
-// Server: GET /api/manage/trash?page=&q=, GET /api/manage/trash/:id, POST /api/manage/trash/restore { ids }. vite dev has no trash.
+// Server: GET /api/manage/trash?page=&q=, GET /api/manage/trash/:id, POST /api/manage/trash/restore { ids }, DELETE /api/manage/trash { ids }. vite dev has no trash.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFirstPageOn, usePageParam } from "@/hooks/use-page-param";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { dashDateTime } from "@/utils/blog-view";
@@ -13,6 +14,7 @@ import { loadPostTrash, restorePosts, type PostTrashRow } from "@/utils/server-d
 import { ManageHead } from "./manage-head";
 import { ManageToolbar } from "./manage-toolbar";
 import { ManageEmpty } from "./manage-empty";
+import { PurgePostAlert } from "./purge-post-alert";
 import { TrashPostDialog } from "./trash-post-dialog";
 
 const KIND_LABEL: Record<PostTrashRow["kind"], string> = { post: "글", notice: "공지", page: "페이지" };
@@ -23,6 +25,7 @@ export function ManagePostTrash() {
   const [rows, setRows] = useState<PostTrashRow[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<PostTrashRow | null>(null);
+  const [purging, setPurging] = useState<PostTrashRow | null>(null);
   const [q, setQ] = useState("");
   const [page, setPage] = usePageParam();
   const [paging, setPaging] = useState({ total: 0, pages: 1, loading: server });
@@ -74,6 +77,7 @@ export function ManagePostTrash() {
                   <button type="button" className="bm-row-title bm-row-open" onClick={() => setOpen(r)}>{r.title || "제목 없음"}</button>
                   <p className="bm-row-meta"><span>{KIND_LABEL[r.kind]}</span><span>지운 때 {dashDateTime(r.deletedAt)}</span><span>완전 삭제 {dashDateTime(r.purgeAt)}</span></p>
                 </div>
+                <button type="button" className="bm-icon-button bm-purge" aria-label={`${r.title || "제목 없음"} 완전 삭제`} title="완전 삭제" onClick={() => setPurging(r)}><Trash2 size={icon.lg} aria-hidden /></button>
               </li>
             ))}
           </ul>
@@ -83,6 +87,16 @@ export function ManagePostTrash() {
         <TrashPostDialog
           row={open} onClose={() => setOpen(null)}
           onRestored={() => { setOpen(null); say("글을 되살렸어요."); setAgain((n) => n + 1); }}
+        />
+      )}
+      {purging && (
+        <PurgePostAlert
+          row={purging} onClose={() => setPurging(null)}
+          onPurged={() => {
+            setPurging(null);
+            say("글을 완전히 지웠어요.");
+            if (rows.length === 1 && page > 1) setPage(page - 1); else setAgain((n) => n + 1);
+          }}
         />
       )}
       {paging.pages > 1 && (

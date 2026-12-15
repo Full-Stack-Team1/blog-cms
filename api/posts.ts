@@ -344,3 +344,8 @@ export interface PostTrashDetail extends PostTrashItem {
 export interface PostTrashRestored {
   restored: number;
 }
+
+/** DELETE /api/manage/trash { ids } (1–100) → data: removed for good, cannot be undone. Any id not in my trash: nothing changes, 404. */
+export interface PostTrashPurged {
+  purged: number;
+}

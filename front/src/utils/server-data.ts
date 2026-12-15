@@ -1205,6 +1205,12 @@ export async function restorePosts(ids: string[]): Promise<string | null> {
   return null;
 }
 
+/** DELETE /api/manage/trash { ids }: removed for good. null when done, else what to say. */
+export async function purgePosts(ids: string[]): Promise<string | null> {
+  const r = await api("DELETE", "/api/manage/trash", { ids });
+  return r.ok ? null : r.error ?? "완전히 지우지 못했어요.";
+}
+
 /** One page (20) of my notices, pages (newest publish first) or templates (newest save first); q searches titles. */
 export async function loadManageKind(kind: ManageKind, page: number, q: string): Promise<ManageKindPage | { error: string }> {
   const params = new URLSearchParams({ page: String(page) });
