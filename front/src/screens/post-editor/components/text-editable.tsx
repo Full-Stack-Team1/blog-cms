@@ -5,7 +5,13 @@ export function TextEditable({ value, placeholder, className, style, label, onCh
   value: string; placeholder: string; className: string; style?: CSSProperties; label: string; onChange: (text: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (ref.current && ref.current.textContent !== value) ref.current.textContent = value; }, [value]);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || box.textContent === value) return;
+    box.textContent = value;
+    // 실행 취소 while typing here: the caret goes to the end, not the start.
+    if (document.activeElement === box) getSelection()?.selectAllChildren(box), getSelection()?.collapseToEnd();
+  }, [value]);
   return (
     <div ref={ref} className={className} style={style} contentEditable suppressContentEditableWarning role="textbox" aria-multiline
       aria-label={label} data-placeholder={placeholder} onInput={(e) => onChange(e.currentTarget.textContent ?? "")} />

@@ -24,7 +24,7 @@ describe("글쓰기 화면 — 휴대폰 배치", () => {
     fireEvent.click(screen.getByRole("button", { name: "더보기" }));
     const panel = screen.getByRole("menu", { name: "더보기" });
     const names = within(panel).getAllByRole("menuitem").map((b) => b.textContent);
-    expect(names).toEqual(["장소", "링크", "인용구", "구분선", "파일", "소스코드", "표", "마크다운"]);
+    expect(names).toEqual(["장소", "링크 카드", "인용구", "구분선", "파일", "소스코드", "표", "마크다운"]);
     fireEvent.click(within(panel).getByRole("menuitem", { name: "표" }));
     expect(document.querySelectorAll(".pe-table td")).toHaveLength(9);
     expect(screen.queryByRole("menu", { name: "더보기" })).toBeNull();

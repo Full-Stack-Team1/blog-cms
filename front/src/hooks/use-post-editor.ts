@@ -1,6 +1,7 @@
 // State of the 글쓰기 screen. Everything stays in the browser tab: nothing here calls a server
 // (what each button must do on the server is in button_action.md).
-import { useCallback, useState, type KeyboardEvent } from "react";
+import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
+import { useEditHistory, type Snapshot } from "@/hooks/use-edit-history";
 import { newBlock, START_LOOK, type Block, type BlockType, type DocKey, type Look, type MenuKey } from "@/utils/post-editor-config";
 
 export type Popup = "publish" | "temp" | "template" | "file" | "place" | "photoEditor" | "oglink" | "markdown" | null;
@@ -69,6 +70,19 @@ export function usePostEditor() {
   const [cover, setCover] = useState<string | null>(null);
 
   const touch = () => setChangedAt(new Date());
+  /** Goes up at each 실행 취소·다시 실행: the 본문 boxes then take block.doc back even when only its 굵게 changed. */
+  const [restored, setRestored] = useState(0);
+  const snapshot = useMemo<Snapshot>(() => ({ title, blocks, cover, selected }), [title, blocks, cover, selected]);
+  const restore = useCallback((to: Snapshot) => {
+    setTitle(to.title);
+    setBlocks(to.blocks);
+    setCover(to.cover);
+    setSelected(to.selected);
+    setMenu(null);
+    setRestored((n) => n + 1);
+    setChangedAt(new Date());
+  }, []);
+  const history = useEditHistory(snapshot, restore);
   const current = blocks.find((b) => b.id === selected) ?? null;
   const selectedType: BlockType | "title" = selected === "title" ? "title" : current?.type ?? "text";
 
@@ -146,12 +160,18 @@ export function usePostEditor() {
     title, setTitle: (t: string) => { setTitle(t); touch(); }, blocks, selected, setSelected, current, selectedType,
     menu, setMenu, toggleMenu, popup, setPopup, view, nextView,
     marks, setMarks, style, setStyle, titleLook, notice, say, changedAt,
-    insert, update, remove, move, runTool, addImages, replaceImage, addFile, cover, setCover,
+    insert, update, remove, move, undo: history.undo, redo: history.redo, restored, runTool, addImages, replaceImage, addFile, cover, setCover,
     /** [저장] and 임시저장 글 → 불러오기; the server version is in screens/post-editor (utils/drafts.ts). */
     saveDraft: () => say("저장은 서버에 연결된 화면에서 돼요 (button_action.md 1-2)"),
     openDraft: (_id: string) => {},
     /** 수정하기: the saved post's title and blocks replace the empty editor. */
-    load: (t: string, list: Block[], coverId: string | null = null) => { setTitle(t); setBlocks(list.length ? list : [newBlock("text")]); setCover(coverId); },
+    load: (t: string, list: Block[], coverId: string | null = null) => {
+      const next = list.length ? list : [newBlock("text")];
+      setTitle(t);
+      setBlocks(next);
+      setCover(coverId);
+      history.reset({ title: t, blocks: next, cover: coverId, selected: null });
+    },
     published, publish: (p: Omit<Published, "at">) => { setPopup(null); setMenu(null); setSelected(null); setPublished({ ...p, at: new Date() }); }, editAgain: () => setPublished(null),
   };
 }
