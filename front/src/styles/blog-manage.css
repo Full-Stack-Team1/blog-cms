@@ -108,7 +108,8 @@
 .bm-row-text { display: grid; gap: var(--pe-s4); min-width: 0; flex: 1; }
 .bm-row-title { overflow: hidden; color: var(--pe-ink); font-size: var(--bl-fs-body); font-weight: normal; text-overflow: ellipsis; white-space: nowrap; }
 .bm-row-title em { color: var(--bm-accent); font-style: normal; }
-a.bm-row-title:hover { text-decoration: underline; }
+a.bm-row-title:hover, .bm-row-open:hover { text-decoration: underline; }
+.bl .bm-row-open { justify-self: start; max-width: 100%; text-align: left; cursor: pointer; }
 .bm-row-meta { display: flex; flex-wrap: wrap; gap: var(--pe-s6); color: var(--pe-muted); font-size: var(--bl-fs-meta); }
 .bm-row-meta > * + *::before { content: "·"; margin-right: var(--pe-s6); color: var(--pe-disabled); }
 .bm-row-meta em { color: var(--bm-accent); font-style: normal; }
@@ -338,3 +339,8 @@ a.bm-row-title:hover { text-decoration: underline; }
 .bm-address small { display: inline-flex; align-items: center; gap: var(--pe-s4); color: var(--pe-muted); font-size: var(--bl-fs-small); }
 .bm-example { padding: var(--pe-s12) var(--pe-s16); background: var(--bm-toolbar-bg); color: var(--pe-muted); word-break: break-all; }
 .bm-example em { color: var(--bm-accent); font-style: normal; }
+
+/* 지운 글 보기 (trash-post-dialog.tsx) */
+.bl.is-manage:not(.is-phone) .bl-dim { align-items: center; }
+.bl.is-manage:not(.is-phone) .bl-sheet { width: min(var(--bm-dialog-w), calc(100% - var(--pe-s40))); border-radius: var(--bl-sheet-radius); }
+.bm-trash-when { margin: 0 var(--pe-s16) var(--pe-s16); color: var(--pe-muted); font-size: var(--bl-fs-small); }
