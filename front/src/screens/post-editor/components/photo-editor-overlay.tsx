@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { icon, PHOTO_SAMPLE_STROKE } from "@/ui/theme";
 import type { PostEditorState } from "@/hooks/use-post-editor";
-import { CROP_RATIOS, FRAMES, PHOTO_TOOLS, RESIZE_PRESETS } from "@/utils/post-editor-config";
+import { CROP_RATIOS, FRAMES, PHOTO_TOOLS, RESIZE_PRESETS, type Block } from "@/utils/post-editor-config";
 import {
   boxBetween, drawEdit, editedSize, isEdited, keptBox, mirrored, NO_EDIT, PHOTO_MIN_WIDTH, pictureArea, renderEdit, STICKERS, TEXT_STYLES, turnedSize, turnRight,
   type CropRect, type PhotoEdit, type Spot,
@@ -18,7 +18,9 @@ import {
 import { usesLocalAuth } from "@/utils/local-auth";
 import { uploadEditedPhoto } from "@/utils/server-data";
 import { CropOverlay } from "./crop-overlay";
+import { ResizeDots } from "./resize-dots";
 
+// 크기 is how wide the photo shows in the post (dots or the panel); the file keeps its pixels, so a small photo can grow back.
 const MEDIA = "/api/media/";
 
 const TOOL_ICONS = [Scaling, Crop, SlidersHorizontal, Brush, Frame, PenTool, Grid2x2, Type, Smile, RotateCw];
@@ -43,6 +45,9 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
   const [drag, setDrag] = useState<{ from: Spot; to: Spot } | null>(null);
   /** The crop area while it is being dragged. */
   const [cropLive, setCropLive] = useState<CropRect | null>(null);
+  /** The width while a 크기 dot is being dragged. */
+  const [widthLive, setWidthLive] = useState<number | null>(null);
+  const fit = useRef<HTMLDivElement>(null);
   const [shownSize, setShownSize] = useState({ w: 1, h: 1 });
   const stage = useRef<HTMLCanvasElement>(null);
   const area = useRef({ x: 0, y: 0, w: 1, h: 1 });
@@ -56,6 +61,13 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
   const fixed = /^(\d+):(\d+)$/.exec(edit.ratio);
   const cropAspect = fixed ? (Number(fixed[1]) / Number(fixed[2])) * (turned.h / turned.w) : null;
   const photo = s.current?.type === "image" ? s.current : s.blocks.find((b) => b.type === "image");
+
+  // 크기: widths in the post. column = the widest a photo can be there (read once; the editor is behind this screen).
+  const [column] = useState(() => (photo && document.querySelector(`[data-block="${CSS.escape(photo.id)}"] .pe-image`)?.parentElement?.clientWidth) || 0);
+  const sizing = toolName === "크기";
+  const natural = Math.round(kept.w);
+  const widest = column || Math.max(natural, photo?.width ?? 0);
+  const widthNow = Math.min(widthLive ?? edit.width ?? photo?.width ?? natural, widest);
 
   const change = (patch: Partial<PhotoEdit>) =>
     setHistory((h) => {
@@ -82,10 +94,10 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
     const c = stage.current;
     if (!img || !c) return;
     // 자르기 shows the whole turned picture (colours only); the area to keep is drawn over it.
-    const base: PhotoEdit = cropping ? { ...NO_EDIT, rotate: edit.rotate, flip: edit.flip, brightness: edit.brightness, contrast: edit.contrast, saturation: edit.saturation, gray: edit.gray, sepia: edit.sepia } : edit;
+    const base: PhotoEdit = cropping ? { ...NO_EDIT, rotate: edit.rotate, flip: edit.flip, brightness: edit.brightness, contrast: edit.contrast, saturation: edit.saturation, gray: edit.gray, sepia: edit.sepia } : { ...edit, width: null };
     const full = editedSize(img.naturalWidth, img.naturalHeight, base);
     const scale = Math.min(1, STAGE_LONG_EDGE / Math.max(full.w, full.h));
-    const shown = drag ? { ...edit, mosaics: [...edit.mosaics, boxBetween(drag.from, drag.to, round)] } : base;
+    const shown = drag ? { ...base, mosaics: [...edit.mosaics, boxBetween(drag.from, drag.to, round)] } : base;
     const drawn = drawEdit(img, shown, scale);
     const a = pictureArea(Math.max(1, Math.round(full.w * scale)), Math.max(1, Math.round(full.h * scale)), base.frame);
     area.current = { x: a.x, y: a.y, w: a.w, h: a.h };
@@ -135,10 +147,10 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
     switch (toolName) {
       case "크기": return (
         <>
-          <button type="button" className={`pe-photo-wide${edit.width === null ? " is-selected" : ""}`} onClick={() => change({ width: null })}>{img ? `원본 ${img.naturalWidth} x ${img.naturalHeight}` : "원본"}</button>
-          <div className="pe-photo-options">{RESIZE_PRESETS.map((w) => <button key={w} type="button" disabled={!!img && Number(w) > kept.w} className={edit.width === Number(w) ? "is-selected" : ""} onClick={() => change({ width: Number(w) })}>{w}</button>)}</div>
-          {img && kept.w > PHOTO_MIN_WIDTH && <label className="pe-photo-range">너비 {Math.min(edit.width ?? kept.w, kept.w)}px<input type="range" min={PHOTO_MIN_WIDTH} max={kept.w} value={Math.min(edit.width ?? kept.w, kept.w)} aria-label="너비" onChange={(e) => change({ width: Number(e.target.value) })} /></label>}
-          <p className="pe-photo-hint">완료를 누르면 글에서도 이 너비로 보여요.</p>
+          <button type="button" className={`pe-photo-wide${widthNow === Math.min(natural, widest) ? " is-selected" : ""}`} disabled={!img} onClick={() => change({ width: Math.min(natural, widest) })}>{img ? `원본 ${img.naturalWidth} x ${img.naturalHeight}` : "원본"}</button>
+          <div className="pe-photo-options">{RESIZE_PRESETS.map((w) => <button key={w} type="button" disabled={Number(w) > widest} className={widthNow === Number(w) ? "is-selected" : ""} onClick={() => change({ width: Number(w) })}>{w}</button>)}</div>
+          {img && widest > PHOTO_MIN_WIDTH && <label className="pe-photo-range">너비 {widthNow}px<input type="range" min={PHOTO_MIN_WIDTH} max={widest} value={widthNow} aria-label="너비" onChange={(e) => change({ width: Number(e.target.value) })} /></label>}
+          <p className="pe-photo-hint">사진의 점을 끌어도 돼요. 점선은 글의 전체 너비예요. 완료를 누르면 글에서도 이 너비로 보여요.</p>
         </>
       );
       case "자르기": return (
@@ -208,14 +220,22 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
   // [완료]: nothing that changes the picture was chosen → just close. Otherwise draw it and save it as a new photo.
   const done = async () => {
     if (!photo?.src || !isEdited(edit)) { s.setPopup(null); return; }
+    // 크기만 바꿨으면 사진은 그대로 두고 글에서 보이는 너비만 바꾼다.
+    const picture: PhotoEdit = { ...edit, width: null };
+    const free: Pick<Partial<Block>, "arrange"> = edit.width !== null && photo.arrange === "small" ? { arrange: "doc" } : {};
+    if (!isEdited(picture)) {
+      s.update(photo.id, { width: widthNow, height: Math.max(1, Math.round(widthNow * (shownSize.h / shownSize.w))), ...free });
+      s.setPopup(null);
+      return;
+    }
     setSaving(true);
     try {
       // 크기를 골랐으면 글에서도 그 너비로, 전에 정한 너비가 있으면 그 너비에 새 비율로 보인다.
-      const natural = img ? editedSize(img.naturalWidth, img.naturalHeight, edit) : null;
-      const out = natural ? pictureArea(natural.w, natural.h, edit.frame) : null;
-      const width = edit.width !== null && out ? out.totalW : photo.width;
-      const shown = out && width ? { width, height: Math.max(1, Math.round(width * (out.totalH / out.totalW))) } : {};
-      const file = await renderEdit(photo.src, edit, photo.sub || "photo.jpg");
+      const size = img ? editedSize(img.naturalWidth, img.naturalHeight, picture) : null;
+      const out = size ? pictureArea(size.w, size.h, edit.frame) : null;
+      const width = edit.width ?? photo.width;
+      const shown = out && width ? { width, height: Math.max(1, Math.round(width * (out.totalH / out.totalW))), ...free } : {};
+      const file = await renderEdit(photo.src, picture, photo.sub || "photo.jpg");
       if (usesLocalAuth() || !photo.src.startsWith(MEDIA)) {
         s.update(photo.id, { src: URL.createObjectURL(file), ...shown });
       } else {
@@ -244,12 +264,21 @@ export function PhotoEditorOverlay({ s }: { s: PostEditorState }) {
         <div className="pe-photo-stage">
           {photo?.src
             ? (
-              <div className="pe-photo-fit" style={{ "--pe-fit-w": `${shownSize.w}px`, "--pe-fit-ratio": shownSize.w / shownSize.h } as CSSProperties}>
+              <>
+              {sizing && img && <div className="pe-photo-fit is-full" style={{ "--pe-fit-w": `${widest}px`, "--pe-fit-ratio": shownSize.w / shownSize.h } as CSSProperties} aria-hidden />}
+              <div ref={fit} className="pe-photo-fit" style={{ "--pe-fit-w": `${sizing ? widest : shownSize.w}px`, "--pe-fit-ratio": shownSize.w / shownSize.h, ...(sizing ? { "--pe-fit-scale": widthNow / widest } : {}) } as CSSProperties}>
                 <canvas ref={stage} role="img" aria-label="편집 미리보기" className={placing ? "is-placing" : undefined}
                   onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} />
                 {cropping && img && <CropOverlay rect={cropRect} aspect={cropAspect} label={edit.ratio} onDrag={setCropLive}
                   onDone={(r) => { setCropLive(null); if (r !== cropRect || cropLive) change(isWhole(r) ? { ratio: "원본", crop: null } : { ratio: fixed ? edit.ratio : "자유", crop: r }); }} />}
+                {sizing && img && (
+                  // The picture stays centred, so a side moves half of what the width changes: gain is doubled.
+                  <ResizeDots onLive={setWidthLive} onDone={(w) => change({ width: w })}
+                    start={() => { const shown = fit.current?.getBoundingClientRect().width; return shown ? { w: widthNow, h: widthNow * (shownSize.h / shownSize.w), max: widest, gain: (2 * widthNow) / shown } : null; }} />
+                )}
+                {widthLive !== null && <span className="pe-image-size" aria-hidden>{widthLive}px</span>}
               </div>
+              </>
             )
             : <ImageIcon size={icon.hero} aria-label="사진 없음" />}
         </div>
