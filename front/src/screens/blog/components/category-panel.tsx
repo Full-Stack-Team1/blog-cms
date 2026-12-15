@@ -1,18 +1,15 @@
-// Categories (photo mine 3·7): X, "카테고리", ⚙, all posts n, posts per category, and an N mark if a post is under a day old.
-// On someone else's blog only public posts count. Both ☰ and "게시판 ⌄" open this panel. The blog's tags (server) follow below.
-// The owner's 카테고리 설정 (GET /api/blogs/:id categoryDisplay, #400): names up to nameLength characters, counts only when showCount.
+// Categories on a phone (photo mine 3·7), opened by ☰: X, "카테고리", ⚙, the category rows, then the blog's tags (server).
+// "전체글 ⌄" above the posts opens the same rows right under itself instead (blog-home category-dropdown.tsx).
 import { Link } from "react-router-dom";
 import { useEffect } from "react";
 import { Settings, X } from "lucide-react";
 import { icon } from "@/ui/theme";
-import { CATEGORIES, ME } from "@/dummy/blog";
-import { blogPosts, shownCategories } from "@/utils/blog-view";
+import { ME } from "@/dummy/blog";
+import { blogPosts } from "@/utils/blog-view";
 import { blogHref } from "@/utils/blog-routes";
 import { useBlogCtx } from "@/contexts/blog-context";
-import { useCategoryDisplay } from "@/hooks/use-category-display";
+import { CategoryRows } from "@/components/blog/category-rows";
 import { TagList, useBlogTags } from "@/components/blog/tag-list";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function CategoryPanel({ owner, current }: { owner: string; current: string | null }) {
   const { b } = useBlogCtx();
@@ -22,10 +19,7 @@ export function CategoryPanel({ owner, current }: { owner: string; current: stri
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [b]);
-  const all = blogPosts(owner, ME);
-  const { shortName, showCount } = useCategoryDisplay(owner);
-  const tags = useBlogTags(owner, all.length);
-  const isNew = (cat: string) => all.some((p) => p.category === cat && Date.now() - new Date(p.at).getTime() < DAY_MS);
+  const tags = useBlogTags(owner, blogPosts(owner, ME).length);
   return (
     <div className="bl-dim is-panel" onClick={close}>
       <section className="bl-panel" role="dialog" aria-modal="true" aria-label="카테고리" onClick={(e) => e.stopPropagation()}>
@@ -34,19 +28,7 @@ export function CategoryPanel({ owner, current }: { owner: string; current: stri
           <h2>카테고리</h2>
           {owner === ME && <Link className="bl-icon-button" to={blogHref.edit} aria-label="카테고리 설정" onClick={close}><Settings size={icon.xl} aria-hidden /></Link>}
         </header>
-        <ul className="bl-categories">
-          <li className="is-all">
-            <Link to={blogHref.blog(owner)} aria-current={!current ? "page" : undefined} onClick={close}><span>전체글</span>{showCount && <span>{all.length}</span>}</Link>
-          </li>
-          {shownCategories(CATEGORIES[owner] ?? [], all).map((cat) => (
-            <li key={cat}>
-              <Link to={blogHref.blog(owner, cat)} aria-current={current === cat ? "page" : undefined} onClick={close}>
-                <span title={cat}>{shortName(cat)}{isNew(cat) && <i className="bl-new" aria-label="새 글">N</i>}</span>
-                {showCount && <span>{all.filter((p) => p.category === cat).length}</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <CategoryRows owner={owner} current={current} onPick={close} />
         {tags.length > 0 && (
           <>
             <h3 className="bl-panel-sub">태그</h3>

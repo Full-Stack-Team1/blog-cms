@@ -493,6 +493,7 @@
   --bl-wide-lh: 1.9;
   --bl-float: 40px;
   --bl-dialog-w: 30rem;
+  --bl-board-list-w: 17.5rem;
   /* Colours: tinted layers over the cover photo and the floating tab bar, from the theme surface. */
   --bl-shade: rgba(0, 0, 0, 0.28);
   --bl-glass: color-mix(in srgb, var(--dl-bg) 30%, transparent);
