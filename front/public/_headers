@@ -1,0 +1,3 @@
+# Swagger 공식 사이트(petstore.swagger.io)가 우리 API 문서를 읽을 수 있게 연다. 문서에는 주소와 설명만 있다.
+/openapi.json
+  Access-Control-Allow-Origin: *

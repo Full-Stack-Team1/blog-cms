@@ -1302,3 +1302,10 @@ const where = { userId: req.params.userId, ...(req.params.userId === res.locals.
 - 게시물 조치(가져온 코드의 커뮤니티 글·댓글·문의 통합 조치)는 글 관리·신고·댓글 관리와 겹쳐 뺐다.
 - 옛 주소: `/moderator/content` → 글 관리, `/moderator/import`·`/moderator/popups` → 운영 홈.
 - 이 화면들과 함께 쓰지 않게 된 가져온 코드(화면·부품·shims)는 모두 지웠다.
+
+### 10-14. API 관리 (/moderator/api, #518, 2026-12-15 팀장)
+
+- 메뉴: **사이트 관리** 아래 사이트 정보 · API 관리.
+- 우리 API 전체를 기능별로 묶어 보인다. 맨 위는 과제 명세 (1)-필수1 게시글 CRUD REST API. 주소·기능 검색과 메서드 거르기.
+- [Swagger에서 열기]: Swagger 공식 사이트가 `/openapi.json`을 읽어 보여 준다(로그인 없음). [문서 받기]: 그 파일을 받는다.
+- 목록 원본은 `backend/src/openapi/catalog.ts`. API를 더하거나 지우면 고치고 `pnpm exec vitest run test/openapi.test.ts -u`로 `/openapi.json`을 다시 만든다(코드와 다르면 테스트가 실패한다).
