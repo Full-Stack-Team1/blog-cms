@@ -333,6 +333,7 @@ import type { DraftSaved } from "@api/posts";
 | 발행한 글 고치기 | `PATCH /api/posts/:id` (`If-Match`, `Idempotency-Key`) | 200 `{ data: { id, url }, revision }` |
 | 지우기(휴지통) | `DELETE /api/posts { ids }` (`Idempotency-Key`) | 200 `{ data: null }` |
 | 글 휴지통 목록 | `GET /api/manage/trash?page=&q=` | 200 `PostTrashPage` `{ items: [{ id, title, kind(post·notice·page), deletedAt, purgeAt }], total, page, pageSize(20) }` 지운 때 최근 순 (`post-trash.ts`) |
+| 글 휴지통에서 읽기 | `GET /api/manage/trash/:id` | 200 `PostTrashDetail` 목록 칸 + `doc`(본문). 내 휴지통 글이 아니면 404 |
 | 글 휴지통 복구 | `POST /api/manage/trash/restore { ids }` (`Idempotency-Key`) | 200 `{ restored }`. 하나라도 내 휴지통 글이 아니면 아무것도 안 바꾸고 404 |
 | 30일 뒤 완전 삭제 | 1시간 예약 작업 `purgeOldTrash` | 약관 제9조. 지운 지 30일 지난 글과 그 글의 댓글·공감·태그·사진 연결·이력·북마크·읽음·알림 줄을 지운다(한 번에 50개). 사진·파일은 media-cleanup이 R2에서 지운다 |
 
