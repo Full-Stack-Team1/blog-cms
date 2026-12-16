@@ -1,0 +1,295 @@
+/* 픽셀 게임 테마 (팀장 2026-12-16): 구조·내용은 그대로 두고 글꼴·색·테두리만 8비트 게임처럼 바꾼다.
+   globals.css에서 맨 나중에 읽는다. 그 한 줄(@import "./pixel.css")을 빼면 전 디자인으로 돌아간다. 그림은 public/pixel/*.svg. */
+@font-face { font-family: "Galmuri11"; src: url("/fonts/galmuri11-regular.woff2") format("woff2"); font-weight: normal; font-display: swap; }
+@font-face { font-family: "Galmuri11"; src: url("/fonts/galmuri11-bold.woff2") format("woff2"); font-weight: bold; font-display: swap; }
+
+:root {
+  /* 색: 하늘색 화면 위의 흰 게임 창, 남색 테두리, 빨강·금색·풀색 */
+  --dl-bg: #ffffff;
+  --dl-surface: #eef6ff;
+  --dl-ink: #39335f;
+  --dl-body: #241f45;
+  --dl-muted: #5b5680;
+  --dl-faint: #7d78a0;
+  --dl-chip: #e2efff;
+  --dl-line: #c4cdea;
+  --dl-accent: #c8323a;
+  --dl-timeline: #8f93bd;
+  --dl-primary-bg: #3a50c8;
+  --dl-primary-ink: #ffffff;
+  --bg: #d9edff;
+  --primary: #3a50c8;
+  --primary-hover: #2b3da6;
+  --soft: #e2efff;
+  --focus-ring: #ff9d1c;
+  --pe-field-line: #5b5680;
+  --pe-tooltip-bg: #241f45;
+  --px-page: #d9edff;
+  --px-line: #241f45;
+  --px-drop: rgb(36 31 69 / 0.28);
+  --px-gold: #ffd23f;
+  --px-gold-ink: #241f45;
+  --px-sky: #86ccff;
+  --px-sky-art: url("/pixel/clouds.svg");
+  --px-ground: url("/pixel/ground.svg");
+  --bp-caption-shade: #241f45;
+
+  /* 모서리는 모두 각지게 */
+  --radius-control: 0px; --radius-pill: 0px; --radius-9: 0px; --radius-10: 0px; --radius-22: 0px;
+  --pe-radius-xs: 0px; --pe-radius-sm: 0px; --pe-radius-md: 0px; --pe-radius-lg: 0px; --pe-radius-round: 0px;
+  --pe-m-sheet-radius: 0px; --bl-photo-radius: 0px; --bl-tabs-radius: 0px; --bl-sheet-radius: 0px; --bl-action-radius: 0px;
+  --lg-card-radius: 0px; --lg-input-radius: 0px; --lg-pill-radius: 0px; --op-radius: 0.25rem;
+
+  /* 번지는 그림자 대신 또렷한 계단 그림자 */
+  --px: 3px;
+  --px-frame: 0 calc(var(--px) * -1) 0 var(--px-line), 0 var(--px) 0 var(--px-line), calc(var(--px) * -1) 0 0 var(--px-line), var(--px) 0 0 var(--px-line);
+  --px-window: var(--px-frame), var(--px) calc(var(--px) * 2) 0 var(--px-drop), calc(var(--px) * 2) var(--px) 0 var(--px-drop);
+  --shadow: 4px 4px 0 var(--px-drop);
+  --pe-shadow-layer: 4px 4px 0 var(--px-drop);
+  --pe-shadow-popup: 4px 4px 0 var(--px-drop);
+  --pe-shadow-option: 3px 3px 0 var(--px-drop);
+  --pe-shadow-bar: 0 3px 0 var(--px-line);
+  --lg-card-shadow: var(--px-window);
+  --op-shadow: 4px 4px 0 var(--px-drop);
+  --bl-blur: none;
+  --bl-glass-strong: var(--dl-bg);
+
+  /* 글꼴: 화면 글자는 갈무리(도트), 글 본문은 글쓴이가 고른 글꼴 그대로 */
+  --pe-font-ui: "Galmuri11", "Malgun Gothic", sans-serif;
+  --tracking-title: 0em;
+  --bl-logo-track: 0em;
+  --bl-lh-body: 1.7;
+  --bp-row-lh: 1.75;
+  --bp-section-fs: 24px;
+  --bp-row-title: 18px;
+  --bl-wide-title-fs: 24px;
+  --bp-rank-fs: 24px;
+  --bp-logo-fs: 24px;
+  --bl-fs-cover: 24px;
+  --bp-hot-h: 226px;
+  --bp-btn-h: 40px;
+  --bp-pager-box: 24px;
+}
+[data-theme="dark"] {
+  --dl-bg: #1d1a3a;
+  --dl-surface: #272350;
+  --dl-ink: #d9dcff;
+  --dl-body: #f4f3ff;
+  --dl-muted: #b3b2dc;
+  --dl-faint: #8e8cbd;
+  --dl-chip: #302b60;
+  --dl-line: #433d7a;
+  --dl-accent: #ff8a8a;
+  --dl-timeline: #6d67a8;
+  --dl-primary-bg: #ffd23f;
+  --dl-primary-ink: #1d1a3a;
+  --bg: #110f26;
+  --primary: #9db0ff;
+  --soft: #302b60;
+  --px-page: #110f26;
+  --px-line: #8f8ad0;
+  --px-drop: rgb(0 0 0 / 0.55);
+  --px-sky: #17164a;
+  --px-sky-art: url("/pixel/stars.svg");
+  --px-ground: url("/pixel/ground-night.svg");
+  --bp-caption-shade: #110f26;
+}
+:root[data-theme="dark"] { --pe-field-bg: #272350; --pe-field-line: #8e8cbd; }
+
+html body { font-family: var(--pe-font-ui); background: var(--px-page); }
+.bl, .lg, .lgl { -webkit-font-smoothing: none; }
+/* 선 아이콘도 계단 모양으로 */
+.lucide { stroke-linecap: square; stroke-linejoin: miter; shape-rendering: crispEdges; }
+::selection { background: var(--px-gold); color: var(--px-gold-ink); }
+
+/* ---- 공통 부품 ---- */
+.bl { background: var(--px-page); }
+.bl-menu, .bl-dialog, .sheet-panel, dialog { border: var(--px) solid var(--px-line) !important; }
+/* 누르면 쑥 들어가는 게임 버튼 */
+.bp-card-buttons a, .bl .bp-login, .bl .bl-outline, .bl .bl-follow, .bl .bp-follow, .lg .lg-submit, .lg .lg-google {
+  border: 2px solid var(--px-line); box-shadow: inset -2px -3px 0 rgb(0 0 0 / 0.16), 2px 3px 0 var(--px-drop);
+}
+.bp-card-buttons a:active, .bl .bp-login:active, .bl .bl-outline:active, .bl .bl-follow:active, .bl .bp-follow:active, .lg .lg-submit:active, .lg .lg-google:active {
+  transform: translate(2px, 3px); box-shadow: inset 2px 3px 0 rgb(0 0 0 / 0.16);
+}
+
+/* ---- 위 막대 ---- */
+.bp-top { border-bottom: var(--px) solid var(--px-line); }
+.bp-top-row { border-bottom: 2px dotted var(--pe-line); }
+.bp-logo { font-weight: bold; }
+.bp-search, .bl .bp-follow, .bl .bl-chips button, .bl-pill, .bm-chart-days b, .bm-bars-labels b, .bl-carousel-count { border-radius: 0; }
+.bp-search { border: 2px solid var(--px-line); background: var(--dl-surface); box-shadow: inset 2px 2px 0 var(--px-drop); }
+.bl .bp-search-scope { border-right: 2px solid var(--px-line); height: 100%; }
+.bp-tabs { gap: 34px; }
+.bp-tabs a { position: relative; }
+.bp-tabs a[aria-current="page"] { color: var(--dl-accent); box-shadow: none; }
+/* 게임 메뉴의 고르는 화살표 */
+.bp-tabs a[aria-current="page"]::before, .bp-tabs a:hover::before { content: "▶" / ""; position: absolute; left: -17px; font-size: 12px; }
+.bp-tabs a[aria-current="page"]::before { animation: px-blink 1s steps(1) infinite; }
+.bp-tabs li:first-child, .bp-tabs > a:first-child { margin-left: 17px; }
+@keyframes px-blink { 50% { opacity: 0; } }
+.bp-issue-line { margin: 18px auto; border: 0; background: var(--pe-surface); box-shadow: var(--px-frame); }
+
+/* ---- 핫토픽: 하늘과 땅이 있는 스테이지 ---- */
+.bp-band { padding-bottom: 232px; border-block: var(--px) solid var(--px-line); background: var(--px-sky); }
+/* 해와 달 (sky-bodies.tsx): 오른쪽 빈 하늘 가운데. 칸은 땅(32px) 위에서 끝난다 */
+.bp-band { position: relative; transition: background-color 1.4s ease; }
+.bp-band > :not(.bp-sky) { position: relative; z-index: 1; }
+.bp-sky { position: absolute; z-index: 0; inset: 0; overflow: hidden; pointer-events: none; background: var(--px-sky-art) repeat-x center top, url("/pixel/town/sky.png") repeat-x left top / 8px 560px; }
+[data-theme="dark"] .bp-sky { background-image: var(--px-sky-art), url("/pixel/town/sky-night.png"); }
+.bl .bp-sky-body { position: absolute; top: 0; right: max(8px, calc((100% - var(--bp-w)) / 4 - 48px)); width: 96px; height: 96px; transform: translateY(-120px); will-change: transform; }
+.bp-band.is-inline { padding-bottom: 226px; }
+.bp-hot-head h2 { padding: 6px 12px; background: var(--pe-surface); box-shadow: var(--px-frame); font-size: var(--bl-fs-body); }
+.bp-hot-head em { font-weight: bold; }
+.bp-hot-head { margin: 3px 3px 18px; }
+.bp-pager-boxes { gap: 9px; }
+.bl .bp-pager-boxes button { border: 0; box-shadow: var(--px-frame); }
+.bl .bp-pager-boxes button[aria-selected="true"] { background: var(--px-gold); color: var(--px-gold-ink); font-weight: bold; }
+.bp-hot-cards { gap: 18px; padding: 0 3px; }
+.bp-hot-cards a { box-shadow: var(--px-window); transition: transform 0.12s steps(2); }
+.bp-hot-cards a:hover { transform: translateY(-6px); }
+.bp-hot-cards span { border-top: var(--px) solid var(--px-line); font-size: 14px; line-height: 1.5; }
+/* 사진 위 흰 제목이 읽히게 아래를 어둡게 하는 안쪽 그늘은 그대로 둔다 */
+.bp-featured-link { box-shadow: inset 0 calc(var(--bp-featured-shade) * -1) var(--bp-featured-shade) calc(var(--bp-featured-shade) / -2) #110f26b3, var(--px-window); }
+.bp-featured-tag, .bl-hot-tag { border: 2px solid var(--px-line); background: var(--px-gold); color: var(--px-gold-ink); }
+.bl-hot { background: var(--px-sky-art) repeat-x center top, var(--px-sky); border-bottom: var(--px) solid var(--px-line); }
+.bl-hot-head { width: fit-content; padding: 6px 12px; background: var(--pe-surface); box-shadow: var(--px-frame); font-size: var(--bl-fs-body); }
+.bl-hot-card { border: var(--px) solid var(--px-line); }
+
+/* ---- 도트 마을·광장·도시 (village.tsx) ---- */
+/* --vl-u = 그림 1칸의 화면 크기. 아래 자리와 크기는 모두 그림 칸 수 x --vl-u. 강 14칸 + 강둑과 길 32칸 = 46칸 위에 건물이 선다 */
+.vl { --vl-u: 2px; --vl-ground: 45; position: absolute; inset: 0; }
+.vl i { display: block; image-rendering: pixelated; }
+.vl-far, .vl-lawn, .vl-shore, .vl-water, .vl-far::after, .vl-lawn::after, .vl-shore::after, .vl-water::after { position: absolute; background: var(--day) repeat-x left bottom / var(--tile) 100%; }
+.vl-far::after, .vl-lawn::after, .vl-shore::after, .vl-water::after { content: ""; inset: 0; background-image: var(--night); background-position: inherit; }
+.vl-far { bottom: calc(60 * var(--vl-u)); }
+.vl-far.is-hills { --day: url("/pixel/town/far-hills.png"); --night: url("/pixel/town/far-hills-night.png"); --tile: calc(520 * var(--vl-u)); left: 0; right: 50%; height: calc(130 * var(--vl-u)); background-position: right bottom; }
+.vl-far.is-city { --day: url("/pixel/town/far-city.png"); --night: url("/pixel/town/far-city-night.png"); --tile: calc(420 * var(--vl-u)); left: 50%; right: 0; height: calc(150 * var(--vl-u)); }
+.vl-lawn { --day: url("/pixel/town/lawn.png"); --night: url("/pixel/town/lawn-night.png"); --tile: calc(360 * var(--vl-u)); left: 0; right: 0; bottom: calc(34 * var(--vl-u)); height: calc(46 * var(--vl-u)); background-position: center bottom; }
+.vl-shore { --tile: calc(240 * var(--vl-u)); bottom: calc(14 * var(--vl-u)); height: calc(32 * var(--vl-u)); }
+.vl-shore.is-village { --day: url("/pixel/town/shore-village.png"); --night: url("/pixel/town/shore-village-night.png"); left: 0; right: 50%; background-position: right bottom; }
+.vl-shore.is-city { --day: url("/pixel/town/shore-city.png"); --night: url("/pixel/town/shore-city-night.png"); left: 50%; right: 0; }
+.vl-water { --day: url("/pixel/town/water1.png"); --night: url("/pixel/town/water1-night.png"); --tile: calc(160 * var(--vl-u)); left: 0; right: 0; bottom: calc(-6 * var(--vl-u)); height: calc(20 * var(--vl-u)); }
+.vl-water.is-second { --day: url("/pixel/town/water2.png"); --night: url("/pixel/town/water2-night.png"); animation: vl-blink 1.8s steps(1) infinite; }
+@keyframes vl-blink { 50% { visibility: hidden; } }
+/* 건물 줄: 왼쪽은 첫 카드의 왼쪽 끝, 오른쪽은 마지막 카드의 오른쪽 끝, 가운데는 화면 한가운데가 0 */
+.vl-row { position: absolute; left: 50%; bottom: calc(var(--vl-ground) * var(--vl-u)); width: 0; height: 0; }
+.vl-row.is-left { left: calc(50% - var(--bp-w) / 2); }
+.vl-row.is-right { left: calc(50% + var(--bp-w) / 2); }
+.vl-at { position: absolute; left: calc(var(--x) * var(--vl-u)); bottom: calc(var(--y) * var(--vl-u)); width: calc(var(--w) * var(--vl-u)); height: calc(var(--h) * var(--vl-u)); }
+.vl-cut { position: absolute; inset: 0; background: var(--art) no-repeat calc(var(--f) * var(--w) * var(--vl-u) * -1) 0 / calc(var(--w) * var(--frames) * var(--vl-u)) 100%; }
+/* 밤: 낮 그림 위로 밤 그림이 겹쳐지고, 창문 불이 건물마다 세 번에 나눠 켜진다 */
+.vl-cut.is-night, .vl-far::after, .vl-lawn::after, .vl-shore::after, .vl-water::after { opacity: 0; transition: opacity 1.4s ease; }
+[data-theme="dark"] .vl-cut.is-night, [data-theme="dark"] .vl-far::after, [data-theme="dark"] .vl-lawn::after, [data-theme="dark"] .vl-shore::after, [data-theme="dark"] .vl-water::after { opacity: 1; }
+.vl-cut.is-light { opacity: 0; transition: opacity 0.3s; }
+[data-theme="dark"] .vl-cut.is-light { opacity: 1; transition: opacity 0.14s steps(2) calc((0.7 + var(--on) + (var(--f) - 2) * 0.55) * 1s); }
+.vl-at.is-lamp::after { content: ""; position: absolute; left: calc(-22 * var(--vl-u)); top: calc(-22 * var(--vl-u)); width: calc(61 * var(--vl-u)); height: calc(61 * var(--vl-u)); background: url("/pixel/town/glow.png") center / 100% 100%; image-rendering: pixelated; opacity: 0; transition: opacity 0.6s; }
+[data-theme="dark"] .vl-at.is-lamp::after { opacity: 0.8; transition-delay: 0.9s; }
+.vl-face { position: absolute; left: calc(var(--sx) * var(--vl-u)); top: calc(var(--sy) * var(--vl-u)); width: calc(9 * var(--vl-u)); height: calc(9 * var(--vl-u)); background-size: 100% 100%; animation: vl-nod 3.6s steps(1) calc(var(--late) * -1s) infinite; }
+@keyframes vl-nod { 40% { transform: translateY(1px); } 55% { transform: none; } 70% { transform: translateX(-1px); } 85% { transform: translateX(1px); } }
+.vl-smoke { position: absolute; left: calc((var(--sx) - 4) * var(--vl-u)); top: calc((var(--sy) - 8) * var(--vl-u)); }
+.vl-smoke::before, .vl-smoke::after { content: ""; position: absolute; width: calc(9 * var(--vl-u)); height: calc(9 * var(--vl-u)); background: url("/pixel/town/smoke.png") center / contain; image-rendering: pixelated; opacity: 0; animation: vl-smoke 4.5s linear infinite; }
+.vl-smoke::after { animation-delay: -2.2s; }
+[data-theme="dark"] .vl-smoke { filter: brightness(0.55); }
+@keyframes vl-smoke { 0% { transform: translateY(6px) scale(0.5); opacity: 0; } 20% { opacity: 0.9; } 100% { transform: translate(16px, -46px) scale(1.6); opacity: 0; } }
+.vl-jet { position: absolute; inset: 0; background: url("/pixel/town/fountain-water.png") 0 0 / 400% 100%; animation: vl-jet 0.6s steps(4) infinite; }
+@keyframes vl-jet { to { background-position-x: calc(-256 * var(--vl-u)); } }
+.vl-board { position: absolute; left: calc(-80 * var(--vl-u)); bottom: 0; width: calc(56 * var(--vl-u)); height: calc(44 * var(--vl-u)); }
+.vl-board > .vl-at { --x: 0; }
+/* 걷는 사람: 화면 끝에서 끝까지. 그림 네 칸을 돌려 보여 준다. 배는 강을 따라 천천히 지나간다 */
+.vl-walker { position: absolute; left: 0; bottom: calc(38 * var(--vl-u)); width: calc(16 * var(--vl-u)); height: calc(29 * var(--vl-u)); transform: translateX(calc(100vw * var(--start))); animation: vl-cross calc(var(--s) * 1s) linear calc(var(--s) * var(--start) * -1s) infinite; will-change: transform; }
+.vl-walker.is-back { animation-direction: reverse; }
+@keyframes vl-cross { from { transform: translateX(-150px); } to { transform: translateX(calc(100vw + 20px)); } }
+.vl-walk { width: 100%; height: 100%; background-size: 400% 100%; animation: vl-step 0.8s steps(4) infinite; }
+.is-back > .vl-walk { transform: scaleX(-1); }
+@keyframes vl-step { to { background-position-x: calc(-64 * var(--vl-u)); } }
+[data-theme="dark"] .vl-person { filter: brightness(0.82); }
+.vl-boat { position: absolute; left: 0; bottom: calc(46 * var(--vl-u)); width: calc(70 * var(--vl-u)); transform: translateX(30vw); animation: vl-cross 110s linear -36s infinite; }
+.vl-boat > .vl-at { animation: vl-bob 2.4s steps(2) infinite alternate; }
+@keyframes vl-bob { to { transform: translateY(3px); } }
+/* 말풍선·편지·글: 크기는 village.tsx가 넣는 칸 수(--w, --h) */
+.vl .vl-fly { position: absolute; left: 0; top: 0; z-index: 2; width: calc(var(--w, 0) * var(--vl-u) * 1.5); height: calc(var(--h, 0) * var(--vl-u) * 1.5); background-size: 100% 100%; background-repeat: no-repeat; }
+.vl .vl-spark { position: absolute; left: -3px; top: -3px; z-index: 1; width: 6px; height: 6px; background: #ffffff; }
+.vl .vl-spark.is-gold { background: #ffd23f; }
+.vl .vl-spark.is-pink { background: #ff8fa0; }
+@media (prefers-reduced-motion: reduce) { .vl *, .vl *::before, .vl *::after { animation: none !important; transition: none !important; } }
+
+/* ---- 왼쪽 칸과 오른쪽 카드: 게임 대화 창 ---- */
+.bp-left > .bp-box:not(:empty), .bp-card { border: 0; background: var(--pe-surface); box-shadow: var(--px-window); }
+.bp-left > .bp-box[data-section="hot"] { background: none; box-shadow: none; }
+.bp-left > .bp-box:not([data-section="hot"]):not(:empty) { padding: 24px; }
+/* .bp-box li a(알림 목록용 격자)가 왼쪽 인기글 줄까지 세로로 쌓던 것을 되돌린다 */
+.bp-popular li { padding: 0; }
+.bp-popular li a { display: flex; gap: var(--pe-s16); }
+.bp-popular li .bp-popular-text { display: grid; }
+.bp-section-head { border-bottom: var(--px) solid var(--px-line); }
+.bp-section-head h2, .bp-focus h2 { font-weight: bold; }
+.bp-section-head h2 { display: flex; align-items: center; gap: 10px; font-size: 20px; }
+.bp-popular .bp-section-head h2::before { content: ""; width: 22px; height: 20px; background: url("/pixel/trophy.svg") center / contain no-repeat; }
+.bp-neighbor .bp-section-head h2::before { content: ""; width: 26px; height: 18px; background: url("/pixel/mail.svg") center / contain no-repeat; }
+.bp-section-head select { border: 2px solid var(--px-line); }
+.bp-row, .bp-popular li { border-bottom: 2px dotted var(--pe-border); }
+.bp-row:last-of-type, .bp-popular li:last-child { border-bottom: 0; }
+.bp-popular li:last-child a { padding-bottom: 0; }
+/* 순위: 1~3위는 금·은·동 블록 */
+.bp-popular i { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border: 2px solid var(--px-line); background: var(--pe-hover-bg); box-shadow: inset -3px -3px 0 rgb(0 0 0 / 0.16); color: var(--pe-ink); font-size: 18px; font-style: normal; font-weight: bold; }
+.bp-popular li:nth-child(1) i { background: #ffd23f; color: #241f45; }
+.bp-popular li:nth-child(2) i { background: #cfd8e6; color: #241f45; }
+.bp-popular li:nth-child(3) i { background: #e6a06a; color: #241f45; }
+.bp-popular img, .bp-row-thumb img { border: 2px solid var(--px-line); }
+.bp-popular a:hover b, .bp-row-body:hover h3 { color: var(--dl-accent); }
+.bp-row-body h3 { font-weight: bold; }
+.bp-focus { padding-top: 0; border-top: 0; }
+.bp-focus-tag { padding: 5px 10px; border: 2px solid var(--px-line); background: var(--px-gold); color: var(--px-gold-ink); }
+.bp-focus + .bp-focus { margin-top: 36px; padding-top: 30px; border-top: var(--px) solid var(--px-line); }
+.bl .bp-pages button[aria-current="page"] { border: 2px solid var(--px-line); background: var(--px-gold); color: var(--px-gold-ink); }
+.bl-avatar { border: 2px solid var(--px-line); }
+.bp-card-stats, .bp-card-stats div + div { border-top-style: dotted; border-top-width: 2px; }
+.bp-box-tabs { border-block: 2px solid var(--px-line); }
+.bl .bp-box-tabs button + button { border-left: 2px solid var(--px-line); }
+.bl .bp-box-tabs button[aria-selected="true"] { background: var(--px-gold); color: var(--px-gold-ink); box-shadow: none; }
+.bp-side-section { padding: 18px; background: var(--pe-surface); box-shadow: var(--px-window); }
+.bp-side { gap: 30px; }
+.bp-monthly a { border: 2px solid var(--px-line); }
+
+/* ---- 휴대폰 ---- */
+.bl-top.is-feed, .bl-subhead { border-bottom: var(--px) solid var(--px-line); background: var(--pe-surface); }
+.bl-tabs { border-top: var(--px) solid var(--px-line); box-shadow: none; background: var(--pe-surface); }
+.bl-feed-card { margin: 18px 12px; border: 0; padding: 18px; background: var(--pe-surface); box-shadow: var(--px-window); }
+
+/* ---- 글 보기 · 내 블로그 ---- */
+.bl:has(.bl-side), .bl:has(.bl-post) { background: var(--pe-surface); }
+.bl-side { border-right: var(--px) solid var(--px-line); background: var(--pe-hover-bg); }
+.bl-side-search { border: 2px solid var(--px-line); background: var(--pe-surface); }
+.bl-side-list a:hover { color: var(--dl-accent); }
+.bl-wide-tools { border: 2px solid var(--px-line); }
+.bl-wide-head { padding: 42px 0 70px; border-bottom: var(--px) solid var(--px-line); background: var(--px-ground) repeat-x left bottom, var(--px-sky-art) repeat-x center top, var(--px-sky); }
+.bl-wide-head > * { padding: 8px 16px; background: var(--pe-surface); box-shadow: var(--px-frame); }
+.bl-card-title, .bl-post-head h1, .bl-wide-head h1 { font-weight: bold; }
+.bl-post-head { border-bottom: var(--px) solid var(--px-line); }
+.bl-post-comments { border: 0; box-shadow: var(--px-frame); }
+.bl-post-files { border: 2px solid var(--px-line); }
+.bl-card-photo, .bl-rows img { border: 2px solid var(--px-line); }
+.bl .bl-floating button { border: 2px solid var(--px-line); box-shadow: 2px 3px 0 var(--px-drop); }
+.bl .bl-chat-launcher { border: var(--px) solid var(--px-line); box-shadow: inset -3px -4px 0 rgb(0 0 0 / 0.2), 3px 4px 0 var(--px-drop); }
+.bl-chat-panel { border: var(--px) solid var(--px-line); box-shadow: 4px 5px 0 var(--px-drop); }
+
+/* ---- 블로그 관리 · 설정 ---- */
+.bm { --bm-box-gap: 12px; --bm-page-bg: var(--px-page); }
+.bm-box, .bm-profile, .bm-lnb, .bm-lnb-fold, .bm-write { border: 0; box-shadow: var(--px-frame); }
+.bm-lnb-fold .bm-lnb { box-shadow: none; }
+.bm-write { background: var(--pe-green); color: var(--pe-on-primary); font-weight: bold; }
+.bm-lnb-home.is-on { font-weight: bold; }
+.bm-box-button { border: 2px solid var(--px-line); box-shadow: 2px 2px 0 var(--px-drop); }
+.bl:has(.bs) { background: var(--pe-surface); }
+
+/* ---- 글쓰기: 도구 막대만 게임처럼, 쓰는 글의 글꼴은 그대로 ---- */
+.pe-topbar, .pe-doc-toolbar, .pe-prop-toolbar, .pe-publish-layer, .pe-popup-box, .pe-layer { font-family: var(--pe-font-ui); }
+.pe-topbar { border-bottom: 2px dotted var(--pe-line); }
+.pe-doc-toolbar { background: var(--dl-surface); }
+.pe-prop-toolbar { border-bottom: var(--px) solid var(--px-line); }
+.pe-publish-layer, .pe-popup-box { border: var(--px) solid var(--px-line); }
+.pe-title-input { font-weight: normal; }
+.bl:is(.is-wide, .is-portal) .bl-card-title, .bl.is-wide .bl-post-head h1 { font-weight: bold; }
+/* 위 막대가 있는 화면의 아래쪽(이달의 블로그·소식·탐색 …)도 창 하나로 */
+.bl.is-portal .bl-subpage { min-height: 0; margin-block: 30px; padding: 12px 24px 24px; box-shadow: var(--px-window); }
