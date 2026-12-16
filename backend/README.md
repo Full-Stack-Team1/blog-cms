@@ -215,7 +215,7 @@ import type { DraftSaved } from "@api/posts";
 | `GET /api/admin/comments?kind=comment\|guestbook&state=live\|deleted&q=&page=` · `POST /api/admin/comments/:kind/:id/delete` · `POST …/restore` | — | 댓글 관리(#436): 사이트 전체 댓글·방명록 20개씩, 운영자 삭제·되살리기 |
 | `GET /api/admin/banned-words` · `PUT /api/admin/banned-words` | `{ words: string[] }` | 금칙어(#436, 0043): 최대 200개·1~30자. 댓글·방명록·글 발행·문의하기에 들어 있으면 400 `VALIDATION_FAILED` "쓸 수 없는 말이 들어 있어요: X" |
 | `GET /api/admin/support/threads?status=&page=` · `GET /api/admin/support/threads/:id` · `POST …/:id/messages` · `PATCH …/:id` | `{ body }` · `{ status: "closed"\|"open" }` | 고객센터(#435, `api/support.ts`, 0042): 상태별 문의 목록(20개씩), 대화 읽기(운영자 읽음 표시), 답변(상태 answered), 닫기·다시 열기 |
-| `GET /api/admin/home-picks` · `PUT /api/admin/home-picks` | `{ featured: [postId], collections: [{ kind, title, lead, postIds }] }` | 오늘의 블로그(5개까지)·핫토픽 묶음(글 1~3개)·FOCUS 묶음(글 1~5개, 각 5묶음까지)(#434, `api/home-picks.ts`, 0041). 공개 글만(아니면 400) |
+| `GET /api/admin/home-picks` · `PUT /api/admin/home-picks` | `{ featured: [postId], collections: [{ kind, title, lead, postIds }] }` | 오늘의 블로그(5개까지)·핫토픽 묶음(글 1~4개)·FOCUS 묶음(글 1~5개, 각 5묶음까지)(#434, `api/home-picks.ts`, 0041). 공개 글만(아니면 400) |
 | `POST /api/admin/issues` · `PATCH /api/admin/issues/:id` · `DELETE /api/admin/issues/:id` | `{ title, body, commentsAllowed, pinned }` | blog's issue 글 쓰기·고치기·지우기(#433, `api/issues.ts`). 지우기는 `deleted_at`만 채움 |
 | `PUT /api/admin/monthly-blogs` | `{ month, userIds }`(최대 8, 겹치면 400) | 200 바뀐 `AdminMonthlyPicks`. 그 달 선정을 통째로 바꾸고 빈 배열은 선정 해제(자동으로 돌아감). 없는 계정이 있으면 404. `Idempotency-Key` 필요 |
 
@@ -712,7 +712,7 @@ import type { DraftSaved } from "@api/posts";
 
 | 요청 | 하는 일 |
 | --- | --- |
-| `GET /api/home/hot-topics` | 최근 30일 공개 글이 많은 글 주제 5개까지(많은 순), 주제마다 글 3개(사진 있는 글 먼저, 그다음 최신). 운영자가 숨긴 주제(`hidden_topics` 0040)는 빠진다 |
+| `GET /api/home/hot-topics` | 최근 30일 공개 글이 많은 글 주제 5개까지(많은 순), 주제마다 글 4개(사진 있는 글 먼저, 그다음 최신). 운영자가 숨긴 주제(`hidden_topics` 0040)는 빠진다 |
 | `GET /api/home/picks` | 운영자가 고른 오늘의 블로그·핫토픽 묶음·FOCUS 묶음(#434): `{ featured: [글], hot: [{ title, lead, posts }], focus: [...] }`. 글 모양은 핫토픽 카드와 같고, 공개가 아니게 된 글은 빠진다 |
 | `GET /api/home/layout` | 블로그 홈 영역 순서·보이기와 주제 목록(#433·#434): `{ sections: [{ key, visible }], topics: [{ name, group, hidden }] }`. 정해 둔 것이 없으면 hot·popular·neighbor·focus 순서로 모두 보임 |
 | `GET /api/support/threads` · `POST /api/support/threads` · `GET /api/support/threads/:id` · `POST /api/support/threads/:id/messages` | 문의하기(#435, 로그인, 내 문의만, 남의 것은 404): 목록, 새 문의 `{ subject, body }`(201), 대화(회원 읽음 표시), 답장 `{ body }`(닫힌 문의면 409) |

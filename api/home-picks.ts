@@ -46,6 +46,6 @@ export interface AdminHomePicks {
 export interface PutHomePicksBody {
   /** 공개 글 id, 5개까지 */
   featured: string[];
-  /** 종류마다 5묶음까지. 핫토픽 글 1–3개, FOCUS 글 1–5개. title 1–40자, lead 100자까지. */
+  /** 종류마다 5묶음까지. 핫토픽 글 1–4개, FOCUS 글 1–5개. title 1–40자, lead 100자까지. */
   collections: { kind: CollectionKind; title: string; lead: string; postIds: string[] }[];
 }
