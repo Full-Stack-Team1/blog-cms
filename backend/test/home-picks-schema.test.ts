@@ -6,10 +6,10 @@ const message = (body: unknown) => PutHomePicksBody.safeParse(body).error?.issue
 const col = (kind: string, n: number, title = "묶음") => ({ kind, title, lead: "", postIds: Array.from({ length: n }, (_, i) => `p${i}`) });
 
 describe("PUT /api/admin/home-picks 본문", () => {
-  it("오늘의 블로그 5개까지, 핫토픽 묶음 글 3개까지, FOCUS 5개까지", () => {
+  it("오늘의 블로그 5개까지, 핫토픽 묶음 글 4개까지, FOCUS 5개까지", () => {
     expect(PutHomePicksBody.safeParse({ featured: ["a", "b"], collections: [col("hot", 3), col("focus", 5)] }).success).toBe(true);
     expect(message({ featured: ["a", "b", "c", "d", "e", "f"], collections: [] })).toBe("오늘의 블로그는 5개까지 고를 수 있어요.");
-    expect(message({ featured: [], collections: [col("hot", 4)] })).toBe("핫토픽 묶음에는 글을 3개까지 넣을 수 있어요.");
+    expect(message({ featured: [], collections: [col("hot", 5)] })).toBe("핫토픽 묶음에는 글을 4개까지 넣을 수 있어요.");
     expect(message({ featured: [], collections: [col("focus", 6)] })).toBe("FOCUS 묶음에는 글을 5개까지 넣을 수 있어요.");
   });
   it("빈 묶음·빈 제목·같은 글 두 번·묶음 6개는 거절", () => {

@@ -14,7 +14,7 @@ type Loaded<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export const FEATURED_MAX = 5;
 export const COLLECTIONS_MAX = 5;
-export const COLLECTION_POSTS_MAX: Record<CollectionKind, number> = { hot: 3, focus: 5 };
+export const COLLECTION_POSTS_MAX: Record<CollectionKind, number> = { hot: 4, focus: 5 };
 export const COLLECTION_TITLE_MAX = 40;
 export const COLLECTION_LEAD_MAX = 100;
 export const KIND_LABELS: Record<CollectionKind, string> = { hot: "핫토픽", focus: "FOCUS" };
