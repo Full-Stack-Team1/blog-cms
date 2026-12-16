@@ -293,3 +293,26 @@ html body { font-family: var(--pe-font-ui); background: var(--px-page); }
 .bl:is(.is-wide, .is-portal) .bl-card-title, .bl.is-wide .bl-post-head h1 { font-weight: bold; }
 /* 위 막대가 있는 화면의 아래쪽(이달의 블로그·소식·탐색 …)도 창 하나로 */
 .bl.is-portal .bl-subpage { min-height: 0; margin-block: 30px; padding: 12px 24px 24px; box-shadow: var(--px-window); }
+
+/* ---- 홈이 아닌 화면의 양옆 장면 (components/blog/page-scenes.tsx) ----
+   그림 한 칸은 144x100, 가로 4칸이 움직임, 윗줄이 낮, 아랫줄이 밤. 화면을 내려도 제자리에 보인다. */
+.ps-side { display: none; }
+@media (min-width: 1320px) {
+  .bl.is-portal .bl-main:has(> .ps-side) { --ps-u: 1px; --ps-top: 111px; display: flow-root; position: relative; min-height: calc(100dvh - var(--ps-top)); }
+  .bl-main > .bl-subpage { position: relative; }
+  .ps-side { display: block; position: absolute; top: 0; bottom: 0; width: calc((100% - var(--bp-w)) / 2); pointer-events: none; }
+  .ps-side.is-left { left: 0; }
+  .ps-side.is-right { right: 0; }
+  .ps-view { position: sticky; top: var(--ps-top); display: flex; flex-direction: column; justify-content: space-evenly; align-items: center; height: calc(100dvh - var(--ps-top)); max-height: 100%; overflow: hidden; background: url("/pixel/clouds.svg") 0 0 / 440px auto space no-repeat; }
+  .ps-scene { display: block; flex: none; width: calc(144 * var(--ps-u)); height: calc(100 * var(--ps-u)); background-size: 400% 200%; background-repeat: no-repeat; image-rendering: pixelated; animation: ps-act 1.2s step-end infinite, ps-float 5s steps(6) infinite alternate; }
+  .ps-side.is-right .ps-scene:last-child { animation-delay: -0.5s, -2s; }
+  .ps-side.is-left .ps-scene:last-child { animation-delay: -0.9s, -3.5s; }
+  [data-theme="dark"] .ps-view { background-image: url("/pixel/stars.svg"); }
+  [data-theme="dark"] .ps-scene { background-position-y: 100%; }
+}
+@media (min-width: 1640px) { .bl.is-portal .bl-main:has(> .ps-side) { --ps-u: 2px; } }
+/* 낮은 창에서는 겹치지 않게 한 장면만 */
+@media (max-height: 560px) { .ps-scene:last-child { display: none; } }
+@keyframes ps-act { 0% { background-position-x: 0; } 25% { background-position-x: 33.3333%; } 50% { background-position-x: 66.6667%; } 75%, 100% { background-position-x: 100%; } }
+@keyframes ps-float { from { translate: 0 -4px; } to { translate: 0 4px; } }
+@media (prefers-reduced-motion: reduce) { .ps-scene { animation: none; } }

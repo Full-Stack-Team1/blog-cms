@@ -183,7 +183,7 @@ export function OperatorHome() {
       <Section n={3} title={`핵심 지표 (${HOME_RANGES.find((r) => r.id === range)?.label})`}>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           {data.kpis.map((k) => (
-            <div className="rounded-md bg-muted px-3 py-2.5" key={k.id}>
+            <div className="rounded-xl border bg-card px-3.5 py-3" key={k.id}>
               <div className="text-xs text-muted-foreground">{k.label}</div>
               <div className="text-xl font-bold tabular-nums">{k.value}</div>
               <div className={cn("text-xs", k.tone === "good" ? "text-green-600" : k.tone === "bad" ? "text-destructive" : "text-muted-foreground")}>

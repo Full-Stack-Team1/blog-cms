@@ -4,7 +4,7 @@ import { ApiError } from "../http/errors";
 
 export const HOT_TOPIC_DAYS = 30;
 export const HOT_TOPIC_MAX = 5;
-export const HOT_TOPIC_POSTS = 3;
+export const HOT_TOPIC_POSTS = 4;
 export const MONTHLY_MAX = 8;
 export const MONTHLY_PHOTOS = 3;
 export const EXCERPT = 150;

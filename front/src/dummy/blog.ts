@@ -163,9 +163,9 @@ export function setToday(day: string) {
   TODAY_DATE = new Date(`${day}T12:00:00+09:00`);
 }
 
-/** 핫토픽 (Naver blog home band): a topic and three posts, paged 1..n. */
+/** 핫토픽 (Naver blog home band): a topic and up to four posts, paged 1..n. */
 export const HOT_TOPICS: { topic: string; postIds: string[] }[] = [
-  { topic: "가을 산책", postIds: ["h1", "j2", "h2"] },
+  { topic: "가을 산책", postIds: ["h1", "j2", "h2", "j1"] },
   { topic: "오늘의 한 끼", postIds: ["s1", "s2", "m2"] },
   { topic: "밤 풍경", postIds: ["j1", "m1", "h1"] },
 ];
