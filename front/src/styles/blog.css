@@ -72,7 +72,7 @@
 .bl-hot-title { font-size: var(--bp-featured-fs); font-weight: var(--pe-fw-bold); line-height: var(--pe-lh-label); word-break: keep-all; }
 .bl-hot-author { font-size: var(--bl-fs-meta); }
 /* Each dot is a 24px button (Lighthouse target-size, #456) drawing a 6px dot in its middle. */
-.bl-hot-dots { display: flex; justify-content: center; margin-top: var(--pe-s6); }
+.bl-hot-dots { display: flex; flex-wrap: wrap; justify-content: center; margin-top: var(--pe-s6); }
 .bl .bl-hot-dots button { display: grid; place-items: center; width: var(--pe-s24); height: var(--pe-s24); }
 .bl .bl-hot-dots button::before { content: ""; width: var(--pe-s6); height: var(--pe-s6); border-radius: var(--pe-radius-round); background: var(--pe-disabled); }
 .bl .bl-hot-dots button[aria-selected="true"]::before { background: var(--pe-ink); }
@@ -391,7 +391,7 @@
 .bl-side a[aria-current="page"] { color: var(--pe-ink); font-weight: var(--pe-fw-bold); }
 .bl-floating { position: fixed; right: var(--pe-s29); bottom: var(--pe-s29); z-index: var(--pe-z-float); display: flex; gap: var(--pe-s10); }
 /* 메시지 버튼이 있는 화면에서는 [맨 위로]를 그 위로 올린다(같은 자리에 덮여 안 눌리던 것, 유저 시나리오 B 사이드바 문제 1). */
-.bl:has(.bl-chat-launcher) .bl-floating { right: var(--bl-chat-edge); bottom: calc(var(--bl-chat-edge) + var(--bl-chat-launcher) + var(--pe-s12)); }
+.bl:has(.bl-chat-launcher) .bl-floating { right: var(--bl-chat-x, var(--bl-chat-edge)); bottom: var(--bl-chat-top-y, calc(var(--bl-chat-edge) + var(--bl-chat-launcher) + var(--pe-s12))); }
 .bl .bl-floating button { display: grid; place-items: center; width: var(--bl-float); height: var(--bl-float); border-radius: var(--pe-radius-round); background: var(--pe-hover-bg); color: var(--pe-ink); }
 .bl.is-wide .bl-main { padding-bottom: var(--pe-s40); }
 .bl-page-title, .bl-wide-head h1, .bl-wide-subhead h1 { font-size: var(--bl-wide-title-fs); font-weight: normal; }
@@ -475,6 +475,9 @@
 .bl .bp-pager-boxes button { display: grid; place-items: center; width: var(--bp-pager-box); height: var(--bp-pager-box); border: 1px solid var(--pe-border); background: var(--pe-surface); color: var(--pe-label); font-size: var(--bl-fs-small); }
 .bl .bp-pager-boxes button[aria-selected="true"] { border-color: var(--pe-text); background: var(--pe-text); color: var(--pe-surface); }
 .bp-hot-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--pe-s6); }
+/* 오늘의 블로그가 없으면 그 자리까지 핫토픽이 쓰고 카드가 4장이다 (portal-hot-topic.tsx) */
+.bp-hot.is-full { grid-column: 1 / -1; }
+.bp-hot.is-four .bp-hot-cards { grid-template-columns: repeat(4, 1fr); }
 .bp-hot-cards a { position: relative; display: block; height: var(--bp-hot-h); background-color: var(--pe-thumb-bg); background-position: center; background-size: cover; }
 .bp-hot-cards span { position: absolute; left: 0; right: 0; bottom: 0; display: grid; place-items: center; min-height: var(--bp-hot-caption); padding: var(--pe-s8) var(--pe-s16); background: var(--bp-caption-shade); color: var(--bl-on-cover); font-size: var(--bl-fs-body); text-align: center; word-break: keep-all; }
 .bp-featured { position: relative; align-self: end; }
@@ -695,11 +698,13 @@
 
 /* ── 1:1 대화 (docs/dm-chat-design.md 3장) ───────────────────────────── */
 /* Desktop floating button (R6) and unread badge (R9, D9). */
-.bl .bl-chat-launcher { position: fixed; right: var(--bl-chat-edge); bottom: var(--bl-chat-edge); z-index: var(--pe-z-float); display: grid; place-items: center; width: var(--bl-chat-launcher); height: var(--bl-chat-launcher); border-radius: var(--pe-radius-round); background: var(--dl-accent); color: var(--pe-on-dark); box-shadow: var(--pe-shadow-popup); }
+/* 끌어서 옮기면 --bl-chat-x·y 등에 자리가 들어온다 (hooks/use-chat-button-spot.ts) */
+.bl .bl-chat-launcher { position: fixed; right: var(--bl-chat-x, var(--bl-chat-edge)); bottom: var(--bl-chat-y, var(--bl-chat-edge)); touch-action: none; user-select: none; z-index: var(--pe-z-float); display: grid; place-items: center; width: var(--bl-chat-launcher); height: var(--bl-chat-launcher); border-radius: var(--pe-radius-round); background: var(--dl-accent); color: var(--pe-on-dark); box-shadow: var(--pe-shadow-popup); }
+.bl .bl-chat-launcher.is-dragging { cursor: grabbing; }
 .bl .bl-chat-launcher:hover { filter: brightness(1.05); }
 .bl-chat-badge { position: absolute; top: calc(var(--pe-s4) * -1); right: calc(var(--pe-s4) * -1); min-width: var(--bl-chat-badge); height: var(--bl-chat-badge); padding: 0 var(--pe-s5); border-radius: var(--pe-radius-round); background: var(--pe-error); color: var(--pe-on-dark); font-size: var(--bl-fs-small); font-weight: var(--pe-fw-bold); line-height: var(--bl-chat-badge); text-align: center; box-shadow: 0 0 0 2px var(--pe-surface); }
 /* The box grows out of the button's bottom right corner (3-4). */
-.bl-chat-panel { position: fixed; right: var(--bl-chat-edge); bottom: calc(var(--bl-chat-edge) + var(--bl-chat-launcher) + var(--pe-s12)); z-index: var(--pe-z-float); display: flex; flex-direction: column; width: var(--bl-chat-w); height: var(--bl-chat-h); max-height: var(--bl-chat-max-h); overflow: hidden; border: 1px solid var(--pe-line); border-radius: var(--bl-sheet-radius); background: var(--pe-surface); box-shadow: var(--pe-shadow-popup); transform-origin: bottom right; transform: scale(var(--bl-chat-from)); opacity: 0; visibility: hidden; transition: transform var(--bl-chat-ms) ease-out, opacity var(--bl-chat-ms) ease-out, visibility var(--bl-chat-now) linear var(--bl-chat-ms); }
+.bl-chat-panel { position: fixed; right: var(--bl-chat-panel-x, var(--bl-chat-edge)); bottom: var(--bl-chat-panel-y, calc(var(--bl-chat-edge) + var(--bl-chat-launcher) + var(--pe-s12))); z-index: var(--pe-z-float); display: flex; flex-direction: column; width: var(--bl-chat-w); height: var(--bl-chat-h); max-height: var(--bl-chat-max-h); overflow: hidden; border: 1px solid var(--pe-line); border-radius: var(--bl-sheet-radius); background: var(--pe-surface); box-shadow: var(--pe-shadow-popup); transform-origin: bottom right; transform: scale(var(--bl-chat-from)); opacity: 0; visibility: hidden; transition: transform var(--bl-chat-ms) ease-out, opacity var(--bl-chat-ms) ease-out, visibility var(--bl-chat-now) linear var(--bl-chat-ms); }
 .bl-chat-panel.is-open { transform: scale(1); opacity: 1; visibility: visible; transition: transform var(--bl-chat-ms) ease-out, opacity var(--bl-chat-ms) ease-out, visibility var(--bl-chat-now); }
 .bl-chat-panel > section { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 /* Head of the box, the room and the new-message view. */
