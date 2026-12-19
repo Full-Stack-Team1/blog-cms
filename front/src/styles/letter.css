@@ -34,7 +34,7 @@
   --lt-ink-mark: #24345e;
   --lt-shadow: 0 1px 2px rgb(60 45 20 / 0.08), 0 6px 18px rgb(60 45 20 / 0.06);
   --lt-lift: 0 10px 22px rgb(60 45 20 / 0.14);
-  --lt-serif: "PE MaruBuri", "PE NanumMyeongjo", serif;
+  --lt-serif: var(--pe-font-ui);
   --lt-airmail: repeating-linear-gradient(135deg, var(--lt-red) 0 10px, transparent 10px 20px, var(--lt-blue) 20px 30px, transparent 30px 40px);
   --lt-radius: 4px;
   --bp-caption-shade: rgb(31 36 56 / 0.66);
@@ -166,6 +166,7 @@
 .bl.is-wide .bl-main { background: var(--lt-page); }
 .bl-side { border-right: 1px dashed var(--dl-timeline); }
 .bl-wide-head h1, .bl-post-head h1, .bl-card-title { font-family: var(--lt-serif); font-weight: bold; }
+.bl.is-wide .bl-card-title { font-weight: bold; }
 .bl.is-wide .bl-post { position: relative; overflow: hidden; margin-block: 40px; border-radius: 8px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
 /* A stamp and postmark at the post's top right. */
 .bl.is-wide .bl-post-head { position: relative; }

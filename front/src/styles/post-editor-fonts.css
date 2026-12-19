@@ -1,3 +1,10 @@
+/* Pretendard draws every screen (team lead 2026-12-19, #586). The small file holds the common letters; the full one loads only when a rare letter appears.
+   Medium is the normal weight. Licence (SIL OFL 1.1): public/fonts/pretendard-license.txt. */
+@font-face { font-family: "Pretendard"; src: url("/fonts/pretendard-medium.subset.woff2") format("woff2"); font-weight: normal; font-display: swap; }
+@font-face { font-family: "Pretendard"; src: url("/fonts/pretendard-bold.subset.woff2") format("woff2"); font-weight: bold; font-display: swap; }
+@font-face { font-family: "Pretendard Full"; src: url("/fonts/pretendard-medium.woff2") format("woff2"); font-weight: normal; font-display: swap; }
+@font-face { font-family: "Pretendard Full"; src: url("/fonts/pretendard-bold.woff2") format("woff2"); font-weight: bold; font-display: swap; }
+
 /* Fonts of the write screen's font list: the same woff2 files the Naver editor uses, in public/fonts.
    The browser downloads a file only when that font is shown. The 3 handwriting fonts have no bold file, so bold is synthesised. */
 @font-face { font-family: "PE NanumGothic"; src: url("/fonts/nanumgothic-regular.woff2") format("woff2"); font-weight: normal; font-display: swap; }

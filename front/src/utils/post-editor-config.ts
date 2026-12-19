@@ -172,6 +172,8 @@ function QUOTE_STYLES_TIPS() {
 // ── Choices in the lists and small windows (as in the Naver editor) ─────────────────────────
 export const FORMATS = ["본문", "소제목", "인용구"] as const;
 export const FONTS = ["기본서체", "나눔고딕", "나눔명조", "나눔바른고딕", "나눔스퀘어", "마루부리", "다시시작해", "바른히피", "우리딸손글씨"] as const;
+/** Name shown for a 서체. The default is saved as "나눔고딕" (the API checks that name) but is drawn, and shown, as Pretendard (#586). */
+export const fontLabel = (name: string) => (name === "나눔고딕" ? "프리텐다드" : name);
 /** CSS font stack for each 서체 (tokens.css --pe-font-*). */
 export const FONT_FAMILY: Record<string, string> = {
   기본서체: "var(--pe-font-system)", 나눔고딕: "var(--pe-font)", 나눔명조: "var(--pe-font-serif)", 나눔바른고딕: "var(--pe-font-barun)",

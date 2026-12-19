@@ -102,13 +102,13 @@ describe("글쓰기 화면", () => {
   it("서체 목록은 각 글꼴 모양으로 보이고, 고르면 본문과 제목에 그 글꼴이 적용된다", () => {
     render(<PostEditor />);
     fireEvent.click(screen.getByRole("textbox", { name: "본문" }));
-    fireEvent.click(screen.getByRole("button", { name: /나눔고딕/ }));
+    fireEvent.click(screen.getByRole("button", { name: /프리텐다드/ }));
     const option = screen.getByRole("option", { name: "다시시작해" });
     expect(option.style.fontFamily).toBe("var(--pe-font-dasi)");
     fireEvent.click(option);
     expect((document.querySelector(".pe-text") as HTMLElement).style.fontFamily).toBe("var(--pe-font-dasi)");
     fireEvent.focus(screen.getByRole("textbox", { name: "제목" }));
-    fireEvent.click(screen.getByRole("button", { name: /나눔고딕/ }));
+    fireEvent.click(screen.getByRole("button", { name: /프리텐다드/ }));
     fireEvent.click(screen.getByRole("option", { name: "마루부리" }));
     expect((screen.getByRole("textbox", { name: "제목" }) as HTMLElement).style.fontFamily).toBe("var(--pe-font-maruburi)");
   });

@@ -10,6 +10,7 @@
 @import "./onboarding.css";
 @import "./letter.css";
 @import "./page-concepts.css";
+@import "./side-menu.css";
 * {
   box-sizing: border-box;
 }
@@ -20,7 +21,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  font-family: Inter, Pretendard, "Segoe UI", "Malgun Gothic", sans-serif;
+  font-family: var(--pe-font-ui);
   color: var(--ink);
   background: var(--bg);
 }
