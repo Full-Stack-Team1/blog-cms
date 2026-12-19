@@ -691,7 +691,7 @@ export function recordRead(postId: string) {
   void api("POST", `/api/posts/${encodeURIComponent(postId)}/read`, { referrer: from });
 }
 
-export type SearchSort = "latest" | "popular";
+export type SearchSort = "latest" | "popular" | "accuracy";
 type SearchItem = FeedItem & { topic: string | null; likeCount: number };
 /**
  * 탐색 검색 (GET /api/search, 8-9): one page of public posts matching q (title or text) and topic. The posts join POSTS so the
