@@ -15,7 +15,7 @@
   --cp-tab-4: #4a78b5;
   --cp-film: #1c1c1c;
   --cp-film-hole: #f3ead8;
-  --cp-letter-night: #24345e;
+  --cp-letter-wall: #f1e8d6;
   --cp-lib-wall: #dfe4d6;
   --cp-lib-wood: #8a5a35;
   --cp-lib-wood-dark: #6b4426;
@@ -35,7 +35,7 @@
   --cp-note-rule: #2f3b62;
   --cp-note-margin: #7a3d45;
   --cp-film-hole: #cfc6b0;
-  --cp-letter-night: #0e1426;
+  --cp-letter-wall: #0e1426;
   --cp-lib-wall: #1f2620;
   --cp-lib-wood: #5a3a22;
   --cp-lib-wood-dark: #3f2816;
@@ -81,16 +81,25 @@
 .bl:not(.is-phone)[data-screen="blog"] .bl-home > .bl-grid li { padding: 6px; }
 .bl:not(.is-phone)[data-screen="blog"] .bl-home > .bl-grid a { aspect-ratio: 4 / 3; border-radius: 2px; }
 
-/* ================= Post = a letter sheet on navy ================= */
-.bl:not(.is-phone)[data-screen="post"] .bl-main { background: var(--cp-letter-night); }
+/* ================= Post = a letter sheet ================= */
+.bl:not(.is-phone)[data-screen="post"] .bl-main { background: var(--cp-letter-wall); }
 .bl:not(.is-phone)[data-screen="post"] .bl-post { max-width: 760px; padding: 0 56px 40px; }
-.bl:not(.is-phone)[data-screen="post"] .bl-post-body { padding-inline: 0; background: repeating-linear-gradient(transparent 0 calc(1.9em - 1px), var(--dl-line) calc(1.9em - 1px) 1.9em); line-height: 1.9; }
+/* No ruled lines: text, lists, photos and code differ in height, so lines would cross the words. */
+.bl:not(.is-phone)[data-screen="post"] .bl-post-body { padding-inline: 0; }
+/* A long word or address wraps instead of pushing the text past the paper. */
+.bl[data-screen="post"] .bl-post-body { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+/* The airmail stripe spans the sheet, past its side padding. */
+.bl:not(.is-phone)[data-screen="post"] .bl-post::before { margin: 0 -56px; }
+.bl:not(.is-phone)[data-screen="post"] .bl-post-meta { justify-content: flex-start; }
 .bl:not(.is-phone)[data-screen="post"] .bl-post-head { text-align: left; }
 .bl:not(.is-phone)[data-screen="post"] .bl-post-head h1 { padding-right: 110px; font-size: 32px; }
 .bl:not(.is-phone)[data-screen="post"] .bl-author-card { justify-content: flex-end; border: 0; background: none; }
 .bl:not(.is-phone)[data-screen="post"] .bl-author-card b { font-family: var(--cp-hand); font-size: 24px; color: var(--dl-ink); }
 .bl:not(.is-phone)[data-screen="post"] .bl-author-card b::after { content: " 드림"; }
-.bl:not(.is-phone)[data-screen="post"] .bl-wide-tools { background: transparent; }
+/* The to-top button would blend into the cream, so it gets paper and a shadow. */
+.bl[data-screen="post"] .bl-floating button { background: var(--lt-paper); box-shadow: var(--lt-shadow); }
+/* Screens without a sheet (locked or missing post) still need paper behind their text. */
+.bl[data-screen="post"] .bl-main > :not(.bl-post) { max-width: 760px; margin: 40px auto; border-radius: 8px; background: var(--lt-paper); }
 
 /* ================= Guestbook = a mailbox and postcards ================= */
 .bl:not(.is-phone)[data-screen="guestbook"] .bl-guestbook { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; gap: 0 40px; max-width: 1080px; margin: 0 auto; padding: 40px 32px; }
@@ -162,7 +171,7 @@
 
 /* The same background down to the bottom of the screen. */
 .bl[data-screen="blog"] { background: var(--cp-note-wall); }
-.bl[data-screen="post"] { background: var(--cp-letter-night); }
+.bl[data-screen="post"] { background: var(--cp-letter-wall); }
 .bl[data-screen="explore"] { background: var(--cp-lib-wall); }
 .bl[data-screen="monthly"] { background: var(--cp-tape-bg); }
 .bl[data-screen="issue"] { background: var(--cp-news-paper); }
@@ -185,13 +194,12 @@
 .bl.is-phone[data-screen="blog"] .bl-home > .bl-grid { gap: 0; margin: 0 10px 16px; padding: 22px 6px; background: radial-gradient(circle at center, var(--cp-film-hole) 0 3px, transparent 3.5px) 0 6px / 14px 14px repeat-x, radial-gradient(circle at center, var(--cp-film-hole) 0 3px, transparent 3.5px) 0 calc(100% - 6px) / 14px 14px repeat-x, var(--cp-film); }
 .bl.is-phone[data-screen="blog"] .bl-home > .bl-grid li { padding: 3px; }
 
-/* Post = letter sheet on navy, with 10px of navy around the paper. */
-.bl.is-phone[data-screen="post"] .bl-main { background: var(--cp-letter-night); }
+/* Post = letter sheet, with 10px of background around the paper. */
+.bl.is-phone[data-screen="post"] .bl-main { background: var(--cp-letter-wall); }
 .bl.is-phone[data-screen="post"] .bl-post { margin: 0 10px 16px; border-radius: 0 0 6px 6px; background: var(--lt-paper); }
 .bl.is-phone[data-screen="post"] .bl-subhead.is-post { margin: 0 -10px; }
 .bl.is-phone[data-screen="post"] .bl-post-head { position: relative; padding-right: 64px; }
 .bl.is-phone[data-screen="post"] .bl-post-head::after { content: ""; position: absolute; top: 14px; right: 14px; width: 40px; height: 48px; background: url("/letter/stamp.svg") center / contain no-repeat; transform: rotate(4deg); }
-.bl.is-phone[data-screen="post"] .bl-post-body { background: repeating-linear-gradient(transparent 0 calc(1.9em - 1px), var(--dl-line) calc(1.9em - 1px) 1.9em); line-height: 1.9; }
 .bl.is-phone[data-screen="post"] .bl-author-card b::after { content: " 드림"; }
 .bl.is-phone[data-screen="post"] .bl-author-card b { font-family: var(--cp-hand); font-size: 22px; }
 
