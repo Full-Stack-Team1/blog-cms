@@ -20,6 +20,7 @@ function markWrap(mark: NonNullable<JSONContent["marks"]>[number], child: ReactN
     case "italic": return <em key={key}>{child}</em>;
     case "underline": return <u key={key}>{child}</u>;
     case "strike": return <s key={key}>{child}</s>;
+    case "code": return <code key={key} className="bl-rich-inline-code">{child}</code>;
     case "superscript": return <sup key={key}>{child}</sup>;
     case "subscript": return <sub key={key}>{child}</sub>;
     case "highlight": return <mark key={key} style={{ background: a.color }}>{child}</mark>;

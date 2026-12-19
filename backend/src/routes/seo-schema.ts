@@ -108,6 +108,7 @@ function marked(text: string, marks: unknown): string {
       case "italic": html = `<em>${html}</em>`; break;
       case "underline": html = `<u>${html}</u>`; break;
       case "strike": html = `<s>${html}</s>`; break;
+      case "code": html = `<code>${html}</code>`; break;
       case "superscript": html = `<sup>${html}</sup>`; break;
       case "subscript": html = `<sub>${html}</sub>`; break;
       case "link": {
