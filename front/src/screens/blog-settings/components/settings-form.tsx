@@ -3,6 +3,7 @@
 // 차단 설정의 스팸 차단과 댓글·안부글 권한의 댓글 쓰기·안부글 쓰기는 { comments } (#329, 안부글 = 방명록 guestbookAudience 2026-12-11).
 // 차단할 단어·사용자는 스팸 필터의 본문·이름 칸(GET·PUT /api/blog/spam-filters, #398): 쉼표로 나눠 저장하고, IP·사이트 칸은
 // 지금 값 그대로 같이 보낸다(PUT은 네 칸 통째). 두 저장이 다 되면 "저장했어요.", 하나라도 막히면 서버 문구.
+import { fontLabel } from "@/utils/post-editor-config";
 import { useRef, useState } from "react";
 import type { SettingForm } from "@/dummy/blog-settings";
 import { useBlogCtx } from "@/contexts/blog-context";
@@ -59,7 +60,7 @@ export function SettingsForm({ form, section }: { form: SettingForm; section?: "
       {form.rows.map((r) => (
         <SettingsRow key={r.key} label={r.label} help={r.help}>
           {r.kind === "select"
-            ? <select className="bs-select" aria-label={r.label} value={values[r.key]} onChange={(e) => set(r.key, e.target.value)}>{r.options.map((o) => <option key={o}>{o}</option>)}</select>
+            ? <select className="bs-select" aria-label={r.label} value={values[r.key]} onChange={(e) => set(r.key, e.target.value)}>{r.options.map((o) => <option key={o} value={o}>{fontLabel(o)}</option>)}</select>
             : <textarea className="bs-input" aria-label={r.label} rows={r.rows ?? 2} value={values[r.key]} onChange={(e) => set(r.key, e.target.value)} />}
         </SettingsRow>
       ))}

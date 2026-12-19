@@ -60,7 +60,7 @@
 .pe .pe-option-preview { position: relative; display: grid; place-items: center; width: 100%; height: var(--pe-option-quote-h); }
 .pe .pe-option-preview:hover { background: var(--pe-hover-bg); }
 .pe-preview-art { display: block; width: var(--pe-option-preview-w); height: var(--pe-option-preview-h); border-top: 1px solid var(--pe-muted); }
-.pe-preview-quotation-default .pe-preview-art { border: 0; height: auto; font-family: var(--pe-font-serif); text-align: center; }
+.pe-preview-quotation-default .pe-preview-art { border: 0; height: auto; font-family: var(--pe-font-ui); text-align: center; }
 .pe-preview-quotation-default .pe-preview-art::before { content: "“  ”"; color: var(--pe-faint); font-size: var(--pe-fs-title); }
 .pe-preview-quotation-line .pe-preview-art { border: 0; border-left: var(--pe-s3) solid var(--pe-text); height: var(--pe-s25); }
 .pe-preview-quotation-bubble .pe-preview-art { border: 1px solid var(--pe-border-strong); border-radius: var(--pe-radius-lg); height: var(--pe-s25); }
@@ -170,9 +170,9 @@
 .pe-block.align-center :is(.pe-media, .pe-card), .pe-block.align-center .pe-divider hr { margin-left: auto; margin-right: auto; }
 .pe-block.align-right :is(.pe-media, .pe-card), .pe-block.align-right .pe-divider hr { margin-left: auto; }
 .pe-quote { margin: 0; padding: var(--pe-s10) 0; text-align: center; }
-.pe-quote-text { outline: 0; font-family: var(--pe-font-serif); font-style: italic; color: var(--pe-text); }
+.pe-quote-text { outline: 0; font-family: var(--pe-font-ui); font-style: italic; color: var(--pe-text); }
 /* Default quote: opening mark on top, closing mark centred below (container ::before / ::after). */
-.pe-quote.is-default::before, .pe-quote.is-default::after { display: block; height: var(--pe-s30); color: var(--pe-faint); font-family: var(--pe-font-serif); font-size: var(--pe-quote-mark); line-height: 1; }
+.pe-quote.is-default::before, .pe-quote.is-default::after { display: block; height: var(--pe-s30); color: var(--pe-faint); font-family: var(--pe-font-ui); font-size: var(--pe-quote-mark); line-height: 1; }
 .pe-quote.is-default::before { content: "“"; }
 .pe-quote.is-default::after { content: "”"; margin-top: var(--pe-s10); }
 .pe-quote.is-line { padding-left: var(--pe-s20); border-left: var(--pe-s3) solid var(--pe-text); text-align: left; }

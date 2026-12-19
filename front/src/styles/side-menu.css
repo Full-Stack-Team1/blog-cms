@@ -1,0 +1,66 @@
+/* Left menu of a blog on wide screens (team lead 2026-12-19, #586): a navy mail desk beside the cream page.
+   An address label, a three-cell counter, coloured file tabs and two columns of pigeonholes. Every button is light on the navy. */
+:root {
+  --sd-bg: #24345e;
+  --sd-ink: #ffffff;
+  --sd-soft: #d5dcf0;
+  --sd-card: #fffefb;
+  --sd-card-ink: #1f2438;
+  --sd-card-muted: #5a5347;
+  --sd-card-hover: #f2dc9f;
+  --sd-rule: #d8ccb4;
+  --sd-mark: #b8352a;
+  --sd-mark-ink: #ffffff;
+}
+/* Dark keeps light buttons, a little dimmer: dark ones sank into the navy. */
+[data-theme="dark"] {
+  --sd-bg: #2c3d70;
+  --sd-card: #e6e1d3;
+  --sd-card-muted: #4d473c;
+}
+
+.bl .bl-side { padding: 40px 16px 24px; border-right: 0; background: var(--sd-bg); color: var(--sd-ink); font-size: 14px; scrollbar-width: thin; scrollbar-color: var(--sd-soft) transparent; }
+.bl .bl-side.is-closed { padding-inline: 8px; }
+.bl .bl-side .bl-side-toggle { color: var(--sd-ink); }
+.bl .bl-side .bl-side-toggle:hover { background: var(--sd-card); color: var(--sd-card-ink); }
+
+/* Profile: an address label with a stamp-shaped picture. */
+.bl .bl-side-profile { position: relative; grid-template-columns: 60px minmax(0, 1fr); justify-items: start; align-content: center; gap: 2px 14px; margin: 6px 0 10px; padding: 20px 12px 14px; overflow: hidden; border-radius: 6px; background: var(--sd-card); color: var(--sd-card-ink); text-align: left; }
+.bl .bl-side-profile::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: var(--lt-airmail); }
+.bl .bl-side-profile img { grid-row: 1 / span 4; align-self: center; width: 60px; height: 68px; border: 4px solid #ffffff; border-radius: 2px; outline: 1px dashed var(--dl-timeline); object-fit: cover; }
+.bl .bl-side-profile b { margin: 0; color: var(--sd-card-ink); font-size: 16px; font-weight: bold; line-height: 1.35; overflow-wrap: anywhere; }
+.bl .bl-side-profile small { color: var(--sd-card-muted); font-size: 13px; }
+
+.bl .bl-side-count { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 0 0 10px; padding: 8px 0; border-radius: 6px; background: var(--sd-card); text-align: center; }
+.bl .bl-side-count div { display: flex; flex-direction: column-reverse; margin: 0; }
+.bl .bl-side-count div + div { border-left: 1px dashed var(--sd-rule); }
+.bl .bl-side-count dd { color: var(--sd-card-ink); font-size: 18px; font-weight: bold; }
+.bl .bl-side-count dt { color: var(--sd-card-muted); font-size: 12px; }
+.bl .bl-side-search { margin-bottom: 20px; border: 0; border-radius: 6px; background: var(--sd-card); color: var(--sd-card-ink); }
+.bl .bl-side .bl-side-search input { color: var(--sd-card-ink); }
+
+.bl .bl-side .bl-side-title { margin: 20px 0 8px; color: var(--sd-ink); font-size: 15px; }
+.bl .bl-side a.bl-side-title:hover, .bl .bl-side a.bl-side-title[aria-current="page"] { color: #f2dc9f; text-decoration: underline; text-underline-offset: 4px; }
+.bl .bl-side .bl-side-list { gap: 5px; }
+.bl .bl-side .bl-side-list a { color: var(--sd-card-ink); }
+/* Categories and links: file tabs, the number of posts on the right. */
+.bl .bl-side nav:is([aria-label="분류"], [aria-label="링크"], [aria-label="나의 링크"]) .bl-side-list a { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 9px 12px; border-left: 6px solid var(--cp-tab-1); border-radius: 0 6px 6px 0; background: var(--sd-card); overflow-wrap: anywhere; }
+.bl .bl-side nav[aria-label="분류"] a.bl-side-title { display: flex; align-items: baseline; justify-content: space-between; }
+.bl .bl-side nav[aria-label="분류"] li:nth-child(4n + 2) a { border-left-color: var(--cp-tab-2); }
+.bl .bl-side nav[aria-label="분류"] li:nth-child(4n + 3) a { border-left-color: var(--cp-tab-3); }
+.bl .bl-side nav[aria-label="분류"] li:nth-child(4n + 4) a { border-left-color: var(--cp-tab-4); }
+.bl .bl-side .bl-side-list a small { color: var(--sd-card-muted); font-size: 13px; }
+.bl .bl-side nav[aria-label="방명록"] a.bl-side-title { margin: 10px 0 0; padding: 10px; border-radius: 6px; background: var(--sd-mark); color: var(--sd-mark-ink); text-align: center; }
+/* Blog menu: pigeonholes, two in a row. */
+.bl .bl-side nav[aria-label="블로그 메뉴"] .bl-side-list { grid-template-columns: 1fr 1fr; gap: 6px; }
+.bl .bl-side nav[aria-label="블로그 메뉴"] a { display: grid; place-items: center; min-height: 40px; padding: 4px; border-radius: 6px; background: var(--sd-card); font-size: 13px; text-align: center; }
+/* The owner's own menu (홈 · 태그 · 방명록) above the label. */
+.bl .bl-side .bl-side-menu { margin: 0 0 10px; }
+.bl .bl-side .bl-side-menu :is(a, span) { color: var(--sd-ink); }
+.bl .bl-side .bl-side-menu a:hover { color: #f2dc9f; }
+.bl .bl-side .bl-side-tags a { border: 0; background: var(--sd-card); color: var(--sd-card-ink); }
+.bl .bl-side .bl-side-tags small { color: var(--sd-card-muted); }
+
+.bl .bl-side nav:is([aria-label="분류"], [aria-label="나의 링크"], [aria-label="블로그 메뉴"]) .bl-side-list a:hover, .bl .bl-side .bl-side-tags a:hover { background: var(--sd-card-hover); color: var(--sd-card-ink); }
+.bl .bl-side nav:is([aria-label="분류"], [aria-label="블로그 메뉴"]) .bl-side-list a[aria-current="page"], .bl .bl-side .bl-side-tags a[aria-current="page"] { background: var(--sd-mark); color: var(--sd-mark-ink); }
+.bl .bl-side .bl-side-list a[aria-current="page"] small, .bl .bl-side .bl-side-tags a[aria-current="page"] small { color: inherit; }
