@@ -76,7 +76,7 @@ export function PortalNeighbor() {
 }
 
 /** FOCUS collections; one whose posts are all gone (the server mode drops the stand-in posts) is left out. */
-// FOCUS 표시는 첫 묶음 위에 한 번만 단다. 묶음이 여럿이면 제목·글만 이어진다(팀장 2026-12-19).
+// The FOCUS label sits once above the first group; further groups only add their title and posts (team lead 2026-12-19).
 export function PortalFocus() {
   const groups = FOCUS.map((f) => ({ ...f, posts: f.postIds.map((id) => POSTS.find((p) => p.id === id && p.visibility === "public")).filter((p) => !!p) }))
     .filter((f) => f.posts.length > 0);
