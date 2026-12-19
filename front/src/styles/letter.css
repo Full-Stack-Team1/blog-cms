@@ -26,6 +26,7 @@
   --lt-page: #f1e8d6;
   --lt-paper: #fbf6ea;
   --lt-envelope: #f2dc9f;
+  --lt-stamp-edge: #ffffff;
   --lt-red: #c0392b;
   --lt-red-ink: #ffffff;
   --lt-navy: #24345e;
@@ -62,6 +63,7 @@
   --lt-page: #161e38;
   --lt-paper: #222c4b;
   --lt-envelope: #2f3b66;
+  --lt-stamp-edge: #e9dfc9;
   --lt-red: #e0533f;
   --lt-navy: #f2dc9f;
   --lt-navy-ink: #1a2340;
@@ -91,23 +93,29 @@
 
 /* ---- 홈 맨 위: 큰 추천 글(오늘의 블로그) + 핫토픽 ---- */
 .bp-band:not(.is-inline) { grid-template-columns: minmax(0, 1fr); gap: 28px; background: var(--lt-page); }
-.bp-featured { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-self: stretch; overflow: hidden; border-radius: 8px; background: var(--lt-envelope); box-shadow: var(--lt-shadow); }
-.bp-featured-link { position: relative; height: auto; min-height: 300px; padding: 0; border-radius: 0; box-shadow: none; }
-.bp-featured-tag { top: 16px; left: 16px; right: auto; padding: 6px 10px; border: 2px dashed var(--lt-red-ink); border-radius: 2px; background: var(--lt-red); color: var(--lt-red-ink); font-weight: bold; transform: rotate(-3deg); }
-.bp-featured-text { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 32px 36px 28px; color: var(--dl-body); }
-/* 오른쪽 위 소인 */
-.bp-featured-text::after { content: ""; position: absolute; top: 18px; right: 18px; width: 120px; height: 56px; background: var(--lt-ink-mark); opacity: 0.18; -webkit-mask: url("/letter/postmark.svg") center / contain no-repeat; mask: url("/letter/postmark.svg") center / contain no-repeat; transform: rotate(-8deg); }
-.bp-featured-kicker { color: var(--lt-red); font-size: var(--bl-fs-small); font-weight: bold; }
-.bl .bp-featured-title { font-family: var(--lt-serif); font-size: 28px; font-weight: bold; line-height: 1.35; word-break: keep-all; }
-.bp-featured-lead { display: -webkit-box; overflow: hidden; color: var(--dl-muted); line-height: 1.7; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.bp-featured-author { display: flex; align-items: center; gap: 8px; color: var(--dl-ink); font-size: var(--bl-fs-meta); }
-.bp-featured-author img { width: 22px; height: 22px; border-radius: 50%; }
-.bp-featured-likes { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; color: var(--dl-muted); }
-.bp-featured-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
-.bp-featured-read { padding: 10px 18px; border-radius: var(--lt-radius); background: var(--lt-navy); color: var(--lt-navy-ink); font-weight: bold; }
-.bp-featured-pager { display: flex; align-items: center; gap: 10px; color: var(--dl-ink); font-size: var(--bl-fs-meta); }
-.bl .bp-featured-pager button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
-.bp-featured .bp-dots { display: none; }
+.bp-featured { display: grid; gap: 16px; }
+.bp-letter-head { display: flex; align-items: center; justify-content: space-between; }
+.bp-letter-head h2 { font-family: var(--lt-serif); font-size: 26px; font-weight: bold; }
+/* 편지 한 통: 왼쪽 위 보낸 사람, 오른쪽 위 우표·소인, 아래 제목과 날짜 칸·받는 사람 */
+.bp-letter { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 150px; grid-template-areas: "from stamp" "title stamp" "lead lead" "foot foot"; gap: 10px 32px; min-height: 300px; padding: 36px 44px 30px; border-radius: 4px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
+.bp-letter::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; border-radius: 4px 4px 0 0; background: var(--lt-airmail); }
+.bp-letter-from { grid-area: from; display: grid; gap: 2px; align-content: start; }
+.bp-letter-from small { color: var(--dl-faint); font-size: var(--bl-fs-small); }
+.bp-letter-from b { color: var(--dl-ink); font-size: var(--bl-fs-body); }
+.bp-letter-from span { color: var(--lt-red); font-size: var(--bl-fs-small); font-weight: bold; }
+.bp-letter-from span::before { content: "● "; }
+.bp-letter-stamp { grid-area: stamp; position: relative; align-self: start; justify-self: end; width: 128px; height: 152px; padding: 8px; background: radial-gradient(circle at center, transparent 3.2px, var(--lt-stamp-edge) 3.8px) -6px -6px / 12px 12px; filter: drop-shadow(0 2px 3px rgb(60 45 20 / 0.2)); transform: rotate(3deg); }
+.bp-letter-stamp img { width: 100%; height: 100%; object-fit: cover; }
+.bp-letter-mark { position: absolute; top: 120px; right: 150px; display: grid; place-items: center; width: 74px; height: 74px; border: 2px solid var(--lt-ink-mark); border-radius: 50%; outline: 1px solid var(--lt-ink-mark); outline-offset: -7px; color: var(--lt-ink-mark); font-family: var(--lt-serif); font-size: 15px; font-weight: bold; opacity: 0.55; transform: rotate(-12deg); }
+.bl .bp-letter-title { grid-area: title; align-self: end; margin-top: 40px; color: var(--dl-body); font-family: var(--lt-serif); font-size: 30px; font-weight: bold; line-height: 1.4; word-break: keep-all; }
+.bp-letter-title:hover { color: var(--lt-red); }
+.bp-letter-lead { grid-area: lead; display: -webkit-box; overflow: hidden; max-width: 640px; color: var(--dl-muted); line-height: 1.7; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bp-letter-foot { grid-area: foot; display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 14px; border-top: 1px dashed var(--dl-timeline); }
+.bp-letter-date { display: flex; gap: 4px; }
+.bp-letter-date i { display: grid; place-items: center; width: 24px; height: 28px; border: 1.5px solid var(--lt-red); color: var(--lt-red); font-family: var(--lt-serif); font-style: normal; font-weight: bold; }
+.bp-letter-date i:nth-child(4), .bp-letter-date i:nth-child(6) { margin-right: 8px; }
+.bp-letter-to { color: var(--dl-muted); font-size: var(--bl-fs-meta); }
+.bp-letter-to b { margin-left: 6px; color: var(--dl-ink); font-family: var(--lt-serif); font-size: 17px; }
 
 .bp-hot-head h2 { font-family: var(--lt-serif); font-weight: bold; }
 .bp-hot-head em { color: var(--lt-red); }

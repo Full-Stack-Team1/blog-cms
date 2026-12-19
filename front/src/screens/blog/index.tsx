@@ -124,7 +124,7 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
   return (
     <BlogContext.Provider value={ctx}>
       <ChatContext.Provider value={chat}>
-      <div onClickCapture={guest ? guestClick : undefined} className={`bl${phone ? " is-phone" : inPortal ? " is-portal" : admin ? " is-manage" : " is-wide"}${admin ? " has-manage" : ""}${settings !== null ? " has-settings" : ""}${b.sideOpen ? "" : " is-side-closed"}${layout === null ? " is-measuring" : ""}`}>
+      <div data-screen={route.screen} onClickCapture={guest ? guestClick : undefined} className={`bl${phone ? " is-phone" : inPortal ? " is-portal" : admin ? " is-manage" : " is-wide"}${admin ? " has-manage" : ""}${settings !== null ? " has-settings" : ""}${b.sideOpen ? "" : " is-side-closed"}${layout === null ? " is-measuring" : ""}`}>
         {(inPortal || (admin && !phone)) && <PortalTopBar current={portal} />}
         {admin && phone && <PageHead title={settings !== null ? "설정" : "블로그 관리"} back={blogHref.blog(ME)} />}
         {!phone && !inPortal && !admin && <BlogSidebar route={route} />}
