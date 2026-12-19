@@ -841,11 +841,69 @@
 .bl-rich-code { overflow: auto; padding: var(--pe-s12); background: var(--pe-hover-bg); font-family: var(--pe-font-mono); white-space: pre-wrap; }
 /* The browser gives <code> its own monospace font (GulimChe on Korean Chrome), so set ours on it too. */
 .bl-rich code, .bl-rich-code code { font-family: var(--pe-font-mono); }
+/* Inline code (#606): a soft box around the words; long code breaks instead of widening the post. */
+.bl-rich-inline-code { padding: 1px var(--pe-s5); border-radius: var(--pe-radius-sm); background: var(--pe-hover-bg); font-size: 92%; overflow-wrap: anywhere; }
 .bl-rich-table { border-collapse: collapse; }
 .bl-rich-table.is-full { width: 100%; }
 .bl-rich-image { max-width: 100%; height: auto; }
 /* 사진 설명 (A5) */
 .bl-rich-figure { margin: 0; }
+/* 문장 의견 (#610): the marked sentence, its ▼, [의견 달기] under a selection, and the box over the post. */
+.bl-op-area { position: relative; }
+.bl-op-quote { background: var(--bl-op-bg); color: inherit; }
+.bl-op-quote.is-open { background: var(--bl-op-bg-open); }
+/* The ▼ and its count are drawn by CSS, so they never get into copied text or into the next chosen sentence. */
+.bl-op-area .bl-op-mark { position: relative; display: inline-flex; align-items: center; gap: var(--pe-s4); height: var(--bl-op-mark-h); margin: 0 var(--pe-s4); padding: 0 var(--pe-s6); border: 1px solid var(--pe-border); border-radius: var(--bl-op-mark-h); background: var(--pe-surface); color: var(--pe-text); font: inherit; font-size: var(--bl-fs-meta); line-height: 1; vertical-align: middle; cursor: pointer; user-select: none; }
+.bl-op-area .bl-op-mark::before { content: "▼"; font-size: var(--bl-op-tri); }
+.bl-op-area .bl-op-mark[data-count]::after { content: attr(data-count); }
+.bl-op-area .bl-op-mark[aria-expanded="true"]::before { transform: rotate(180deg); }
+.bl-op-area .bl-op-mark:focus-visible { outline: 2px solid var(--pe-green-strong); outline-offset: 2px; }
+.bl-op-area .bl-op-add { position: absolute; z-index: var(--pe-z-float); display: inline-flex; align-items: center; gap: var(--pe-s6); height: var(--bl-icon-hit); padding: 0 var(--pe-s16); border: 1px solid var(--pe-border); border-radius: var(--bl-icon-hit); background: var(--pe-surface); color: var(--pe-text); box-shadow: var(--pe-shadow-popup); font-size: var(--bl-fs-body); white-space: nowrap; cursor: pointer; transform: translate(-100%, var(--pe-s8)); }
+.bl-op-box { position: absolute; z-index: var(--pe-z-float); display: flex; flex-direction: column; width: min(100%, var(--bl-op-w)); margin-top: var(--pe-s8); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-md); background: var(--pe-surface); color: var(--pe-text); box-shadow: var(--shadow); font-size: var(--bl-fs-body); line-height: var(--bl-lh-body); scroll-margin: var(--pe-s24); }
+.is-phone .bl-op-box { scroll-margin-block: var(--bl-op-clear); }
+/* At the very end of a page the tab bar would stay over [남기기]: this empty strip lets the page scroll a little further while the box is open. */
+.is-phone .bl-op-box::after { content: ""; position: absolute; top: 100%; width: 1px; height: var(--bl-op-clear); pointer-events: none; }
+.bl-op-box:focus { outline: none; }
+.bl-op-box > header { display: flex; align-items: center; justify-content: space-between; gap: var(--pe-s8); padding: var(--pe-s4) var(--pe-s4) var(--pe-s4) var(--pe-s16); border-bottom: 1px solid var(--pe-line); }
+.bl-op-box > header q { overflow: hidden; color: var(--pe-muted); font-size: var(--bl-fs-meta); text-overflow: ellipsis; white-space: nowrap; }
+.bl-op-box > header button { display: inline-grid; flex: none; place-items: center; width: var(--bl-icon-hit); height: var(--bl-icon-hit); padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.bl-op-scroll { max-height: var(--bl-op-list-h); overflow-y: auto; overscroll-behavior: contain; }
+.bl-op-list { margin: 0; padding: 0; list-style: none; }
+.bl-op-box .bl-op-list > li { padding: var(--pe-s12) var(--pe-s16); border-bottom: 1px solid var(--pe-line); }
+.bl-op-list.is-reply { margin-top: var(--pe-s8); border-left: 2px solid var(--pe-line); }
+.bl-op-list.is-reply > li, .bl-op-box .bl-op-list.is-reply > li { padding: var(--pe-s6) 0 var(--pe-s6) var(--pe-s12); border: 0; }
+.bl-op-list p { margin: 0; }
+.bl-op-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pe-s8); font-size: var(--bl-fs-meta); }
+.bl-op-who time, .bl-op-gone, .bl-op-note { color: var(--pe-muted); font-size: var(--bl-fs-meta); }
+.bl-op-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bl-op-list .bl-op-link { margin-right: var(--pe-s12); padding: var(--pe-s4) 0; border: 0; background: none; color: var(--pe-muted); font: inherit; font-size: var(--bl-fs-meta); text-decoration: underline; cursor: pointer; }
+.bl-op-form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--pe-s8); padding: var(--pe-s12) var(--pe-s16); }
+.bl-op-list .bl-op-form { padding: var(--pe-s8) 0 0; }
+.bl .bl-op-form textarea, .bl-op-form textarea { flex: 1 1 100%; padding: var(--pe-s8); border: 1px solid var(--pe-border); border-radius: var(--pe-radius-sm); background: var(--pe-surface); color: var(--pe-text); font: inherit; resize: vertical; }
+.bl-op-form button:disabled { color: var(--pe-muted); }
+.bl-op-form p { flex: 1 1 100%; margin: 0; color: var(--pe-error); font-size: var(--bl-fs-meta); }
+.bl-op-note { margin: 0; padding: var(--pe-s12) var(--pe-s16); }
+.bl-op-note a { color: var(--pe-text); text-decoration: underline; }
+.bl-op-lost { margin: var(--pe-s24) var(--bl-side) 0; padding: var(--pe-s16); border: 1px solid var(--pe-line); border-radius: var(--pe-radius-md); font-size: var(--bl-fs-body); }
+.bl.is-wide .bl-op-lost { margin-inline: 0; }
+.bl-op-lost h2 { margin: 0; font-size: var(--bl-fs-body); }
+.bl-op-lost > p { margin: 0; color: var(--pe-muted); font-size: var(--bl-fs-meta); }
+.bl-op-lost-item { margin-top: var(--pe-s16); }
+.bl-op-lost-item blockquote { margin: 0 0 var(--pe-s8); padding-left: var(--pe-s12); border-left: 2px solid var(--pe-line); color: var(--pe-muted); overflow-wrap: anywhere; }
+/* 사진 크게 보기 (#608): the same dark screen in light and dark, so photos look the same in both. */
+.bl-photo-area { display: contents; }
+img[data-zoom] { cursor: zoom-in; }
+img[data-zoom]:focus-visible { outline: 2px solid var(--pe-green-strong); outline-offset: 2px; }
+.bl-viewer { position: fixed; inset: 0; z-index: var(--pe-z-overlay); display: flex; flex-direction: column; align-items: center; gap: var(--pe-s12); padding: var(--pe-s12) var(--pe-s12) var(--pe-s24); background: var(--bl-viewer-bg); color: var(--pe-on-dark); outline: 0; cursor: zoom-out; }
+.bl-viewer-head { display: flex; flex: none; align-items: center; justify-content: space-between; width: 100%; font-size: var(--bl-fs-meta); }
+.bl-viewer > img { flex: 1 1 0; min-height: 0; max-width: 100%; object-fit: contain; cursor: default; }
+.bl-viewer > p { flex: none; margin: 0; max-width: 100%; text-align: center; font-size: var(--bl-fs-meta); overflow-wrap: anywhere; cursor: default; }
+.bl-viewer button, .bl-viewer button:hover:not(:disabled) { display: grid; place-items: center; width: var(--bl-icon-hit); height: var(--bl-icon-hit); padding: 0; border: 1px solid var(--bl-on-cover); border-radius: var(--pe-radius-round); background: var(--bl-viewer-button); color: inherit; cursor: pointer; }
+.bl-viewer button:focus-visible { outline: 2px solid var(--pe-on-dark); outline-offset: 2px; }
+.bl-viewer button:disabled { visibility: hidden; }
+.bl-viewer :is(.is-prev, .is-next) { position: absolute; top: calc(50% - var(--bl-icon-hit) / 2); }
+.bl-viewer .is-prev { left: var(--pe-s12); }
+.bl-viewer .is-next { right: var(--pe-s12); }
 .bl-rich-figure figcaption { margin-top: var(--pe-s8); text-align: center; font-size: var(--pe-fs-small); color: var(--pe-muted); }
 .bl-rich-image.is-small { max-width: 50%; }
 .bl-rich-image.is-inline { width: auto; height: var(--pe-inline-photo-h); vertical-align: middle; }

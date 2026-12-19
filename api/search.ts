@@ -1,8 +1,11 @@
 // 탐색·위 막대 검색 (button_action.md 8-9). Types only.
 import type { FeedItem } from "./feed";
 
-/** latest: newest first. popular: most ♡ first (ties: newest first). */
-export type SearchSort = "latest" | "popular";
+/**
+ * latest: newest first. popular: most ♡ first (ties: newest first). accuracy: how closely q matches (the title is q, the title
+ * starts with q, the title has q, a tag is q, only the text has q), ties newest first; without q it is the same as latest (#609).
+ */
+export type SearchSort = "latest" | "popular" | "accuracy";
 
 /**
  * GET /api/search?q=&topic=&sort=&cursor= → data: SearchItem[] (20 a page) and nextCursor. Signed in only (like the feed).

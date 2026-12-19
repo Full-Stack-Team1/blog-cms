@@ -32,6 +32,11 @@ const statusOf = (fn: () => unknown) => {
 };
 
 describe("본문 통과", () => {
+  it("인라인 코드(code 마크)는 저장되고 검색 글자에 남는다 (#606)", () => {
+    const body = doc({ type: "paragraph", content: [{ type: "text", text: "값은 " }, { type: "text", text: "a = 1", marks: [{ type: "code" }, { type: "bold" }] }] });
+    expect(fieldsOf({ title: "제목", doc: body })).toEqual([]);
+    expect(plainText(body)).toContain("값은 a = 1");
+  });
   it("에디터가 만드는 문단·제목·목록·인용·구분선·코드·표·사진·파일·장소와 서식은 저장된다", () => {
     const body = {
       title: "제목",

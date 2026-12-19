@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { type AdminCategories, type AdminCategory, isNewCategory, loadAdminCategories } from "@/utils/admin-categories";
 import { supportTime } from "@/utils/support";
 import { DeleteCategoryDialog } from "./delete-category-dialog";
@@ -45,7 +46,7 @@ export default function ModeratorCategoriesPage() {
         <Input aria-label="카테고리 이름으로 찾기" className="ml-auto w-56" onChange={(e) => setQ(e.target.value)} placeholder="카테고리 이름" type="search" value={q} />
       </div>
       {status ? <p className="m-0 rounded-md border bg-muted/40 px-3 py-2 text-sm" role="status">{status}</p> : null}
-      {error ? <EmptyState description={error} title="카테고리를 불러오지 못했어요" />
+      {error ? <LoadFailed error={error} onRetry={read} title="카테고리를 불러오지 못했어요" />
         : !data ? <p className="py-6 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
         : view === "removed" ? (
           removals.length === 0 ? <EmptyState description="지운 카테고리가 없어요." title="기록 없음" /> : (

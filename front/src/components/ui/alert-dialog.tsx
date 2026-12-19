@@ -1,3 +1,4 @@
+import "@/styles/tailwind.css";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/ui/lib/cn";
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";

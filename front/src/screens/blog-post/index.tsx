@@ -2,7 +2,7 @@
 // "같은 카테고리의 다른 글", author card, comments. Phones stack the same parts and open comments in the 💬 sheet.
 // Only the author can open a private post.
 import { Link, useLocation } from "react-router-dom";
-import { useEffect, useState, type ClipboardEvent } from "react";
+import { Suspense, useEffect, useState, type ClipboardEvent } from "react";
 import { ChevronLeft, Lock, Paperclip } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME, POSTS } from "@/dummy/blog";
@@ -16,9 +16,13 @@ import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
 import { tagHref } from "@/components/blog/tag-list";
+import { PostOpinions } from "@/components/blog/post-opinions";
+import { PhotoViewerArea, ZoomPhoto } from "@/components/blog/photo-viewer";
 import { RichDocView } from "@/components/blog/rich-doc-view";
-import { CategoryNoticeAlert } from "./components/category-notice-alert";
+import { later } from "@/utils/later";
 import { ProtectedGate } from "./components/protected-gate";
+
+const CategoryNoticeAlert = later(() => import("./components/category-notice-alert").then((m) => m.CategoryNoticeAlert));
 
 /**
  * /blog/p/<id or slug> (#353). An id opens at once; on the server a slug (sitemap.xml, shared links) is first turned
@@ -42,7 +46,7 @@ export function BlogPostPage({ id: key }: { id: string }) {
 }
 
 function PostView({ id }: { id: string }) {
-  const { phone, b: { setSheet } } = useBlogCtx();
+  const { phone, b: { setSheet, say } } = useBlogCtx();
   const goBack = useGoBack(blogHref.feed);
   useServerData();
   // A real post: its whole text and its comments from the server (the list only had the first lines).
@@ -133,11 +137,14 @@ function PostView({ id }: { id: string }) {
         </p>
       </header>
       {/* 단락 앞뒤 공백 (콘텐츠 설정, A20): 문단 사이를 넓힌다. */}
-      {post.doc ? <RichDocView doc={post.doc} title={post.title} className={`bl-post-body bl-rich${share?.paragraphSpace ? " is-spaced" : ""}`} /> : <div className={`bl-post-body${share?.paragraphSpace ? " is-spaced" : ""}`}>
+      <PhotoViewerArea>
+      {post.doc && isServerId(post.id) && !usesLocalAuth() ? <PostOpinions key={post.id} postId={post.id} doc={post.doc} title={post.title} say={say} className={`bl-post-body bl-rich${share?.paragraphSpace ? " is-spaced" : ""}`} />
+      : post.doc ? <RichDocView doc={post.doc} title={post.title} className={`bl-post-body bl-rich${share?.paragraphSpace ? " is-spaced" : ""}`} /> : <div className={`bl-post-body${share?.paragraphSpace ? " is-spaced" : ""}`}>
         {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part, i) => part.kind === "text"
           ? <p key={part.key}>{part.text}</p>
-          : <img key={part.key} src={part.src} alt={`${post.title} 사진`} loading={i === 0 ? undefined : "lazy"} />)}
+          : <ZoomPhoto key={part.key} src={part.src} alt={`${post.title} 사진`} loading={i === 0 ? undefined : "lazy"} />)}
       </div>}
+      </PhotoViewerArea>
       {share?.ccl && <p className="bl-post-ccl">이 글은 저작자 표시(CC BY) 조건으로 이용할 수 있어요. 출처를 밝혀 주세요.</p>}
       {post.files && post.files.length > 0 && (
         <section className="bl-post-files" aria-label="첨부파일">
@@ -166,7 +173,7 @@ function PostView({ id }: { id: string }) {
         <span><b>{author.name}</b><small>{author.intro}</small></span>
       </Link>
       {!phone && <section className="bl-post-comments" id={COMMENTS_ID} aria-label="댓글"><CommentList postId={post.id} /></section>}
-      {notice && <CategoryNoticeAlert id={post.id} notice={notice} />}
+      {notice && <Suspense fallback={null}><CategoryNoticeAlert id={post.id} notice={notice} /></Suspense>}
     </article>
   );
 }

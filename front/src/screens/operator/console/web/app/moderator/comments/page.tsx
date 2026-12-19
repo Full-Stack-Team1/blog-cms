@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { blogHref } from "@/utils/blog-routes";
 import { supportTime } from "@/utils/support";
 import { type AdminCommentItem, type AdminCommentKind, type AdminCommentPage, type AdminCommentState, changeAdminComment, loadAdminComments } from "@/utils/admin-moderation";
@@ -57,7 +58,7 @@ export default function ModeratorCommentsPage() {
         </form>
       </div>
       {status ? <p className="m-0 rounded-md border bg-muted/40 px-3 py-2 text-sm" role="status">{status}</p> : null}
-      {error ? <EmptyState description={error} title="목록을 불러오지 못했어요" />
+      {error ? <LoadFailed error={error} onRetry={read} title="목록을 불러오지 못했어요" />
         : !data ? <p className="py-6 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
         : data.items.length === 0 ? <EmptyState description={q ? `"${q}"에 맞는 글이 없어요.` : "아직 없어요."} title="글 없음" />
         : (

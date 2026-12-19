@@ -107,6 +107,7 @@ group("SSR 본문 HTML(docToHtml)", () => {
       { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "소제목" }] },
       { type: "paragraph", content: [
         { type: "text", text: "굵게", marks: [{ type: "bold" }] },
+        { type: "text", text: "a<b", marks: [{ type: "code" }] },
         { type: "text", text: " <script>alert(1)</script> " },
         { type: "text", text: "링크", marks: [{ type: "link", attrs: { href: "https://example.com/a?b=1&c=2" } }] },
         { type: "text", text: "나쁜", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] },
@@ -124,6 +125,7 @@ group("SSR 본문 HTML(docToHtml)", () => {
   it("서식은 안전한 태그로, 본문 제목은 h2부터(h1은 글 제목)", () => {
     expect(html).toContain("<h2>소제목</h2>");
     expect(html).toContain("<strong>굵게</strong>");
+    expect(html).toContain("<code>a&lt;b</code>");
     expect(html).toContain("<ul><li><p>하나</p></li></ul>");
     expect(html).toContain("<br />");
     expect(html).toContain("<pre><code>a &lt; b</code></pre>");

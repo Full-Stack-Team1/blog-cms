@@ -129,6 +129,9 @@ PATCH /api/comments/:id | 댓글 고치기 | 회원
 DELETE /api/comments/:id | 댓글 지우기 | 회원
 POST /api/comments/:id/like | 댓글 공감 | 회원
 DELETE /api/comments/:id/like | 댓글 공감 취소 | 회원
+GET /api/posts/:postId/opinions | 글의 문장 의견 목록 | 누구나 | cursor
+POST /api/posts/:postId/opinions | 문장 의견·답글 쓰기 | 회원
+DELETE /api/opinions/:id | 문장 의견 지우기 | 회원
 GET /api/me/comments | 내가 쓴 댓글 | 회원 | cursor
 GET /api/manage/comments | 내 블로그 댓글 관리 목록 | 회원 | page view trash q
 POST /api/manage/comments/trash | 댓글 여러 개 휴지통으로 | 회원

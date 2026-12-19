@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { BANNED_MAX, loadBannedWords, saveBannedWords, splitWords } from "@/utils/admin-moderation";
 
 export default function ModeratorBannedWordsPage() {
@@ -12,14 +13,16 @@ export default function ModeratorBannedWordsPage() {
   const [words, setWords] = useState<string[]>([]);
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
 
   useEffect(() => {
     void loadBannedWords().then((r) => {
-      if (!r.ok) { setStatus(r.error); return; }
+      if (!r.ok) { setError(r.error); return; }
       setSaved(r.data);
       setWords(r.data);
     });
-  }, []);
+  }, [again]);
 
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -53,7 +56,8 @@ export default function ModeratorBannedWordsPage() {
         <Button disabled={!input.trim()} type="submit" variant="outline">추가</Button>
       </form>
       {status ? <p className="m-0 rounded-md border bg-muted/40 px-3 py-2 text-sm" role="status">{status}</p> : null}
-      {saved === null ? <p className="text-muted-foreground text-sm">불러오는 중이에요…</p>
+      {saved === null && error ? <LoadFailed error={error} onRetry={() => { setError(null); setAgain((n) => n + 1); }} title="금칙어를 불러오지 못했어요" />
+        : saved === null ? <p className="text-muted-foreground text-sm">불러오는 중이에요…</p>
         : words.length === 0 ? <EmptyState description="위 칸에 단어를 넣고 [추가] → [저장]을 눌러 주세요." title="금칙어가 없어요" />
         : (
           <ul aria-label="금칙어 목록" className="m-0 flex list-none flex-wrap gap-2 p-0">

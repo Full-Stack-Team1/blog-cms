@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { blogHref } from "@/utils/blog-routes";
 import { dotDateTime } from "@/utils/blog-view";
 import {
@@ -85,6 +86,7 @@ export default function ModeratorPostsPage() {
   const [draft, setDraft] = useState(q);
   const [result, setResult] = useState<{ key: string; data: AdminPostPage | null; error: string | null } | null>(null);
   const key = `${tab}|${q}|${page}`;
+  const [again, setAgain] = useState(0);
 
   useEffect(() => setDraft(q), [q]);
   useEffect(() => {
@@ -95,7 +97,7 @@ export default function ModeratorPostsPage() {
     return () => {
       on = false;
     };
-  }, [tab, q, page, key]);
+  }, [tab, q, page, key, again]);
 
   const go = (next: { tab?: AdminPostTab; q?: string; page?: number }) => {
     const t = next.tab ?? tab;
@@ -144,7 +146,7 @@ export default function ModeratorPostsPage() {
       {loading ? (
         <p className="py-10 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
       ) : result?.error ? (
-        <EmptyState description={result.error} title="글 목록을 불러오지 못했어요" />
+        <LoadFailed error={result.error} onRetry={() => setAgain((n) => n + 1)} title="글 목록을 불러오지 못했어요" />
       ) : !data || data.items.length === 0 ? (
         <EmptyState description={q ? `'${q}'에 맞는 글이 없어요.` : "이 탭에 해당하는 글이 없어요."} title="표시할 글이 없어요" />
       ) : (

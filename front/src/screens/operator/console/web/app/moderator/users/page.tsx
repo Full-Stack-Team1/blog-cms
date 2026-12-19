@@ -6,6 +6,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { dotDateTime } from "@/utils/blog-view";
 import { type AdminUser, userName } from "@/utils/admin-users";
 import { staffLevel } from "@/utils/operator";
@@ -16,7 +17,8 @@ export default function ModeratorUsersPage() {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const list = useAdminUsers(q, page);
+  const [again, setAgain] = useState(0);
+  const list = useAdminUsers(q, page, again);
   // 차단·활동정지·해제·권한부여(#477)로 바뀐 줄은 다시 묻지 않고 바로 바꿔 보여 준다.
   const [changed, setChanged] = useState<Record<string, AdminUser>>({});
   const items = (list.data?.items ?? []).map((u) => changed[u.id] ?? u);
@@ -57,7 +59,7 @@ export default function ModeratorUsersPage() {
       {list.loading && !list.data ? (
         <p className="py-10 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
       ) : list.error ? (
-        <EmptyState description={list.error} title="사용자 목록을 불러오지 못했어요" />
+        <LoadFailed error={list.error} onRetry={() => setAgain((n) => n + 1)} title="사용자 목록을 불러오지 못했어요" />
       ) : items.length === 0 ? (
         <EmptyState description={q.trim() ? `'${q.trim()}'에 맞는 사용자가 없어요.` : "아직 가입한 사용자가 없어요."} title="표시할 사용자가 없어요" />
       ) : (

@@ -17,6 +17,7 @@ pnpm dev        # http://localhost:5173 (첫 화면 /blog)
 pnpm check      # 타입 검사
 pnpm test       # 화면 테스트 (하드코딩 검사 포함)
 pnpm build      # 배포용 빌드 (front/dist)
+pnpm e2e        # 브라우저 자동 테스트 (아래 "브라우저 자동 테스트")
 ```
 
 ### 화면만 볼 때와 서버까지 볼 때
@@ -27,6 +28,16 @@ pnpm build      # 배포용 빌드 (front/dist)
 | `front`에서 `pnpm build` → `backend`에서 `pnpm dev` | http://localhost:8787/blog | 실제 서버 API와 로컬 D1·R2(내 컴퓨터). 이메일 회원가입·로그인, 글 저장·발행 등 서버 동작을 확인할 때 씁니다. 장소·지도·길찾기는 `/.dev.vars`에 키가 있어야 합니다(`/.dev.vars.example`) |
 
 - `pnpm dev`에서 `VITE_AUTH_MODE=api`로 실행하면 화면 전용 로그인을 끄지만, Vite에는 `/api` 중계 설정이 없어 서버 응답을 받으려면 위 두 번째 방법을 씁니다.
+
+### 브라우저 자동 테스트 (E2E, #612)
+
+`pnpm e2e` 하나로 빌드하고, 로컬 서버를 띄우고, 실제 Chrome으로 유저 시나리오를 차례로 해 봅니다. 1분 남짓 걸립니다.
+
+- **필요한 것:** `front`와 `backend`에서 각각 `pnpm install`, 설치된 Chrome. 8799 포트가 비어 있어야 합니다.
+- **하는 일:** 회원가입 → 로그인(틀린 비밀번호 포함) → 글쓰기와 발행 → 댓글과 답글 → 휴지통과 복구 → 남의 글 권한 → 신고와 관리자 숨김 → 휴대폰 크기에서 댓글.
+- **데이터:** 돌릴 때마다 `front/e2e/.data`에 로컬 D1을 새로 만들고 마이그레이션을 모두 적용합니다. 개발용 `.wrangler` 데이터와 `/.dev.vars`의 키, 운영 사이트는 쓰지 않습니다.
+- **실패하면:** 그때 화면과 기록이 `front/e2e/.results`에 남습니다. 기록은 `pnpm exec playwright show-trace <trace.zip>`으로 봅니다.
+- 시나리오는 `e2e/stories.e2e.ts`, 화면에서 하는 동작은 `e2e/pages.ts`에 있습니다. 앞 시나리오의 글을 뒤에서 이어 쓰므로 하나가 실패하면 나머지는 돌지 않습니다.
 
 ## 주소
 
@@ -61,14 +72,15 @@ front/
 │   ├── utils/              # 서버 호출(api.ts·server-data.ts), 주소·보기 규칙, TipTap 본문(editor-doc.ts·rich-doc.ts), 지도 SDK·길찾기
 │   ├── ui/                 # 공통 부품(Dialog·IconButton·Segmented), tokens.css(디자인 토큰), theme.ts, lib/cn.ts(Tailwind 클래스 합치기)
 │   └── styles/             # 화면 스타일(값은 tokens.css의 var(--…)만), tailwind.css(Tailwind 설정)
-└── test/                   # 화면 테스트(vitest + jsdom)
+├── test/                   # 화면 테스트(vitest + jsdom)
+└── e2e/                    # 브라우저 자동 테스트(Playwright, 로컬 D1 서버)
 ```
 
 ## Tailwind CSS + shadcn/ui (#128)
 
 화면 스타일은 Tailwind CSS v4 + shadcn/ui로 화면 단위로 차차 옮긴다(공동작업규칙 1절). 운영자 페이지를 먼저 만들고, 기존 블로그 화면은 고칠 때 옮긴다.
 
-- **설정:** `src/styles/tailwind.css`(main.tsx에서 globals.css 다음에 따로 불러옴 → 기존 CSS는 Tailwind를 거치지 않는다), Vite 플러그인 `@tailwindcss/vite`.
+- **설정:** `src/styles/tailwind.css`(운영자 화면과 `components/ui/alert-dialog.tsx`가 불러옴 → 블로그 첫 화면은 받지 않는다 #611, 기존 CSS는 Tailwind를 거치지 않는다). 블로그 화면을 옮기면 그 화면에서도 불러온다, Vite 플러그인 `@tailwindcss/vite`.
 - **기존 화면 보호:** 초기화 CSS(preflight)는 넣지 않는다. 클래스는 `@source`로 적은 폴더(지금은 `src/components/ui`)에서만 만든다. 옮긴 화면은 그 폴더를 `@source`에 더하고, 바깥 요소에 `op-root` 클래스를 붙인다(테두리·여백 초기화가 그 안에서만 적용). 팝업(포털)은 `op-portal`.
 - **우선순위:** Tailwind 클래스는 `!important`로 만든다(`important`). globals.css의 옛 요소 규칙(button·input·a …)이 덮지 못하게 하기 위해서다.
 - **색·크기:** `@theme`의 색·둥글기는 `tokens.css`의 `--op-*`(→ `--dl-*` 기본 색)에 연결돼 라이트·다크를 그대로 따른다. `brand-*` = 블로그 강조색, `ink-*` = 본문 글자색. 임의 값(`w-[123px]`, `bg-[#fff]`)은 쓰지 않는다 — `test/no-hardcoded.test.ts`가 막는다. 새 값은 tokens.css와 tailwind.css `@theme`에 이름을 붙여 넣는다.

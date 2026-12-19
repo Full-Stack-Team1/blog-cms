@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { type AdminUser, loadAdminUsers, userName } from "@/utils/admin-users";
 import { MONTHLY_PICK_MAX, type MonthlyPick, loadMonthlyPicks, pickBlogName, saveMonthlyPicks, thisMonthKst } from "@/utils/admin-monthly";
 
@@ -18,6 +19,7 @@ export default function ModeratorMonthlyBlogsPage() {
   const [saved, setSaved] = useState<MonthlyPick[] | null>(null);
   const [picks, setPicks] = useState<MonthlyPick[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
@@ -38,10 +40,11 @@ export default function ModeratorMonthlyBlogsPage() {
     return () => {
       on = false;
     };
-  }, [month]);
+  }, [month, again]);
 
   const loading = saved === null;
-  const changed = !loading && picks.map((p) => p.userId).join(",") !== saved.map((p) => p.userId).join(",");
+  // After a failed read the saved list is unknown, so saving would replace it; off until it is read (#607).
+  const changed = !loading && !error && picks.map((p) => p.userId).join(",") !== saved.map((p) => p.userId).join(",");
   const full = picks.length >= MONTHLY_PICK_MAX;
   const picked = new Set(picks.map((p) => p.userId));
 
@@ -112,7 +115,7 @@ export default function ModeratorMonthlyBlogsPage() {
         {loading ? (
           <p className="py-6 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
         ) : error ? (
-          <EmptyState description={error} title="이달의 블로그를 불러오지 못했어요" />
+          <LoadFailed error={error} onRetry={() => setAgain((n) => n + 1)} title="이달의 블로그를 불러오지 못했어요" />
         ) : picks.length === 0 ? (
           <EmptyState description="아래에서 계정을 찾아 추가하세요." title="고른 블로그가 없어요" />
         ) : (

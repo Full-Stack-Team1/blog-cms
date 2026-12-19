@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { API_DOC_URL, findApis, groupApis, loadApiRows, swaggerUrl, type ApiRow } from "@/utils/api-docs";
 import { cn } from "@/ui/lib/cn";
 
@@ -38,6 +39,7 @@ function ApiLine({ row }: { row: ApiRow }) {
 export function ApiListPage() {
   const [rows, setRows] = useState<ApiRow[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [again, setAgain] = useState(0);
   const [text, setText] = useState("");
   const [method, setMethod] = useState<string | null>(null);
 
@@ -45,12 +47,12 @@ export function ApiListPage() {
     let live = true;
     loadApiRows().then((r) => { if (live) setRows(r); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, []);
+  }, [again]);
 
   const found = useMemo(() => findApis(rows ?? [], text, method), [rows, text, method]);
   const groups = useMemo(() => groupApis(found), [found]);
 
-  if (failed) return <EmptyState description="새로고침해 주세요." title="API 목록을 불러오지 못했어요." />;
+  if (failed) return <LoadFailed error={null} onRetry={() => { setFailed(false); setAgain((n) => n + 1); }} title="API 목록을 불러오지 못했어요" />;
   if (!rows) return <Skeleton className="h-64 w-full" />;
 
   return (

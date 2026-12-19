@@ -45,7 +45,7 @@ const NODE_ATTRS: Record<string, Record<string, Check>> = {
 };
 /** Same table as the server's MARK_ATTRS. */
 const MARK_ATTRS: Record<string, Record<string, Check>> = {
-  bold: {}, italic: {}, underline: {}, strike: {}, superscript: {}, subscript: {},
+  bold: {}, italic: {}, underline: {}, strike: {}, code: {}, superscript: {}, subscript: {},
   textStyle: { color: COLOR, backgroundColor: COLOR, fontFamily: FONT_NAME, fontSize: FONT_SIZE, lineHeight: LINE_HEIGHT },
   highlight: { color: COLOR },
   link: { href: SAFE_HREF, target: oneOf("_blank"), rel: pattern(/^[a-z ]{0,60}$/) },
