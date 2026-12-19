@@ -67,6 +67,7 @@ export const MARK_ATTRS: Record<string, Record<string, Check>> = {
   italic: {},
   underline: {},
   strike: {},
+  code: {}, // inline code (`text` in markdown, #606); no attrs
   superscript: {},
   subscript: {},
   textStyle: {
