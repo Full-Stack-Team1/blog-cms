@@ -89,7 +89,7 @@
 .bl .bm-posts a { overflow: hidden; color: var(--bm-ink); font-weight: bold; text-overflow: ellipsis; white-space: nowrap; }
 .bl .bm-posts a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .bm-sheet.is-right .bm-rules { background: linear-gradient(90deg, transparent 79px, var(--bm-margin) 79px 80px, transparent 80px), repeating-linear-gradient(transparent 0 calc(var(--bm-line) + 5px), var(--bm-rule) calc(var(--bm-line) + 5px) calc(var(--bm-line) + 6px)); }
-.bl .bm-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
+.bl .bm-act { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 20px; }
 .bl .bm-act > * { min-height: 40px; padding-inline: 16px; font-size: 15px; }
 .bm-go { display: inline-flex; align-items: center; border-radius: 6px; background: var(--bm-green); color: var(--bm-on-green); font-weight: bold; }
 .bl .bm-close { color: var(--bm-soft); }
