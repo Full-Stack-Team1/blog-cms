@@ -849,6 +849,8 @@
 .bl-rich-hr.is-line6 { border-top: 2px dashed var(--pe-muted); }
 .bl-rich-hr.is-line7 { height: var(--pe-s6); border: 0; background: radial-gradient(circle, var(--pe-muted) 1px, transparent 1px) center / var(--pe-s8) var(--pe-s6) repeat-x; }
 .bl-rich-code { overflow: auto; padding: var(--pe-s12); background: var(--pe-hover-bg); font-family: var(--pe-font-mono); white-space: pre-wrap; }
+/* The browser gives <code> its own monospace font (GulimChe on Korean Chrome), so set ours on it too. */
+.bl-rich code, .bl-rich-code code { font-family: var(--pe-font-mono); }
 .bl-rich-table { border-collapse: collapse; }
 .bl-rich-table.is-full { width: 100%; }
 .bl-rich-image { max-width: 100%; height: auto; }
