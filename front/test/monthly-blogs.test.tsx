@@ -3,9 +3,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { render } from "./render";
-import { MONTHLY_BLOGS, POSTS, USERS } from "../src/dummy/blog";
+import { CATEGORIES, MONTHLY_BLOGS, POSTS, USERS } from "../src/dummy/blog";
 import { MONTHLY_INFO } from "../src/utils/server-data";
-import { coverPost } from "../src/screens/blog-monthly/monthly-view";
+import { categoryTabs, coverPost } from "../src/screens/blog-monthly/monthly-view";
 import BlogApp from "../src/screens/blog";
 
 const show = () => render(<BlogApp slug={["monthly"]} category={null} />);
@@ -37,11 +37,43 @@ describe("이달의 블로그", () => {
     expect(books()[2].getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("색 탭은 다른 블로그를 펼치고, [공책 덮기]는 접는다", () => {
+  it("책갈피는 다른 블로그가 아니라 펼친 블로그의 분류다", () => {
+    const id = MONTHLY_BLOGS[0];
     show();
     fireEvent.click(books()[0]);
-    fireEvent.click(tabs()[2]);
-    expect(opened()).toBe(title(2));
+    const posts = POSTS.filter((p) => p.userId === id && p.visibility === "public");
+    const names = CATEGORIES[id].filter((c) => posts.some((p) => p.category === c));
+    expect(names.length).toBeGreaterThan(0);
+    expect(tabs().map((t) => t.querySelector("span")?.textContent)).toEqual(["전체", ...names]);
+    fireEvent.click(tabs()[1]);
+    expect(opened()).toBe(title(0));
+    expect(document.querySelector(".bm-sheet.is-right h2")?.textContent).toBe(names[0]);
+    const inCategory = posts.filter((p) => p.category === names[0]).map((p) => p.title);
+    const shown = [...document.querySelectorAll(".bm-posts a")].map((a) => a.textContent ?? "");
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.every((t) => inCategory.includes(t))).toBe(true);
+    // Another blog starts from 전체 with its own 분류.
+    fireEvent.click(books()[1]);
+    expect(tabs()[0].getAttribute("aria-pressed")).toBe("true");
+    expect(tabs().slice(1).every((t) => CATEGORIES[MONTHLY_BLOGS[1]].includes(t.querySelector("span")?.textContent ?? ""))).toBe(true);
+  });
+
+  it("공개 글이 없는 분류는 빼고, 일곱 개까지만 붙인다", () => {
+    const made = Array.from({ length: 9 }, (_, i) => ({ ...POSTS[0], id: `tab-${i}`, userId: "tab-test", visibility: (i === 1 ? "private" : "public") as "private" | "public", category: `분류${i}` }));
+    POSTS.push(...made);
+    CATEGORIES["tab-test"] = made.map((p) => p.category);
+    try {
+      expect(categoryTabs("tab-test").map((t) => t.name)).toEqual(["분류0", "분류2", "분류3", "분류4", "분류5", "분류6", "분류7"]);
+      expect(categoryTabs("no-posts")).toEqual([]);
+    } finally {
+      POSTS.splice(-made.length);
+      delete CATEGORIES["tab-test"];
+    }
+  });
+
+  it("[공책 덮기]를 누르면 접힌다", () => {
+    show();
+    fireEvent.click(books()[0]);
     fireEvent.click(screen.getByText("공책 덮기"));
     expect(opened()).toBeUndefined();
   });
