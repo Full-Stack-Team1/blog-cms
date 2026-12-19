@@ -27,6 +27,14 @@ export interface MonthlyPhoto {
   url: string;
 }
 
+/** The cover of a 이달의 블로그 book: the blog's most popular public post of the month (♡, then that month's reads, then the newest). */
+export interface MonthlyTopPost {
+  id: string;
+  title: string;
+  excerpt: string;
+  photo: string | null;
+}
+
 /**
  * GET /api/home/monthly-blogs?month=YYYY-MM (default: this month in Korea) → data: MonthlyBlog[]. The blogs an operator picked
  * for that month, in their order (#430, api/admin-monthly.ts); a month with no picks shows the blogs that published the most
@@ -45,4 +53,6 @@ export interface MonthlyBlog {
   monthPosts: number;
   /** Up to 3 newest public posts that have a cover photo. */
   photos: MonthlyPhoto[];
+  /** null when the blog published nothing public in the month (an operator can pick such a blog). */
+  topPost: MonthlyTopPost | null;
 }

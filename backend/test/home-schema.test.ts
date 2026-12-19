@@ -33,9 +33,18 @@ it("이달의 블로그 사진은 그 블로그 것만 3장까지", () => {
   const out = toMonthlyBlogs(
     [{ user_id: "a", nickname: "닉", login_id: "nick", title: null, intro: null, post_count: 5, month_posts: 2 }],
     [1, 2, 3, 4].map((i) => ({ author_id: "a", id: `p${i}`, cover: `m${i}` })).concat([{ author_id: "b", id: "x", cover: "y" }]),
+    [{ author_id: "b", id: "x", title: "남의 글", excerpt: "", cover: null }],
   );
+  expect(out[0].topPost).toBeNull();
   expect(out[0].photos.map((p) => p.postId)).toEqual(["p1", "p2", "p3"]);
   expect(out[0].intro).toBe("");
+});
+
+it("이달의 블로그 표지는 그 블로그의 인기 글", () => {
+  const blog = { user_id: "a", nickname: "닉", login_id: "nick", title: null, intro: null, post_count: 1, month_posts: 1 };
+  const top = { author_id: "a", id: "p1", title: "인기 글", excerpt: "본문", cover: "m1" };
+  expect(toMonthlyBlogs([blog], [], [top])[0].topPost).toEqual({ id: "p1", title: "인기 글", excerpt: "본문", photo: "/api/media/m1" });
+  expect(toMonthlyBlogs([blog], [], [{ ...top, cover: null }])[0].topPost?.photo).toBeNull();
 });
 
 describe("캐시에서 꺼낸 첫 화면 목록 다시 거르기", () => {
@@ -48,8 +57,11 @@ describe("캐시에서 꺼낸 첫 화면 목록 다시 거르기", () => {
   });
   it("이달의 블로그: 공개가 아닌 글의 사진만 빼고 블로그는 남긴다", () => {
     const blogs = [{ userId: "a", nickname: null, loginId: null, blogTitle: null, intro: "", postCount: 2, monthPosts: 2,
-      photos: [{ postId: "p1", url: "/api/media/m1" }, { postId: "p2", url: "/api/media/m2" }] }];
-    expect(monthlyPostIds(blogs)).toEqual(["p1", "p2"]);
+      photos: [{ postId: "p1", url: "/api/media/m1" }, { postId: "p2", url: "/api/media/m2" }],
+      topPost: { id: "p3", title: "인기 글", excerpt: "", photo: null } }];
+    expect(monthlyPostIds(blogs)).toEqual(["p1", "p2", "p3"]);
+    expect(keepOpenMonthly(blogs, new Set(["p3"]))[0].topPost?.id).toBe("p3");
+    expect(keepOpenMonthly(blogs, new Set(["p1"]))[0].topPost).toBeNull();
     expect(keepOpenMonthly(blogs, new Set(["p1"]))[0].photos.map((p) => p.postId)).toEqual(["p1"]);
     expect(keepOpenMonthly(blogs, new Set())[0].photos).toEqual([]);
   });
