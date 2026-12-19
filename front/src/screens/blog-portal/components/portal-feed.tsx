@@ -76,15 +76,16 @@ export function PortalNeighbor() {
 }
 
 /** FOCUS collections; one whose posts are all gone (the server mode drops the stand-in posts) is left out. */
+// FOCUS 표시는 첫 묶음 위에 한 번만 단다. 묶음이 여럿이면 제목·글만 이어진다(팀장 2026-12-19).
 export function PortalFocus() {
   const groups = FOCUS.map((f) => ({ ...f, posts: f.postIds.map((id) => POSTS.find((p) => p.id === id && p.visibility === "public")).filter((p) => !!p) }))
     .filter((f) => f.posts.length > 0);
   if (groups.length === 0) return null;
   return (
     <>
-      {groups.map((f) => (
+      {groups.map((f, k) => (
         <section key={f.title} className="bp-focus" aria-label={f.title}>
-          <p className="bp-focus-tag">FOCUS</p>
+          {k === 0 && <p className="bp-focus-tag">FOCUS</p>}
           <h2>{f.title}</h2>
           <p className="bp-focus-lead">{f.lead}</p>
           {f.posts.map((p) => <PortalPostRow key={p.id} post={p} />)}

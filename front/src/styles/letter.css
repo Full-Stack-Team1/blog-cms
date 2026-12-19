@@ -139,6 +139,7 @@
 .bp-popular a:hover b, .bp-row-body:hover h3 { color: var(--lt-red); }
 .bp-row { border-bottom: 1px dashed var(--dl-line); }
 .bp-row-body h3 { font-family: var(--lt-serif); font-weight: bold; }
+.bp-focus + .bp-focus { border-top: 1px dashed var(--dl-timeline); }
 .bp-focus-tag { border-radius: 2px; background: var(--lt-navy); color: var(--lt-navy-ink); }
 .bl .bp-pages button[aria-current="page"] { border-color: var(--lt-navy); border-radius: 50%; background: var(--lt-navy); color: var(--lt-navy-ink); }
 .bp-card, .bp-side-section { overflow: hidden; border: 0; border-radius: 8px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }

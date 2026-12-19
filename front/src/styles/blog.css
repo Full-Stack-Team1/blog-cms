@@ -597,6 +597,7 @@
 .bp-focus { margin-top: var(--pe-s40); padding-top: var(--pe-s24); border-top: 1px solid var(--pe-line); }
 .bp-focus-tag { display: inline-block; border-bottom: 2px solid var(--pe-ink); font-size: var(--bl-fs-meta); font-weight: var(--pe-fw-heavy); }
 .bp-focus h2 { margin-top: var(--pe-s8); font-size: var(--bl-wide-title-fs); font-weight: var(--pe-fw-bold); }
+.bp-focus + .bp-focus { margin-top: var(--pe-s24); }
 .bl .bp-focus-lead { margin-top: var(--pe-s8); color: var(--pe-muted); font-size: var(--bl-fs-body); }
 
 .bp-side { display: grid; align-content: start; gap: var(--pe-s24); }
