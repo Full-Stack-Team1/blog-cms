@@ -9,6 +9,7 @@
 @import "./login.css";
 @import "./onboarding.css";
 @import "./letter.css";
+@import "./page-concepts.css";
 * {
   box-sizing: border-box;
 }
