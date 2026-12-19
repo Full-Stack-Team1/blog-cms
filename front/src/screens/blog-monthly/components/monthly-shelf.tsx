@@ -1,31 +1,37 @@
-// The library shelf under the notebook (#589): one book per blog, in the order the server sends. Not a ranking, so no numbers.
-// Pressing a book pulls it out and opens that blog in the notebook above.
-import { useUser } from "@/contexts/blog-context";
-import { COLORS, recentPhotos, shortName } from "../monthly-view";
+// The wooden display shelf (#592): one book per blog, front cover out, in the order the server sends. Not a ranking.
+// A cover shows the blog's most popular post of the month. Pressing a book opens the notebook below; pressing it again closes it.
+import { useBlogCtx, useUser } from "@/contexts/blog-context";
+import { COLORS, coverPost } from "../monthly-view";
 
-/** Book heights in percent of the shelf. Only for looks: they say nothing about the blog. */
-const HEIGHTS = [86, 74, 92, 80, 88, 70, 94, 78];
+/** Books on one board. */
+const PER_BOARD = 4;
+const PER_BOARD_PHONE = 2;
 
-function Book({ id, index, open, onOpen }: { id: string; index: number; open: boolean; onOpen: () => void }) {
+function Book({ id, month, index, open, controls, onPress }: { id: string; month: string; index: number; open: boolean; controls: string; onPress: () => void }) {
   const u = useUser(id);
-  const cover = recentPhotos(id)[0];
+  const post = coverPost(id, month);
   return (
-    <li className={`bm-book is-c${index % COLORS}${open ? " is-open" : ""}`} style={{ height: `${open ? 100 : HEIGHTS[index % HEIGHTS.length]}%` }}>
-      <button type="button" aria-pressed={open} aria-label={`${u.blogTitle} 펼치기`} onClick={onOpen}>
-        <b>{open ? u.blogTitle : shortName(u.blogTitle)}</b>
-        {open && cover && <img src={cover.src} alt="" loading="lazy" />}
+    <li>
+      <button type="button" className={`bm-book is-c${index % COLORS}${post?.photo ? " has-photo" : ""}${open ? " is-open" : ""}`} aria-expanded={open} aria-controls={controls} onClick={onPress}>
+        {post?.photo && <img src={post.photo} alt="" loading="lazy" />}
+        <span className="bm-cover">
+          <b>{post?.title ?? "이번 달에는 아직 글이 없어요"}</b>
+          <small>{u.blogTitle}</small>
+        </span>
       </button>
     </li>
   );
 }
 
-export function MonthlyShelf({ ids, openId, onOpen }: { ids: readonly string[]; openId: string; onOpen: (id: string) => void }) {
+export function MonthlyShelf({ ids, month, openId, controls, onPress }: { ids: readonly string[]; month: string; openId: string | null; controls: string; onPress: (id: string) => void }) {
+  const { phone } = useBlogCtx();
+  const per = phone ? PER_BOARD_PHONE : PER_BOARD;
+  // Empty places fill the last board up to its end.
+  const empty = (per - (ids.length % per)) % per;
   return (
-    <section className="bm-library">
-      <h2>책장에서 고르기</h2>
-      <ul className="bm-shelf">
-        {ids.map((id, i) => <Book key={id} id={id} index={i} open={id === openId} onOpen={() => onOpen(id)} />)}
-      </ul>
-    </section>
+    <ul className="bm-case" aria-label="이달의 블로그 책장">
+      {ids.map((id, i) => <Book key={id} id={id} month={month} index={i} open={id === openId} controls={controls} onPress={() => onPress(id)} />)}
+      {Array.from({ length: empty }, (_, i) => <li key={`empty-${i}`} aria-hidden />)}
+    </ul>
   );
 }

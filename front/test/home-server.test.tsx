@@ -24,7 +24,7 @@ describe("서버 핫토픽·이달의 블로그", () => {
 
   it("이달의 블로그는 서버가 센 공개 글 수와 사진을 쓰고, 고른 블로그가 없으면 안내한다", () => {
     const id = MONTHLY_BLOGS[0];
-    MONTHLY_INFO[id] = { postCount: 42, photos: [{ postId: "p-x", url: "/api/media/m-x" }] };
+    MONTHLY_INFO[id] = { postCount: 42, photos: [{ postId: "p-x", url: "/api/media/m-x" }], topPost: null };
     try {
       render(<BlogApp slug={["monthly"]} category={null} />);
       expect(screen.getByText(/글 42개/)).toBeTruthy();

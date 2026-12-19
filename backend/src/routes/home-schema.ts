@@ -50,11 +50,11 @@ export function keepOpenHotTopics(topics: HotTopic[], open: ReadonlySet<string>)
 }
 
 /** The posts whose photos a cached 이달의 블로그 shows. */
-export const monthlyPostIds = (blogs: MonthlyBlog[]) => blogs.flatMap((b) => b.photos.map((p) => p.postId));
+export const monthlyPostIds = (blogs: MonthlyBlog[]) => blogs.flatMap((b) => [...b.photos.map((p) => p.postId), ...(b.topPost ? [b.topPost.id] : [])]);
 
-/** 이달의 블로그 without the photos of posts that are no longer public. The counts stay as cached. */
+/** 이달의 블로그 without the photos and cover posts of posts that are no longer public. The counts stay as cached. */
 export function keepOpenMonthly(blogs: MonthlyBlog[], open: ReadonlySet<string>): MonthlyBlog[] {
-  return blogs.map((b) => ({ ...b, photos: b.photos.filter((p) => open.has(p.postId)) }));
+  return blogs.map((b) => ({ ...b, photos: b.photos.filter((p) => open.has(p.postId)), topPost: b.topPost && open.has(b.topPost.id) ? b.topPost : null }));
 }
 
 export function toHotTopics(rows: HotRow[]): HotTopic[] {
@@ -89,7 +89,16 @@ export interface PhotoRow {
   cover: string;
 }
 
-export function toMonthlyBlogs(rows: MonthlyRow[], photos: PhotoRow[]): MonthlyBlog[] {
+export interface TopPostRow {
+  author_id: string;
+  id: string;
+  title: string;
+  excerpt: string;
+  cover: string | null;
+}
+
+export function toMonthlyBlogs(rows: MonthlyRow[], photos: PhotoRow[], tops: TopPostRow[]): MonthlyBlog[] {
+  const topOf = new Map(tops.map((t) => [t.author_id, { id: t.id, title: t.title, excerpt: t.excerpt, photo: t.cover ? `/api/media/${t.cover}` : null }]));
   return rows.map((r) => ({
     userId: r.user_id,
     nickname: r.nickname,
@@ -99,5 +108,6 @@ export function toMonthlyBlogs(rows: MonthlyRow[], photos: PhotoRow[]): MonthlyB
     postCount: r.post_count,
     monthPosts: r.month_posts,
     photos: photos.filter((p) => p.author_id === r.user_id).slice(0, MONTHLY_PHOTOS).map((p) => ({ postId: p.id, url: `/api/media/${p.cover}` })),
+    topPost: topOf.get(r.user_id) ?? null,
   }));
 }
