@@ -20,10 +20,12 @@ describe("이달의 블로그 글 가져오기", () => {
     for (const id of IDS) USERS[id] = { ...USERS.hana, id, blogTitle: id.slice(0, 4) };
     MONTHLY_BLOGS.splice(0, MONTHLY_BLOGS.length, ...IDS);
     render(<BlogApp slug={["monthly"]} category={null} />);
+    const books = document.querySelectorAll(".bm-book");
+    expect(loadBlog).not.toHaveBeenCalled();
+    fireEvent.click(books[0]);
     expect(screen.getByText("글을 가져오고 있어요.")).toBeTruthy();
     await waitFor(() => expect(screen.getByText("아직 보여 줄 글이 없어요.")).toBeTruthy());
     expect(loadBlog.mock.calls).toEqual([[IDS[0]]]);
-    const books = document.querySelectorAll(".bm-book button");
     fireEvent.click(books[1]);
     await waitFor(() => expect(screen.getByText("아직 보여 줄 글이 없어요.")).toBeTruthy());
     fireEvent.click(books[0]);

@@ -13,7 +13,7 @@ import { toHomePicks } from "./home-picks-schema";
 import {
   EXCERPT, HOT_TOPIC_MAX, HOT_TOPIC_POSTS, MONTHLY_MAX, MONTHLY_PHOTOS, hotTopicPostIds, hotTopicSince, keepOpenHotTopics, keepOpenMonthly,
   monthRangeUtc, monthlyPostIds, parseMonth, toHotTopics, toMonthlyBlogs,
-  type HotRow, type MonthlyRow, type PhotoRow,
+  type HotRow, type MonthlyRow, type PhotoRow, type TopPostRow,
 } from "./home-schema";
 
 const PUBLIC = "p.status = 'PUBLISHED' AND p.visibility = 'public' AND p.deleted_at IS NULL AND p.kind = 'post'";
@@ -100,7 +100,8 @@ async function loadMonthlyBlogs(month: string) {
     .all<MonthlyRow>();
   const blogs = picked.length > 0 ? picked : await autoMonthlyBlogs(from, to);
   if (blogs.length === 0) return [];
-  return withMonthlyPhotos(blogs);
+  const [photos, tops] = await Promise.all([monthlyPhotos(blogs), monthlyTopPosts(blogs, from, to)]);
+  return toMonthlyBlogs(blogs, photos, tops);
 }
 
 /** 자동: the blogs that published the most public posts in [from, to). */
@@ -120,7 +121,31 @@ async function autoMonthlyBlogs(from: string, to: string) {
   return blogs;
 }
 
-async function withMonthlyPhotos(blogs: MonthlyRow[]) {
+/**
+ * Each blog's most popular public post published in [from, to): ♡ count, then reads in that time, then the newest
+ * (team lead 2026-12-19, #592). Reads are counted once per blog through post_reads_blog_created (0028).
+ */
+async function monthlyTopPosts(blogs: MonthlyRow[], from: string, to: string) {
+  const ids = JSON.stringify(blogs.map((b) => b.user_id));
+  const { results } = await env.DB.prepare(
+    `WITH r AS (
+       SELECT post_id, count(*) AS n FROM post_reads
+        WHERE blog_id IN (SELECT value FROM json_each(?1)) AND created_at >= ?2 AND created_at < ?3 GROUP BY post_id
+     ), ranked AS (
+       SELECT p.author_id, p.id, p.title, substr(p.plain_text, 1, ${EXCERPT}) AS excerpt, p.cover_photo_id AS cover,
+              ROW_NUMBER() OVER (PARTITION BY p.author_id ORDER BY (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) DESC,
+                coalesce(r.n, 0) DESC, p.published_at DESC, p.id DESC) AS rn
+         FROM posts p LEFT JOIN r ON r.post_id = p.id
+        WHERE ${PUBLIC_BY_ID} AND p.author_id IN (SELECT value FROM json_each(?1)) AND p.published_at >= ?2 AND p.published_at < ?3
+     )
+     SELECT author_id, id, title, excerpt, cover FROM ranked WHERE rn = 1`,
+  )
+    .bind(ids, from, to)
+    .all<TopPostRow>();
+  return results;
+}
+
+async function monthlyPhotos(blogs: MonthlyRow[]) {
   const ids = blogs.map((b) => b.user_id);
   const { results: photos } = await env.DB.prepare(
     `SELECT author_id, id, cover FROM (
@@ -131,5 +156,5 @@ async function withMonthlyPhotos(blogs: MonthlyRow[]) {
   )
     .bind(...ids, MONTHLY_PHOTOS)
     .all<PhotoRow>();
-  return toMonthlyBlogs(blogs, photos);
+  return photos;
 }

@@ -1,6 +1,6 @@
-// What the notebook and the shelf show of a blog: public posts only, also on my own blog.
+// What the shelf and the notebook show of a blog: public posts only, also on my own blog.
 import { ME, POSTS, type BlogPost } from "@/dummy/blog";
-import { MONTHLY_INFO } from "@/utils/server-data";
+import { MONTHLY_INFO, type MonthlyCover } from "@/utils/server-data";
 import { blogPosts } from "@/utils/blog-view";
 
 const PHOTOS_MAX = 2;
@@ -19,6 +19,16 @@ export function recentPhotos(id: string): { src: string; postId: string; title: 
   const photos = MONTHLY_INFO[id]?.photos.map((p) => ({ src: p.url, postId: p.postId, title: POSTS.find((x) => x.id === p.postId)?.title ?? "글" }))
     ?? publicPosts(id).flatMap((p) => p.photos.map((src) => ({ src, postId: p.id, title: p.title })));
   return photos.slice(0, PHOTOS_MAX);
+}
+
+/**
+ * The cover of a blog's book: its most popular public post of the month (YYYY-MM), or null when it wrote none.
+ * The server picks it; the stand-in posts follow the same rule: ♡, then reads, then the newest.
+ */
+export function coverPost(id: string, month: string): MonthlyCover | null {
+  if (MONTHLY_INFO[id]) return MONTHLY_INFO[id].topPost;
+  const [top] = publicPosts(id).filter((p) => p.at.startsWith(month)).sort((a, b) => b.likes - a.likes || b.reads - a.reads || b.at.localeCompare(a.at));
+  return top ? { id: top.id, title: top.title, excerpt: top.body[0] ?? "", photo: top.photos[0] ?? null } : null;
 }
 
 /** A blog's name without the part every new blog gets, for places one or two words fit. */
