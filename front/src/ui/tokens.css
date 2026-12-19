@@ -212,7 +212,7 @@
   --pe-shadow-publish: 0 1px 2px 0 rgba(0, 0, 0, 0.12);
   --pe-hover-ring: inset 0 0 0 1px #dddddd;
   /* Type */
-  --pe-font: "PE NanumGothic", "나눔고딕", NanumGothic, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --pe-font: var(--pe-font-ui);
   --pe-font-serif: "PE NanumMyeongjo", "나눔명조", NanumMyeongjo, serif;
   /* Font list (files: public/fonts, @font-face: src/styles/post-editor-fonts.css). 기본서체 is the device font, as measured. */
   --pe-font-system: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -222,8 +222,8 @@
   --pe-font-dasi: "PE DaSiSiJagHae", var(--pe-font);
   --pe-font-hipi: "PE BaReunHiPi", var(--pe-font);
   --pe-font-uriddal: "PE URiDdarSonGeurSsi", var(--pe-font);
-  --pe-font-ui: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --pe-font-mono: Consolas, "D2Coding", "Malgun Gothic", "Apple SD Gothic Neo", monospace;
+  --pe-font-ui: Pretendard, "Pretendard Full", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --pe-font-mono: Consolas, Pretendard, "Pretendard Full", "Malgun Gothic", "Apple SD Gothic Neo", monospace;
   /* 마크다운 미리보기 창의 입력·미리보기 높이 */
   --pe-md-h: 360px;
   --pe-fs-label: 11px;

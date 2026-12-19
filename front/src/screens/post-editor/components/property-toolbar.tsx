@@ -4,7 +4,7 @@ import type { Editor } from "@tiptap/react";
 import { activeRich } from "./rich-text-editable";
 import { icon } from "@/ui/theme";
 import { IMAGE_TYPES, type PostEditorState, type TextMarks } from "@/hooks/use-post-editor";
-import { ALIGN_ICONS, HIGHLIGHT_ICON, PROP_ITEMS, type Align, type PropItem } from "@/utils/post-editor-config";
+import { fontLabel, ALIGN_ICONS, HIGHLIGHT_ICON, PROP_ITEMS, type Align, type PropItem } from "@/utils/post-editor-config";
 import { GroupButtons } from "./group-buttons";
 import { PropertyMenu } from "./property-menu";
 import { ToolbarTip } from "./toolbar-tip";
@@ -21,7 +21,7 @@ export function PropertyToolbar({ s }: { s: PostEditorState }) {
   const items = PROP_ITEMS[s.selectedType];
   const block = s.current;
   const selectLabel = (menu: "format" | "font") =>
-    menu === "format" ? (block?.type === "quotation" ? "인용구" : s.style.format) : s.style.font;
+    menu === "format" ? (block?.type === "quotation" ? "인용구" : s.style.format) : fontLabel(s.style.font);
 
   const toggleMark = (key: keyof TextMarks) => {
     // The TipTap 본문 box keeps the mark in its document; other boxes (인용구) still use the browser command.

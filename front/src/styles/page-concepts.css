@@ -29,8 +29,8 @@
   --cp-news-paper: #f1efe9;
   --cp-news-ink: #151515;
   --cp-news-rule: #2a2a2a;
-  --cp-hand: "PE DaSiSiJagHae", "PE MaruBuri", serif;
-  --cp-heavy: "PE NanumSquare", "PE NanumGothic", sans-serif;
+  --cp-hand: var(--pe-font-ui);
+  --cp-heavy: var(--pe-font-ui);
 }
 [data-theme="dark"] {
   --cp-note-wall: #16291f;
@@ -76,11 +76,6 @@
 .bl:not(.is-phone)[data-screen="blog"] .bl-card-photo { border: 6px solid var(--lt-stamp-edge); box-shadow: 0 3px 8px rgb(0 0 0 / 0.15); transform: rotate(1.5deg); }
 .bl:not(.is-phone)[data-screen="blog"] .bl-card:nth-child(even) .bl-card-photo { transform: rotate(-1.5deg); }
 .bl:not(.is-phone)[data-screen="blog"] .bl-board-write { background: var(--cp-tab-3); }
-/* Categories are coloured index tabs. */
-.bl:not(.is-phone)[data-screen="blog"] a.bl-side-title + .bl-side-list a { display: block; margin: 4px 0; padding: 6px 10px; border-left: 5px solid var(--cp-tab-1); border-radius: 0 6px 6px 0; background: var(--lt-paper); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
-.bl:not(.is-phone)[data-screen="blog"] a.bl-side-title + .bl-side-list li:nth-child(4n + 2) a { border-left-color: var(--cp-tab-2); }
-.bl:not(.is-phone)[data-screen="blog"] a.bl-side-title + .bl-side-list li:nth-child(4n + 3) a { border-left-color: var(--cp-tab-3); }
-.bl:not(.is-phone)[data-screen="blog"] a.bl-side-title + .bl-side-list li:nth-child(4n + 4) a { border-left-color: var(--cp-tab-4); }
 
 /* ---- Gallery view = a film strip ---- */
 .bl:not(.is-phone)[data-screen="blog"] .bl-home > .bl-grid { grid-template-columns: repeat(3, 1fr); gap: 0; padding: 26px 14px; border-radius: 4px; background: radial-gradient(circle at center, var(--cp-film-hole) 0 4px, transparent 4.5px) 0 7px / 18px 18px repeat-x, radial-gradient(circle at center, var(--cp-film-hole) 0 4px, transparent 4.5px) 0 calc(100% - 7px) / 18px 18px repeat-x, var(--cp-film); margin: 0 40px 40px 56px; }
@@ -98,9 +93,6 @@
 .bl:not(.is-phone)[data-screen="post"] .bl-post-body { font-size: 17px; }
 .bl.is-phone[data-screen="post"] .bl-post-body { font-size: 16px; }
 .bl[data-screen="post"] .bl-rich-code { padding: 16px 18px; border: 1px solid var(--cp-letter-code-line); border-radius: 6px; background: var(--cp-letter-code); font-size: 15px; line-height: 1.7; }
-/* The side menu keeps its own thin scrollbar and a light search box. */
-.bl-side { scrollbar-width: thin; scrollbar-color: var(--dl-timeline) transparent; }
-.bl-side-search { border: 1px solid var(--pe-field-line); border-radius: 4px; background: var(--lt-paper); }
 .bl[data-screen="post"] .bl-post-body { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 /* The airmail stripe spans the sheet, past its side padding. */
 .bl:not(.is-phone)[data-screen="post"] .bl-post::before { margin: 0 -56px; }

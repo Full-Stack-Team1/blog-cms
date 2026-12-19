@@ -6,7 +6,7 @@ import type { PostEditorState, TextStyle } from "@/hooks/use-post-editor";
 import { BAD_ADDRESS, webAddress } from "@/utils/web-address";
 import { applyLink, applyTextStyle } from "./apply-style";
 import {
-  FONT_FAMILY, FONTS, FORMATS, LISTS, SPECIAL_LETTERS, TABLE_BORDER_KEY, TABLE_BORDERS, TABLE_STYLES, TEXT_ARRANGE, type MenuKey,
+  FONT_FAMILY, fontLabel, FONTS, FORMATS, LISTS, SPECIAL_LETTERS, TABLE_BORDER_KEY, TABLE_BORDERS, TABLE_STYLES, TEXT_ARRANGE, type MenuKey,
 } from "@/utils/post-editor-config";
 
 const ALIGN_OPTIONS = [
@@ -26,7 +26,7 @@ export function PropertyMenu({ s, menu }: { s: PostEditorState; menu: MenuKey })
           <li key={v}>
             <button type="button" role="option" aria-selected={on} className={on ? "is-selected" : undefined}
               style={field === "font" ? { fontFamily: FONT_FAMILY[v] } : undefined} onClick={() => pick({ [field]: v })}>
-              {v}{on && <span className="pe-sr">선택됨</span>}
+              {field === "font" ? fontLabel(v) : v}{on && <span className="pe-sr">선택됨</span>}
             </button>
           </li>
         );
