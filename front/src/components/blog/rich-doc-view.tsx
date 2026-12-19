@@ -9,6 +9,7 @@ import { icon } from "@/ui/theme";
 import { FONT_FAMILY } from "@/utils/post-editor-config";
 import { PlaceDirections } from "@/components/map/place-directions";
 import { LinkCard } from "./link-card";
+import { ZoomPhoto } from "./photo-viewer";
 import { cleanNode, FONT_NAME, SAFE_HREF } from "@/utils/rich-doc";
 
 type Align = CSSProperties["textAlign"];
@@ -57,7 +58,7 @@ function draw(node: JSONContent, key: string, title: string): ReactNode {
     case "tableCell": return <td key={key} colSpan={a.colspan} rowSpan={a.rowspan} style={{ background: a.cellBg }}>{kids()}</td>;
     case "image": {
       if (typeof a.src !== "string" || !a.src.startsWith("photo:")) return null;
-      const img = <img key={key} className={`bl-rich-image is-${a.arrange ?? "doc"}`} src={`/api/media/${encodeURIComponent(a.src.slice(6))}`} alt={a.alt || a.title || `${title} 사진`} loading="lazy"
+      const img = <ZoomPhoto key={key} className={`bl-rich-image is-${a.arrange ?? "doc"}`} src={`/api/media/${encodeURIComponent(a.src.slice(6))}`} alt={a.alt || a.title || `${title} 사진`} loading="lazy"
         width={a.width} height={a.height} style={a.width ? { width: a.width } : undefined} />;
       // 사진 설명 (A5): 편집기에서 쓴 설명(image.title)을 사진 아래에.
       return a.title ? <figure key={key} className="bl-rich-figure">{img}<figcaption>{a.title}</figcaption></figure> : img;

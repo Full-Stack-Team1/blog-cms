@@ -848,6 +848,20 @@
 .bl-rich-image { max-width: 100%; height: auto; }
 /* 사진 설명 (A5) */
 .bl-rich-figure { margin: 0; }
+/* 사진 크게 보기 (#608): the same dark screen in light and dark, so photos look the same in both. */
+.bl-photo-area { display: contents; }
+img[data-zoom] { cursor: zoom-in; }
+img[data-zoom]:focus-visible { outline: 2px solid var(--pe-green-strong); outline-offset: 2px; }
+.bl-viewer { position: fixed; inset: 0; z-index: var(--pe-z-overlay); display: flex; flex-direction: column; align-items: center; gap: var(--pe-s12); padding: var(--pe-s12) var(--pe-s12) var(--pe-s24); background: var(--bl-viewer-bg); color: var(--pe-on-dark); outline: 0; cursor: zoom-out; }
+.bl-viewer-head { display: flex; flex: none; align-items: center; justify-content: space-between; width: 100%; font-size: var(--bl-fs-meta); }
+.bl-viewer > img { flex: 1 1 0; min-height: 0; max-width: 100%; object-fit: contain; cursor: default; }
+.bl-viewer > p { flex: none; margin: 0; max-width: 100%; text-align: center; font-size: var(--bl-fs-meta); overflow-wrap: anywhere; cursor: default; }
+.bl-viewer button, .bl-viewer button:hover:not(:disabled) { display: grid; place-items: center; width: var(--bl-icon-hit); height: var(--bl-icon-hit); padding: 0; border: 1px solid var(--bl-on-cover); border-radius: var(--pe-radius-round); background: var(--bl-viewer-button); color: inherit; cursor: pointer; }
+.bl-viewer button:focus-visible { outline: 2px solid var(--pe-on-dark); outline-offset: 2px; }
+.bl-viewer button:disabled { visibility: hidden; }
+.bl-viewer :is(.is-prev, .is-next) { position: absolute; top: calc(50% - var(--bl-icon-hit) / 2); }
+.bl-viewer .is-prev { left: var(--pe-s12); }
+.bl-viewer .is-next { right: var(--pe-s12); }
 .bl-rich-figure figcaption { margin-top: var(--pe-s8); text-align: center; font-size: var(--pe-fs-small); color: var(--pe-muted); }
 .bl-rich-image.is-small { max-width: 50%; }
 .bl-rich-image.is-inline { width: auto; height: var(--pe-inline-photo-h); vertical-align: middle; }

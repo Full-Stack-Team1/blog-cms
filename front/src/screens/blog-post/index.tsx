@@ -16,6 +16,7 @@ import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
 import { tagHref } from "@/components/blog/tag-list";
+import { PhotoViewerArea, ZoomPhoto } from "@/components/blog/photo-viewer";
 import { RichDocView } from "@/components/blog/rich-doc-view";
 import { CategoryNoticeAlert } from "./components/category-notice-alert";
 import { ProtectedGate } from "./components/protected-gate";
@@ -133,11 +134,13 @@ function PostView({ id }: { id: string }) {
         </p>
       </header>
       {/* 단락 앞뒤 공백 (콘텐츠 설정, A20): 문단 사이를 넓힌다. */}
+      <PhotoViewerArea>
       {post.doc ? <RichDocView doc={post.doc} title={post.title} className={`bl-post-body bl-rich${share?.paragraphSpace ? " is-spaced" : ""}`} /> : <div className={`bl-post-body${share?.paragraphSpace ? " is-spaced" : ""}`}>
         {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part, i) => part.kind === "text"
           ? <p key={part.key}>{part.text}</p>
-          : <img key={part.key} src={part.src} alt={`${post.title} 사진`} loading={i === 0 ? undefined : "lazy"} />)}
+          : <ZoomPhoto key={part.key} src={part.src} alt={`${post.title} 사진`} loading={i === 0 ? undefined : "lazy"} />)}
       </div>}
+      </PhotoViewerArea>
       {share?.ccl && <p className="bl-post-ccl">이 글은 저작자 표시(CC BY) 조건으로 이용할 수 있어요. 출처를 밝혀 주세요.</p>}
       {post.files && post.files.length > 0 && (
         <section className="bl-post-files" aria-label="첨부파일">
