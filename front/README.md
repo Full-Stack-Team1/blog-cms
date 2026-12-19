@@ -68,7 +68,7 @@ front/
 
 화면 스타일은 Tailwind CSS v4 + shadcn/ui로 화면 단위로 차차 옮긴다(공동작업규칙 1절). 운영자 페이지를 먼저 만들고, 기존 블로그 화면은 고칠 때 옮긴다.
 
-- **설정:** `src/styles/tailwind.css`(main.tsx에서 globals.css 다음에 따로 불러옴 → 기존 CSS는 Tailwind를 거치지 않는다), Vite 플러그인 `@tailwindcss/vite`.
+- **설정:** `src/styles/tailwind.css`(운영자 화면과 `components/ui/alert-dialog.tsx`가 불러옴 → 블로그 첫 화면은 받지 않는다 #611, 기존 CSS는 Tailwind를 거치지 않는다). 블로그 화면을 옮기면 그 화면에서도 불러온다, Vite 플러그인 `@tailwindcss/vite`.
 - **기존 화면 보호:** 초기화 CSS(preflight)는 넣지 않는다. 클래스는 `@source`로 적은 폴더(지금은 `src/components/ui`)에서만 만든다. 옮긴 화면은 그 폴더를 `@source`에 더하고, 바깥 요소에 `op-root` 클래스를 붙인다(테두리·여백 초기화가 그 안에서만 적용). 팝업(포털)은 `op-portal`.
 - **우선순위:** Tailwind 클래스는 `!important`로 만든다(`important`). globals.css의 옛 요소 규칙(button·input·a …)이 덮지 못하게 하기 위해서다.
 - **색·크기:** `@theme`의 색·둥글기는 `tokens.css`의 `--op-*`(→ `--dl-*` 기본 색)에 연결돼 라이트·다크를 그대로 따른다. `brand-*` = 블로그 강조색, `ink-*` = 본문 글자색. 임의 값(`w-[123px]`, `bg-[#fff]`)은 쓰지 않는다 — `test/no-hardcoded.test.ts`가 막는다. 새 값은 tokens.css와 tailwind.css `@theme`에 이름을 붙여 넣는다.
