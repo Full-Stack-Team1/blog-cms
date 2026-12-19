@@ -430,9 +430,11 @@ function putListPost(id: string, userId: string, title: string, excerpt: string,
 
 // ── 핫토픽 · 이달의 블로그 (GET /api/home/hot-topics, /api/home/monthly-blogs; button_action.md 8-2·8-10·8-11) ──
 interface ServerHotTopic { topic: string; posts: { id: string; title: string; excerpt: string; photo: string | null; author: FeedItem["author"]; publishedAt: string }[] }
-interface ServerMonthlyBlog { userId: string; nickname: string | null; loginId: string | null; blogTitle: string | null; intro: string; postCount: number; monthPosts: number; photos: { postId: string; url: string }[] }
-/** What the server counted for each 이달의 블로그 (public posts in all, newest photos); the screens' id → it. */
-export const MONTHLY_INFO: Record<string, { postCount: number; photos: { postId: string; url: string }[] }> = {};
+/** The post on the cover of a 이달의 블로그 book. */
+export interface MonthlyCover { id: string; title: string; excerpt: string; photo: string | null }
+interface ServerMonthlyBlog { userId: string; nickname: string | null; loginId: string | null; blogTitle: string | null; intro: string; postCount: number; monthPosts: number; photos: { postId: string; url: string }[]; topPost?: MonthlyCover | null }
+/** What the server counted for each 이달의 블로그 (public posts in all, newest photos, the month's most popular post); the screens' id → it. */
+export const MONTHLY_INFO: Record<string, { postCount: number; photos: { postId: string; url: string }[]; topPost: MonthlyCover | null }> = {};
 /**
  * The home's 핫토픽 and 이달의 블로그 from the server, in place of the stand-ins (HOT_TOPICS, MONTHLY_BLOGS).
  * Runs after loadFeed, which clears the made-up posts; a failed answer keeps what the screens have.
@@ -465,7 +467,7 @@ export async function loadHome(): Promise<void> {
       knowUser(m.userId, m.nickname ?? m.loginId);
       const id = screenUser(m.userId);
       if (id !== ME && USERS[id]) USERS[id] = { ...USERS[id], intro: m.intro, ...(m.blogTitle ? { blogTitle: m.blogTitle } : {}) };
-      MONTHLY_INFO[id] = { postCount: m.postCount, photos: m.photos };
+      MONTHLY_INFO[id] = { postCount: m.postCount, photos: m.photos, topPost: m.topPost ?? null };
       return id;
     });
     MONTHLY_BLOGS.splice(0, MONTHLY_BLOGS.length, ...ids);
