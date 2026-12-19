@@ -266,6 +266,7 @@ import type { DraftSaved } from "@api/posts";
   - 내가 쓴 발행 글(휴지통 제외, 공개 범위와 상관없이 내 글 전부)에 **남이 단** 댓글·답글을 `(created_at, id)` 최신순으로 20개씩 줍니다. 내가 단 댓글·지운 댓글은 빠집니다. 로그인 필요(401).
   - 줄: `{ id, postId, postTitle, userId, nickname, text, at }`. 다음 장 위치는 공통 `http/cursor.ts`(망가진 `cursor` 400). 새 표·인덱스는 없습니다(내 글은 `posts`의 작성자 인덱스, 댓글은 `comments (post_id, …)`로 찾음).
 - **댓글 관리·휴지통(#266):** 블로그 관리 > 댓글 관리·댓글 휴지통(8-13)용, `src/routes/manage-comments.ts`. 새 표·마이그레이션은 없습니다(`comments.deleted_at`·`deleted_by`를 휴지통으로 씀). 로그인 필요(401).
+- **문장 의견(#610):** 글의 한 문장에 다는 의견과 답글, `src/routes/post-opinions.ts`. 표는 `migrations/0046_post_opinions.sql`(`post_opinions`), 타입은 `/api/opinions.ts`. 읽기·쓰기 규칙은 댓글과 같습니다(`front/button_action.md` 8-20).
   - **대상:** 내 글(발행했고 휴지통에 없는 글, 공개 범위와 상관없이)에 달린 댓글·답글. 내가 단 것도 나옵니다(댓글 모음과 다름).
   - **목록 `GET`:** `trash`는 없거나 `false`면 관리(지우지 않은 댓글), `true`면 휴지통. `view`는 `all`(기본)·`comment`(첫 댓글만)·`reply`(답글만). `q`는 댓글 내용 부분 일치(앞뒤 공백 지움, 100자까지, `instr`라 `%`·`_`도 글자, 대소문자 무시는 영문만). `page`는 1부터, 20개씩 쓴 시각 최신순 `(created_at, id)`. `total`은 거른 뒤 전체 수. 다른 값은 400.
   - **줄:** `{ id, postId, postTitle, parentId, userId, nickname, text, at, deletedAt, replyCount }`. `at`은 쓴 시각, `deletedAt`은 휴지통에서만 값. `replyCount`는 첫 댓글 밑의 답글 중 살아 있는 것 + 내 휴지통 것(영구 삭제 확인 창 "답글 n개도 함께 지워져요"용), 답글 줄은 `0`.
