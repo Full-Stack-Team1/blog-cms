@@ -1,16 +1,29 @@
 // What the shelf and the notebook show of a blog: public posts only, also on my own blog.
-import { ME, POSTS, type BlogPost } from "@/dummy/blog";
+import { CATEGORIES, ME, POSTS, type BlogPost } from "@/dummy/blog";
 import { MONTHLY_INFO, type MonthlyCover } from "@/utils/server-data";
-import { blogPosts } from "@/utils/blog-view";
+import { blogPosts, shownCategories } from "@/utils/blog-view";
 
 const PHOTOS_MAX = 2;
 const POSTS_MAX = 5;
-/** Book and index tab colours (monthly-library.css, .is-c0 to .is-c7). A blog keeps its colour in both places. */
+/** 분류 tabs on the notebook's edge, besides 전체. */
+const TABS_MAX = 7;
+/** Book and index tab colours (monthly-library.css, .is-c0 to .is-c7). */
 export const COLORS = 8;
 
 const publicPosts = (id: string) => blogPosts(id, ME).filter((p) => p.visibility === "public");
 
-export const recentPosts = (id: string): BlogPost[] => publicPosts(id).slice(0, POSTS_MAX);
+/** The newest posts of a blog, or of one of its 분류. */
+export const recentPosts = (id: string, category: string | null = null): BlogPost[] =>
+  publicPosts(id).filter((p) => !category || p.category === category).slice(0, POSTS_MAX);
+
+/** The 분류 of a blog that hold public posts, in the owner's order, with how many. */
+export function categoryTabs(id: string): { name: string; count: number }[] {
+  const posts = publicPosts(id);
+  return shownCategories(CATEGORIES[id] ?? [], posts)
+    .map((name) => ({ name, count: posts.filter((p) => p.category === name).length }))
+    .filter((c) => c.count > 0)
+    .slice(0, TABS_MAX);
+}
 
 /** Signed in to the server, the total is what it counted. */
 export const postTotal = (id: string) => MONTHLY_INFO[id]?.postCount ?? publicPosts(id).length;
@@ -30,6 +43,3 @@ export function coverPost(id: string, month: string): MonthlyCover | null {
   const [top] = publicPosts(id).filter((p) => p.at.startsWith(month)).sort((a, b) => b.likes - a.likes || b.reads - a.reads || b.at.localeCompare(a.at));
   return top ? { id: top.id, title: top.title, excerpt: top.body[0] ?? "", photo: top.photos[0] ?? null } : null;
 }
-
-/** A blog's name without the part every new blog gets, for places one or two words fit. */
-export const shortName = (title: string) => title.replace(/님의 블로그$/, "");
