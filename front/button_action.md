@@ -53,7 +53,7 @@
 | `table` | `table`·`tableRow`·`tableHeader`·`tableCell` | `@tiptap/extension-table` |
 | `image` | `image`(그릴 때 `loading="lazy"`) | `Image` |
 | `place`·`file` | 직접 만든 노드 `place`·`file` | `Node.create` + React 노드 뷰 |
-| 글자 서식(굵게·기울임·밑줄·취소선·위/아래 첨자·글자색·배경색·서체·본문 링크) | 마크 `bold`·`italic`·`underline`·`strike`·`superscript`·`subscript`·`textStyle`(색·서체)·`highlight`·`link` | `StarterKit`, `TextStyle`, `Highlight`, `Superscript`, `Subscript` |
+| 글자 서식(굵게·기울임·밑줄·취소선·인라인 코드·위/아래 첨자·글자색·배경색·서체·본문 링크) | 마크 `bold`·`italic`·`underline`·`strike`·`code`·`superscript`·`subscript`·`textStyle`(색·서체)·`highlight`·`link` | `StarterKit`, `TextStyle`, `Highlight`, `Superscript`, `Subscript` |
 
 - 뺀 블록(동영상·스티커·일정·수식)은 노드로 만들지 않는다.
 - **노드·마크마다 받는 값(attrs)도 정해 둔다(2026-12-03, 리뷰 반영).** 표에 없는 이름은 400이고, 모든 값은 `null`도 된다(TipTap이 정하지 않은 값을 `null`로 보낸다). 값이 `style`에 그대로 들어가는 칸(정렬·색·서체·크기)은 모양까지 검사해 CSS를 끼워 넣지 못하게 한다(예: `textAlign: "left;position:fixed"`는 400).
@@ -71,7 +71,7 @@
   | `place` | `id`: 100자, `name`: 100자, `address`: 200자, `lat`: -90~90, `lng`: -180~180, `provider`: naver·google, `mapType`: image·text, `align` |
   | `oglink`(링크 카드, #342) | `url`: http·https 2048자(필수), `title`: 100자, `description`: 300자, `image`: http·https 주소, `siteName`: 100자, `align`. 안에 `content` 없음. 검색 글자에 제목·설명이 들어간다 |
   | `listItem`·`tableRow`·`hardBreak`·`text` | 없음 |
-  | 마크 `bold`·`italic`·`underline`·`strike`·`superscript`·`subscript` | 없음 |
+  | 마크 `bold`·`italic`·`underline`·`strike`·`code`(인라인 코드, #606)·`superscript`·`subscript` | 없음 |
   | 마크 `textStyle` | `color`·`backgroundColor`: 색(`#fff`·`rgb()`·영문 색 이름), `fontFamily`: 글자·숫자·공백·`,'"-` 100자, `fontSize`: 숫자 + px·pt·em·rem·%, `lineHeight`: 숫자 + %·px·em 또는 숫자만 |
   | 마크 `highlight` | `color`: 색 |
   | 마크 `link` | `href`: `http(s)://`(필수), `target`: `_blank`, `rel`: 영문 소문자·공백 60자 |
@@ -334,6 +334,7 @@ CREATE TABLE idempotency_keys (
 
 - 누르면 창이 열린다. 왼쪽에 마크다운을 쓰면 오른쪽에 글 화면과 같은 모양으로 바로 미리 보인다. **본문에 넣기**를 누르면 본문 칸 하나로 들어가고, 이후로는 다른 본문처럼 TipTap 서식으로 저장된다.
 - 변환은 공식 `@tiptap/markdown`(MIT)을 쓴다. 휴대폰은 ··· 도구 판에 같은 버튼이 있다.
+- **인라인 코드(#606):** `` `코드` ``는 본문에서도 코드 서식으로 남는다(굵게·링크·글자색과 함께 쓸 수 있다). 본문 칸에서 바로 `` `코드` ``를 치거나 Ctrl+E를 눌러도 된다. 도구막대 버튼은 없다.
 
 ### 2-3. 맞춤법 (뺌)
 
