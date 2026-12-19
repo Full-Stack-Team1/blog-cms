@@ -1,5 +1,5 @@
 // The bottom tab 🧭 탐색 and the top 🔍 search: search box + topic chips + a grid of public posts. No photo shows this screen, so it reuses the blog grid look.
-// Signed in to the server, the posts come from GET /api/search (button_action.md 8-9): 20 a page with [더 보기], 최신순 or 인기순,
+// Signed in to the server, the posts come from GET /api/search (button_action.md 8-9): 20 a page with [더 보기], 최신순, 인기순 or 정확도순 (with words only),
 // the chips are the 주제 of the 발행 window. In vite dev without a server it keeps filtering the stand-in posts.
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -17,7 +17,7 @@ import { searchDmUsers } from "@/hooks/use-server-chat";
 
 /** Wait after the last key before asking the server. */
 const TYPE_PAUSE_MS = 300;
-const SORTS: Record<SearchSort, string> = { latest: "최신순", popular: "인기순" };
+const SORTS: Record<SearchSort, string> = { latest: "최신순", popular: "인기순", accuracy: "정확도순" };
 
 export function ExplorePage() {
   const [params] = useSearchParams();
@@ -63,7 +63,10 @@ function BlogSearch({ q, setQ }: { q: string; setQ: (q: string) => void }) {
 function PostSearch({ q, setQ, server }: { q: string; setQ: (q: string) => void; server: boolean }) {
   const [topic, setTopic] = useState<string | null>(null);
   const [sort, setSort] = useState<SearchSort>("latest");
-  const found = useServerSearch(server, q, topic, sort);
+  // 정확도순 needs words to compare with, so without them its button is gone and the list is 최신순 (#609).
+  const words = q.trim() !== "";
+  const order: SearchSort = sort === "accuracy" && !words ? "latest" : sort;
+  const found = useServerSearch(server, q, topic, order);
   // 운영자가 숨긴 주제는 칩에서 빠진다(#433). 검색도 서버가 빈 목록으로 답한다.
   const layout = useHomeLayout();
   const topics = server ? shownTopicColumns(layout).flat() : [...new Set(Object.entries(CATEGORIES).filter(([u]) => u !== ME).flatMap(([, c]) => c))];
@@ -85,7 +88,7 @@ function PostSearch({ q, setQ, server }: { q: string; setQ: (q: string) => void;
       </div>
       {server && (
         <div className="bl-chips" role="group" aria-label="정렬">
-          {(Object.keys(SORTS) as SearchSort[]).map((s) => <button key={s} type="button" aria-pressed={sort === s} onClick={() => setSort(s)}>{SORTS[s]}</button>)}
+          {(Object.keys(SORTS) as SearchSort[]).filter((s) => words || s !== "accuracy").map((s) => <button key={s} type="button" aria-pressed={order === s} onClick={() => setSort(s)}>{SORTS[s]}</button>)}
         </div>
       )}
       {found.error ? <p className="bl-empty">{found.error}</p>
