@@ -2,6 +2,7 @@
 // 새로 써서 서버 /api/admin/…에 붙였다(가져온 코드는 #436에서 모두 지웠다). Tailwind + shadcn/ui(팀 규칙 1), 블로그 테마 토큰.
 // 블로그 로그인의 관리자 계정(utils/operator.ts isOperator)만 연다.
 // 다른 계정은 블로그 홈으로, 로그인 안 했으면 app.tsx SignedIn이 로그인 화면으로 보낸다.
+import "@/styles/tailwind.css";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { MANAGER_PATHS, isOperator, staffLevel } from "@/utils/operator";

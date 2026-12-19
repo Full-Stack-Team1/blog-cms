@@ -4,7 +4,26 @@ import { announceSanction, sanctionFromBody } from "@/utils/sanction";
 /** `fields` is the server's per-field sentence list on 400 VALIDATION_FAILED (empty otherwise); `nextCursor` comes with cursor lists. */
 export type ApiResult<T = unknown> = { status: number; ok: boolean; data: T; error: string | null; revision: number | null; fields: { path: string; message: string }[]; nextCursor: string | null };
 
+const asked = new Map<string, Promise<ApiResult>>();
+/**
+ * Sends these GETs now; the next api("GET", path) takes the answer instead of asking again (#611). For lists the screen is
+ * sure to ask for in a moment, so they do not wait for the request before them. An answer is used once; a failed one is not used.
+ */
+export function askAhead(paths: string[]): void {
+  for (const path of paths) if (!asked.has(path)) asked.set(path, send("GET", path));
+}
+
 export async function api<T = unknown>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<ApiResult<T>> {
+  const early = method === "GET" ? asked.get(path) : undefined;
+  if (early) {
+    asked.delete(path);
+    const r = await early;
+    if (r.ok) return r as ApiResult<T>;
+  }
+  return send<T>(method, path, body, headers);
+}
+
+async function send<T = unknown>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<ApiResult<T>> {
   const write = method !== "GET";
   try {
     const res = await fetch(path, {

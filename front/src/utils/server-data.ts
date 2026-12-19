@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { CATEGORIES, COMMENTS, DAILY_VIEWS, DEFAULT_AVATAR, DAILY_VISITORS, FEATURED, FOCUS, HOT_TOPICS, INFLOW_CHANNELS, INFLOW_KEYWORDS, ME, MONTHLY_BLOGS, MY_NEIGHBORS, NEIGHBOR_GROUPS, NEIGHBORS_OF_ME, NOTICES, POSTS, setToday, USERS, VISIT_SPLIT, type BlogComment, type BlogNotice, type BlogPost, type Neighbor, type NeighborGroup, type PostFile } from "@/dummy/blog";
 import { INFLOW_DETAIL, REFERRERS } from "@/dummy/blog-manage";
-import { api, type ApiResult } from "@/utils/api";
+import { api, askAhead, type ApiResult } from "@/utils/api";
 import type { JSONContent } from "@tiptap/core";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { loadHomeIssue } from "@/utils/issues";
@@ -50,7 +50,7 @@ let guestLoading: Promise<void> | null = null;
  * app.tsx draws the home only after this, so nothing appears late and pushes the page down (Lighthouse CLS, #456).
  */
 export function loadGuestHome(): Promise<void> {
-  guestLoading ??= Promise.all([loadFeed().then(loadHome), loadHomeIssue(), loadHomeLayout()]).then(() => undefined);
+  guestLoading ??= Promise.all([loadFeedAndHome(), loadHomeIssue(), loadHomeLayout()]).then(() => undefined);
   return guestLoading;
 }
 /**
@@ -173,7 +173,10 @@ export function loadSession(): Promise<boolean> {
   if (me && loading) return loading;
   loading = (async () => {
     for (let tries = 0; ; tries += 1) {
-      const r = await api<SignedIn>("GET", "/api/me");
+      const asking = api<SignedIn>("GET", "/api/me");
+      // The home needs these whoever is looking, so they leave right behind /api/me (#611).
+      if (tries === 0 && typeof window !== "undefined" && AT_HOME.test(window.location.pathname)) askAhead(HOME_LISTS);
+      const r = await asking;
       if (r.ok) { me = r.data; break; }
       // 403 = 차단 (#477): 서버가 쿠키를 지웠고 안내 창이 떴다. 다시 묻지 않고 로그아웃 상태로.
       if (r.status === 401 || r.status === 403 || tries >= 5) { me = null; loading = null; dropStandIns(); changed(); return false; }
@@ -183,7 +186,7 @@ export function loadSession(): Promise<boolean> {
     dropMyStandIns();
     // Everything the server already has; the rest of the screens keep their stand-in data (button_action.md 8절).
     await Promise.all([loadCategories(me.id), loadProfile(me.id)]);
-    await Promise.all([loadMyPosts(), loadFeed().then(loadHome), loadNeighbors(), loadNotices(), loadStats(), loadBookmarks(), loadHomeIssue(), loadHomeLayout(), loadMySettings()]);
+    await Promise.all([loadMyPosts(), loadFeedAndHome(), loadNeighbors(), loadNotices(), loadStats(), loadBookmarks(), loadHomeIssue(), loadHomeLayout(), loadMySettings()]);
     changed();
     return true;
   })();
@@ -428,6 +431,13 @@ function putListPost(id: string, userId: string, title: string, excerpt: string,
   putPost(post);
 }
 
+const AT_HOME = /^\/(blog\/?)?$/;
+const HOME_LISTS = ["/api/feed", "/api/home/hot-topics", "/api/home/monthly-blogs", "/api/home/picks", "/api/home/layout", "/api/issues?page=1"];
+const askHome = () => Promise.all([
+  api<ServerHotTopic[]>("GET", "/api/home/hot-topics"),
+  api<ServerMonthlyBlog[]>("GET", "/api/home/monthly-blogs"),
+  api<ServerHomePicks>("GET", "/api/home/picks"),
+]);
 // ── 핫토픽 · 이달의 블로그 (GET /api/home/hot-topics, /api/home/monthly-blogs; button_action.md 8-2·8-10·8-11) ──
 interface ServerHotTopic { topic: string; posts: { id: string; title: string; excerpt: string; photo: string | null; author: FeedItem["author"]; publishedAt: string }[] }
 /** The post on the cover of a 이달의 블로그 book. */
@@ -439,12 +449,8 @@ export const MONTHLY_INFO: Record<string, { postCount: number; photos: { postId:
  * The home's 핫토픽 and 이달의 블로그 from the server, in place of the stand-ins (HOT_TOPICS, MONTHLY_BLOGS).
  * Runs after loadFeed, which clears the made-up posts; a failed answer keeps what the screens have.
  */
-export async function loadHome(): Promise<void> {
-  const [hot, monthly, picks] = await Promise.all([
-    api<ServerHotTopic[]>("GET", "/api/home/hot-topics"),
-    api<ServerMonthlyBlog[]>("GET", "/api/home/monthly-blogs"),
-    api<ServerHomePicks>("GET", "/api/home/picks"),
-  ]);
+export async function loadHome(asked = askHome()): Promise<void> {
+  const [hot, monthly, picks] = await asked;
   const shown: string[] = [];
   if (hot.ok) {
     const topics = hot.data.map((t) => ({
@@ -601,16 +607,30 @@ export async function likePost(postId: string, on: boolean): Promise<string | nu
  * The stand-in posts of made-up people go first, so 이웃새글·인기글·탐색 show only real posts once the server answers.
  */
 export async function loadFeed(): Promise<void> {
+  const ids = await readFeed();
+  if (!ids) return;
+  await loadLikes(ids);
+  changed();
+}
+/** Puts the feed's posts in and returns their ids; null when the server did not answer. */
+async function readFeed(): Promise<string[] | null> {
   const r = await api<{ items: FeedItem[] }>("GET", "/api/feed");
-  if (!r.ok) return;
+  if (!r.ok) return null;
   for (let i = POSTS.length - 1; i >= 0; i -= 1) if (!isServerId(POSTS[i].id)) POSTS.splice(i, 1);
   for (const item of [...r.data.items].reverse()) {
     knowUser(item.author.id, item.author.nickname ?? item.author.loginId);
     rememberSlug(item.id, item.slug);
     putListPost(item.id, screenUser(item.author.id), item.title, item.excerpt, "public", item.publishedAt, item.coverUrl);
   }
-  await loadLikes(r.data.items.map((item) => item.id));
-  changed();
+  return r.data.items.map((item) => item.id);
+}
+
+/** The home's requests leave together with the feed's (#611); the answers are still put in feed first, since both add posts. */
+async function loadFeedAndHome(): Promise<void> {
+  const asked = askHome();
+  const ids = await readFeed();
+  await Promise.all([loadLikes(ids ?? []), loadHome(asked)]);
+  if (ids) changed();
 }
 
 /** The words 블로그 초기화 asks the user to type (BlogResetBody in /api/blog-reset.ts). */

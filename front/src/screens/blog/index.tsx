@@ -2,7 +2,7 @@
 // Wide: the home, explore and notifications use a top bar + two columns like the Naver blog home (BlogPortal); one person's blog and posts use a Tistory-like left sidebar + body.
 // 블로그 관리 (/blog/manage/..., and 통계 on wide screens) uses the Tistory 관리 layout under the same top bar (ManageScreen).
 // Data is the dummy in dummy/blog.ts. Server hookup: button_action.md section 8.
-import { useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBlog } from "@/hooks/use-blog";
 import { useTheme } from "@/contexts/theme";
@@ -11,6 +11,7 @@ import { usePageTitle } from "@/hooks/use-page-title";
 import { pageTitle } from "@/utils/page-title";
 import { isGuest, postOwner, screenUser, useServerData } from "@/utils/server-data";
 import { useGuestClick } from "@/components/blog/guest-login";
+import { later } from "@/utils/later";
 import { blogHref, parseBlogPath, type ManagePage, type SettingPage } from "@/utils/blog-routes";
 import { ME, USERS } from "@/dummy/blog";
 import { useBlogFavicon } from "@/hooks/use-blog-favicon";
@@ -27,25 +28,27 @@ import { BlogFeed } from "@/screens/blog-feed";
 import { BlogPortal } from "@/screens/blog-portal";
 import { PortalTopBar } from "./components/portal-top-bar";
 import { BlogHome } from "@/screens/blog-home";
-import { BlogPostPage } from "@/screens/blog-post";
-import { HomeEdit } from "@/screens/blog-home-edit";
-import { NeighborsPage } from "@/screens/blog-neighbors";
-import { StatsPage } from "@/screens/blog-stats";
-import { ManageScreen } from "@/screens/blog-manage";
-import { SettingsScreen } from "@/screens/blog-settings";
 import { PageHead } from "@/components/blog/page-head";
-import { MyComments } from "@/screens/blog-my-comments";
 import { ExplorePage } from "@/screens/blog-explore";
 import { NoticePage } from "@/screens/blog-notice";
 import { MessagesPage } from "@/screens/blog-messages";
-import { MonthlyPage } from "@/screens/blog-monthly";
-import { IssuePageScreen } from "@/screens/blog-issue";
-import { SupportPageScreen } from "@/screens/blog-support";
-import { BookmarksPage } from "@/screens/blog-bookmarks";
-import { GuestbookPage } from "@/screens/blog-guestbook";
 import { CommentSheet } from "./components/comment-sheet";
 import { MoreSheet } from "./components/more-sheet";
 import { CategoryPanel } from "./components/category-panel";
+
+// The screens most visits never open: downloaded when needed (#611). Home, blog, explore and messages start with the app.
+const BlogPostPage = later(() => import("@/screens/blog-post").then((m) => m.BlogPostPage), { at: /^\/blog\/p\// });
+const HomeEdit = later(() => import("@/screens/blog-home-edit").then((m) => m.HomeEdit));
+const NeighborsPage = later(() => import("@/screens/blog-neighbors").then((m) => m.NeighborsPage));
+const StatsPage = later(() => import("@/screens/blog-stats").then((m) => m.StatsPage));
+const ManageScreen = later(() => import("@/screens/blog-manage").then((m) => m.ManageScreen));
+const SettingsScreen = later(() => import("@/screens/blog-settings").then((m) => m.SettingsScreen));
+const MyComments = later(() => import("@/screens/blog-my-comments").then((m) => m.MyComments));
+const MonthlyPage = later(() => import("@/screens/blog-monthly").then((m) => m.MonthlyPage));
+const IssuePageScreen = later(() => import("@/screens/blog-issue").then((m) => m.IssuePageScreen));
+const SupportPageScreen = later(() => import("@/screens/blog-support").then((m) => m.SupportPageScreen));
+const BookmarksPage = later(() => import("@/screens/blog-bookmarks").then((m) => m.BookmarksPage));
+const GuestbookPage = later(() => import("@/screens/blog-guestbook").then((m) => m.GuestbookPage));
 
 /** How long a "not connected yet" notice stays. */
 const NOTICE_MS = 2600;
@@ -130,7 +133,7 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
         {!phone && !inPortal && !admin && <BlogSidebar route={route} />}
         {/* Same place as on the blog home: top right (the home has them in its top bar). */}
         {!phone && !inPortal && !admin && <div className="bl-wide-tools"><BlogMenuButtons /></div>}
-        <main className="bl-main">{manage !== null ? <ManageScreen page={manage} phone={phone} /> : settings !== null ? <SettingsScreen page={settings} phone={phone} /> : page}</main>
+        <main className="bl-main"><Suspense fallback={<p className="bl-empty is-page is-loading">불러오는 중이에요…</p>}>{manage !== null ? <ManageScreen page={manage} phone={phone} /> : settings !== null ? <SettingsScreen page={settings} phone={phone} /> : page}</Suspense></main>
         {phone && !guest && !NO_TABS.has(route.screen) && !inRoom && <BlogBottomTabs route={route} />}
         {/* Desktop: the floating 메시지 button and its box on every blog screen (R6). Phones use the bottom tab (R7). */}
         {layout === false && !guest && <><ChatPanel /><ChatLauncher /></>}

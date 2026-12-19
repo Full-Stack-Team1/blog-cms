@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from "react-router-dom";
 import { App } from "../src/app";
+import "./render"; // the screens downloaded later are ready
 
 vi.mock("@/hooks/use-phone-layout", () => ({ usePhoneLayout: () => false }));
 

@@ -2,7 +2,7 @@
 // "같은 카테고리의 다른 글", author card, comments. Phones stack the same parts and open comments in the 💬 sheet.
 // Only the author can open a private post.
 import { Link, useLocation } from "react-router-dom";
-import { useEffect, useState, type ClipboardEvent } from "react";
+import { Suspense, useEffect, useState, type ClipboardEvent } from "react";
 import { ChevronLeft, Lock, Paperclip } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { ME, POSTS } from "@/dummy/blog";
@@ -19,8 +19,10 @@ import { tagHref } from "@/components/blog/tag-list";
 import { PostOpinions } from "@/components/blog/post-opinions";
 import { PhotoViewerArea, ZoomPhoto } from "@/components/blog/photo-viewer";
 import { RichDocView } from "@/components/blog/rich-doc-view";
-import { CategoryNoticeAlert } from "./components/category-notice-alert";
+import { later } from "@/utils/later";
 import { ProtectedGate } from "./components/protected-gate";
+
+const CategoryNoticeAlert = later(() => import("./components/category-notice-alert").then((m) => m.CategoryNoticeAlert));
 
 /**
  * /blog/p/<id or slug> (#353). An id opens at once; on the server a slug (sitemap.xml, shared links) is first turned
@@ -171,7 +173,7 @@ function PostView({ id }: { id: string }) {
         <span><b>{author.name}</b><small>{author.intro}</small></span>
       </Link>
       {!phone && <section className="bl-post-comments" id={COMMENTS_ID} aria-label="댓글"><CommentList postId={post.id} /></section>}
-      {notice && <CategoryNoticeAlert id={post.id} notice={notice} />}
+      {notice && <Suspense fallback={null}><CategoryNoticeAlert id={post.id} notice={notice} /></Suspense>}
     </article>
   );
 }

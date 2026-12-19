@@ -1,25 +1,27 @@
 // Every address of the app. The blog reads the rest of its address itself (utils/blog-routes.ts parseBlogPath).
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 import BlogApp from "@/screens/blog";
-import LoginScreen from "@/screens/login";
-import OnboardingScreen from "@/screens/onboarding";
-import { GuestPostPage } from "@/screens/guest-post";
-import { PrivacyScreen, TermsScreen } from "@/screens/legal";
 import { BlogStateProvider } from "@/contexts/blog-state";
 import { ChatStateProvider } from "@/contexts/chat-context";
 import { ThemeProvider } from "@/contexts/theme";
 import { SanctionDialog } from "@/components/sanction/sanction-dialog";
 import { ME, USERS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
+import { later, loadScreensOnFirstUse } from "@/utils/later";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { useScrollMemory } from "@/hooks/use-scroll-memory";
 import { isServerId, loadBlog, loadGuestHome, loadNotices, loadSession, myName, useServerData } from "@/utils/server-data";
 
 // The writing screen carries the TipTap editor, so it loads only when opened.
-const PostEditor = lazy(() => import("@/screens/post-editor"));
+const PostEditor = later(() => import("@/screens/post-editor").then((m) => m.default), { keep: false, at: /^\/blog\/write/ });
 // 운영자 모드 (#128): large and only the operator opens it, so it loads on its own too.
-const OperatorApp = lazy(() => import("@/screens/operator"));
+const OperatorApp = later(() => import("@/screens/operator").then((m) => m.default), { keep: false, at: /^\/moderator/ });
+// Opened by their own address, not from the first screen of the blog (#611).
+const LoginScreen = later(() => import("@/screens/login").then((m) => m.default), { at: /^\/login/ });
+const OnboardingScreen = later(() => import("@/screens/onboarding").then((m) => m.default));
+const TermsScreen = later(() => import("@/screens/legal").then((m) => m.TermsScreen));
+const PrivacyScreen = later(() => import("@/screens/legal").then((m) => m.PrivacyScreen));
 
 /**
  * The blog and the editor need a signed-in account (GET /api/me): signed out → /login?next=<this address>.
@@ -27,6 +29,7 @@ const OperatorApp = lazy(() => import("@/screens/operator"));
  */
 const NOTICE_REFRESH_MS = 60_000;
 const GUEST_POST = new RegExp(`^${blogHref.feed}/p/([^/]+)/?$`);
+const GuestPostPage = later(() => import("@/screens/guest-post").then((m) => m.GuestPostPage), { at: GUEST_POST });
 /** The blog home itself (/blog), which signed-out visitors may look at (#417). */
 const GUEST_HOME = new RegExp(`^${blogHref.feed}/?$`);
 
@@ -82,21 +85,22 @@ function BlogPage() {
 export function App() {
   // A new visit starts at the top; Back/Forward returns to where that visit was left (hooks/use-scroll-memory.ts).
   useScrollMemory();
+  useEffect(loadScreensOnFirstUse, []);
   return (
     <ThemeProvider>
-      <Routes>
+      <Suspense fallback={null}><Routes>
         <Route path={blogHref.login} element={<LoginScreen />} />
         <Route path={blogHref.onboarding} element={<OnboardingScreen />} />
         <Route path={blogHref.terms} element={<TermsScreen />} />
         <Route path={blogHref.privacy} element={<PrivacyScreen />} />
-        <Route path={blogHref.write} element={<SignedIn><Suspense fallback={null}><PostEditor author={usesLocalAuth() ? USERS[ME].name : myName()} /></Suspense></SignedIn>} />
-        <Route path={`${blogHref.operator}/*`} element={<SignedIn><Suspense fallback={null}><OperatorApp /></Suspense></SignedIn>} />
+        <Route path={blogHref.write} element={<SignedIn><PostEditor author={usesLocalAuth() ? USERS[ME].name : myName()} /></SignedIn>} />
+        <Route path={`${blogHref.operator}/*`} element={<SignedIn><OperatorApp /></SignedIn>} />
         {/* Likes, bookmarks, the folded sidebar and open conversations stay while moving between /blog pages. */}
         <Route element={<SignedIn><BlogStateProvider><ChatStateProvider><Outlet /></ChatStateProvider></BlogStateProvider></SignedIn>}>
           <Route path={`${blogHref.feed}/*`} element={<BlogPage />} />
         </Route>
         <Route path="*" element={<Navigate to={blogHref.feed} replace />} />
-      </Routes>
+      </Routes></Suspense>
       {/* 차단·활동정지 안내 (#477): 어느 화면에서 403 BANNED·SUSPENDED가 와도 여기서 띄운다. */}
       <SanctionDialog />
     </ThemeProvider>
