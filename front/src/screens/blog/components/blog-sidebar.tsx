@@ -3,7 +3,7 @@
 // Top row (팀장 2026-12-12): [←] goes back, then the panel icon folds the sidebar to a thin rail (and opens it again), then [⌂] goes to 블로그 홈.
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowUp, House, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { ArrowLeft, ArrowUp, Bell, BookOpen, ChartNoAxesCombined, House, MessageCircle, Newspaper, PanelLeftClose, PanelLeftOpen, PenLine, Search, Settings, Trash2, User, Users, type LucideIcon } from "lucide-react";
 import { icon } from "@/ui/theme";
 import { CATEGORIES, DAILY_VIEWS, ME } from "@/dummy/blog";
 import { postOwner } from "@/utils/server-data";
@@ -14,18 +14,19 @@ import { TagList, useBlogTags } from "@/components/blog/tag-list";
 import { useCategoryDisplay } from "@/hooks/use-category-display";
 import { ISSUE_TITLE } from "@/utils/brand";
 
-const MENU = [
-  { label: "홈", href: blogHref.feed, screen: "feed" },
-  { label: "탐색", href: blogHref.explore, screen: "explore" },
-  { label: "이달의 블로그", href: blogHref.monthly, screen: "monthly" },
-  { label: ISSUE_TITLE, href: blogHref.issue(), screen: "issue" },
-  { label: "알림", href: blogHref.notice, screen: "notice" },
-  { label: "글쓰기", href: blogHref.write, screen: "" },
-  { label: "이웃목록", href: blogHref.neighbors, screen: "neighbors" },
-  { label: "댓글", href: blogHref.comments, screen: "comments" },
-  { label: "통계", href: blogHref.stats, screen: "stats" },
-  { label: "홈편집", href: blogHref.edit, screen: "edit" },
-  { label: "휴지통", href: blogHref.manage("posts/trash"), screen: "" },
+/** 블로그 메뉴. Pages that are also in the ☰ menu keep its icon (navigation-drawer.tsx). */
+const MENU: { label: string; href: string; screen: string; Icon: LucideIcon }[] = [
+  { label: "홈", href: blogHref.feed, screen: "feed", Icon: House },
+  { label: "탐색", href: blogHref.explore, screen: "explore", Icon: Search },
+  { label: "이달의 블로그", href: blogHref.monthly, screen: "monthly", Icon: BookOpen },
+  { label: ISSUE_TITLE, href: blogHref.issue(), screen: "issue", Icon: Newspaper },
+  { label: "알림", href: blogHref.notice, screen: "notice", Icon: Bell },
+  { label: "글쓰기", href: blogHref.write, screen: "", Icon: PenLine },
+  { label: "이웃목록", href: blogHref.neighbors, screen: "neighbors", Icon: Users },
+  { label: "댓글", href: blogHref.comments, screen: "comments", Icon: MessageCircle },
+  { label: "통계", href: blogHref.stats, screen: "stats", Icon: ChartNoAxesCombined },
+  { label: "홈편집", href: blogHref.edit, screen: "edit", Icon: Settings },
+  { label: "휴지통", href: blogHref.manage("posts/trash"), screen: "", Icon: Trash2 },
 ];
 
 /** 꾸미기를 저장한 적 없는 블로그의 순서 (전과 같은 모양). */
@@ -129,8 +130,8 @@ export function BlogSidebar({ route }: { route: BlogRoute }) {
       <nav key="블로그 메뉴" aria-label="블로그 메뉴">
         <p className="bl-side-title">블로그 메뉴</p>
         <ul className="bl-side-list">
-          <li><Link to={blogHref.blog(ME)} aria-current={route.screen === "blog" && route.owner === ME ? "page" : undefined}>내 블로그</Link></li>
-          {MENU.map((m) => <li key={m.label}><Link to={m.href} aria-current={route.screen === m.screen ? "page" : undefined}>{m.label}</Link></li>)}
+          <li><Link to={blogHref.blog(ME)} aria-current={route.screen === "blog" && route.owner === ME ? "page" : undefined}><User size={icon.md} aria-hidden />내 블로그</Link></li>
+          {MENU.map((m) => <li key={m.label}><Link to={m.href} aria-current={route.screen === m.screen ? "page" : undefined}><m.Icon size={icon.md} aria-hidden />{m.label}</Link></li>)}
         </ul>
       </nav>
     ),
