@@ -223,7 +223,7 @@
   --pe-font-hipi: "PE BaReunHiPi", var(--pe-font);
   --pe-font-uriddal: "PE URiDdarSonGeurSsi", var(--pe-font);
   --pe-font-ui: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --pe-font-mono: Consolas, "D2Coding", monospace;
+  --pe-font-mono: Consolas, "D2Coding", "Malgun Gothic", "Apple SD Gothic Neo", monospace;
   /* 마크다운 미리보기 창의 입력·미리보기 높이 */
   --pe-md-h: 360px;
   --pe-fs-label: 11px;
