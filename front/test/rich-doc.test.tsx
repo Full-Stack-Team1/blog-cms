@@ -171,3 +171,29 @@ describe("블록 정렬 저장 (정민성 TipTap 리뷰 ①)", () => {
     for (const v of ["line2", "line3", "line4", "line5", "line6", "line7"]) expect(css).toContain(`.bl-rich-hr.is-${v} {`);
   });
 });
+
+describe("마크다운 인라인 코드 (#606)", () => {
+  const text = "값은 `<b>a</b>` 이고 **`굵은 코드`** 다";
+  it("변환한 본문에 code 마크가 남고 굵게와 함께 쓸 수 있다", () => {
+    const parts = markdownToDoc(text).content?.[0].content ?? [];
+    expect(parts.find((n) => n.text === "<b>a</b>")?.marks).toEqual([{ type: "code" }]);
+    expect(parts.find((n) => n.text === "굵은 코드")?.marks?.map((m) => m.type).sort()).toEqual(["bold", "code"]);
+  });
+  it("본문 칸을 거쳐 저장 형식으로 바꾸고 다시 열어도 남는다", () => {
+    const saved = toDoc([{ ...newBlock("text"), text: "x", doc: markdownToDoc(text) }]);
+    expect(JSON.stringify(saved)).toContain('{"type":"code"}');
+    expect(JSON.stringify(toBlocks(saved)[0].doc)).toContain('{"type":"code"}');
+  });
+  it("글 화면은 <code>로 그리고 안의 태그는 글자로 보인다", () => {
+    const { container } = render(<RichDocView doc={markdownToDoc(text)} />);
+    expect(container.querySelector("code.bl-rich-inline-code")?.textContent).toBe("<b>a</b>");
+    expect(container.querySelector("b")).toBeNull();
+  });
+  it("편집기 확장에서 코드는 다른 글자 서식을 지우지 않는다", async () => {
+    const { Editor } = await import("@tiptap/core");
+    const { RICH_EXTENSIONS } = await import("@/utils/rich-extensions");
+    const editor = new Editor({ extensions: RICH_EXTENSIONS, content: { type: "doc", content: [para("색 코드", [{ type: "code" }, { type: "textStyle", attrs: { color: "#ff0000" } }])] } });
+    expect(editor.getJSON().content?.[0].content?.[0].marks?.map((m) => m.type).sort()).toEqual(["code", "textStyle"]);
+    editor.destroy();
+  });
+});
