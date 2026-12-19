@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { dotDateTime } from "@/utils/blog-view";
 import { type AdminUser, type OperatorNote, STAFF_LABEL, loadAdminUser, loadUserNotes, userName } from "@/utils/admin-users";
 import { staffLevel } from "@/utils/operator";
@@ -15,6 +16,7 @@ export default function ModeratorUserDetailPage() {
   const navigate = useNavigate();
   const [user, setUser] = useState<AdminUser | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
   const [notes, setNotes] = useState<OperatorNote[] | null>(null);
   const [notesError, setNotesError] = useState<string | null>(null);
   const admin = staffLevel() === "admin";
@@ -35,13 +37,13 @@ export default function ModeratorUserDetailPage() {
     return () => {
       on = false;
     };
-  }, [id]);
+  }, [id, again]);
 
   if (user === undefined) return <p className="py-10 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>;
   if (user === null) {
     return (
       <div className="flex flex-col items-center gap-3 px-6 py-10">
-        <EmptyState description={error ?? ""} title="사용자를 찾을 수 없어요" />
+        <LoadFailed error={error} onRetry={() => { setUser(undefined); setAgain((n) => n + 1); }} title="사용자를 열 수 없어요" />
         <Button onClick={() => navigate("/moderator/users")} variant="outline">
           목록으로
         </Button>
@@ -93,7 +95,7 @@ export default function ModeratorUserDetailPage() {
         {notes === null ? (
           <p className="text-muted-foreground text-sm">불러오는 중이에요…</p>
         ) : notesError ? (
-          <EmptyState description={notesError} title="쪽지 이력을 불러오지 못했어요" />
+          <LoadFailed error={notesError} onRetry={() => setAgain((n) => n + 1)} title="쪽지 이력을 불러오지 못했어요" />
         ) : notes.length === 0 ? (
           <EmptyState description="이 사용자에게 보낸 쪽지가 없어요." title="발송 이력이 없어요" />
         ) : (

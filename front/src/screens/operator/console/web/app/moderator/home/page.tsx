@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import {
   type HomeLayout, type HomeSection, type PutTopic, type TopicGroup, SECTION_LABELS, TOPIC_GROUPS, TOPIC_GROUP_LABELS, TOPIC_NAME_MAX, TOPICS_MAX,
   loadAdminHomeLayout, saveHomeLayout,
@@ -25,6 +25,7 @@ export default function ModeratorHomePage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [adding, setAdding] = useState<Record<TopicGroup, string>>({ 1: "", 2: "", 3: "", 4: "" });
   const [error, setError] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -34,9 +35,9 @@ export default function ModeratorHomePage() {
       setSaved(toDraft(r.data));
       setDraft(toDraft(r.data));
     });
-  }, []);
+  }, [again]);
 
-  if (error) return <div className="px-6 pt-3 pb-6"><EmptyState description={error} title="블로그 홈 배치를 불러오지 못했어요" /></div>;
+  if (error) return <div className="px-6 pt-3 pb-6"><LoadFailed error={error} onRetry={() => { setError(null); setAgain((n) => n + 1); }} title="블로그 홈 배치를 불러오지 못했어요" /></div>;
   if (!saved || !draft) return <p className="py-6 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>;
 
   const changed = !same(saved, draft);

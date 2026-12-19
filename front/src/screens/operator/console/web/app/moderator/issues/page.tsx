@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { blogHref } from "@/utils/blog-routes";
 import {
   ISSUE_BODY_MAX, ISSUE_TITLE_MAX, type IssuePage, deleteIssue, issueDate, loadAdminIssues, loadIssue, saveIssue,
@@ -100,7 +101,7 @@ export default function ModeratorIssuesPage() {
 
       <section aria-label="올린 소식" className="flex flex-col gap-2">
         <h3 className="m-0 font-bold text-sm">올린 소식 {data ? data.total : ""}</h3>
-        {error ? <EmptyState description={error} title="소식을 불러오지 못했어요" />
+        {error ? <LoadFailed error={error} onRetry={reload} title="소식을 불러오지 못했어요" />
           : !data ? <p className="py-6 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
           : data.items.length === 0 ? <EmptyState description="위에서 첫 소식을 올려 보세요." title="아직 올린 소식이 없어요" />
           : (

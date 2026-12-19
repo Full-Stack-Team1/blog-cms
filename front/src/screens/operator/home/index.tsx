@@ -1,6 +1,7 @@
 // 운영 홈(모니터링). 들어오자마자 ① 서비스 상태 ② 경고
 // ③ 핵심 지표 ④ 그래프 ⑤ 무료 한도 ⑥ 처리할 일 ⑦ 최근 오류를 본다. 발행 전 검수가 없어 검수 큐는 뺐다.
-// 값은 GET /api/admin/metrics(서버가 1분 저장)에서 받는다. 서버가 없거나(로컬 계정 모드) 실패하면 예시 값을 쓰고 그렇다고 적는다.
+// Values come from GET /api/admin/metrics (the server keeps them for a minute). Example numbers are for local account mode only;
+// a failed request (429, network) never shows them: it says why, offers [다시 시도], and keeps numbers already read for this period (#607).
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertOctagon, AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/ui/lib/cn";
 import { api } from "@/utils/api";
 import { usesLocalAuth } from "@/utils/local-auth";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { HomeChartCard } from "./home-chart";
 import {
   exampleHome,
@@ -26,11 +28,13 @@ import {
 
 const SECOND_MS = 1000;
 
-async function loadHome(range: HomeRange): Promise<OperatorHomeData> {
-  if (usesLocalAuth()) return { ...exampleHome(range), notice: "로컬 계정 모드라 서버 지표 대신 예시 값을 보여 줘요" };
+type HomeResult = { ok: true; data: OperatorHomeData } | { ok: false; error: string };
+
+async function loadHome(range: HomeRange): Promise<HomeResult> {
+  if (usesLocalAuth()) return { ok: true, data: { ...exampleHome(range), notice: "로컬 계정 모드라 서버 지표 대신 예시 값을 보여 줘요" } };
   const r = await api<AdminMetrics>("GET", `/api/admin/metrics?range=${range}`);
-  if (r.ok && r.data) return fromMetrics(r.data);
-  return { ...exampleHome(range), notice: `지표를 불러오지 못했어요${r.error ? ` · ${r.error}` : ""}` };
+  if (r.ok && r.data) return { ok: true, data: fromMetrics(r.data) };
+  return { ok: false, error: r.error ?? "잠시 후 다시 시도해 주세요." };
 }
 
 function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
@@ -73,15 +77,17 @@ function QuotaRow({ q }: { q: HomeQuota }) {
 export function OperatorHome() {
   const [range, setRange] = useState<HomeRange>("24h");
   const [refresh, setRefresh] = useState<RefreshSeconds>(60);
-  const [data, setData] = useState<OperatorHomeData | null>(null);
+  const [shown, setShown] = useState<{ range: HomeRange; data: OperatorHomeData } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const reload = useCallback(
     (alive: () => boolean = () => true) => {
       setLoading(true);
-      void loadHome(range).then((d) => {
+      void loadHome(range).then((r) => {
         if (!alive()) return;
-        setData(d);
+        if (r.ok) setShown({ range, data: r.data });
+        setError(r.ok ? null : r.error);
         setLoading(false);
       });
     },
@@ -100,7 +106,8 @@ export function OperatorHome() {
 
   const nextRefresh = () => setRefresh(REFRESH_CHOICES[(REFRESH_CHOICES.indexOf(refresh) + 1) % REFRESH_CHOICES.length]);
 
-  if (!data) return <p className="px-6 pt-3 text-sm text-muted-foreground">불러오는 중…</p>;
+  // Numbers of another period are not this period's numbers, so a failed period change shows the failure, not the old ones.
+  const data = shown && (shown.range === range || !error) ? shown.data : null;
 
   return (
     <div className="flex flex-col gap-5 px-6 pt-3 pb-6">
@@ -108,12 +115,12 @@ export function OperatorHome() {
         <div>
           <h1 className="text-2xl font-extrabold">운영 홈</h1>
           <p className="text-xs text-muted-foreground">
-            마지막 갱신 {data.updatedAt}
-            {data.deploy ? ` · 배포 ${data.deploy.version} (${data.deploy.at})` : ""}
-            {data.example ? " · 예시 데이터" : ""}
+            {data ? `마지막 갱신 ${data.updatedAt}` : "아직 받은 지표가 없어요"}
+            {data?.deploy ? ` · 배포 ${data.deploy.version} (${data.deploy.at})` : ""}
+            {data?.example ? " · 예시 데이터" : ""}
             {loading ? " · 갱신 중" : ""}
           </p>
-          {data.notice ? <p className="text-xs text-amber-700">{data.notice}</p> : null}
+          {data?.notice ? <p className="text-xs text-amber-700">{data.notice}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="flex overflow-hidden rounded-md border text-xs" role="group" aria-label="기간">
@@ -139,6 +146,22 @@ export function OperatorHome() {
         </div>
       </div>
 
+      {error && data ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-amber-700 text-sm" role="alert">
+          <AlertTriangle aria-hidden className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1">새 지표를 불러오지 못해 {data.updatedAt} 값을 보여 줘요. {error}</span>
+          <Button disabled={loading} onClick={() => reload()} size="sm" variant="outline">다시 시도</Button>
+        </div>
+      ) : null}
+      {data ? <HomeBody data={data} range={range} /> : error ? <LoadFailed error={error} onRetry={() => reload()} title="지표를 불러오지 못했어요" />
+        : <p className="text-sm text-muted-foreground">불러오는 중…</p>}
+    </div>
+  );
+}
+
+function HomeBody({ data, range }: { data: OperatorHomeData; range: HomeRange }) {
+  return (
+    <>
       <Section n={1} title="서비스 상태">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           {data.targets.map((t) => (
@@ -257,6 +280,6 @@ export function OperatorHome() {
           </table>
         </div>
       </Section>
-    </div>
+    </>
   );
 }

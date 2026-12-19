@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RichDocView } from "@/components/blog/rich-doc-view";
-import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { dotDateTime } from "@/utils/blog-view";
 import { SCHEDULED_VISIBILITY_LABEL, type AdminScheduledDetail, loadScheduledPost, untilText } from "@/utils/admin-scheduled";
 import { CancelScheduleDialog } from "../cancel-schedule-dialog";
@@ -24,6 +24,7 @@ export default function ModeratorScheduledDetailPage() {
   const navigate = useNavigate();
   const [post, setPost] = useState<AdminScheduledDetail | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
   const [canceling, setCanceling] = useState(false);
 
   useEffect(() => {
@@ -37,14 +38,14 @@ export default function ModeratorScheduledDetailPage() {
     return () => {
       on = false;
     };
-  }, [id]);
+  }, [id, again]);
 
   if (post === undefined) return <p className="px-6 py-10 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>;
   if (!post)
     return (
       <div className="flex flex-col gap-3 px-6 pt-3 pb-6">
         <Link className="text-muted-foreground text-xs hover:underline" to="/moderator/scheduled">← 예약 발행 목록</Link>
-        <EmptyState description={error ?? "예약된 글을 찾을 수 없어요."} title="예약 글을 열 수 없어요" />
+        <LoadFailed error={error ?? "예약된 글을 찾을 수 없어요."} onRetry={() => setAgain((n) => n + 1)} title="예약 글을 열 수 없어요" />
       </div>
     );
 

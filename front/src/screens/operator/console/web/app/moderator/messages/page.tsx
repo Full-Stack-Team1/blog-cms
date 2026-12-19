@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { useAdminUsers } from "@/screens/operator/console/web/app/moderator/users/use-admin-users";
 import { type AdminUser, NOTE_BODY_MAX, NOTE_TITLE_MAX, loadAdminUser, sendNote, userName } from "@/utils/admin-users";
 
@@ -17,7 +18,8 @@ export default function ModeratorMessagesPage() {
   const [params] = useSearchParams();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const list = useAdminUsers(q, page);
+  const [again, setAgain] = useState(0);
+  const list = useAdminUsers(q, page, again);
   const [picked, setPicked] = useState<Map<string, AdminUser>>(new Map());
   const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState("");
@@ -160,7 +162,7 @@ export default function ModeratorMessagesPage() {
           {list.loading && !list.data ? (
             <p className="py-10 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
           ) : list.error ? (
-            <EmptyState description={list.error} title="유저 목록을 불러오지 못했어요" />
+            <LoadFailed error={list.error} onRetry={() => setAgain((n) => n + 1)} title="유저 목록을 불러오지 못했어요" />
           ) : items.length === 0 ? (
             <EmptyState description={q.trim() ? `'${q.trim()}'에 맞는 유저가 없어요.` : "아직 가입한 유저가 없어요."} title="표시할 유저가 없어요" />
           ) : (

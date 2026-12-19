@@ -7,7 +7,7 @@ import { Link, useParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { blogHref } from "@/utils/blog-routes";
 import { dotDateTime } from "@/utils/blog-view";
 import { REPORT_REASON_LABELS } from "@/utils/report-reasons";
@@ -205,7 +205,7 @@ export default function ModeratorReportDetailPage() {
   if (!detail)
     return (
       <div className="px-6 pt-3 pb-6">
-        <EmptyState description={error ?? "신고를 찾을 수 없어요."} title="신고를 열 수 없어요" />
+        <LoadFailed error={error ?? "신고를 찾을 수 없어요."} onRetry={() => void load()} title="신고를 열 수 없어요" />
       </div>
     );
 
