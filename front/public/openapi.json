@@ -3,7 +3,7 @@
  "info": {
   "title": "registro API",
   "version": "1.0.0",
-  "description": "블로그 서비스 레지스트로의 REST API 195개. 맨 위 \"필수 · 게시글 CRUD REST API\"가 과제 명세 (1)-필수1이다.\n\n저장하는 요청은 대부분 Idempotency-Key 헤더를 함께 보낸다(같은 요청이 두 번 저장되지 않게)."
+  "description": "블로그 서비스 레지스트로의 REST API 198개. 맨 위 \"필수 · 게시글 CRUD REST API\"가 과제 명세 (1)-필수1이다.\n\n저장하는 요청은 대부분 Idempotency-Key 헤더를 함께 보낸다(같은 요청이 두 번 저장되지 않게)."
  },
  "servers": [
   {
@@ -4131,6 +4131,169 @@
     ],
     "summary": "댓글 공감 취소",
     "operationId": "deleteCommentsIdLike",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/posts/{postId}/opinions": {
+   "get": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "글의 문장 의견 목록",
+    "operationId": "getPostsPostIdOpinions",
+    "description": "사용할 수 있는 사람: 누구나",
+    "x-access": "누구나",
+    "parameters": [
+     {
+      "name": "postId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "description": "다음 쪽 표시. 앞 응답의 nextCursor를 그대로 보낸다",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": []
+   },
+   "post": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "문장 의견·답글 쓰기",
+    "operationId": "postPostsPostIdOpinions",
+    "description": "사용할 수 있는 사람: 회원",
+    "x-access": "회원",
+    "parameters": [
+     {
+      "name": "postId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string"
+         },
+         "anchor": {
+          "type": "object",
+          "properties": {
+           "quote": {
+            "type": "string"
+           },
+           "before": {
+            "type": "string"
+           },
+           "after": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "quote",
+           "before",
+           "after"
+          ],
+          "additionalProperties": false
+         },
+         "parentId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/BadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "2XX": {
+      "$ref": "#/components/responses/Ok"
+     }
+    },
+    "security": [
+     {
+      "loginCookie": []
+     }
+    ]
+   }
+  },
+  "/api/opinions/{id}": {
+   "delete": {
+    "tags": [
+     "댓글 · 방명록"
+    ],
+    "summary": "문장 의견 지우기",
+    "operationId": "deleteOpinionsId",
     "description": "사용할 수 있는 사람: 회원",
     "x-access": "회원",
     "parameters": [

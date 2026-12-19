@@ -27,6 +27,8 @@ export function withdrawStatements(present: ReadonlySet<string>): string[] {
     // 남의 글에 쓴 댓글·방명록: 답글 흐름이 끊기지 않게 "삭제된 댓글"로 남긴다(본문은 비움).
     `UPDATE comments SET text = '', deleted_at = ${NOW}, deleted_by = ?1 WHERE user_id = ?1 AND deleted_at IS NULL`,
     `UPDATE guestbook SET text = '', deleted_at = ${NOW}, deleted_by = ?1 WHERE user_id = ?1 AND deleted_at IS NULL`,
+    // 남의 글에 단 문장 의견(#610)도 댓글처럼 자리만 남긴다.
+    `UPDATE post_opinions SET text = '', deleted_at = ${NOW}, deleted_by = ?1 WHERE user_id = ?1 AND deleted_at IS NULL`,
     "DELETE FROM guestbook WHERE blog_id = ?1",
     // blog's issue에 단 댓글(0040): 답글이 없는 한 줄 목록이라 자리를 남기지 않고 지운다.
     "DELETE FROM site_issue_comments WHERE author_id = ?1",

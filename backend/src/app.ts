@@ -48,6 +48,7 @@ import { bookmarksRouter } from "./routes/bookmarks";
 // [자리] neighbor
 import { neighborGroupsRouter } from "./routes/neighbor-groups";
 import { neighborsRouter } from "./routes/neighbors";
+import { opinionsRouter, postOpinionsRouter } from "./routes/post-opinions";
 // [자리] notification
 import { notificationsRouter } from "./routes/notifications";
 // [자리] stats
@@ -93,6 +94,8 @@ app.use("/api/admin/users", adminUsersRouter);
 // [자리] comment
 app.use("/api/posts/:postId/comments", postCommentsRouter);
 app.use("/api/comments", commentsRouter);
+app.use("/api/posts/:postId/opinions", postOpinionsRouter);
+app.use("/api/opinions", opinionsRouter);
 app.use("/api/me/comments", myCommentsRouter);
 app.use("/api/manage/comments", manageCommentsRouter);
 app.use("/api/blog", spamFiltersRouter);
