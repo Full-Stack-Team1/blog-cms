@@ -55,15 +55,14 @@ export function MonthlyPage() {
     const fold = open ? page.current?.querySelector<HTMLElement>(".bm-fold") : null;
     return fold ? followFold(fold) : undefined;
   }, [open, picked]);
-  const openBlog = (id: string) => { setPicked(id); setOpen(true); };
-  const pressBook = (id: string) => { if (open && id === shownId) setOpen(false); else openBlog(id); };
+  const pressBook = (id: string) => { setPicked(id); setOpen(!(open && id === shownId)); };
   return (
     <div className="bl-subpage bm-month" ref={page}>
       <PageHead title={`${monthName} 이달의 블로그`} back={blogHref.feed} />
       {shownId ? <>
         <p className="bm-lead">블로그마다 {monthName}에 가장 인기 있던 글을 표지로 꽂아 뒀어요. 책을 누르면 아래에 펼쳐져요.</p>
         <MonthlyShelf ids={MONTHLY_BLOGS} month={month} openId={open ? shownId : null} controls={panelId} onPress={pressBook} />
-        <MonthlyNotebook panelId={panelId} ids={MONTHLY_BLOGS} shownId={shownId} month={month} open={open} loading={needs} onOpen={openBlog} onClose={() => setOpen(false)} />
+        <MonthlyNotebook panelId={panelId} ids={MONTHLY_BLOGS} shownId={shownId} month={month} open={open} loading={needs} onClose={() => setOpen(false)} />
       </> : <p className="bl-empty">이번 달에 글을 올린 블로그가 아직 없어요.</p>}
     </div>
   );

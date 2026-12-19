@@ -35,7 +35,7 @@
 .bm-fold.is-open { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
 .bm-fold-in { min-height: 0; overflow: hidden; margin-inline: -30px; padding-inline: 30px; }
 
-.bm-note { --turn: 0.7s; --wait: 0s; position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: 440px; margin: 34px 44px 44px 0; perspective: 4000px; color: var(--bm-ink); translate: -25% 0; transition: translate var(--turn) ease-in-out var(--wait); }
+.bm-note { --turn: 0.7s; --wait: 0s; position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: 468px; margin: 34px 118px 44px 0; perspective: 4000px; color: var(--bm-ink); translate: -25% 0; transition: translate var(--turn) ease-in-out var(--wait); }
 /* Opening: the desk comes first, then the cover turns. Closing: the cover first, then the desk. */
 .bm-fold.is-open .bm-note { --wait: 0.25s; }
 .bm-fold.is-open .bm-note { translate: 0 0; }
@@ -53,7 +53,7 @@
   .bm-fold, .bm-note, .bm-sheet.is-left, .bm-sheet.is-left::after, .bl .bm-book { transition: none; animation: none !important; }
 }
 /* Wire binding down the middle. */
-.bm-note::before { content: ""; position: absolute; z-index: 2; inset: 14px auto 14px calc(50% - 17px); width: 34px; background: radial-gradient(circle 4px at 4px 10px, var(--bm-desk) 96%, transparent) 0 0 / 34px 24px, radial-gradient(circle 4px at 30px 10px, var(--bm-desk) 96%, transparent) 0 0 / 34px 24px, repeating-linear-gradient(transparent 0 8px, var(--bm-wire) 8px 12px, transparent 12px 24px); }
+.bm-note::before { content: ""; position: absolute; z-index: 2; inset: 14px auto auto calc(50% - 17px); width: 34px; height: round(down, 100% - 28px, 24px); background: radial-gradient(circle 4px at 4px 10px, var(--bm-desk) 96%, transparent) 0 0 / 34px 24px, radial-gradient(circle 4px at 30px 10px, var(--bm-desk) 96%, transparent) 0 0 / 34px 24px, repeating-linear-gradient(transparent 0 8px, var(--bm-wire) 8px 12px, transparent 12px 24px); }
 .bm-sheet { display: flex; flex-direction: column; min-width: 0; padding: 30px 44px 28px; }
 .bm-sheet.is-left { box-shadow: inset -30px 0 30px -30px rgb(0 0 0 / 0.28), 0 3px 0 var(--bm-rule), 0 16px 26px rgb(0 0 0 / 0.3); }
 .bm-sheet.is-right { box-shadow: inset 30px 0 30px -30px rgb(0 0 0 / 0.28), 0 3px 0 var(--bm-rule), 0 16px 26px rgb(0 0 0 / 0.3); }
@@ -97,12 +97,14 @@
 .bl .bm-note .bp-follow { border-color: var(--bm-green); background: transparent; color: var(--bm-green); }
 .bl .bm-note .bp-follow.is-on { background: var(--bm-green); color: var(--bm-on-green); }
 
-/* Index tabs on the right edge. */
+/* Index tabs on the right edge: the blog's 분류. Long names are cut; the pressed tab sticks out. */
 .bm-tabs { position: absolute; top: 16px; bottom: 16px; left: 100%; display: flex; flex-direction: column; gap: 4px; }
-.bm-tabs li { flex: 1; min-height: 0; max-height: 64px; }
-.bl .bm-tabs button { width: 34px; height: 100%; border-radius: 0 7px 7px 0; background: var(--book); color: var(--book-ink); font-size: 13px; font-weight: bold; writing-mode: vertical-rl; }
+.bm-tabs li { height: 42px; }
+.bl .bm-tabs button { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 106px; height: 100%; padding: 0 10px; border-radius: 0 7px 7px 0; background: var(--book); color: var(--book-ink); font-size: 14px; font-weight: bold; white-space: nowrap; }
+.bm-tabs span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bm-tabs small { flex: none; font-size: 12px; }
 .bl .bm-tabs button:hover { filter: brightness(1.08); }
-.bl .bm-tabs .is-open button { width: 44px; box-shadow: 0 3px 8px rgb(0 0 0 / 0.35); }
+.bl .bm-tabs .is-open button { width: 118px; box-shadow: 0 3px 8px rgb(0 0 0 / 0.35); }
 
 .is-c0 { --book: #a5301f; --book-ink: #ffffff; }
 .is-c1 { --book: #d3a52b; --book-ink: #241a02; }
@@ -113,7 +115,7 @@
 .is-c6 { --book: #e5b5a8; --book-ink: #3a1710; }
 .is-c7 { --book: #6b1f33; --book-ink: #ffffff; }
 
-/* Phone: two books a board; the notebook is one page over the other, bound at the top, and unfolds downwards. No index tabs. */
+/* Phone: two books a board; the notebook is one page over the other, bound at the top, and unfolds downwards. */
 .bl.is-phone .bm-month .bm-lead { margin: 16px 16px 14px; line-height: 1.5; }
 .bl.is-phone .bm-case { --place: 2; margin-inline: 12px; padding: 10px 10px 18px; background: linear-gradient(90deg, var(--bm-pine) 10px, transparent 10px calc(100% - 10px), var(--bm-pine) calc(100% - 10px)), linear-gradient(var(--bm-pine) 10px, transparent 10px calc(100% - 18px), var(--bm-pine) calc(100% - 18px)); }
 .bl.is-phone .bm-case li { min-height: 244px; padding: 32px 10px 14px; }
@@ -127,10 +129,16 @@
 .bl.is-phone .bm-fold.is-open .bm-sheet.is-left { animation: bm-appear 0.3s; }
 .bl.is-phone .bm-sheet.is-left::after { display: none; }
 .bl.is-phone .bm-sheet.is-right { border-radius: 0 0 10px 10px; box-shadow: 0 3px 0 var(--bm-rule), 0 16px 26px rgb(0 0 0 / 0.3); }
-.bl.is-phone .bm-note::before { inset: -14px 14px auto; width: auto; height: 34px; background: radial-gradient(circle 4px at 10px 28px, var(--bm-desk) 96%, transparent) 0 0 / 24px 34px, repeating-linear-gradient(90deg, transparent 0 8px, var(--bm-wire) 8px 12px, transparent 12px 24px) 0 0 / 100% 28px no-repeat; }
+.bl.is-phone .bm-note::before { inset: -14px 14px auto; margin-inline: auto; width: round(down, 100% - 28px, 24px); height: 34px; background: radial-gradient(circle 4px at 10px 28px, var(--bm-desk) 96%, transparent) 0 0 / 24px 34px, repeating-linear-gradient(90deg, transparent 0 8px, var(--bm-wire) 8px 12px, transparent 12px 24px) 0 0 / 100% 28px no-repeat; }
 .bl.is-phone .bm-sheet { padding: 20px 18px; box-shadow: none; }
 .bl.is-phone .bm-sheet.is-right { padding-top: 0; }
 .bl.is-phone .bm-sheet .bm-rules { display: none; }
-.bl.is-phone .bm-tabs { display: none; }
+/* The tabs lie in a row between the two pages. */
+.bl.is-phone .bm-sheet.is-right { order: 1; padding-top: 18px; }
+.bl.is-phone .bm-tabs { position: static; flex-direction: row; gap: 6px; overflow-x: auto; padding: 2px 18px 0; border-bottom: 2px solid var(--bm-rule); background: var(--bm-paper); }
+.bl.is-phone .bm-tabs li { flex: none; height: auto; max-width: 160px; }
+.bl.is-phone .bm-tabs button { width: 100%; height: 36px; padding: 0 12px; border-radius: 7px 7px 0 0; }
+.bl.is-phone .bm-tabs li:not(.is-open) button { margin-top: 4px; height: 32px; }
+.bl.is-phone .bm-tabs .is-open button { width: 100%; box-shadow: none; }
 .bl.is-phone .bm-act > * { padding-inline: 10px; }
 .bl.is-phone .bm-posts time { width: 70px; margin-right: 10px; }
