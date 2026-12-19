@@ -498,6 +498,8 @@
   --bl-board-list-w: 17.5rem;
   /* Colours: tinted layers over the cover photo and the floating tab bar, from the theme surface. */
   --bl-shade: rgba(0, 0, 0, 0.28);
+  --bl-viewer-bg: rgba(8, 11, 22, 0.94);
+  --bl-viewer-button: rgba(8, 11, 22, 0.66); /* dark disc, so the white icon shows on a white photo too */
   --bl-glass: color-mix(in srgb, var(--dl-bg) 30%, transparent);
   --bl-glass-strong: color-mix(in srgb, var(--dl-bg) 88%, transparent);
   --bl-on-cover: var(--pe-on-dark);
