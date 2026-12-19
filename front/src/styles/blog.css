@@ -928,12 +928,12 @@
 .bl-link-card-text small { color: var(--pe-muted); font-size: var(--bl-fs-small); }
 
 /* 블로그 홈 소개 · 인기글 (#410) and 홈편집 동의 · 공개 체크 */
-.bl-sections { display: grid; gap: var(--pe-s12); padding: var(--pe-s16) var(--bl-side); }
+.bl-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pe-s12); padding: var(--pe-s16) var(--bl-side); }
 .bl-section-intro { display: grid; gap: var(--pe-s6); color: var(--pe-ink); }
 .bl-section-intro p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bl-section-intro a { display: inline-flex; align-items: center; gap: var(--pe-s4); color: var(--pe-muted); font-size: var(--bl-fs-meta); }
 .bl-section-popular h2 { margin: 0 0 var(--pe-s6); font-size: var(--bl-fs-body); }
-.bl-section-popular ol { display: grid; gap: var(--pe-s6); margin: 0; padding-left: var(--pe-s20); }
+.bl-section-popular ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pe-s6); margin: 0; padding-left: var(--pe-s20); }
 .bl-section-popular li { display: flex; justify-content: space-between; gap: var(--pe-s12); }
 .bl-section-popular li a { min-width: 0; overflow: hidden; color: var(--pe-ink); text-overflow: ellipsis; white-space: nowrap; }
 .bl-section-popular small { flex: none; color: var(--pe-muted); }
