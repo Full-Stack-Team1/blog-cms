@@ -652,17 +652,7 @@
 /* Blogs of the month (/blog/monthly) */
 .bm-lead { margin: 0 var(--bl-side) var(--pe-s16); color: var(--pe-muted); font-size: var(--bl-fs-body); }
 .bl.is-portal .bm-lead { margin-left: 0; margin-right: 0; }
-.bm-list { display: grid; gap: var(--pe-s12); padding: 0 var(--bl-side) var(--pe-s40); }
-.bl.is-portal .bm-list { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 0 var(--pe-s40); }
-.bm-blog { padding: var(--pe-s16); border: 1px solid var(--pe-line); }
 .bm-head { display: flex; align-items: center; gap: var(--pe-s8); }
-.bm-who { display: flex; align-items: center; gap: var(--pe-s12); flex: 1; min-width: 0; }
-.bm-who span { display: grid; min-width: 0; }
-.bm-who b { overflow: hidden; font-size: var(--bl-fs-board); white-space: nowrap; text-overflow: ellipsis; }
-.bm-who small { color: var(--pe-muted); font-size: var(--bl-fs-meta); }
-.bl .bm-intro { margin: var(--pe-s10) 0; color: var(--pe-text); font-size: var(--bl-fs-body); }
-.bm-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--pe-s4); }
-.bm-photos img { width: 100%; aspect-ratio: var(--pe-ratio-square); object-fit: cover; background: var(--pe-thumb-bg); }
 .bp-row-comment { display: inline-flex; align-items: center; gap: var(--pe-s4); color: var(--pe-text); }
 .bl-post-comments { scroll-margin-top: var(--pe-s24); }
 /* Theme · log out · ☰ at the top right, restored under .bl (the global button reset would change them). */

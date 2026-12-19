@@ -44,7 +44,7 @@ describe("넓은 화면 블로그 첫 화면", () => {
     cleanup();
     render(<BlogApp slug={["monthly"]} category={null} />);
     expect(screen.getByRole("link", { name: "이달의 블로그" }).getAttribute("aria-current")).toBe("page");
-    expect(document.querySelectorAll(".bm-blog")).toHaveLength(MONTHLY_BLOGS.length);
+    expect(document.querySelectorAll(".bm-book")).toHaveLength(MONTHLY_BLOGS.length);
   });
 
   it("'서로이웃'을 고르면 서로이웃 글만 남는다", () => {

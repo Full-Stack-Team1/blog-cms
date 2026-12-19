@@ -160,7 +160,6 @@
 .bl.is-portal .bl-subpage { overflow: hidden; min-height: 0; margin-block: 40px; padding: 0 32px 32px; border-radius: 8px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
 .bl.is-portal .bl-subpage::before { margin: 0 -32px 8px; }
 .bl-wide-subhead h1 { font-family: var(--lt-serif); font-weight: bold; }
-.bm-list > li { border-radius: 6px; border-style: dashed; }
 
 /* ---- Blog and post: a post is one letter sheet ---- */
 .bl.is-wide .bl-main { background: var(--lt-page); }
