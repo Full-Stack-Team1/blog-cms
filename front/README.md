@@ -17,6 +17,7 @@ pnpm dev        # http://localhost:5173 (첫 화면 /blog)
 pnpm check      # 타입 검사
 pnpm test       # 화면 테스트 (하드코딩 검사 포함)
 pnpm build      # 배포용 빌드 (front/dist)
+pnpm e2e        # 브라우저 자동 테스트 (아래 "브라우저 자동 테스트")
 ```
 
 ### 화면만 볼 때와 서버까지 볼 때
@@ -27,6 +28,16 @@ pnpm build      # 배포용 빌드 (front/dist)
 | `front`에서 `pnpm build` → `backend`에서 `pnpm dev` | http://localhost:8787/blog | 실제 서버 API와 로컬 D1·R2(내 컴퓨터). 이메일 회원가입·로그인, 글 저장·발행 등 서버 동작을 확인할 때 씁니다. 장소·지도·길찾기는 `/.dev.vars`에 키가 있어야 합니다(`/.dev.vars.example`) |
 
 - `pnpm dev`에서 `VITE_AUTH_MODE=api`로 실행하면 화면 전용 로그인을 끄지만, Vite에는 `/api` 중계 설정이 없어 서버 응답을 받으려면 위 두 번째 방법을 씁니다.
+
+### 브라우저 자동 테스트 (E2E, #612)
+
+`pnpm e2e` 하나로 빌드하고, 로컬 서버를 띄우고, 실제 Chrome으로 유저 시나리오를 차례로 해 봅니다. 1분 남짓 걸립니다.
+
+- **필요한 것:** `front`와 `backend`에서 각각 `pnpm install`, 설치된 Chrome. 8799 포트가 비어 있어야 합니다.
+- **하는 일:** 회원가입 → 로그인(틀린 비밀번호 포함) → 글쓰기와 발행 → 댓글과 답글 → 휴지통과 복구 → 남의 글 권한 → 신고와 관리자 숨김 → 휴대폰 크기에서 댓글.
+- **데이터:** 돌릴 때마다 `front/e2e/.data`에 로컬 D1을 새로 만들고 마이그레이션을 모두 적용합니다. 개발용 `.wrangler` 데이터와 `/.dev.vars`의 키, 운영 사이트는 쓰지 않습니다.
+- **실패하면:** 그때 화면과 기록이 `front/e2e/.results`에 남습니다. 기록은 `pnpm exec playwright show-trace <trace.zip>`으로 봅니다.
+- 시나리오는 `e2e/stories.e2e.ts`, 화면에서 하는 동작은 `e2e/pages.ts`에 있습니다. 앞 시나리오의 글을 뒤에서 이어 쓰므로 하나가 실패하면 나머지는 돌지 않습니다.
 
 ## 주소
 
@@ -61,7 +72,8 @@ front/
 │   ├── utils/              # 서버 호출(api.ts·server-data.ts), 주소·보기 규칙, TipTap 본문(editor-doc.ts·rich-doc.ts), 지도 SDK·길찾기
 │   ├── ui/                 # 공통 부품(Dialog·IconButton·Segmented), tokens.css(디자인 토큰), theme.ts, lib/cn.ts(Tailwind 클래스 합치기)
 │   └── styles/             # 화면 스타일(값은 tokens.css의 var(--…)만), tailwind.css(Tailwind 설정)
-└── test/                   # 화면 테스트(vitest + jsdom)
+├── test/                   # 화면 테스트(vitest + jsdom)
+└── e2e/                    # 브라우저 자동 테스트(Playwright, 로컬 D1 서버)
 ```
 
 ## Tailwind CSS + shadcn/ui (#128)
