@@ -24,6 +24,8 @@ function markWrap(mark: NonNullable<JSONContent["marks"]>[number], child: ReactN
     case "code": return <code key={key} className="bl-rich-inline-code">{child}</code>;
     case "superscript": return <sup key={key}>{child}</sup>;
     case "subscript": return <sub key={key}>{child}</sub>;
+    // 문장 의견 (#610): put in by utils/post-opinions.ts after cleaning, never part of a saved document.
+    case "opinion": return <mark key={key} className={`bl-op-quote${a.open ? " is-open" : ""}`}>{child}</mark>;
     case "highlight": return <mark key={key} style={{ background: a.color }}>{child}</mark>;
     case "link": return SAFE_HREF(a.href) ? <a key={key} href={a.href} target="_blank" rel="noopener noreferrer nofollow">{child}</a> : child;
     case "textStyle": {
@@ -41,10 +43,11 @@ function draw(node: JSONContent, key: string, title: string): ReactNode {
   switch (node.type) {
     case "text": return (node.marks ?? []).reduceRight<ReactNode>((child, m, i) => markWrap(m, child, `${key}m${i}`), node.text);
     case "hardBreak": return <br key={key} />;
-    case "paragraph": return <p key={key} style={align}>{node.content?.length ? kids() : <br />}</p>;
+    case "opinionMark": return <button key={key} type="button" className="bl-op-mark" data-op-key={a.key} data-count={a.count || undefined} aria-expanded={!!a.open} aria-label={a.count ? `이 문장의 의견 ${a.count}개` : "의견 쓰는 문장"} />;
+    case "paragraph": return <p key={key} data-text="" style={align}>{node.content?.length ? kids() : <br />}</p>;
     case "heading": {
       const H = `h${Math.min(Math.max(Number(a.level) || 3, 2), 6)}` as "h2";
-      return <H key={key} style={align}>{kids()}</H>;
+      return <H key={key} data-text="" style={align}>{kids()}</H>;
     }
     case "bulletList": return <ul key={key}>{kids()}</ul>;
     case "orderedList": return <ol key={key} start={a.start} type={a.type}>{kids()}</ol>;
@@ -75,8 +78,9 @@ function draw(node: JSONContent, key: string, title: string): ReactNode {
 }
 
 /** The document, cleaned to what the server allows before drawing (a post saved before the rules changed draws safely too). */
-export function RichDocView({ doc, title = "글", className = "bl-rich" }: { doc: JSONContent; title?: string; className?: string }) {
-  const clean = cleanNode(doc)[0] ?? { type: "doc" };
+export function RichDocView({ doc, title = "글", className = "bl-rich", decorate }: { doc: JSONContent; title?: string; className?: string; decorate?: (clean: JSONContent) => JSONContent }) {
+  const safe = cleanNode(doc)[0] ?? { type: "doc" };
+  const clean = decorate ? decorate(safe) : safe;
   return (
     <div className={className}>
       {(clean.content ?? []).map((n, i) => {

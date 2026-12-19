@@ -9,7 +9,7 @@ import { blogHref } from "@/utils/blog-routes";
 import { dotDateTime } from "@/utils/blog-view";
 import { isServerId, postIdOfSlug } from "@/utils/server-data";
 import { PhotoViewerArea } from "@/components/blog/photo-viewer";
-import { RichDocView } from "@/components/blog/rich-doc-view";
+import { PostOpinions } from "@/components/blog/post-opinions";
 import { LegalFooter } from "@/screens/legal/legal-footer";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { LOGO_WORD } from "@/utils/brand";
@@ -51,7 +51,7 @@ export function GuestPostPage({ id: key, next }: { id: string; next: string }) {
               <h1>{post.title}</h1>
               <p className="bl-post-meta"><time dateTime={post.publishedAt}>{dotDateTime(post.publishedAt)}</time></p>
             </header>
-            <PhotoViewerArea><RichDocView doc={post.doc} title={post.title} className="bl-post-body bl-rich" /></PhotoViewerArea>
+            <PhotoViewerArea><PostOpinions postId={post.id} doc={post.doc} title={post.title} loginHref={login} className="bl-post-body bl-rich" /></PhotoViewerArea>
             <p className="bl-empty">공감·댓글과 다른 글은 로그인하면 볼 수 있어요. <Link to={login}>로그인</Link></p>
           </article>
         )}

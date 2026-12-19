@@ -16,6 +16,7 @@ import { restoredVisit } from "@/hooks/use-scroll-memory";
 import { PostActions } from "@/components/blog/post-actions";
 import { CommentList } from "@/components/blog/comment-list";
 import { tagHref } from "@/components/blog/tag-list";
+import { PostOpinions } from "@/components/blog/post-opinions";
 import { PhotoViewerArea, ZoomPhoto } from "@/components/blog/photo-viewer";
 import { RichDocView } from "@/components/blog/rich-doc-view";
 import { CategoryNoticeAlert } from "./components/category-notice-alert";
@@ -43,7 +44,7 @@ export function BlogPostPage({ id: key }: { id: string }) {
 }
 
 function PostView({ id }: { id: string }) {
-  const { phone, b: { setSheet } } = useBlogCtx();
+  const { phone, b: { setSheet, say } } = useBlogCtx();
   const goBack = useGoBack(blogHref.feed);
   useServerData();
   // A real post: its whole text and its comments from the server (the list only had the first lines).
@@ -135,7 +136,8 @@ function PostView({ id }: { id: string }) {
       </header>
       {/* 단락 앞뒤 공백 (콘텐츠 설정, A20): 문단 사이를 넓힌다. */}
       <PhotoViewerArea>
-      {post.doc ? <RichDocView doc={post.doc} title={post.title} className={`bl-post-body bl-rich${share?.paragraphSpace ? " is-spaced" : ""}`} /> : <div className={`bl-post-body${share?.paragraphSpace ? " is-spaced" : ""}`}>
+      {post.doc && isServerId(post.id) && !usesLocalAuth() ? <PostOpinions key={post.id} postId={post.id} doc={post.doc} title={post.title} say={say} className={`bl-post-body bl-rich${share?.paragraphSpace ? " is-spaced" : ""}`} />
+      : post.doc ? <RichDocView doc={post.doc} title={post.title} className={`bl-post-body bl-rich${share?.paragraphSpace ? " is-spaced" : ""}`} /> : <div className={`bl-post-body${share?.paragraphSpace ? " is-spaced" : ""}`}>
         {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part, i) => part.kind === "text"
           ? <p key={part.key}>{part.text}</p>
           : <ZoomPhoto key={part.key} src={part.src} alt={`${post.title} 사진`} loading={i === 0 ? undefined : "lazy"} />)}
