@@ -34,7 +34,6 @@ import { StatsPage } from "@/screens/blog-stats";
 import { ManageScreen } from "@/screens/blog-manage";
 import { SettingsScreen } from "@/screens/blog-settings";
 import { PageHead } from "@/components/blog/page-head";
-import { PageScenes } from "@/components/blog/page-scenes";
 import { MyComments } from "@/screens/blog-my-comments";
 import { ExplorePage } from "@/screens/blog-explore";
 import { NoticePage } from "@/screens/blog-notice";
@@ -131,7 +130,7 @@ export default function BlogApp({ slug, category, me = "나" }: { slug: string[]
         {!phone && !inPortal && !admin && <BlogSidebar route={route} />}
         {/* Same place as on the blog home: top right (the home has them in its top bar). */}
         {!phone && !inPortal && !admin && <div className="bl-wide-tools"><BlogMenuButtons /></div>}
-        <main className="bl-main">{manage !== null ? <ManageScreen page={manage} phone={phone} /> : settings !== null ? <SettingsScreen page={settings} phone={phone} /> : page}{inPortal && <PageScenes screen={route.screen} />}</main>
+        <main className="bl-main">{manage !== null ? <ManageScreen page={manage} phone={phone} /> : settings !== null ? <SettingsScreen page={settings} phone={phone} /> : page}</main>
         {phone && !guest && !NO_TABS.has(route.screen) && !inRoom && <BlogBottomTabs route={route} />}
         {/* Desktop: the floating 메시지 button and its box on every blog screen (R6). Phones use the bottom tab (R7). */}
         {layout === false && !guest && <><ChatPanel /><ChatLauncher /></>}

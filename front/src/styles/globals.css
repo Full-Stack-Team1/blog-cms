@@ -8,7 +8,7 @@
 @import "./blog-settings.css";
 @import "./login.css";
 @import "./onboarding.css";
-@import "./pixel.css";
+@import "./letter.css";
 * {
   box-sizing: border-box;
 }
