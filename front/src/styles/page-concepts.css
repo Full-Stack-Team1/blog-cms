@@ -1,9 +1,8 @@
-/* 화면마다 다른 컨셉 (팀장 2026-12-19, 팀원 시안 여섯 장): 한 가지 꾸밈에 매몰되지 않고 화면의 쓰임에 맞춘다.
-   - 블로그 홈: 편지(새 편지가 왔습니다) — letter.css
-   - 글 보기: 남색 바탕의 편지지 / 방명록: 우체통과 엽서
-   - 내 블로그(목록): 펼친 공책, 분류는 공책 옆 색 견출지 / 갤러리 보기: 필름
-   - 주제별 보기: 도서관 책장 / 이달의 블로그: 카세트테이프 / 레지스트로 소식: 신문
-   화면은 .bl[data-screen]으로 가린다. 움직이는 장식은 없다. letter.css 다음에 읽는다. */
+/* A different concept per screen (team lead 2026-12-19, from the team's six mockups), each fitting what the screen is for:
+   home = letter (letter.css), post = letter sheet, guestbook = mailbox, blog list = notebook, gallery = film,
+   explore = library, monthly blogs = cassette tapes, Registro news = newspaper.
+   Screens are picked with .bl[data-screen]. Wide-only layouts use :not(.is-phone); phones get their own fitted rules at the end.
+   No moving decorations. Loaded after letter.css. */
 
 :root {
   --cp-note-wall: #2f5d46;
@@ -20,6 +19,7 @@
   --cp-lib-wall: #dfe4d6;
   --cp-lib-wood: #8a5a35;
   --cp-lib-wood-dark: #6b4426;
+  --cp-lib-label: #8a5a35;
   --cp-tape-bg: #f0b429;
   --cp-tape-body: #2b2b2b;
   --cp-tape-label: #fbf6ea;
@@ -34,11 +34,12 @@
   --cp-note-paper: #222c4b;
   --cp-note-rule: #2f3b62;
   --cp-note-margin: #7a3d45;
-  --cp-film-hole: #161e38;
+  --cp-film-hole: #cfc6b0;
   --cp-letter-night: #0e1426;
   --cp-lib-wall: #1f2620;
   --cp-lib-wood: #5a3a22;
   --cp-lib-wood-dark: #3f2816;
+  --cp-lib-label: #d9a06a;
   --cp-tape-bg: #4a3a12;
   --cp-tape-label: #f3ead8;
   --cp-news-paper: #1b1b1b;
@@ -46,77 +47,77 @@
   --cp-news-rule: #d8d8d0;
 }
 
-/* ================= 내 블로그 = 펼친 공책 ================= */
-.bl[data-screen="blog"] .bl-main { background: var(--cp-note-wall); }
-.bl[data-screen="blog"] .bl-home { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto auto 1fr; max-width: 1180px; margin: 40px auto; border-radius: 6px; background: var(--cp-note-paper); box-shadow: 0 18px 40px rgb(0 0 0 / 0.3); }
-/* 왼쪽 쪽: 제목·소개·인기글. 가운데 접힌 자리 그림자 */
-.bl[data-screen="blog"] .bl-wide-head, .bl[data-screen="blog"] .bl-sections { grid-column: 1; background: linear-gradient(90deg, transparent calc(100% - 26px), rgb(0 0 0 / 0.08)); }
-.bl[data-screen="blog"] .bl-wide-head { grid-row: 1; justify-items: start; padding: 40px 32px 16px; border-bottom: 0; border-radius: 6px 0 0 0; }
-.bl[data-screen="blog"] .bl-wide-head h1 { font-family: var(--lt-serif); font-size: 30px; font-weight: bold; }
-.bl[data-screen="blog"] .bl-wide-head p { color: var(--dl-muted); }
-.bl[data-screen="blog"] .bl-sections { grid-row: 2 / span 2; align-content: start; gap: 22px; padding: 8px 32px 40px; border-radius: 0 0 0 6px; }
-.bl[data-screen="blog"] .bl-section-intro p { font-family: var(--cp-hand); font-size: 20px; line-height: 1.5; color: var(--lt-red); }
-.bl[data-screen="blog"] .bl-section-popular h2 { font-family: var(--lt-serif); font-size: 17px; }
-.bl[data-screen="blog"] .bl-section-popular ol { gap: 0; padding-left: 0; list-style: none; }
-.bl[data-screen="blog"] .bl-section-popular li { padding: 8px 0; border-bottom: 1px solid var(--cp-note-rule); }
-.bl[data-screen="blog"] .bl-section-popular li a::before { content: "☐ "; color: var(--dl-faint); }
-/* 오른쪽 쪽: 줄 그은 공책 종이에 글 목록 */
-.bl[data-screen="blog"] .bl-board, .bl[data-screen="blog"] .bl-home > :is(.bl-cards, .bl-rows, .bl-grid, .bl-empty) { grid-column: 2; max-width: none; margin: 0; }
-.bl[data-screen="blog"] .bl-board { grid-row: 1; align-self: end; padding: 32px 40px 8px 56px; }
-.bl[data-screen="blog"] .bl-home > :is(.bl-cards, .bl-rows, .bl-grid, .bl-empty) { grid-row: 2 / span 2; align-self: start; padding: 0 40px 40px 56px; background: linear-gradient(90deg, transparent 36px, var(--cp-note-margin) 36px 37px, transparent 37px) no-repeat; }
-.bl[data-screen="blog"] .bl-card { padding: 22px 0 12px; border-bottom: 1px solid var(--cp-note-rule); }
-.bl[data-screen="blog"] .bl-card-title { font-size: 21px; }
-.bl[data-screen="blog"] .bl-card-photo { border: 6px solid var(--lt-stamp-edge); box-shadow: 0 3px 8px rgb(0 0 0 / 0.15); transform: rotate(1.5deg); }
-.bl[data-screen="blog"] .bl-card:nth-child(even) .bl-card-photo { transform: rotate(-1.5deg); }
-.bl[data-screen="blog"] .bl-board-write { background: var(--cp-tab-3); }
-/* 분류는 공책 옆에 붙인 색 견출지 */
-.bl[data-screen="blog"] a.bl-side-title + .bl-side-list a { display: block; margin: 4px 0; padding: 6px 10px; border-left: 5px solid var(--cp-tab-1); border-radius: 0 6px 6px 0; background: var(--lt-paper); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
-.bl[data-screen="blog"] a.bl-side-title + .bl-side-list li:nth-child(4n + 2) a { border-left-color: var(--cp-tab-2); }
-.bl[data-screen="blog"] a.bl-side-title + .bl-side-list li:nth-child(4n + 3) a { border-left-color: var(--cp-tab-3); }
-.bl[data-screen="blog"] a.bl-side-title + .bl-side-list li:nth-child(4n + 4) a { border-left-color: var(--cp-tab-4); }
+/* ================= Blog list = an open notebook ================= */
+.bl:not(.is-phone)[data-screen="blog"] .bl-main { background: var(--cp-note-wall); }
+.bl:not(.is-phone)[data-screen="blog"] .bl-home { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto auto 1fr; margin: 24px; border-radius: 6px; background: var(--cp-note-paper); box-shadow: 0 18px 40px rgb(0 0 0 / 0.3); }
+/* Left page: title, intro, popular posts; a shadow where the pages fold. */
+.bl:not(.is-phone)[data-screen="blog"] .bl-wide-head, .bl:not(.is-phone)[data-screen="blog"] .bl-sections { grid-column: 1; background: linear-gradient(90deg, transparent calc(100% - 26px), rgb(0 0 0 / 0.08)); }
+.bl:not(.is-phone)[data-screen="blog"] .bl-wide-head { grid-row: 1; justify-items: start; padding: 40px 32px 16px; border-bottom: 0; border-radius: 6px 0 0 0; }
+.bl:not(.is-phone)[data-screen="blog"] .bl-wide-head h1 { font-family: var(--lt-serif); font-size: 30px; font-weight: bold; }
+.bl:not(.is-phone)[data-screen="blog"] .bl-wide-head p { color: var(--dl-muted); }
+.bl:not(.is-phone)[data-screen="blog"] .bl-sections { grid-row: 2 / span 2; align-content: start; gap: 22px; padding: 8px 32px 40px; border-radius: 0 0 0 6px; }
+.bl:not(.is-phone)[data-screen="blog"] .bl-section-intro p { font-family: var(--cp-hand); font-size: 20px; line-height: 1.5; color: var(--lt-red); }
+.bl:not(.is-phone)[data-screen="blog"] .bl-section-popular h2 { font-family: var(--lt-serif); font-size: 17px; }
+.bl:not(.is-phone)[data-screen="blog"] .bl-section-popular ol { gap: 0; padding-left: 0; list-style: none; }
+.bl:not(.is-phone)[data-screen="blog"] .bl-section-popular li { padding: 8px 0; border-bottom: 1px solid var(--cp-note-rule); }
+.bl:not(.is-phone)[data-screen="blog"] .bl-section-popular li a::before { content: "☐ "; color: var(--dl-faint); }
+/* Right page: the post list on ruled paper. */
+.bl:not(.is-phone)[data-screen="blog"] .bl-board, .bl:not(.is-phone)[data-screen="blog"] .bl-home > :is(.bl-cards, .bl-rows, .bl-grid, .bl-empty) { grid-column: 2; max-width: none; margin: 0; }
+.bl:not(.is-phone)[data-screen="blog"] .bl-board { grid-row: 1; align-self: end; padding: 32px 40px 8px 56px; }
+.bl:not(.is-phone)[data-screen="blog"] .bl-home > :is(.bl-cards, .bl-rows, .bl-grid, .bl-empty) { grid-row: 2 / span 2; align-self: start; padding: 0 40px 40px 56px; background: linear-gradient(90deg, transparent 36px, var(--cp-note-margin) 36px 37px, transparent 37px) no-repeat; }
+.bl:not(.is-phone)[data-screen="blog"] .bl-card { padding: 22px 0 12px; border-bottom: 1px solid var(--cp-note-rule); }
+.bl:not(.is-phone)[data-screen="blog"] .bl-card-title { font-size: 21px; }
+.bl:not(.is-phone)[data-screen="blog"] .bl-card-photo { border: 6px solid var(--lt-stamp-edge); box-shadow: 0 3px 8px rgb(0 0 0 / 0.15); transform: rotate(1.5deg); }
+.bl:not(.is-phone)[data-screen="blog"] .bl-card:nth-child(even) .bl-card-photo { transform: rotate(-1.5deg); }
+.bl:not(.is-phone)[data-screen="blog"] .bl-board-write { background: var(--cp-tab-3); }
+/* Categories are coloured index tabs. */
+.bl:not(.is-phone)[data-screen="blog"] a.bl-side-title + .bl-side-list a { display: block; margin: 4px 0; padding: 6px 10px; border-left: 5px solid var(--cp-tab-1); border-radius: 0 6px 6px 0; background: var(--lt-paper); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.bl:not(.is-phone)[data-screen="blog"] a.bl-side-title + .bl-side-list li:nth-child(4n + 2) a { border-left-color: var(--cp-tab-2); }
+.bl:not(.is-phone)[data-screen="blog"] a.bl-side-title + .bl-side-list li:nth-child(4n + 3) a { border-left-color: var(--cp-tab-3); }
+.bl:not(.is-phone)[data-screen="blog"] a.bl-side-title + .bl-side-list li:nth-child(4n + 4) a { border-left-color: var(--cp-tab-4); }
 
-/* ---- 갤러리 보기 = 필름 ---- */
-.bl[data-screen="blog"] .bl-home > .bl-grid { grid-template-columns: repeat(3, 1fr); gap: 0; padding: 26px 14px; border-radius: 4px; background: radial-gradient(circle at center, var(--cp-film-hole) 0 4px, transparent 4.5px) 0 7px / 18px 18px repeat-x, radial-gradient(circle at center, var(--cp-film-hole) 0 4px, transparent 4.5px) 0 calc(100% - 7px) / 18px 18px repeat-x, var(--cp-film); margin: 0 40px 40px 56px; }
-.bl[data-screen="blog"] .bl-home > .bl-grid li { padding: 6px; }
-.bl[data-screen="blog"] .bl-home > .bl-grid a { aspect-ratio: 4 / 3; border-radius: 2px; }
+/* ---- Gallery view = a film strip ---- */
+.bl:not(.is-phone)[data-screen="blog"] .bl-home > .bl-grid { grid-template-columns: repeat(3, 1fr); gap: 0; padding: 26px 14px; border-radius: 4px; background: radial-gradient(circle at center, var(--cp-film-hole) 0 4px, transparent 4.5px) 0 7px / 18px 18px repeat-x, radial-gradient(circle at center, var(--cp-film-hole) 0 4px, transparent 4.5px) 0 calc(100% - 7px) / 18px 18px repeat-x, var(--cp-film); margin: 0 40px 40px 56px; }
+.bl:not(.is-phone)[data-screen="blog"] .bl-home > .bl-grid li { padding: 6px; }
+.bl:not(.is-phone)[data-screen="blog"] .bl-home > .bl-grid a { aspect-ratio: 4 / 3; border-radius: 2px; }
 
-/* ================= 글 보기 = 남색 바탕의 편지지 ================= */
-.bl[data-screen="post"] .bl-main { background: var(--cp-letter-night); }
-.bl[data-screen="post"] .bl-post { max-width: 760px; padding: 0 56px 40px; }
-.bl[data-screen="post"] .bl-post-body { padding-inline: 0; background: repeating-linear-gradient(transparent 0 calc(1.9em - 1px), var(--dl-line) calc(1.9em - 1px) 1.9em); line-height: 1.9; }
-.bl[data-screen="post"] .bl-post-head { text-align: left; }
-.bl[data-screen="post"] .bl-post-head h1 { padding-right: 110px; font-size: 32px; }
-.bl[data-screen="post"] .bl-author-card { justify-content: flex-end; border: 0; background: none; }
-.bl[data-screen="post"] .bl-author-card b { font-family: var(--cp-hand); font-size: 24px; color: var(--dl-ink); }
-.bl[data-screen="post"] .bl-author-card b::after { content: " 드림"; }
-.bl[data-screen="post"] .bl-wide-tools { background: transparent; }
+/* ================= Post = a letter sheet on navy ================= */
+.bl:not(.is-phone)[data-screen="post"] .bl-main { background: var(--cp-letter-night); }
+.bl:not(.is-phone)[data-screen="post"] .bl-post { max-width: 760px; padding: 0 56px 40px; }
+.bl:not(.is-phone)[data-screen="post"] .bl-post-body { padding-inline: 0; background: repeating-linear-gradient(transparent 0 calc(1.9em - 1px), var(--dl-line) calc(1.9em - 1px) 1.9em); line-height: 1.9; }
+.bl:not(.is-phone)[data-screen="post"] .bl-post-head { text-align: left; }
+.bl:not(.is-phone)[data-screen="post"] .bl-post-head h1 { padding-right: 110px; font-size: 32px; }
+.bl:not(.is-phone)[data-screen="post"] .bl-author-card { justify-content: flex-end; border: 0; background: none; }
+.bl:not(.is-phone)[data-screen="post"] .bl-author-card b { font-family: var(--cp-hand); font-size: 24px; color: var(--dl-ink); }
+.bl:not(.is-phone)[data-screen="post"] .bl-author-card b::after { content: " 드림"; }
+.bl:not(.is-phone)[data-screen="post"] .bl-wide-tools { background: transparent; }
 
-/* ================= 방명록 = 우체통과 엽서 ================= */
-.bl[data-screen="guestbook"] .bl-guestbook { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; gap: 0 40px; max-width: 1080px; margin: 0 auto; padding: 40px 32px; }
-.bl[data-screen="guestbook"] .bl-guestbook::before { grid-column: 1; width: 150px; height: 210px; margin: 0 auto; }
-.bl[data-screen="guestbook"] .bl-wide-subhead { grid-column: 1; flex-direction: column; gap: 4px; padding: 12px 0 18px; }
-.bl[data-screen="guestbook"] .bl-wide-subhead h1 { font-size: 26px; }
-.bl[data-screen="guestbook"] .bl-wide-subhead h1::after { content: " · 우체통"; color: var(--lt-red); }
-.bl[data-screen="guestbook"] .bl-comment-form { grid-column: 1; display: grid; gap: 10px; padding: 0; border: 0; }
-.bl[data-screen="guestbook"] .bl-comment-form textarea { min-height: 110px; border-radius: 4px; background: var(--lt-paper); }
-.bl[data-screen="guestbook"] .bl-comment-form button { width: 100%; padding: 12px; border-radius: 4px; background: var(--lt-red); color: var(--lt-red-ink); font-weight: bold; }
-.bl[data-screen="guestbook"] .bl-guestbook > :is(.bl-guestbook-list, .bl-empty, .bl-guestbook-more) { grid-column: 2; grid-row: 1 / span 4; align-self: start; }
-.bl[data-screen="guestbook"] .bl-guestbook-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; border: 0; }
-.bl[data-screen="guestbook"] .bl-guestbook-list > li { position: relative; min-height: 150px; margin: 0; padding: 20px 80px 16px 20px; border: 0; border-radius: 2px; }
-/* 엽서 오른쪽 위 우표 자리 */
-.bl[data-screen="guestbook"] .bl-guestbook-list > li::after { content: ""; position: absolute; top: 14px; right: 14px; width: 44px; height: 52px; border: 1.5px dashed var(--lt-red); }
-.bl[data-screen="guestbook"] .bl-guestbook-list > li p { font-family: var(--cp-hand); font-size: 19px; line-height: 1.5; }
-.bl[data-screen="guestbook"] .bl-empty { padding: 60px 0; border: 1.5px dashed var(--dl-timeline); border-radius: 6px; text-align: center; }
+/* ================= Guestbook = a mailbox and postcards ================= */
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-guestbook { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; gap: 0 40px; max-width: 1080px; margin: 0 auto; padding: 40px 32px; }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-guestbook::before { grid-column: 1; width: 150px; height: 210px; margin: 0 auto; }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-wide-subhead { grid-column: 1; flex-direction: column; gap: 4px; padding: 12px 0 18px; }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-wide-subhead h1 { font-size: 26px; }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-wide-subhead h1::after { content: " · 우체통"; color: var(--lt-red); }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-comment-form { grid-column: 1; display: grid; gap: 10px; padding: 0; border: 0; }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-comment-form textarea { min-height: 110px; border-radius: 4px; background: var(--lt-paper); }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-comment-form button { width: 100%; padding: 12px; border-radius: 4px; background: var(--lt-red); color: var(--lt-red-ink); font-weight: bold; }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-guestbook > :is(.bl-guestbook-list, .bl-empty, .bl-guestbook-more) { grid-column: 2; grid-row: 1 / span 4; align-self: start; }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-guestbook-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; border: 0; }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-guestbook-list > li { position: relative; min-height: 150px; margin: 0; padding: 20px 80px 16px 20px; border: 0; border-radius: 2px; }
+/* The stamp box at a postcard's top right. */
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-guestbook-list > li::after { content: ""; position: absolute; top: 14px; right: 14px; width: 44px; height: 52px; border: 1.5px dashed var(--lt-red); }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-guestbook-list > li p { font-family: var(--cp-hand); font-size: 19px; line-height: 1.5; }
+.bl:not(.is-phone)[data-screen="guestbook"] .bl-empty { padding: 60px 0; border: 1.5px dashed var(--dl-timeline); border-radius: 6px; text-align: center; }
 
-/* ================= 주제별 보기 = 도서관 책장 ================= */
+/* ================= Explore = library shelves ================= */
 .bl[data-screen="explore"] .bl-main { background: var(--cp-lib-wall); }
 .bl[data-screen="explore"] .bl-subpage { background: transparent; box-shadow: none; }
 .bl[data-screen="explore"] .bl-subpage::before { display: none; }
 .bl[data-screen="explore"] .bl-wide-subhead h1 { font-size: 30px; }
-.bl[data-screen="explore"] .bl-wide-subhead h1::before { content: "도서관 · "; color: var(--cp-lib-wood); }
+.bl[data-screen="explore"] .bl-wide-subhead h1::before { content: "도서관 · "; color: var(--cp-lib-label); }
 .bl[data-screen="explore"] .bl-chips button { border-radius: 2px; border-color: var(--cp-lib-wood); }
 .bl[data-screen="explore"] .bl-chips button[aria-pressed="true"], .bl[data-screen="explore"] .bl-chips button.is-on { background: var(--cp-lib-wood); color: #fff; }
-/* 책은 세워 꽂고, 줄마다 나무 선반 */
+/* Books stand upright with a wooden shelf under each row. */
 .bl[data-screen="explore"] .bl-grid { grid-template-columns: repeat(6, 1fr); gap: 46px 14px; padding: 24px 10px 40px; background: linear-gradient(transparent calc(100% - 14px), var(--cp-lib-wood) calc(100% - 14px), var(--cp-lib-wood-dark)) 0 0 / 100% calc(var(--cp-book-h) + 46px); --cp-book-h: 220px; }
 .bl[data-screen="explore"] .bl-grid li { height: var(--cp-book-h); }
 .bl[data-screen="explore"] .bl-grid a { height: calc(var(--cp-book-h) - 14px); aspect-ratio: auto; border-radius: 2px 6px 6px 2px; box-shadow: inset 8px 0 0 rgb(0 0 0 / 0.22), inset 10px 0 0 rgb(255 255 255 / 0.15), 3px 4px 8px rgb(0 0 0 / 0.25); }
@@ -124,7 +125,7 @@
 .bl[data-screen="explore"] .bl-grid li:nth-child(5n + 2) a { transform: rotate(-2deg); transform-origin: bottom left; }
 .bl[data-screen="explore"] .bl-grid-text { background: var(--cp-tab-3); color: #fff; font-family: var(--lt-serif); font-size: 15px; }
 
-/* ================= 이달의 블로그 = 카세트테이프 ================= */
+/* ================= Monthly blogs = cassette tapes ================= */
 .bl[data-screen="monthly"] .bl-main { background: var(--cp-tape-bg); }
 .bl[data-screen="monthly"] .bl-subpage { background: transparent; box-shadow: none; }
 .bl[data-screen="monthly"] .bl-subpage::before { display: none; }
@@ -135,7 +136,7 @@
 [data-theme="dark"] .bl[data-screen="monthly"] .bm-lead { color: var(--cp-tape-label); }
 .bl[data-screen="monthly"] .bm-list { gap: 22px; }
 .bl[data-screen="monthly"] .bm-list > li { position: relative; padding: 16px 16px 64px; border: 0; border-radius: 14px; background: var(--cp-tape-body); box-shadow: 0 10px 22px rgb(0 0 0 / 0.28); }
-/* 라벨 종이: 블로그 이름을 손글씨로, 오른쪽에 A면 */
+/* The label: blog name in handwriting, side A at the right. */
 .bl[data-screen="monthly"] .bm-head { position: relative; padding: 12px 40px 12px 14px; border-radius: 6px 6px 0 0; background: repeating-linear-gradient(transparent 0 15px, rgb(192 57 43 / 0.18) 15px 16px), var(--cp-tape-label); }
 .bl[data-screen="monthly"] .bm-head::after { content: "A"; position: absolute; top: 10px; right: 14px; color: var(--lt-red); font-family: var(--cp-heavy); font-weight: 800; }
 .bl[data-screen="monthly"] .bm-head b { color: #1f2438; font-family: var(--cp-hand); font-size: 22px; }
@@ -143,26 +144,82 @@
 .bl[data-screen="monthly"] .bm-head .bp-follow { margin-right: 18px; }
 .bl[data-screen="monthly"] .bm-intro { margin: 0; padding: 8px 14px; background: var(--cp-tape-label); color: #2e3348; }
 .bl[data-screen="monthly"] .bm-photos { gap: 6px; padding: 10px; border-radius: 0 0 6px 6px; background: var(--cp-tape-label); }
-/* 아래쪽 테이프 릴 두 개 */
+/* Two tape reels at the bottom. */
 .bl[data-screen="monthly"] .bm-list > li::after { content: ""; position: absolute; left: 50%; bottom: 12px; width: 180px; height: 40px; translate: -50% 0; border-radius: 20px; background: radial-gradient(circle at 20px 20px, #fff 0 5px, #3a3a3a 5.5px 17px, #fff 17.5px 19px, transparent 19.5px), radial-gradient(circle at calc(100% - 20px) 20px, #fff 0 5px, #3a3a3a 5.5px 17px, #fff 17.5px 19px, transparent 19.5px), #444; }
 
-/* ================= 레지스트로 소식 = 신문 ================= */
-.bl[data-screen="issue"] .bl-main { background: var(--cp-news-paper); }
-.bl[data-screen="issue"] .bl-subpage { padding-top: 24px; border-radius: 0; background: var(--cp-news-paper); box-shadow: none; color: var(--cp-news-ink); }
-.bl[data-screen="issue"] .bl-subpage::before { content: "레지스트로"; display: block; height: auto; margin: 0 0 6px; padding-bottom: 6px; border-bottom: 3px double var(--cp-news-rule); background: none; color: var(--cp-news-ink); font-family: var(--cp-heavy); font-size: 84px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; text-align: center; }
-.bl[data-screen="issue"] .bl-wide-subhead { padding: 6px 0 10px; border-bottom: 1px solid var(--cp-news-rule); }
-.bl[data-screen="issue"] .bl-wide-subhead h1 { color: var(--cp-news-ink); font-family: var(--lt-serif); font-size: 20px; }
-.bl[data-screen="issue"] .bi-lead { color: var(--cp-news-ink); opacity: 0.75; font-family: var(--lt-serif); }
-.bl[data-screen="issue"] .bi-list { column-count: 2; column-gap: 40px; column-rule: 1px solid var(--cp-news-rule); }
-.bl[data-screen="issue"] .bi-list li { break-inside: avoid; border-bottom: 1px solid var(--cp-news-rule); }
-.bl[data-screen="issue"] .bi-list b { color: var(--cp-news-ink); font-family: var(--lt-serif); font-size: 22px; line-height: 1.35; }
-.bl[data-screen="issue"] .bi-list small { color: var(--cp-news-ink); opacity: 0.65; }
-.bl[data-screen="issue"] .bp-top, .bl[data-screen="issue"] .bp-top::before { filter: grayscale(1); }
+/* ================= Registro news = a newspaper ================= */
+.bl:not(.is-phone)[data-screen="issue"] .bl-main { background: var(--cp-news-paper); }
+.bl:not(.is-phone)[data-screen="issue"] .bl-subpage { padding-top: 24px; border-radius: 0; background: var(--cp-news-paper); box-shadow: none; color: var(--cp-news-ink); }
+.bl:not(.is-phone)[data-screen="issue"] .bl-subpage::before { content: "레지스트로"; display: block; height: auto; margin: 0 0 6px; padding-bottom: 6px; border-bottom: 3px double var(--cp-news-rule); background: none; color: var(--cp-news-ink); font-family: var(--cp-heavy); font-size: 84px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; text-align: center; }
+.bl:not(.is-phone)[data-screen="issue"] .bl-wide-subhead { padding: 6px 0 10px; border-bottom: 1px solid var(--cp-news-rule); }
+.bl:not(.is-phone)[data-screen="issue"] .bl-wide-subhead h1 { color: var(--cp-news-ink); font-family: var(--lt-serif); font-size: 20px; }
+.bl:not(.is-phone)[data-screen="issue"] .bi-lead { color: var(--cp-news-ink); opacity: 0.75; font-family: var(--lt-serif); }
+.bl:not(.is-phone)[data-screen="issue"] .bi-list { column-count: 2; column-gap: 40px; column-rule: 1px solid var(--cp-news-rule); }
+.bl:not(.is-phone)[data-screen="issue"] .bi-list li { break-inside: avoid; border-bottom: 1px solid var(--cp-news-rule); }
+.bl:not(.is-phone)[data-screen="issue"] .bi-list b { color: var(--cp-news-ink); font-family: var(--lt-serif); font-size: 22px; line-height: 1.35; }
+.bl:not(.is-phone)[data-screen="issue"] .bi-list small { color: var(--cp-news-ink); opacity: 0.65; }
+.bl:not(.is-phone)[data-screen="issue"] .bp-top, .bl:not(.is-phone)[data-screen="issue"] .bp-top::before { filter: grayscale(1); }
 
-/* 화면 아래 빈 곳까지 같은 바탕 */
-.bl:is([data-screen="blog"]) { background: var(--cp-note-wall); }
-.bl:is([data-screen="post"]) { background: var(--cp-letter-night); }
-.bl:is([data-screen="explore"]) { background: var(--cp-lib-wall); }
-.bl:is([data-screen="monthly"]) { background: var(--cp-tape-bg); }
-.bl:is([data-screen="issue"]) { background: var(--cp-news-paper); }
+/* The same background down to the bottom of the screen. */
+.bl[data-screen="blog"] { background: var(--cp-note-wall); }
+.bl[data-screen="post"] { background: var(--cp-letter-night); }
+.bl[data-screen="explore"] { background: var(--cp-lib-wall); }
+.bl[data-screen="monthly"] { background: var(--cp-tape-bg); }
+.bl[data-screen="issue"] { background: var(--cp-news-paper); }
 .bp-featured .bp-dots { display: none; }
+
+/* ================= Phones: the same concepts fitted to one narrow column ================= */
+/* Blog list = notebook: the cover stays, the list sits on one ruled page with a red margin line. */
+.bl.is-phone[data-screen="blog"] .bl-main { background: var(--cp-note-wall); }
+.bl.is-phone[data-screen="blog"] .bl-home { background: var(--cp-note-wall); }
+.bl.is-phone[data-screen="blog"] .bl-sections, .bl.is-phone[data-screen="blog"] .bl-board, .bl.is-phone[data-screen="blog"] .bl-home > :is(.bl-cards, .bl-rows, .bl-empty) { margin: 0 10px; background-color: var(--cp-note-paper); }
+.bl.is-phone[data-screen="blog"] .bl-sections { margin-top: 10px; padding-top: 18px; border-radius: 6px 6px 0 0; }
+.bl.is-phone[data-screen="blog"] .bl-section-intro p { font-family: var(--cp-hand); font-size: 19px; line-height: 1.5; color: var(--lt-red); }
+.bl.is-phone[data-screen="blog"] .bl-section-popular ol { padding-left: 0; list-style: none; }
+.bl.is-phone[data-screen="blog"] .bl-section-popular li { padding: 6px 0; border-bottom: 1px solid var(--cp-note-rule); }
+.bl.is-phone[data-screen="blog"] .bl-section-popular li a::before { content: "☐ "; color: var(--dl-faint); }
+.bl.is-phone[data-screen="blog"] .bl-board { border-top: 0; }
+.bl.is-phone[data-screen="blog"] .bl-home > :is(.bl-cards, .bl-rows, .bl-empty) { margin-bottom: 16px; padding-left: 14px; border-radius: 0 0 6px 6px; background-image: linear-gradient(90deg, transparent 8px, var(--cp-note-margin) 8px 9px, transparent 9px); }
+.bl.is-phone[data-screen="blog"] .bl-card { border-bottom-color: var(--cp-note-rule); }
+/* Gallery view = film strip, three frames across. */
+.bl.is-phone[data-screen="blog"] .bl-home > .bl-grid { gap: 0; margin: 0 10px 16px; padding: 22px 6px; background: radial-gradient(circle at center, var(--cp-film-hole) 0 3px, transparent 3.5px) 0 6px / 14px 14px repeat-x, radial-gradient(circle at center, var(--cp-film-hole) 0 3px, transparent 3.5px) 0 calc(100% - 6px) / 14px 14px repeat-x, var(--cp-film); }
+.bl.is-phone[data-screen="blog"] .bl-home > .bl-grid li { padding: 3px; }
+
+/* Post = letter sheet on navy, with 10px of navy around the paper. */
+.bl.is-phone[data-screen="post"] .bl-main { background: var(--cp-letter-night); }
+.bl.is-phone[data-screen="post"] .bl-post { margin: 0 10px 16px; border-radius: 0 0 6px 6px; background: var(--lt-paper); }
+.bl.is-phone[data-screen="post"] .bl-subhead.is-post { margin: 0 -10px; }
+.bl.is-phone[data-screen="post"] .bl-post-head { position: relative; padding-right: 64px; }
+.bl.is-phone[data-screen="post"] .bl-post-head::after { content: ""; position: absolute; top: 14px; right: 14px; width: 40px; height: 48px; background: url("/letter/stamp.svg") center / contain no-repeat; transform: rotate(4deg); }
+.bl.is-phone[data-screen="post"] .bl-post-body { background: repeating-linear-gradient(transparent 0 calc(1.9em - 1px), var(--dl-line) calc(1.9em - 1px) 1.9em); line-height: 1.9; }
+.bl.is-phone[data-screen="post"] .bl-author-card b::after { content: " 드림"; }
+.bl.is-phone[data-screen="post"] .bl-author-card b { font-family: var(--cp-hand); font-size: 22px; }
+
+/* Guestbook = small mailbox above the form, postcards in one column. */
+.bl.is-phone[data-screen="guestbook"] .bl-guestbook::before { width: 64px; height: 90px; margin: 16px auto 0; }
+.bl.is-phone[data-screen="guestbook"] .bl-comment-form button { background: var(--lt-red); color: var(--lt-red-ink); }
+.bl.is-phone[data-screen="guestbook"] .bl-guestbook-list { padding: 12px 10px; border: 0; }
+.bl.is-phone[data-screen="guestbook"] .bl-guestbook-list > li { position: relative; padding-right: 66px; border: 0; border-radius: 2px; }
+.bl.is-phone[data-screen="guestbook"] .bl-guestbook-list > li::after { content: ""; position: absolute; top: 12px; right: 12px; width: 36px; height: 42px; border: 1.5px dashed var(--lt-red); }
+
+/* Explore = library: three books a row on a phone. */
+.bl.is-phone[data-screen="explore"] .bl-grid { grid-template-columns: repeat(3, 1fr); gap: 40px 10px; padding: 16px 12px 30px; --cp-book-h: 180px; }
+
+/* Registro news = newspaper: a smaller masthead and one column. */
+.bl.is-phone[data-screen="issue"] .bl-main, .bl.is-phone[data-screen="issue"] .bl-subpage { background: var(--cp-news-paper); color: var(--cp-news-ink); }
+.bl.is-phone[data-screen="issue"] .bi-page::after { content: none; }
+.bl.is-phone[data-screen="issue"] .bl-subhead { border-bottom: 3px double var(--cp-news-rule); }
+.bl.is-phone[data-screen="issue"] .bl-subhead h1 { font-family: var(--cp-heavy); font-size: 22px; font-weight: 800; }
+.bl.is-phone[data-screen="issue"] .bi-list b { font-family: var(--lt-serif); font-size: 18px; }
+.bl.is-phone[data-screen="issue"] .bi-list li { border-bottom: 1px solid var(--cp-news-rule); }
+/* Phone guestbook and news: the top bar first, then the mailbox or masthead. */
+.bl.is-phone[data-screen="guestbook"] .bl-guestbook, .bl.is-phone[data-screen="issue"] .bi-page { display: flex; flex-direction: column; }
+.bl.is-phone[data-screen="guestbook"] .bl-guestbook > *, .bl.is-phone[data-screen="issue"] .bi-page > * { order: 2; }
+.bl.is-phone[data-screen="guestbook"] .bl-subhead, .bl.is-phone[data-screen="issue"] .bl-subhead { order: 0; }
+.bl.is-phone[data-screen="guestbook"] .bl-guestbook::before, .bl.is-phone[data-screen="issue"] .bi-page::before { order: 1; }
+.bl.is-phone[data-screen="issue"] .bi-page::before { content: "레지스트로"; display: block; margin: 14px 12px 4px; padding-bottom: 4px; border-bottom: 3px double var(--cp-news-rule); color: var(--cp-news-ink); font-family: var(--cp-heavy); font-size: 44px; font-weight: 800; letter-spacing: -0.04em; text-align: center; }
+.bl.is-phone[data-screen="issue"] .bl-subhead { border-bottom: 1px solid var(--cp-news-rule); }
+/* The follow button sits on the cream tape label in both themes. */
+.bl[data-screen="monthly"] .bm-head .bp-follow { border-color: #8a806c; background: transparent; color: #1f2438; }
+.bl[data-screen="monthly"] .bm-head .bp-follow.is-on { border-color: #24345e; background: #24345e; color: #fbf6ea; }
+.bl.is-phone[data-screen="issue"] :is(.bi-lead, .bi-list) { padding-inline: 12px; }

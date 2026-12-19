@@ -1,8 +1,7 @@
-/* 편지 테마 (팀장 2026-12-19, 팀원 시안 두 장을 섞음): 블로그 글을 주고받는 편지처럼 꾸민다.
-   - 배치: 홈 맨 위에 큰 추천 글(사진 + 글 칸), 그 아래 핫토픽, 왼쪽 목록 + 오른쪽 내 칸 (레이아웃 시안)
-   - 색: 편지지 크림 바탕, 우체국 빨강(쓰기·강조), 밤 편지 남색(선택·태그·다크 테마) (편지 시안)
-   - 장식: 항공우편 줄무늬, 우표 테두리 사진, 소인 동그라미 순위, 방명록의 빨간 우체통. 움직이는 장식은 없다
-   globals.css에서 맨 나중에 읽는다. 그 한 줄(@import "./letter.css")을 빼면 기본 디자인으로 돌아간다. 그림은 public/letter/*.svg. */
+/* Letter theme (team lead 2026-12-19, from the team's mockups): posts look like letters people send each other.
+   Colours: letter-paper cream, post-office red (write, highlights), night navy (selection, tags, dark theme).
+   Decorations: airmail stripes, perforated stamp photos, postmark rank circles, a red mailbox. Nothing moves.
+   Loaded last from globals.css; drop that @import to go back to the base design. Pictures live in public/letter/*.svg. */
 
 :root {
   --dl-bg: #fbf6ea;
@@ -75,13 +74,13 @@
 }
 :root[data-theme="dark"] { --pe-field-bg: #1a2340; --pe-field-line: #4a578a; }
 
-/* ---- 공통: 항공우편 줄무늬(봉투 테두리) ---- */
+/* ---- Shared: the airmail stripe (envelope edge) ---- */
 .bp-top::before, .bl.is-portal .bl-subpage::before, .bp-card::before, .bl.is-wide .bl-post::before, .bl-chat-panel::before {
   content: ""; display: block; height: 6px; background: var(--lt-airmail);
 }
 .bl { background: var(--lt-page); }
 
-/* ---- 위 막대 ---- */
+/* ---- Top bar ---- */
 .bp-top { background: var(--lt-paper); }
 .bp-top::before { position: absolute; left: 0; right: 0; top: 0; }
 .bp-logo { font-family: var(--lt-serif); font-weight: bold; }
@@ -91,12 +90,12 @@
 .bp-search { border-radius: 999px; background: var(--dl-chip); border-color: transparent; }
 .bp-issue-line { border-radius: var(--lt-radius); background: var(--lt-paper); }
 
-/* ---- 홈 맨 위: 큰 추천 글(오늘의 블로그) + 핫토픽 ---- */
+/* ---- Home top: today's pick as a letter + hot topic ---- */
 .bp-band:not(.is-inline) { grid-template-columns: minmax(0, 1fr); gap: 28px; background: var(--lt-page); }
 .bp-featured { display: grid; gap: 16px; }
 .bp-letter-head { display: flex; align-items: center; justify-content: space-between; }
 .bp-letter-head h2 { font-family: var(--lt-serif); font-size: 26px; font-weight: bold; }
-/* 편지 한 통: 왼쪽 위 보낸 사람, 오른쪽 위 우표·소인, 아래 제목과 날짜 칸·받는 사람 */
+/* One letter: sender top left, stamp and postmark top right, title, date boxes and recipient below. */
 .bp-letter { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 150px; grid-template-areas: "from stamp" "title stamp" "lead lead" "foot foot"; gap: 10px 32px; min-height: 300px; padding: 36px 44px 30px; border-radius: 4px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
 .bp-letter::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; border-radius: 4px 4px 0 0; background: var(--lt-airmail); }
 .bp-letter-from { grid-area: from; display: grid; gap: 2px; align-content: start; }
@@ -121,7 +120,7 @@
 .bp-hot-head em { color: var(--lt-red); }
 .bl .bp-pager-boxes button { border-radius: 50%; }
 .bl .bp-pager-boxes button[aria-selected="true"] { border-color: var(--lt-navy); background: var(--lt-navy); color: var(--lt-navy-ink); }
-/* 핫토픽 사진은 우표처럼: 둘레에 톱니 구멍 */
+/* Hot topic photos are stamps with perforated edges. */
 .bp-hot-cards { gap: 18px; }
 .bp-hot-cards li { padding: 8px; background: radial-gradient(circle at center, transparent 3px, var(--lt-paper) 3.6px) -6px -6px / 12px 12px; filter: drop-shadow(0 2px 3px rgb(60 45 20 / 0.18)); transition: transform 0.2s ease; }
 .bp-hot-cards li:nth-child(odd) { transform: rotate(-0.8deg); }
@@ -129,18 +128,18 @@
 .bp-hot-cards li:hover { transform: translateY(-4px) rotate(0deg); }
 .bp-hot-cards span { font-family: var(--lt-serif); font-weight: bold; line-height: 1.45; }
 
-/* ---- 홈 아래: 왼쪽 목록 + 오른쪽 내 칸 ---- */
+/* ---- Home below: lists on the left, my box on the right ---- */
 .bp-left > .bp-box:not([data-section="hot"]):not(:empty) { padding: 24px 28px; border-radius: 8px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
 .bp-left { gap: 24px; }
 .bp-section-head { border-bottom: 1px dashed var(--dl-timeline); }
 .bp-section-head h2, .bp-focus h2 { font-family: var(--lt-serif); font-weight: bold; }
-/* .bp-box li a(알림 목록용 격자)가 인기글 줄까지 세로로 쌓던 것을 되돌린다 */
+/* Undo .bp-box li a (the notice grid), which stacked popular rows vertically. */
 .bp-popular li { padding: 0; }
 .bp-popular li a { display: flex; gap: var(--pe-s16); }
 .bp-popular li .bp-popular-text { display: grid; }
 .bp-popular li { border-bottom: 1px dashed var(--dl-line); }
 .bp-popular li:last-child { border-bottom: 0; }
-/* 순위는 소인 동그라미 */
+/* Ranks are postmark circles. */
 .bp-popular i { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 2px solid var(--lt-ink-mark); border-radius: 50%; outline: 1px solid var(--lt-ink-mark); outline-offset: -6px; color: var(--lt-ink-mark); font-family: var(--lt-serif); font-size: 16px; font-style: normal; font-weight: bold; opacity: 0.75; transform: rotate(-10deg); }
 .bp-popular li:nth-child(-n + 3) i { border-color: var(--lt-red); outline-color: var(--lt-red); color: var(--lt-red); opacity: 1; }
 .bp-popular img, .bp-row-thumb img, .bl-card-photo, .bl-rows img { border-radius: var(--lt-radius); }
@@ -157,18 +156,18 @@
 .bp-monthly a:hover { border-color: var(--lt-red); }
 .bl .bl-follow, .bl .bp-follow, .bl .bl-outline, .bl .bp-login { border-radius: var(--lt-radius); }
 
-/* ---- 위 막대 화면(탐색·이달의 블로그·소식 …): 봉투 한 장 ---- */
+/* ---- Top bar screens (explore, monthly, news …): one envelope ---- */
 .bl.is-portal .bl-subpage { overflow: hidden; min-height: 0; margin-block: 40px; padding: 0 32px 32px; border-radius: 8px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
 .bl.is-portal .bl-subpage::before { margin: 0 -32px 8px; }
 .bl-wide-subhead h1 { font-family: var(--lt-serif); font-weight: bold; }
 .bm-list > li { border-radius: 6px; border-style: dashed; }
 
-/* ---- 블로그·글 보기: 글은 편지지 한 장 ---- */
+/* ---- Blog and post: a post is one letter sheet ---- */
 .bl.is-wide .bl-main { background: var(--lt-page); }
 .bl-side { border-right: 1px dashed var(--dl-timeline); }
 .bl-wide-head h1, .bl-post-head h1, .bl-card-title { font-family: var(--lt-serif); font-weight: bold; }
 .bl.is-wide .bl-post { position: relative; overflow: hidden; margin-block: 40px; border-radius: 8px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
-/* 글 오른쪽 위에 우표와 소인 */
+/* A stamp and postmark at the post's top right. */
 .bl.is-wide .bl-post-head { position: relative; }
 .bl.is-wide .bl-post-head::after { content: ""; position: absolute; top: 10px; right: 18px; width: 52px; height: 62px; background: url("/letter/stamp.svg") center / contain no-repeat; transform: rotate(4deg); }
 .bl.is-wide .bl-post-head::before { content: ""; position: absolute; top: 34px; right: 46px; width: 96px; height: 45px; background: var(--lt-ink-mark); opacity: 0.22; -webkit-mask: url("/letter/postmark.svg") center / contain no-repeat; mask: url("/letter/postmark.svg") center / contain no-repeat; transform: rotate(-10deg); z-index: 1; }
@@ -176,21 +175,21 @@
 .bl-card { border-bottom-style: dashed; }
 .bl-card-title:hover, .bl-side a[aria-current="page"], .bl-side-list a:hover { color: var(--lt-red); }
 
-/* ---- 방명록 = 우체통 ---- */
+/* ---- Guestbook = mailbox ---- */
 .bl-guestbook { position: relative; }
 .bl-guestbook::before { content: ""; display: block; width: 84px; height: 120px; margin: 24px auto 0; background: url("/letter/mailbox.svg") center / contain no-repeat; }
 .bl-guestbook-list > li { margin-bottom: 12px; padding: 16px 18px; border: 1px dashed var(--dl-timeline); border-radius: 6px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
 
-/* ---- 휴대폰 ---- */
+/* ---- Phone ---- */
 .bl-hot-head { font-family: var(--lt-serif); font-weight: bold; }
 .bl-feed-card { border-radius: 8px; }
 
-/* ---- 블로그 관리 · 설정 ---- */
+/* ---- Blog manage and settings ---- */
 .bm { --bm-page-bg: var(--lt-page); }
 .bm-box, .bm-profile, .bm-lnb { border-radius: 8px; background: var(--lt-paper); }
 .bm-write { background: var(--lt-red); color: var(--lt-red-ink); }
 
-/* ---- 메시지 버튼·대화 상자: 빨간 우체국 ---- */
+/* ---- Message button and chat box: post-office red ---- */
 .bl .bl-chat-launcher { background: var(--lt-red); color: var(--lt-red-ink); box-shadow: 0 6px 18px rgb(192 57 43 / 0.35); }
 .bl-chat-panel { overflow: hidden; border: 0; }
 

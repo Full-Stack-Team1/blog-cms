@@ -1,6 +1,6 @@
 // The grey band on top of the blog home (Naver): "핫토픽 > topic" on the left, photo cards with titles on them, pages 1 2 3 top right.
 // Naver's ad slot on the right holds Tistory's "오늘의 블로그" photo slider instead (we make no ads).
-// 오늘의 블로그는 띠 맨 위의 큰 추천 글이고, 그 아래 핫토픽 카드 4장이 띠 너비를 모두 쓴다(팀원 시안, 2026-12-19). 왼쪽 칸에 들어가면 3장.
+// 오늘의 블로그 is the big pick at the top of the band; below it 4 hot topic cards fill the band (team mockup, 2026-12-19). 3 when placed in the left column.
 // `inline`: an operator put the band below another box (#433), so it sits in the left column instead of across the page.
 import { Link } from "react-router-dom";
 import { useState } from "react";

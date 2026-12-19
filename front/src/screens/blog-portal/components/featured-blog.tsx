@@ -1,5 +1,5 @@
-// 오늘의 블로그: 홈 맨 위의 큰 추천 글을 편지 한 통처럼 그린다(팀원 편지 시안, 2026-12-19).
-// 보낸 사람·우표(글 사진)·소인(날짜)·제목·첫 문장·날짜 칸·받는 사람, ‹ 1/n › 로 다음 편지를 넘긴다.
+// 오늘의 블로그: the home's top pick drawn as one letter (team letter mockup, 2026-12-19).
+// Sender, stamp (post photo), postmark (date), title, first line, date boxes and recipient; ‹ 1/n › turns to the next letter.
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
