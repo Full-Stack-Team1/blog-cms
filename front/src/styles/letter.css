@@ -1,0 +1,188 @@
+/* 편지 테마 (팀장 2026-12-19, 팀원 시안 두 장을 섞음): 블로그 글을 주고받는 편지처럼 꾸민다.
+   - 배치: 홈 맨 위에 큰 추천 글(사진 + 글 칸), 그 아래 핫토픽, 왼쪽 목록 + 오른쪽 내 칸 (레이아웃 시안)
+   - 색: 편지지 크림 바탕, 우체국 빨강(쓰기·강조), 밤 편지 남색(선택·태그·다크 테마) (편지 시안)
+   - 장식: 항공우편 줄무늬, 우표 테두리 사진, 소인 동그라미 순위, 방명록의 빨간 우체통. 움직이는 장식은 없다
+   globals.css에서 맨 나중에 읽는다. 그 한 줄(@import "./letter.css")을 빼면 기본 디자인으로 돌아간다. 그림은 public/letter/*.svg. */
+
+:root {
+  --dl-bg: #fbf6ea;
+  --dl-surface: #f3ead8;
+  --dl-ink: #2e3348;
+  --dl-body: #1f2438;
+  --dl-muted: #655c4c;
+  --dl-faint: #8a806c;
+  --dl-chip: #efe5d1;
+  --dl-line: #e4d8c0;
+  --dl-accent: #b8352a;
+  --dl-timeline: #cfc0a2;
+  --dl-primary-bg: #24345e;
+  --dl-primary-ink: #ffffff;
+  --bg: #f1e8d6;
+  --primary: #24345e;
+  --primary-hover: #1b2848;
+  --soft: #e8ecf5;
+  --focus-ring: #c0392b;
+  --pe-field-line: #bcae92;
+  --lt-page: #f1e8d6;
+  --lt-paper: #fbf6ea;
+  --lt-envelope: #f2dc9f;
+  --lt-red: #c0392b;
+  --lt-red-ink: #ffffff;
+  --lt-navy: #24345e;
+  --lt-navy-ink: #fbf6ea;
+  --lt-blue: #2d4f9e;
+  --lt-ink-mark: #24345e;
+  --lt-shadow: 0 1px 2px rgb(60 45 20 / 0.08), 0 6px 18px rgb(60 45 20 / 0.06);
+  --lt-lift: 0 10px 22px rgb(60 45 20 / 0.14);
+  --lt-serif: "PE MaruBuri", "PE NanumMyeongjo", serif;
+  --lt-airmail: repeating-linear-gradient(135deg, var(--lt-red) 0 10px, transparent 10px 20px, var(--lt-blue) 20px 30px, transparent 30px 40px);
+  --lt-radius: 4px;
+  --bp-caption-shade: rgb(31 36 56 / 0.66);
+  --bl-side-bg: var(--dl-surface);
+  --bl-photo-radius: var(--lt-radius);
+  --bl-sheet-radius: 6px;
+  --pe-shadow-popup: 0 10px 30px rgb(60 45 20 / 0.18);
+}
+[data-theme="dark"] {
+  --dl-bg: #222c4b;
+  --dl-surface: #1a2340;
+  --dl-ink: #e9dfc9;
+  --dl-body: #f6efdf;
+  --dl-muted: #b9bfd6;
+  --dl-faint: #8d95b5;
+  --dl-chip: #2a3558;
+  --dl-line: #323e66;
+  --dl-accent: #ff8f7e;
+  --dl-timeline: #4a578a;
+  --dl-primary-bg: #f2dc9f;
+  --dl-primary-ink: #1a2340;
+  --bg: #161e38;
+  --primary: #f2dc9f;
+  --soft: #2a3558;
+  --lt-page: #161e38;
+  --lt-paper: #222c4b;
+  --lt-envelope: #2f3b66;
+  --lt-red: #e0533f;
+  --lt-navy: #f2dc9f;
+  --lt-navy-ink: #1a2340;
+  --lt-blue: #7f9cf0;
+  --lt-ink-mark: #f2dc9f;
+  --lt-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 18px rgb(0 0 0 / 0.25);
+  --lt-lift: 0 10px 22px rgb(0 0 0 / 0.4);
+  --bp-caption-shade: rgb(10 14 30 / 0.72);
+}
+:root[data-theme="dark"] { --pe-field-bg: #1a2340; --pe-field-line: #4a578a; }
+
+/* ---- 공통: 항공우편 줄무늬(봉투 테두리) ---- */
+.bp-top::before, .bl.is-portal .bl-subpage::before, .bp-card::before, .bl.is-wide .bl-post::before, .bl-chat-panel::before {
+  content: ""; display: block; height: 6px; background: var(--lt-airmail);
+}
+.bl { background: var(--lt-page); }
+
+/* ---- 위 막대 ---- */
+.bp-top { background: var(--lt-paper); }
+.bp-top::before { position: absolute; left: 0; right: 0; top: 0; }
+.bp-logo { font-family: var(--lt-serif); font-weight: bold; }
+.bp-tabs a { font-weight: 600; }
+.bp-tabs a[aria-current="page"] { color: var(--lt-red); box-shadow: inset 0 -2px 0 var(--lt-red); }
+.bp-tabs a:hover { color: var(--lt-red); }
+.bp-search { border-radius: 999px; background: var(--dl-chip); border-color: transparent; }
+.bp-issue-line { border-radius: var(--lt-radius); background: var(--lt-paper); }
+
+/* ---- 홈 맨 위: 큰 추천 글(오늘의 블로그) + 핫토픽 ---- */
+.bp-band:not(.is-inline) { grid-template-columns: minmax(0, 1fr); gap: 28px; background: var(--lt-page); }
+.bp-featured { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-self: stretch; overflow: hidden; border-radius: 8px; background: var(--lt-envelope); box-shadow: var(--lt-shadow); }
+.bp-featured-link { position: relative; height: auto; min-height: 300px; padding: 0; border-radius: 0; box-shadow: none; }
+.bp-featured-tag { top: 16px; left: 16px; right: auto; padding: 6px 10px; border: 2px dashed var(--lt-red-ink); border-radius: 2px; background: var(--lt-red); color: var(--lt-red-ink); font-weight: bold; transform: rotate(-3deg); }
+.bp-featured-text { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 32px 36px 28px; color: var(--dl-body); }
+/* 오른쪽 위 소인 */
+.bp-featured-text::after { content: ""; position: absolute; top: 18px; right: 18px; width: 120px; height: 56px; background: var(--lt-ink-mark); opacity: 0.18; -webkit-mask: url("/letter/postmark.svg") center / contain no-repeat; mask: url("/letter/postmark.svg") center / contain no-repeat; transform: rotate(-8deg); }
+.bp-featured-kicker { color: var(--lt-red); font-size: var(--bl-fs-small); font-weight: bold; }
+.bl .bp-featured-title { font-family: var(--lt-serif); font-size: 28px; font-weight: bold; line-height: 1.35; word-break: keep-all; }
+.bp-featured-lead { display: -webkit-box; overflow: hidden; color: var(--dl-muted); line-height: 1.7; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bp-featured-author { display: flex; align-items: center; gap: 8px; color: var(--dl-ink); font-size: var(--bl-fs-meta); }
+.bp-featured-author img { width: 22px; height: 22px; border-radius: 50%; }
+.bp-featured-likes { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; color: var(--dl-muted); }
+.bp-featured-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
+.bp-featured-read { padding: 10px 18px; border-radius: var(--lt-radius); background: var(--lt-navy); color: var(--lt-navy-ink); font-weight: bold; }
+.bp-featured-pager { display: flex; align-items: center; gap: 10px; color: var(--dl-ink); font-size: var(--bl-fs-meta); }
+.bl .bp-featured-pager button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
+.bp-featured .bp-dots { display: none; }
+
+.bp-hot-head h2 { font-family: var(--lt-serif); font-weight: bold; }
+.bp-hot-head em { color: var(--lt-red); }
+.bl .bp-pager-boxes button { border-radius: 50%; }
+.bl .bp-pager-boxes button[aria-selected="true"] { border-color: var(--lt-navy); background: var(--lt-navy); color: var(--lt-navy-ink); }
+/* 핫토픽 사진은 우표처럼: 둘레에 톱니 구멍 */
+.bp-hot-cards { gap: 18px; }
+.bp-hot-cards li { padding: 8px; background: radial-gradient(circle at center, transparent 3px, var(--lt-paper) 3.6px) -6px -6px / 12px 12px; filter: drop-shadow(0 2px 3px rgb(60 45 20 / 0.18)); transition: transform 0.2s ease; }
+.bp-hot-cards li:nth-child(odd) { transform: rotate(-0.8deg); }
+.bp-hot-cards li:nth-child(even) { transform: rotate(0.8deg); }
+.bp-hot-cards li:hover { transform: translateY(-4px) rotate(0deg); }
+.bp-hot-cards span { font-family: var(--lt-serif); font-weight: bold; line-height: 1.45; }
+
+/* ---- 홈 아래: 왼쪽 목록 + 오른쪽 내 칸 ---- */
+.bp-left > .bp-box:not([data-section="hot"]):not(:empty) { padding: 24px 28px; border-radius: 8px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
+.bp-left { gap: 24px; }
+.bp-section-head { border-bottom: 1px dashed var(--dl-timeline); }
+.bp-section-head h2, .bp-focus h2 { font-family: var(--lt-serif); font-weight: bold; }
+/* .bp-box li a(알림 목록용 격자)가 인기글 줄까지 세로로 쌓던 것을 되돌린다 */
+.bp-popular li { padding: 0; }
+.bp-popular li a { display: flex; gap: var(--pe-s16); }
+.bp-popular li .bp-popular-text { display: grid; }
+.bp-popular li { border-bottom: 1px dashed var(--dl-line); }
+.bp-popular li:last-child { border-bottom: 0; }
+/* 순위는 소인 동그라미 */
+.bp-popular i { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 2px solid var(--lt-ink-mark); border-radius: 50%; outline: 1px solid var(--lt-ink-mark); outline-offset: -6px; color: var(--lt-ink-mark); font-family: var(--lt-serif); font-size: 16px; font-style: normal; font-weight: bold; opacity: 0.75; transform: rotate(-10deg); }
+.bp-popular li:nth-child(-n + 3) i { border-color: var(--lt-red); outline-color: var(--lt-red); color: var(--lt-red); opacity: 1; }
+.bp-popular img, .bp-row-thumb img, .bl-card-photo, .bl-rows img { border-radius: var(--lt-radius); }
+.bp-popular a:hover b, .bp-row-body:hover h3 { color: var(--lt-red); }
+.bp-row { border-bottom: 1px dashed var(--dl-line); }
+.bp-row-body h3 { font-family: var(--lt-serif); font-weight: bold; }
+.bp-focus-tag { border-radius: 2px; background: var(--lt-navy); color: var(--lt-navy-ink); }
+.bl .bp-pages button[aria-current="page"] { border-color: var(--lt-navy); border-radius: 50%; background: var(--lt-navy); color: var(--lt-navy-ink); }
+.bp-card, .bp-side-section { overflow: hidden; border: 0; border-radius: 8px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
+.bp-side-section { padding: 18px; }
+.bp-card-buttons a.is-solid { background: var(--lt-red); color: var(--lt-red-ink); }
+.bp-monthly a { border-style: dashed; border-radius: var(--lt-radius); }
+.bp-monthly a:hover { border-color: var(--lt-red); }
+.bl .bl-follow, .bl .bp-follow, .bl .bl-outline, .bl .bp-login { border-radius: var(--lt-radius); }
+
+/* ---- 위 막대 화면(탐색·이달의 블로그·소식 …): 봉투 한 장 ---- */
+.bl.is-portal .bl-subpage { overflow: hidden; min-height: 0; margin-block: 40px; padding: 0 32px 32px; border-radius: 8px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
+.bl.is-portal .bl-subpage::before { margin: 0 -32px 8px; }
+.bl-wide-subhead h1 { font-family: var(--lt-serif); font-weight: bold; }
+.bm-list > li { border-radius: 6px; border-style: dashed; }
+
+/* ---- 블로그·글 보기: 글은 편지지 한 장 ---- */
+.bl.is-wide .bl-main { background: var(--lt-page); }
+.bl-side { border-right: 1px dashed var(--dl-timeline); }
+.bl-wide-head h1, .bl-post-head h1, .bl-card-title { font-family: var(--lt-serif); font-weight: bold; }
+.bl.is-wide .bl-post { position: relative; overflow: hidden; margin-block: 40px; border-radius: 8px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
+/* 글 오른쪽 위에 우표와 소인 */
+.bl.is-wide .bl-post-head { position: relative; }
+.bl.is-wide .bl-post-head::after { content: ""; position: absolute; top: 10px; right: 18px; width: 52px; height: 62px; background: url("/letter/stamp.svg") center / contain no-repeat; transform: rotate(4deg); }
+.bl.is-wide .bl-post-head::before { content: ""; position: absolute; top: 34px; right: 46px; width: 96px; height: 45px; background: var(--lt-ink-mark); opacity: 0.22; -webkit-mask: url("/letter/postmark.svg") center / contain no-repeat; mask: url("/letter/postmark.svg") center / contain no-repeat; transform: rotate(-10deg); z-index: 1; }
+.bl-post-tags a, .bl-side-tags a, .bl-panel-tags a { border: 1px dashed var(--dl-timeline); background: var(--dl-chip); color: var(--lt-navy); }
+.bl-card { border-bottom-style: dashed; }
+.bl-card-title:hover, .bl-side a[aria-current="page"], .bl-side-list a:hover { color: var(--lt-red); }
+
+/* ---- 방명록 = 우체통 ---- */
+.bl-guestbook { position: relative; }
+.bl-guestbook::before { content: ""; display: block; width: 84px; height: 120px; margin: 24px auto 0; background: url("/letter/mailbox.svg") center / contain no-repeat; }
+.bl-guestbook-list > li { margin-bottom: 12px; padding: 16px 18px; border: 1px dashed var(--dl-timeline); border-radius: 6px; background: var(--lt-paper); box-shadow: var(--lt-shadow); }
+
+/* ---- 휴대폰 ---- */
+.bl-hot-head { font-family: var(--lt-serif); font-weight: bold; }
+.bl-feed-card { border-radius: 8px; }
+
+/* ---- 블로그 관리 · 설정 ---- */
+.bm { --bm-page-bg: var(--lt-page); }
+.bm-box, .bm-profile, .bm-lnb { border-radius: 8px; background: var(--lt-paper); }
+.bm-write { background: var(--lt-red); color: var(--lt-red-ink); }
+
+/* ---- 메시지 버튼·대화 상자: 빨간 우체국 ---- */
+.bl .bl-chat-launcher { background: var(--lt-red); color: var(--lt-red-ink); box-shadow: 0 6px 18px rgb(192 57 43 / 0.35); }
+.bl-chat-panel { overflow: hidden; border: 0; }
+
+@media (prefers-reduced-motion: reduce) { .bp-hot-cards li { transition: none; } }
