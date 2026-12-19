@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { dotDateTime } from "@/utils/blog-view";
 import { SCHEDULED_VISIBILITY_LABEL, type AdminScheduledPage, loadScheduledPosts, untilText } from "@/utils/admin-scheduled";
 import { CancelScheduleDialog } from "./cancel-schedule-dialog";
@@ -68,7 +69,7 @@ export default function ModeratorScheduledPage() {
       {loading ? (
         <p className="py-10 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
       ) : result?.error ? (
-        <EmptyState description={result.error} title="예약 글을 불러오지 못했어요" />
+        <LoadFailed error={result.error} onRetry={() => setVersion((n) => n + 1)} title="예약 글을 불러오지 못했어요" />
       ) : items.length === 0 ? (
         <EmptyState description="지금 예약 발행이 걸린 글이 없어요." title="예약된 글이 없어요" />
       ) : (

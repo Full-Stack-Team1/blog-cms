@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import {
   type AdminCollection, type AdminHomePicks, type CollectionKind, type PickedPost, COLLECTION_LEAD_MAX, COLLECTION_POSTS_MAX, COLLECTION_TITLE_MAX,
   COLLECTIONS_MAX, FEATURED_MAX, KIND_LABELS, findPickablePosts, loadAdminHomePicks, saveHomePicks,
@@ -44,6 +44,7 @@ export default function ModeratorHomePicksPage() {
   const [saved, setSaved] = useState<AdminHomePicks | null>(null);
   const [draft, setDraft] = useState<AdminHomePicks | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
@@ -56,9 +57,9 @@ export default function ModeratorHomePicksPage() {
       setSaved(r.data);
       setDraft(r.data);
     });
-  }, []);
+  }, [again]);
 
-  if (error) return <div className="px-6 pt-3 pb-6"><EmptyState description={error} title="고른 글을 불러오지 못했어요" /></div>;
+  if (error) return <div className="px-6 pt-3 pb-6"><LoadFailed error={error} onRetry={() => { setError(null); setAgain((n) => n + 1); }} title="고른 글을 불러오지 못했어요" /></div>;
   if (!saved || !draft) return <p className="py-6 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>;
 
   const changed = !same(saved, draft);

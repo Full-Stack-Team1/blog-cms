@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import { dotDateTime } from "@/utils/blog-view";
 import { REPORT_REASON_LABELS, URGENT_REPORT_REASONS } from "@/utils/report-reasons";
 import {
@@ -61,6 +62,7 @@ export default function ModeratorReportsPage() {
   const key = `${kind}|${status}|${user ?? ""}`;
   const [result, setResult] = useState<{ key: string; items: AdminReport[]; next: string | null; error: string | null } | null>(null);
   const [more, setMore] = useState(false);
+  const [again, setAgain] = useState(0);
 
   useEffect(() => {
     let on = true;
@@ -70,7 +72,7 @@ export default function ModeratorReportsPage() {
     return () => {
       on = false;
     };
-  }, [kind, status, user, key]);
+  }, [kind, status, user, key, again]);
 
   const go = (next: { kind?: ReportKindTab; status?: ReportStatusFilter; user?: string | null }) => {
     const k = next.kind ?? kind;
@@ -136,7 +138,7 @@ export default function ModeratorReportsPage() {
       {loading ? (
         <p className="py-10 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
       ) : result?.error ? (
-        <EmptyState description={result.error} title="신고 목록을 불러오지 못했어요" />
+        <LoadFailed error={result.error} onRetry={() => setAgain((n) => n + 1)} title="신고 목록을 불러오지 못했어요" />
       ) : items.length === 0 ? (
         <EmptyState description={`${tabLabel} 신고 중 이 상태에 해당하는 신고가 없어요.`} title="표시할 신고가 없어요" />
       ) : (

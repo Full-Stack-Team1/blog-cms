@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/screens/operator/components/empty-state";
+import { LoadFailed } from "@/screens/operator/components/load-failed";
 import {
   ADMIN_STATUS_LABELS, SUPPORT_BODY_MAX, SUPPORT_POLL_MS, type AdminSupportPage, type SupportStatus, type SupportThreadDetail,
   loadAdminThread, loadAdminThreads, sendStaffMessage, setThreadStatus, supportTime,
@@ -19,6 +20,7 @@ export default function ModeratorSupportPage() {
   const [page, setPage] = useState(1);
   const [list, setList] = useState<AdminSupportPage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [threadError, setThreadError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [thread, setThread] = useState<SupportThreadDetail | null>(null);
   const [reply, setReply] = useState("");
@@ -28,7 +30,7 @@ export default function ModeratorSupportPage() {
     void loadAdminThreads(filter, page).then((r) => { setError(r.ok ? null : r.error); if (r.ok) setList(r.data); });
   }, [filter, page]);
   const readThread = useCallback(() => {
-    if (openId) void loadAdminThread(openId).then((r) => { if (r.ok) setThread(r.data); else setStatus(r.error); });
+    if (openId) void loadAdminThread(openId).then((r) => { setThreadError(r.ok ? null : r.error); if (r.ok) setThread(r.data); });
   }, [openId]);
   useEffect(() => {
     readList();
@@ -76,7 +78,7 @@ export default function ModeratorSupportPage() {
       {status ? <p className="m-0 rounded-md border bg-muted/40 px-3 py-2 text-sm" role="status">{status}</p> : null}
       <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section aria-label="문의 목록" className="flex flex-col gap-2">
-          {error ? <EmptyState description={error} title="문의를 불러오지 못했어요" />
+          {error ? <LoadFailed error={error} onRetry={readList} title="문의를 불러오지 못했어요" />
             : !list ? <p className="py-6 text-center text-muted-foreground text-sm">불러오는 중이에요…</p>
             : list.items.length === 0 ? <EmptyState description="이 상태의 문의가 없어요." title="문의 없음" />
             : (
@@ -109,6 +111,7 @@ export default function ModeratorSupportPage() {
         </section>
         <section aria-label="문의 대화" className="flex min-h-80 flex-col gap-3 rounded-xl border bg-card p-4">
           {!openId ? <p className="m-auto text-muted-foreground text-sm">왼쪽에서 문의를 골라 주세요.</p>
+            : !thread && threadError ? <LoadFailed error={threadError} onRetry={readThread} title="문의를 열지 못했어요" />
             : !thread ? <p className="m-auto text-muted-foreground text-sm">불러오는 중이에요…</p>
             : (
               <>
