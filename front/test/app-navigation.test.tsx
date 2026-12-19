@@ -17,3 +17,11 @@ it("글쓰기에서 다크로 바꾸고 로고를 누르면 다크 그대로 블
   expect(await screen.findByRole("button", { name: "밝은 테마로" })).toBeTruthy();
   expect(document.documentElement.dataset.theme).toBe("dark");
 });
+
+it("왼쪽 블로그 메뉴는 항목마다 아이콘이 있다 (#603)", async () => {
+  render(<MemoryRouter initialEntries={["/blog/u/hana"]}><App /></MemoryRouter>);
+  const side = await screen.findByRole("complementary", { name: "블로그 사이드바" }, { timeout: 10000 });
+  const links = [...side.querySelectorAll('nav[aria-label="블로그 메뉴"] li a')];
+  expect(links.map((a) => a.textContent)).toEqual(["내 블로그", "홈", "탐색", "이달의 블로그", "레지스트로 소식", "알림", "글쓰기", "이웃목록", "댓글", "통계", "홈편집", "휴지통"]);
+  expect(links.every((a) => a.querySelector("svg"))).toBe(true);
+});
