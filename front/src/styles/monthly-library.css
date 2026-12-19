@@ -1,0 +1,103 @@
+/* 이달의 블로그: the notebook and library mockups mixed (team lead 2026-12-19, #589).
+   An open notebook on a green desk, then a wooden shelf of books on a sage wall.
+   Ruled lines run under the words, never through them: each line of text draws its own rule, and .bm-rules fills the empty rest. */
+:root { --bm-wall: #dfe4d6; --bm-desk: #1f4d3a; --bm-paper: #ffffff; --bm-ink: #1c2430; --bm-soft: #56606e; --bm-rule: #cfdbe8; --bm-margin: #e8a5a0; --bm-pen: #ffe566; --bm-pen-ink: #1c2430; --bm-green: #1f4d3a; --bm-on-green: #ffffff; --bm-wire: #8b949e; --bm-line: 38px; }
+[data-theme="dark"] { --bm-wall: #2a332b; --bm-desk: #12261c; --bm-paper: #26322c; --bm-ink: #f1f4ee; --bm-soft: #b9c4bb; --bm-rule: #43544a; --bm-margin: #8a4a48; --bm-pen: #6b5c14; --bm-pen-ink: #fff8d6; --bm-green: #a9d3bb; --bm-on-green: #12261c; --bm-wire: #7d8a83; }
+
+.bl[data-screen="monthly"], .bl[data-screen="monthly"] .bl-main { background: var(--bm-wall); }
+.bl .bl-subpage.bm-month { margin-block: 0; padding: 0 0 48px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.bl .bl-subpage.bm-month::before { display: none; }
+
+/* The desk runs to both window edges. */
+.bm-desk { padding: 24px 0 40px; background: var(--bm-desk); box-shadow: 0 0 0 100vmax var(--bm-desk); clip-path: inset(0 -100vmax); scroll-margin-top: 110px; }
+.bl .bm-desk .bl-wide-subhead { padding: 0 0 18px; }
+.bl .bm-desk .bl-wide-subhead h1 { color: #ffffff; font-size: 28px; font-weight: bold; }
+.bl .bm-desk .bl-empty { padding-block: 60px; color: #ffffff; }
+
+.bm-note { position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: 440px; margin-right: 44px; border-radius: 10px; background: var(--bm-paper); box-shadow: 0 4px 0 -1px var(--bm-rule), 0 8px 0 -2px var(--bm-paper), 0 9px 0 -2px var(--bm-rule), 0 20px 34px rgb(0 0 0 / 0.35); color: var(--bm-ink); }
+/* Wire binding down the middle. */
+.bm-note::before { content: ""; position: absolute; z-index: 1; inset: 14px auto 14px calc(50% - 17px); width: 34px; background: radial-gradient(circle 4px at 4px 10px, var(--bm-desk) 96%, transparent) 0 0 / 34px 24px, radial-gradient(circle 4px at 30px 10px, var(--bm-desk) 96%, transparent) 0 0 / 34px 24px, repeating-linear-gradient(transparent 0 8px, var(--bm-wire) 8px 12px, transparent 12px 24px); }
+.bm-sheet { display: flex; flex-direction: column; min-width: 0; padding: 30px 44px 28px; }
+.bm-sheet.is-left { box-shadow: inset -30px 0 30px -30px rgb(0 0 0 / 0.28); }
+.bm-sheet.is-right { box-shadow: inset 30px 0 30px -30px rgb(0 0 0 / 0.28); }
+.bl .bm-sheet h2 { font-size: 21px; font-weight: bold; line-height: var(--bm-line); overflow-wrap: anywhere; }
+/* Empty ruled lines down to the end of the page. */
+.bm-rules { flex: 1; min-height: 0; background: repeating-linear-gradient(transparent 0 calc(var(--bm-line) - 1px), var(--bm-rule) calc(var(--bm-line) - 1px) var(--bm-line)); }
+
+.bl .bm-who { display: flex; flex: none; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--bm-rule); }
+.bl .bm-who > div { min-width: 0; }
+.bl .bm-who .bl-avatar { flex: none; width: 56px; height: 56px; }
+.bl .bm-who h2 { font-size: 24px; line-height: 1.3; }
+.bl .bm-who p { margin: 2px 0 0; color: var(--bm-soft); font-size: 14px; }
+/* Each line of the intro sits on its own rule. */
+.bl .bm-intro { margin: 0; background: repeating-linear-gradient(transparent 0 calc(var(--bm-line) - 1px), var(--bm-rule) calc(var(--bm-line) - 1px) var(--bm-line)); font-size: 16px; line-height: var(--bm-line); }
+.bm-intro mark { padding: 3px 4px; background: var(--bm-pen); color: var(--bm-pen-ink); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+/* Photos stuck on the page, a little crooked. */
+.bl .bm-photos { display: flex; gap: 18px; padding: 22px 6px 20px; border-bottom: 1px solid var(--bm-rule); }
+.bm-photos li { flex: 1; max-width: 250px; rotate: -2deg; }
+.bm-photos li + li { translate: 0 8px; rotate: 2.5deg; }
+.bm-photos.is-n1 li { max-width: 320px; }
+.bl .bm-photos img { display: block; width: 100%; aspect-ratio: 4 / 3; border: 7px solid #ffffff; border-radius: 1px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.32); object-fit: cover; }
+
+/* Red margin line, as on school notebooks; the dates stand left of it. */
+.bl .bm-sheet.is-right h2 { padding-bottom: 6px; border-bottom: 1px solid var(--bm-rule); }
+.bm-posts li { display: flex; align-items: center; min-height: calc(var(--bm-line) + 6px); border-bottom: 1px solid var(--bm-rule); font-size: 16px; }
+.bm-posts time { flex: none; align-self: stretch; display: flex; align-items: center; width: 80px; margin-right: 14px; border-right: 1px solid var(--bm-margin); color: var(--bm-soft); font-size: 14px; white-space: nowrap; }
+.bl .bm-posts a { overflow: hidden; color: var(--bm-ink); font-weight: bold; text-overflow: ellipsis; white-space: nowrap; }
+.bl .bm-posts a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bm-sheet.is-right .bm-rules { background: linear-gradient(90deg, transparent 79px, var(--bm-margin) 79px 80px, transparent 80px), repeating-linear-gradient(transparent 0 calc(var(--bm-line) + 5px), var(--bm-rule) calc(var(--bm-line) + 5px) calc(var(--bm-line) + 6px)); }
+.bl .bm-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
+.bl .bm-act > * { min-height: 40px; padding-inline: 16px; font-size: 15px; }
+.bm-go { display: inline-flex; align-items: center; border-radius: 6px; background: var(--bm-green); color: var(--bm-on-green); font-weight: bold; }
+.bl .bm-go:hover { text-decoration: underline; }
+.bl .bm-note .bp-follow { border-color: var(--bm-green); background: transparent; color: var(--bm-green); }
+.bl .bm-note .bp-follow.is-on { background: var(--bm-green); color: var(--bm-on-green); }
+
+/* Index tabs on the right edge. */
+.bm-tabs { position: absolute; top: 16px; bottom: 16px; left: 100%; display: flex; flex-direction: column; gap: 4px; }
+.bm-tabs li { flex: 1; min-height: 0; max-height: 64px; }
+.bl .bm-tabs button { width: 34px; height: 100%; border-radius: 0 7px 7px 0; background: var(--book); color: var(--book-ink); font-size: 13px; font-weight: bold; writing-mode: vertical-rl; }
+.bl .bm-tabs button:hover { filter: brightness(1.08); }
+.bl .bm-tabs .is-open button { width: 44px; box-shadow: 0 3px 8px rgb(0 0 0 / 0.35); }
+
+.is-c0 { --book: #a5301f; --book-ink: #ffffff; }
+.is-c1 { --book: #d3a52b; --book-ink: #241a02; }
+.is-c2 { --book: #1d4b6b; --book-ink: #ffffff; }
+.is-c3 { --book: #f4f1e8; --book-ink: #2a2a2a; }
+.is-c4 { --book: #2b2b2b; --book-ink: #ffffff; }
+.is-c5 { --book: #86a583; --book-ink: #10200f; }
+.is-c6 { --book: #e5b5a8; --book-ink: #3a1710; }
+.is-c7 { --book: #6b1f33; --book-ink: #ffffff; }
+
+/* The shelf: the board runs to both window edges. */
+.bm-library { padding-top: 26px; }
+.bl .bm-library h2 { margin-bottom: 14px; color: var(--bm-ink); font-size: 20px; font-weight: bold; }
+.bl .bm-shelf { display: flex; align-items: flex-end; gap: 6px; height: 230px; box-shadow: none; }
+.bl .bm-library::after { content: ""; display: block; height: 14px; background: var(--cp-lib-wood); box-shadow: 0 0 0 100vmax var(--cp-lib-wood); clip-path: inset(0 -100vmax); }
+.bm-book { flex: 1 1 0; min-width: 0; max-width: 110px; transition: height 0.2s; }
+.bl .bm-book button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; padding: 12px 4px; overflow: hidden; border-radius: 4px 4px 0 0; background: var(--book); box-shadow: inset 7px 0 8px -6px rgb(0 0 0 / 0.35), inset -7px 0 8px -6px rgb(0 0 0 / 0.25); color: var(--book-ink); }
+.bl .bm-book button:hover { filter: brightness(1.08); }
+.bm-book b { max-height: 100%; overflow: hidden; font-size: 17px; font-weight: bold; text-overflow: ellipsis; white-space: nowrap; writing-mode: vertical-rl; }
+/* The pulled-out book shows its front cover. */
+.bm-book.is-open { flex: 0 0 170px; max-width: 170px; }
+.bl .bm-book.is-open button { align-items: flex-start; justify-content: flex-start; padding: 16px 14px 14px 22px; box-shadow: inset 9px 0 0 rgb(0 0 0 / 0.22), 0 6px 14px rgb(0 0 0 / 0.3); text-align: left; }
+.bm-book.is-open b { display: -webkit-box; flex: none; max-width: 100%; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 18px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; writing-mode: horizontal-tb; }
+.bm-book.is-open img { flex: 1; width: 100%; min-height: 0; border-radius: 2px; object-fit: cover; }
+
+/* Phone: one page over the other, bound at the top edge; no index tabs (the books do the same). */
+.bl.is-phone .bm-desk { padding: 0 0 26px; scroll-margin-top: 0; }
+.bl.is-phone .bm-note { grid-template-columns: minmax(0, 1fr); min-height: 0; margin: 30px 12px 0; padding-top: 12px; }
+.bl.is-phone .bm-note::before { inset: -14px 14px auto; width: auto; height: 34px; background: radial-gradient(circle 4px at 10px 28px, var(--bm-desk) 96%, transparent) 0 0 / 24px 34px, repeating-linear-gradient(90deg, transparent 0 8px, var(--bm-wire) 8px 12px, transparent 12px 24px) 0 0 / 100% 28px no-repeat; }
+.bl.is-phone .bm-sheet { padding: 20px 18px; box-shadow: none; }
+.bl.is-phone .bm-sheet.is-right { padding-top: 0; }
+.bl.is-phone .bm-sheet .bm-rules { display: none; }
+.bl.is-phone .bm-tabs { display: none; }
+.bl.is-phone .bm-posts time { width: 70px; margin-right: 10px; }
+.bl.is-phone .bm-library { padding: 20px 12px 0; }
+.bl.is-phone .bm-shelf { gap: 3px; height: 190px; }
+.bl.is-phone .bm-book { max-width: 56px; }
+.bl.is-phone .bm-book b { font-size: 14px; }
+.bl.is-phone .bm-book button { padding-inline: 0; }
+.bl.is-phone .bm-book.is-open { flex-basis: 112px; max-width: 112px; }
+.bl.is-phone .bm-book.is-open button { padding: 12px 10px 10px 16px; }
+.bl.is-phone .bm-book.is-open b { font-size: 16px; }

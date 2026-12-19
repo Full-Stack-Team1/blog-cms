@@ -23,9 +23,6 @@
   --cp-lib-wood: #8a5a35;
   --cp-lib-wood-dark: #6b4426;
   --cp-lib-label: #8a5a35;
-  --cp-tape-bg: #f0b429;
-  --cp-tape-body: #2b2b2b;
-  --cp-tape-label: #fbf6ea;
   --cp-news-paper: #f1efe9;
   --cp-news-ink: #151515;
   --cp-news-rule: #2a2a2a;
@@ -46,8 +43,6 @@
   --cp-lib-wood: #5a3a22;
   --cp-lib-wood-dark: #3f2816;
   --cp-lib-label: #d9a06a;
-  --cp-tape-bg: #4a3a12;
-  --cp-tape-label: #f3ead8;
   --cp-news-paper: #1b1b1b;
   --cp-news-ink: #eeeeea;
   --cp-news-rule: #d8d8d0;
@@ -140,28 +135,6 @@
 .bl[data-screen="explore"] .bl-grid li:nth-child(5n + 2) a { transform: rotate(-2deg); transform-origin: bottom left; }
 .bl[data-screen="explore"] .bl-grid-text { background: var(--cp-tab-3); color: #fff; font-family: var(--lt-serif); font-size: 15px; }
 
-/* ================= Monthly blogs = cassette tapes ================= */
-.bl[data-screen="monthly"] .bl-main { background: var(--cp-tape-bg); }
-.bl[data-screen="monthly"] .bl-subpage { background: transparent; box-shadow: none; }
-.bl[data-screen="monthly"] .bl-subpage::before { display: none; }
-.bl[data-screen="monthly"] .bl-wide-subhead h1 { color: var(--cp-tape-body); font-family: var(--cp-heavy); font-size: 34px; font-weight: 800; }
-.bl[data-screen="monthly"] .bl-wide-subhead h1::before { content: "PLAYLIST "; display: block; color: var(--lt-red); font-size: 13px; letter-spacing: 0.2em; }
-[data-theme="dark"] .bl[data-screen="monthly"] .bl-wide-subhead h1 { color: var(--cp-tape-label); }
-.bl[data-screen="monthly"] .bm-lead { color: var(--cp-tape-body); }
-[data-theme="dark"] .bl[data-screen="monthly"] .bm-lead { color: var(--cp-tape-label); }
-.bl[data-screen="monthly"] .bm-list { gap: 22px; }
-.bl[data-screen="monthly"] .bm-list > li { position: relative; padding: 16px 16px 64px; border: 0; border-radius: 14px; background: var(--cp-tape-body); box-shadow: 0 10px 22px rgb(0 0 0 / 0.28); }
-/* The label: blog name in handwriting, side A at the right. */
-.bl[data-screen="monthly"] .bm-head { position: relative; padding: 12px 40px 12px 14px; border-radius: 6px 6px 0 0; background: repeating-linear-gradient(transparent 0 15px, rgb(192 57 43 / 0.18) 15px 16px), var(--cp-tape-label); }
-.bl[data-screen="monthly"] .bm-head::after { content: "A"; position: absolute; top: 10px; right: 14px; color: var(--lt-red); font-family: var(--cp-heavy); font-weight: 800; }
-.bl[data-screen="monthly"] .bm-head b { color: #1f2438; font-family: var(--cp-hand); font-size: 22px; }
-.bl[data-screen="monthly"] .bm-head small { color: #655c4c; }
-.bl[data-screen="monthly"] .bm-head .bp-follow { margin-right: 18px; }
-.bl[data-screen="monthly"] .bm-intro { margin: 0; padding: 8px 14px; background: var(--cp-tape-label); color: #2e3348; }
-.bl[data-screen="monthly"] .bm-photos { gap: 6px; padding: 10px; border-radius: 0 0 6px 6px; background: var(--cp-tape-label); }
-/* Two tape reels at the bottom. */
-.bl[data-screen="monthly"] .bm-list > li::after { content: ""; position: absolute; left: 50%; bottom: 12px; width: 180px; height: 40px; translate: -50% 0; border-radius: 20px; background: radial-gradient(circle at 20px 20px, #fff 0 5px, #3a3a3a 5.5px 17px, #fff 17.5px 19px, transparent 19.5px), radial-gradient(circle at calc(100% - 20px) 20px, #fff 0 5px, #3a3a3a 5.5px 17px, #fff 17.5px 19px, transparent 19.5px), #444; }
-
 /* ================= Registro news = a newspaper ================= */
 .bl:not(.is-phone)[data-screen="issue"] .bl-main { background: var(--cp-news-paper); }
 .bl:not(.is-phone)[data-screen="issue"] .bl-subpage { padding-top: 24px; border-radius: 0; background: var(--cp-news-paper); box-shadow: none; color: var(--cp-news-ink); }
@@ -179,7 +152,6 @@
 .bl[data-screen="blog"] { background: var(--cp-note-wall); }
 .bl[data-screen="post"] { background: var(--cp-letter-wall); }
 .bl[data-screen="explore"] { background: var(--cp-lib-wall); }
-.bl[data-screen="monthly"] { background: var(--cp-tape-bg); }
 .bl[data-screen="issue"] { background: var(--cp-news-paper); }
 .bp-featured .bp-dots { display: none; }
 
@@ -233,7 +205,4 @@
 .bl.is-phone[data-screen="guestbook"] .bl-guestbook::before, .bl.is-phone[data-screen="issue"] .bi-page::before { order: 1; }
 .bl.is-phone[data-screen="issue"] .bi-page::before { content: "레지스트로"; display: block; margin: 14px 12px 4px; padding-bottom: 4px; border-bottom: 3px double var(--cp-news-rule); color: var(--cp-news-ink); font-family: var(--cp-heavy); font-size: 44px; font-weight: 800; letter-spacing: -0.04em; text-align: center; }
 .bl.is-phone[data-screen="issue"] .bl-subhead { border-bottom: 1px solid var(--cp-news-rule); }
-/* The follow button sits on the cream tape label in both themes. */
-.bl[data-screen="monthly"] .bm-head .bp-follow { border-color: #8a806c; background: transparent; color: #1f2438; }
-.bl[data-screen="monthly"] .bm-head .bp-follow.is-on { border-color: #24345e; background: #24345e; color: #fbf6ea; }
 .bl.is-phone[data-screen="issue"] :is(.bi-lead, .bi-list) { padding-inline: 12px; }
