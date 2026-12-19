@@ -51,8 +51,8 @@
 .bl .bl-side nav[aria-label="분류"] li:nth-child(4n + 4) a { border-left-color: var(--cp-tab-4); }
 .bl .bl-side .bl-side-list a small { color: var(--sd-card-muted); font-size: 13px; }
 .bl .bl-side nav[aria-label="방명록"] a.bl-side-title { margin: 10px 0 0; padding: 10px; border-radius: 6px; background: var(--sd-mark); color: var(--sd-mark-ink); text-align: center; }
-/* Blog menu: pigeonholes, two in a row. */
-.bl .bl-side nav[aria-label="블로그 메뉴"] .bl-side-list { grid-template-columns: 1fr 1fr; gap: 6px; }
+/* Blog menu: one button a row. */
+.bl .bl-side nav[aria-label="블로그 메뉴"] .bl-side-list { gap: 6px; }
 .bl .bl-side nav[aria-label="블로그 메뉴"] a { display: grid; place-items: center; min-height: 40px; padding: 4px; border-radius: 6px; background: var(--sd-card); font-size: 13px; text-align: center; }
 /* The owner's own menu (홈 · 태그 · 방명록) above the label. */
 .bl .bl-side .bl-side-menu { margin: 0 0 10px; }
