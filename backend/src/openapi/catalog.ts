@@ -197,7 +197,7 @@ POST /api/notes/read | 쪽지 읽음 표시 | 회원
 # 사진 · 파일
 POST /api/media/images | 사진 올리기 | 회원
 POST /api/media/files | 첨부 파일 올리기 | 회원
-GET /api/media/:id | 사진 보기 | 누구나
+GET /api/media/:id | 사진 보기(?size=small은 휴대폰용 작은 사진) | 누구나
 GET /api/media/:id/download | 첨부 파일 내려받기 | 누구나
 
 # 장소 · 지도

@@ -8,6 +8,7 @@ import { ApiError } from "../http/errors";
 import { neighborReadableSql, neighborReadableValues, postMediaIds, protectedShownSql } from "./posts-schema";
 import { contentDisposition, downloadAccess, type FileUse } from "./media-file";
 import { MEDIA_ID, photoAccess, type PhotoUse } from "./media-image";
+import { smallPhoto } from "./media-small";
 import { USED_BY_PROFILE } from "./blog-profile-schema";
 
 const mediaNotFound = () => new ApiError(404, "NOT_FOUND", "사진을 찾을 수 없습니다.");
@@ -75,10 +76,13 @@ export const mediaRouter = Router();
  * only in private, draft or trashed posts is the author's,
  * and anyone else gets 404. A photo never changes (an edit is a new id): everyone's photos are cached for a year,
  * the author's and readers' ones are private, no-store so no shared cache keeps them.
+ * ?size=small gives the copy for phones (media-small.ts, #629) to exactly the same people; any other size is 400.
  */
 mediaRouter.get("/:id", async (req, res) => {
   const id = req.params.id;
   if (!MEDIA_ID.test(id)) throw mediaNotFound();
+  const { size } = req.query;
+  if (size !== undefined && size !== "small") throw new ApiError(400, "VALIDATION_FAILED", "사진 크기는 small만 고를 수 있습니다.");
   const viewer = optionalUser(res);
   const row = await env.DB.prepare(
     `SELECT m.storage_key, m.mime, m.owner_id, ${USED_OUTSIDE_POSTS} AS outside,
@@ -94,6 +98,19 @@ mediaRouter.get("/:id", async (req, res) => {
   if (!row) throw mediaNotFound();
   const access = photoAccess(row, viewer);
   if (access === "hidden") throw mediaNotFound();
+  if (size === "small") {
+    const small = await smallPhoto(env.MEDIA, env.IMAGES, row.storage_key, row.mime);
+    if (!small) throw mediaNotFound();
+    res.set({
+      "Content-Type": small.mime,
+      // An original sent in place of a copy is kept for an hour only, so the copy is used once it can be made.
+      "Cache-Control": access !== "everyone" ? "private, no-store" : small.final ? "public, max-age=31536000, immutable" : "public, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+      ETag: small.etag,
+    });
+    res.send(Buffer.from(small.bytes));
+    return;
+  }
   const object = await env.MEDIA.get(row.storage_key);
   if (!object) throw mediaNotFound();
   res.set({
