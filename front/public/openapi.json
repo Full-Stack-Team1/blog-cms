@@ -6680,7 +6680,7 @@
     "tags": [
      "사진 · 파일"
     ],
-    "summary": "사진 보기",
+    "summary": "사진 보기(?size=small은 휴대폰용 작은 사진)",
     "operationId": "getMediaId",
     "description": "사용할 수 있는 사람: 누구나",
     "x-access": "누구나",

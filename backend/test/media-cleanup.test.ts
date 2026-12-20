@@ -1,6 +1,7 @@
 // 버려진 사진·파일 정리 (#201): SQL 모양과 지우기 순서(D1 → R2, 사본 뒤 원본 한 번 더).
 import { describe, expect, it } from "vitest";
 import { CLEANUP_BATCH, REVISION_MEDIA_IDS, UNUSED_DAYS, cleanUpMedia, cleanupSql } from "../src/media-cleanup";
+import { withSmallKeys } from "../src/routes/media-small";
 
 type Row = { storage_key: string; edited_from: string | null };
 
@@ -58,6 +59,7 @@ describe("정리 SQL(#201)", () => {
     expect(UNUSED_DAYS).toBe(7);
     expect(CLEANUP_BATCH).toBe(500);
     expect(deleteExpired).toContain("'-7 days'");
+    expect(withSmallKeys(Array.from({ length: CLEANUP_BATCH }, String)).length).toBeLessThanOrEqual(1000); // R2 delete()
     expect(deleteExpired).toContain("LIMIT 500");
     expect(deleteExpired).toContain("m.id NOT IN (SELECT edited_from FROM media WHERE edited_from IS NOT NULL)");
     expect(deleteExpired).toContain("RETURNING storage_key, edited_from");
@@ -74,18 +76,18 @@ describe("정리 순서(#201)", () => {
     expect(ran).toEqual(["UPDATE", "UPDATE", "DELETE"]);
     expect(deleted).toEqual([]);
   });
-  it("D1에서 지운 키를 R2에서 지움, 사본이 없으면 한 번만", async () => {
+  it("D1에서 지운 키와 그 작은 사진(#629)을 R2에서 지움, 사본이 없으면 한 번만", async () => {
     const { db, ran } = fakeDb([[row("a"), row("b")]]);
     const { bucket, deleted } = fakeBucket();
     expect(await cleanUpMedia(db, bucket, "0")).toBe(2);
-    expect(deleted).toEqual([["a", "b"]]);
+    expect(deleted).toEqual([["a", "small/a.webp", "b", "small/b.webp"]]);
     expect(ran.filter((s) => s === "DELETE")).toHaveLength(1);
   });
   it("사본을 지우면 한 번 더(원본), 많아야 두 번", async () => {
     const { db, ran } = fakeDb([[row("copy", "orig-id")], [row("orig", null)], [row("never")]]);
     const { bucket, deleted } = fakeBucket();
     expect(await cleanUpMedia(db, bucket, "0")).toBe(2);
-    expect(deleted).toEqual([["copy"], ["orig"]]);
+    expect(deleted).toEqual([["copy", "small/copy.webp"], ["orig", "small/orig.webp"]]);
     expect(ran.filter((s) => s === "DELETE")).toHaveLength(2);
   });
   it("R2 지우기가 실패해도 D1 수는 그대로 돌려줌(로그만)", async () => {

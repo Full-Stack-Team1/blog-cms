@@ -178,9 +178,10 @@ group("글머리 사진 미리 받기(topPhotoPreload, #624)", () => {
   const doc = (...content: object[]) => JSON.stringify({ type: "doc", content });
   const text = (n: number) => ({ type: "paragraph", content: [{ type: "text", text: "가".repeat(n) }] });
   const photo = (src: unknown) => ({ type: "image", attrs: { src } });
-  it("본문의 첫 사진을 미리 받게 한다", () => {
+  it("본문의 첫 사진을 미리 받게 한다: 휴대폰은 작은 사진만, 넓은 화면은 원본만(#629)", () => {
     const html = topPhotoPreload(doc(text(10), photo("photo:p1"), photo("photo:p2")));
-    expect(html).toContain('<link rel="preload" as="image" href="/api/media/p1" fetchpriority="high" />');
+    expect(html).toContain('<link rel="preload" as="image" href="/api/media/p1?size=small" media="(max-width: 30rem)" fetchpriority="high" />');
+    expect(html).toContain('<link rel="preload" as="image" href="/api/media/p1" media="not all and (max-width: 30rem)" fetchpriority="high" />');
     expect(html).not.toContain("p2");
   });
   it("앞 글이 400자면 미리 받고 401자면 받지 않는다", () => {

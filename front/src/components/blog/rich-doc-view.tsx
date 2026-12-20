@@ -2,7 +2,7 @@
 // node, never from HTML, so text cannot become markup (XSS): only the nodes and marks of rich-doc.ts are drawn, links only
 // with http(s), styles only from the checked values. Photos come from /api/media; attached files are listed under the post
 // (blog-post), so file nodes are skipped here. Used by the post page, the editor preview and the 마크다운 미리보기.
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useSyncExternalStore } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { MapPin } from "lucide-react";
 import { icon } from "@/ui/theme";
@@ -10,7 +10,7 @@ import { FONT_FAMILY } from "@/utils/post-editor-config";
 import { PlaceDirections } from "@/components/map/place-directions";
 import { LinkCard } from "./link-card";
 import { ZoomPhoto } from "./photo-viewer";
-import { cleanNode, FONT_NAME, type PhotoSizes, SAFE_HREF, topPhotoId } from "@/utils/rich-doc";
+import { cleanNode, FONT_NAME, PHONE_SCREEN, type PhotoSizes, photoUrl, SAFE_HREF, smallPhotoUrl, topPhotoId } from "@/utils/rich-doc";
 
 type Align = CSSProperties["textAlign"];
 
@@ -36,8 +36,20 @@ function markWrap(mark: NonNullable<JSONContent["marks"]>[number], child: ReactN
   }
 }
 
-/** What drawing a photo needs from the whole post: the uploaded sizes, and the photo on the first screen. */
-type Photos = { sizes?: PhotoSizes; top: string | null };
+/** What drawing a photo needs from the whole post: the uploaded sizes, the photo on the first screen, and whether this is a phone. */
+type Photos = { sizes?: PhotoSizes; top: string | null; phone: boolean };
+
+/**
+ * Whether the screen is a phone's width (#629). The address is chosen here and not by <picture>: React sets a photo's src
+ * before the photo is inside its <picture>, so a phone would fetch the original as well.
+ */
+const phoneQuery = () => (typeof window === "undefined" ? undefined : window.matchMedia?.(PHONE_SCREEN));
+const onPhoneChange = (change: () => void) => {
+  const query = phoneQuery();
+  query?.addEventListener("change", change);
+  return () => query?.removeEventListener("change", change);
+};
+const usePhoneScreen = () => useSyncExternalStore(onPhoneChange, () => !!phoneQuery()?.matches, () => false);
 
 function draw(node: JSONContent, key: string, title: string, photos: Photos): ReactNode {
   const kids = () => (node.content ?? []).map((c, i) => draw(c, `${key}.${i}`, title, photos));
@@ -69,7 +81,7 @@ function draw(node: JSONContent, key: string, title: string, photos: Photos): Re
       // it is shown at still comes only from a.width and the styles.
       const size = a.width && a.height ? { width: a.width, height: a.height } : photos.sizes?.[id];
       const first = id === photos.top;
-      const img = <ZoomPhoto key={key} className={`bl-rich-image is-${a.arrange ?? "doc"}`} src={`/api/media/${encodeURIComponent(id)}`} alt={a.alt || a.title || `${title} 사진`} loading={first ? "eager" : "lazy"} fetchPriority={first ? "high" : undefined}
+      const img = <ZoomPhoto key={key} className={`bl-rich-image is-${a.arrange ?? "doc"}`} src={photos.phone ? smallPhotoUrl(id) : photoUrl(id)} data-full={photoUrl(id)} alt={a.alt || a.title || `${title} 사진`} loading={first ? "eager" : "lazy"} fetchPriority={first ? "high" : undefined}
         width={size?.width ?? a.width} height={size?.height ?? a.height} style={a.width ? { width: a.width } : undefined} />;
       // 사진 설명 (A5): 편집기에서 쓴 설명(image.title)을 사진 아래에.
       return a.title ? <figure key={key} className="bl-rich-figure">{img}<figcaption>{a.title}</figcaption></figure> : img;
@@ -89,7 +101,7 @@ function draw(node: JSONContent, key: string, title: string, photos: Photos): Re
 export function RichDocView({ doc, title = "글", className = "bl-rich", photoSizes, decorate }: { doc: JSONContent; title?: string; className?: string; photoSizes?: PhotoSizes; decorate?: (clean: JSONContent) => JSONContent }) {
   const safe = cleanNode(doc)[0] ?? { type: "doc" };
   const clean = decorate ? decorate(safe) : safe;
-  const photos: Photos = { sizes: photoSizes, top: topPhotoId(safe) };
+  const photos: Photos = { sizes: photoSizes, top: topPhotoId(safe), phone: usePhoneScreen() };
   return (
     <div className={className}>
       {(clean.content ?? []).map((n, i) => {
