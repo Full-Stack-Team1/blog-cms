@@ -42,8 +42,8 @@ describe("신고하기 입력", () => {
     expect(Object.values(REASON_LABELS)).toEqual(["스팸·광고", "욕설·괴롭힘", "음란·선정적 내용", "개인정보 노출", "저작권 침해", "불법 정보", "기타"]);
   });
 
-  it("대상 종류 4개는 입력으로 받고, 모르는 종류·사유는 400", () => {
-    for (const targetType of ["post", "comment", "dm_room", "dm_message"]) {
+  it("대상 종류 5개는 입력으로 받고, 모르는 종류·사유는 400", () => {
+    for (const targetType of ["post", "comment", "opinion", "dm_room", "dm_message"]) {
       expect(CreateReportBody.safeParse({ targetType, targetId: "x", reason: "spam" }).success).toBe(true);
     }
     expect(CreateReportBody.safeParse({ targetType: "user", targetId: "x", reason: "spam" }).success).toBe(false);
@@ -93,8 +93,8 @@ describe("신고하기 입력", () => {
 });
 
 describe("받는 대상", () => {
-  it("목록 탭: 대화는 대화방·메시지 신고를 함께", () => {
-    expect(KIND_TYPES).toEqual({ post: ["post"], comment: ["comment"], dm: ["dm_room", "dm_message"] });
+  it("목록 탭: 댓글은 문장 의견, 대화는 대화방·메시지 신고를 함께", () => {
+    expect(KIND_TYPES).toEqual({ post: ["post"], comment: ["comment", "opinion"], dm: ["dm_room", "dm_message"] });
     expect(ReportListQuery.safeParse({ kind: "dm" }).success).toBe(true);
     expect(ReportListQuery.safeParse({ kind: "chat" }).success).toBe(false);
   });

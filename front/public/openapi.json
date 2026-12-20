@@ -4370,7 +4370,7 @@
     "tags": [
      "댓글 · 방명록"
     ],
-    "summary": "내 블로그 댓글 관리 목록",
+    "summary": "내 블로그 댓글·문장 의견 관리 목록",
     "operationId": "getManageComments",
     "description": "사용할 수 있는 사람: 회원",
     "x-access": "회원",
@@ -7072,7 +7072,7 @@
     "tags": [
      "신고 · 고객센터 · 소식"
     ],
-    "summary": "글·댓글·대화 신고하기",
+    "summary": "글·댓글·문장 의견·대화 신고하기",
     "operationId": "postReports",
     "description": "사용할 수 있는 사람: 회원\n\n과제 명세: (2)-필수2",
     "x-access": "회원",
@@ -7089,6 +7089,7 @@
           "enum": [
            "post",
            "comment",
+           "opinion",
            "dm_room",
            "dm_message"
           ]

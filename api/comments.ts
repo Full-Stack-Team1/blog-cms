@@ -78,7 +78,7 @@ export interface MyPostComment {
 
 /**
  * GET /api/manage/comments?trash=&view=&q=&page= (#266, 8-13 댓글 관리 · 휴지통) → `data: ManageCommentPage`.
- * Comments and replies on my published posts (not in the trash, any visibility), mine included; newest first, 20 per page.
+ * Comments, replies and 문장 의견 (view=opinion shows only those) on my published posts (not in the trash, any visibility), mine included; newest first, 20 per page.
  * `trash=true` lists what I deleted (deleted_by = me) instead; a comment its writer or an admin deleted is not there.
  */
 export interface ManageComment {
@@ -97,6 +97,8 @@ export interface ManageComment {
   deletedAt: string | null;
   /** On a first comment: its live replies plus the ones in my trash (영구 삭제 takes them too). 0 on a reply. */
   replyCount: number;
+  /** 문장 의견(#610)이면 그 문장(답글이면 첫 의견의 문장); null for a comment. Opinions are listed, trashed and restored with the comments (#622). */
+  quote: string | null;
 }
 
 export interface ManageCommentPage {

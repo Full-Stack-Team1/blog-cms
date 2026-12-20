@@ -133,7 +133,7 @@ GET /api/posts/:postId/opinions | 글의 문장 의견 목록 | 누구나 | curs
 POST /api/posts/:postId/opinions | 문장 의견·답글 쓰기 | 회원
 DELETE /api/opinions/:id | 문장 의견 지우기 | 회원
 GET /api/me/comments | 내가 쓴 댓글 | 회원 | cursor
-GET /api/manage/comments | 내 블로그 댓글 관리 목록 | 회원 | page view trash q
+GET /api/manage/comments | 내 블로그 댓글·문장 의견 관리 목록 | 회원 | page view trash q
 POST /api/manage/comments/trash | 댓글 여러 개 휴지통으로 | 회원
 POST /api/manage/comments/restore | 댓글 되살리기 | 회원
 DELETE /api/manage/comments | 휴지통 댓글 완전 삭제 | 회원
@@ -213,7 +213,7 @@ GET /api/stats | 조회수·방문자 통계 | 회원 | metric period date count
 GET /api/stats/referrers | 유입 경로 | 회원 | days sort
 
 # 신고 · 고객센터 · 소식
-POST /api/reports | 글·댓글·대화 신고하기 | 회원
+POST /api/reports | 글·댓글·문장 의견·대화 신고하기 | 회원
 GET /api/support/threads | 내 문의 목록 | 회원
 POST /api/support/threads | 문의하기 | 회원
 GET /api/support/threads/:id | 문의 내용 | 회원

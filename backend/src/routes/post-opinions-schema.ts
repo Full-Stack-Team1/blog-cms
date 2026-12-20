@@ -74,6 +74,7 @@ export function toOpinion(row: OpinionRow, postOwner: string, viewer: Viewer): O
     createdAt: row.created_at,
     deleted,
     canDelete: canDeleteComment(row, postOwner, viewer),
+    canReport: !deleted && viewer.id !== null && viewer.id !== row.user_id,
   };
 }
 

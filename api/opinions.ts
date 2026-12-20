@@ -21,6 +21,8 @@ export interface Opinion {
   deleted: boolean;
   /** The writer, the post's owner or an admin. */
   canDelete: boolean;
+  /** Signed in and not mine: POST /api/reports with targetType "opinion" (#622). */
+  canReport: boolean;
 }
 
 export interface OpinionThread extends Opinion {

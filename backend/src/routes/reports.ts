@@ -1,10 +1,10 @@
 // 공용 신고 API (명세 (2)-필수2 "댓글 신고", button_action.md 8-2). reportsRouter is mounted at /api/reports
 // (signed-in members) and adminReportsRouter at /api/admin/reports (role=admin, requireAdmin). One table for every target.
-// 글·댓글(#168)·대화방·대화 메시지를 받는다. 대화 신고는 그 방에 있는 사람만 할 수 있다.
+// 글·댓글(#168)·문장 의견(#622)·대화방·대화 메시지를 받는다. 대화 신고는 그 방에 있는 사람만 할 수 있다.
 import { Router } from "express";
 import { env } from "cloudflare:workers";
 import type { PostVisibility } from "@api/posts";
-import type { AdminReportDetail, AdminReportPage, CreatedReport } from "@api/reports";
+import type { AdminReportDetail, AdminReportPage, CreatedReport, ReportTargetType } from "@api/reports";
 import { requireAdmin, requireUser } from "../http/auth";
 import { decodeCursor } from "../http/cursor";
 import { idempotent, saveOnce } from "../http/idempotency";
@@ -62,9 +62,9 @@ async function checkDmTarget(me: string, body: CreateReportInput): Promise<void>
 async function checkTarget(me: string, body: CreateReportInput): Promise<void> {
   if (body.targetType === "dm_room" || body.targetType === "dm_message") return checkDmTarget(me, body);
   const target =
-    body.targetType === "comment"
+    body.targetType === "comment" || body.targetType === "opinion"
       ? await env.DB.prepare(
-          `SELECT c.user_id AS writer, p.author_id, p.visibility, ${neighborColumns("p")} FROM comments c
+          `SELECT c.user_id AS writer, p.author_id, p.visibility, ${neighborColumns("p")} FROM ${body.targetType === "opinion" ? "post_opinions" : "comments"} c
              JOIN posts p ON p.id = c.post_id AND p.status = 'PUBLISHED' AND p.deleted_at IS NULL
             WHERE c.id = ? AND c.deleted_at IS NULL`,
         )
@@ -80,10 +80,13 @@ async function checkTarget(me: string, body: CreateReportInput): Promise<void> {
   if (target.writer === me) throw ownTarget(body.targetType);
 }
 
+/** How a target type is stored: the column's CHECK has no 'opinion', so 0047 added is_opinion. */
+const stored = (type: ReportTargetType) => (type === "opinion" ? { type: "comment", opinion: 1 } : { type, opinion: 0 });
+
 /** My report on this target that is still pending, if any. */
 const pendingReport = (me: string, body: CreateReportInput) =>
   env.DB.prepare("SELECT id, status FROM reports WHERE reporter_id = ? AND target_type = ? AND target_id = ? AND status = 'pending'")
-    .bind(me, body.targetType, body.targetId)
+    .bind(me, stored(body.targetType).type, body.targetId)
     .first<CreatedReport>();
 
 /** 신고하기. The person reported is never told. The same pending report again → that report (200), not a second one. */
@@ -94,17 +97,19 @@ reportsRouter.post("/", idempotent, async (req, res) => {
   const existing = await pendingReport(me, body);
   if (existing) return ok(res, existing);
   const data: CreatedReport = { id: crypto.randomUUID(), status: "pending" };
+  const { type, opinion } = stored(body.targetType);
   try {
     await saveOnce(
       res,
       [
-        env.DB.prepare("INSERT INTO reports (id, reporter_id, target_type, target_id, reason, detail) VALUES (?, ?, ?, ?, ?, ?)").bind(
+        env.DB.prepare("INSERT INTO reports (id, reporter_id, target_type, target_id, reason, detail, is_opinion) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(
           data.id,
           me,
-          body.targetType,
+          type,
           body.targetId,
           body.reason,
           body.detail,
+          opinion,
         ),
       ],
       data,
@@ -198,6 +203,27 @@ adminReportsRouter.get("/:id", async (req, res) => {
         deleted: comment.deleted_at !== null,
       };
     }
+  } else if (row.target_type === "opinion") {
+    // A reply shows the sentence of the opinion it hangs under.
+    const opinion = await env.DB.prepare(
+      `SELECT o.id, o.post_id, o.user_id, o.text, o.deleted_at, p.title,
+              CASE WHEN o.parent_id IS NULL THEN o.quote ELSE (SELECT quote FROM post_opinions WHERE id = o.parent_id) END AS quote
+         FROM post_opinions o LEFT JOIN posts p ON p.id = o.post_id WHERE o.id = ?`,
+    )
+      .bind(row.target_id)
+      .first<{ id: string; post_id: string; user_id: string; text: string; deleted_at: string | null; title: string | null; quote: string | null }>();
+    if (opinion) {
+      target = {
+        kind: "opinion",
+        opinionId: opinion.id,
+        postId: opinion.post_id,
+        postTitle: opinion.title,
+        authorId: opinion.user_id,
+        quote: opinion.quote,
+        text: opinion.text,
+        deleted: opinion.deleted_at !== null,
+      };
+    }
   } else if (row.target_type === "dm_message") {
     const message = await env.DB.prepare("SELECT id, room_id, sender_id, kind, body, post_id, created_at FROM dm_messages WHERE id = ?")
       .bind(row.target_id)
@@ -229,6 +255,7 @@ adminReportsRouter.get("/:id", async (req, res) => {
  * 댓글 → 지운다: deleted_at, deleted_by = the admin, the same columns as DELETE /api/comments/:id (8-13). By comment id
  * only, without looking at the post again: a post made private or trashed after the report is no reason to keep the
  * comment, and DELETE /api/comments/:id answers 404 there even for an admin (#148), so this is the way to hide it (#168).
+ * 문장 의견 → 지운다, the same way (#622).
  * Something already private or deleted stays as it is; only the report is resolved.
  */
 adminReportsRouter.post("/:id/resolve", idempotent, async (req, res) => {
@@ -249,8 +276,9 @@ adminReportsRouter.post("/:id/resolve", idempotent, async (req, res) => {
       ),
     );
   }
-  if (action === "act" && row.target_type === "comment") {
-    writes.push(env.DB.prepare(`UPDATE comments SET deleted_at = ${NOW}, deleted_by = ? WHERE id = ? AND deleted_at IS NULL`).bind(admin, row.target_id));
+  if (action === "act" && (row.target_type === "comment" || row.target_type === "opinion")) {
+    const table = row.target_type === "opinion" ? "post_opinions" : "comments";
+    writes.push(env.DB.prepare(`UPDATE ${table} SET deleted_at = ${NOW}, deleted_by = ? WHERE id = ? AND deleted_at IS NULL`).bind(admin, row.target_id));
   }
   // 대화: the room is gone (deleted by an admin) → only the report is resolved. The log line goes with either choice.
   const room = isDm && row.room_id
