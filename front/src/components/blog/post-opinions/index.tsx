@@ -10,7 +10,7 @@ import { RichDocView } from "@/components/blog/rich-doc-view";
 import { icon } from "@/ui/theme";
 import { api } from "@/utils/api";
 import { anchorAt, blockTexts, findSpot, pickedSpot, QUOTE_MAX, withOpinions, type Placed, type Spot } from "@/utils/post-opinions";
-import { cleanNode } from "@/utils/rich-doc";
+import { cleanNode, type PhotoSizes } from "@/utils/rich-doc";
 import { OpinionBox } from "./components/opinion-box";
 import { OpinionThreads } from "./components/opinion-threads";
 
@@ -18,8 +18,8 @@ const keyOf = (s: Spot) => `${s.block}-${s.from}-${s.to}`;
 type Group = Spot & { key: string; anchor: OpinionAnchor; threads: OpinionThread[] };
 type Place = { top: number; left: number };
 
-export function PostOpinions({ postId, doc, title, className, loginHref, say }: {
-  postId: string; doc: JSONContent; title: string; className: string; loginHref?: string; say?: (text: string) => void;
+export function PostOpinions({ postId, doc, photoSizes, title, className, loginHref, say }: {
+  postId: string; doc: JSONContent; photoSizes?: PhotoSizes; title: string; className: string; loginHref?: string; say?: (text: string) => void;
 }) {
   const area = useRef<HTMLDivElement>(null);
   const [threads, setThreads] = useState<OpinionThread[]>([]);
@@ -158,7 +158,7 @@ export function PostOpinions({ postId, doc, title, className, loginHref, say }: 
   return (
     <>
       <div ref={area} className="bl-op-area" onClick={click}>
-        <RichDocView doc={doc} title={title} className={className} decorate={decorate} />
+        <RichDocView doc={doc} title={title} photoSizes={photoSizes} className={className} decorate={decorate} />
         {pick && (
           <button type="button" className="bl-op-add" style={{ top: pick.at.top, left: `max(${pick.at.left}px, var(--bl-op-add-w))` }} onPointerDown={(e) => e.preventDefault()} onClick={start}>
             <MessageSquarePlus size={icon.sm} aria-hidden /> 의견 달기

@@ -10,7 +10,7 @@ import { FONT_FAMILY } from "@/utils/post-editor-config";
 import { PlaceDirections } from "@/components/map/place-directions";
 import { LinkCard } from "./link-card";
 import { ZoomPhoto } from "./photo-viewer";
-import { cleanNode, FONT_NAME, SAFE_HREF } from "@/utils/rich-doc";
+import { cleanNode, FONT_NAME, type PhotoSizes, SAFE_HREF, topPhotoId } from "@/utils/rich-doc";
 
 type Align = CSSProperties["textAlign"];
 
@@ -36,8 +36,11 @@ function markWrap(mark: NonNullable<JSONContent["marks"]>[number], child: ReactN
   }
 }
 
-function draw(node: JSONContent, key: string, title: string): ReactNode {
-  const kids = () => (node.content ?? []).map((c, i) => draw(c, `${key}.${i}`, title));
+/** What drawing a photo needs from the whole post: the uploaded sizes, and the photo on the first screen. */
+type Photos = { sizes?: PhotoSizes; top: string | null };
+
+function draw(node: JSONContent, key: string, title: string, photos: Photos): ReactNode {
+  const kids = () => (node.content ?? []).map((c, i) => draw(c, `${key}.${i}`, title, photos));
   const a = node.attrs ?? {};
   const align = { textAlign: a.textAlign as Align };
   switch (node.type) {
@@ -61,8 +64,13 @@ function draw(node: JSONContent, key: string, title: string): ReactNode {
     case "tableCell": return <td key={key} colSpan={a.colspan} rowSpan={a.rowspan} style={{ background: a.cellBg }}>{kids()}</td>;
     case "image": {
       if (typeof a.src !== "string" || !a.src.startsWith("photo:")) return null;
-      const img = <ZoomPhoto key={key} className={`bl-rich-image is-${a.arrange ?? "doc"}`} src={`/api/media/${encodeURIComponent(a.src.slice(6))}`} alt={a.alt || a.title || `${title} 사진`} loading="lazy"
-        width={a.width} height={a.height} style={a.width ? { width: a.width } : undefined} />;
+      const id = a.src.slice(6);
+      // The place a photo takes is kept before it arrives (CLS): its saved size, or else the uploaded one (#624). The size
+      // it is shown at still comes only from a.width and the styles.
+      const size = a.width && a.height ? { width: a.width, height: a.height } : photos.sizes?.[id];
+      const first = id === photos.top;
+      const img = <ZoomPhoto key={key} className={`bl-rich-image is-${a.arrange ?? "doc"}`} src={`/api/media/${encodeURIComponent(id)}`} alt={a.alt || a.title || `${title} 사진`} loading={first ? "eager" : "lazy"} fetchPriority={first ? "high" : undefined}
+        width={size?.width ?? a.width} height={size?.height ?? a.height} style={a.width ? { width: a.width } : undefined} />;
       // 사진 설명 (A5): 편집기에서 쓴 설명(image.title)을 사진 아래에.
       return a.title ? <figure key={key} className="bl-rich-figure">{img}<figcaption>{a.title}</figcaption></figure> : img;
     }
@@ -78,13 +86,14 @@ function draw(node: JSONContent, key: string, title: string): ReactNode {
 }
 
 /** The document, cleaned to what the server allows before drawing (a post saved before the rules changed draws safely too). */
-export function RichDocView({ doc, title = "글", className = "bl-rich", decorate }: { doc: JSONContent; title?: string; className?: string; decorate?: (clean: JSONContent) => JSONContent }) {
+export function RichDocView({ doc, title = "글", className = "bl-rich", photoSizes, decorate }: { doc: JSONContent; title?: string; className?: string; photoSizes?: PhotoSizes; decorate?: (clean: JSONContent) => JSONContent }) {
   const safe = cleanNode(doc)[0] ?? { type: "doc" };
   const clean = decorate ? decorate(safe) : safe;
+  const photos: Photos = { sizes: photoSizes, top: topPhotoId(safe) };
   return (
     <div className={className}>
       {(clean.content ?? []).map((n, i) => {
-        const drawn = draw(n, String(i), title);
+        const drawn = draw(n, String(i), title, photos);
         // Blocks other than text carry the editor's 정렬 as attrs.align (paragraphs use textAlign instead).
         const align = n.attrs?.align;
         return drawn && (align === "center" || align === "right") ? <div key={i} className={`bl-rich-align is-${align}`}>{drawn}</div> : drawn;

@@ -2,6 +2,7 @@
 // Pictures are drawn SVGs in public/dummy, not real photos.
 // Visibility is per post: a 비공개 post shows only on its author's own blog (user decision 2026-11-20).
 import type { JSONContent } from "@tiptap/core";
+import type { PhotoSizes } from "@/utils/rich-doc";
 
 export type Visibility = "public" | "private";
 export type BlogUser = {
@@ -33,6 +34,8 @@ export type BlogPost = {
   tags?: string[];
   /** The whole TipTap 본문 of a post read from the server (drawn with its formatting); the dummy posts have none. */
   doc?: JSONContent;
+  /** The uploaded size of the photos in doc by photo id, from the server (#624). */
+  photoSizes?: PhotoSizes;
   /** 발행 설정의 공유 허용 (A22): share = 블로그/카페 공유(링크 복사), external = 외부 공유(기기 공유 창). 없으면 허용. */
   allowShare?: boolean;
   /** 공지사항으로 등록한 글 (A20): 글 화면 제목 위에 "공지". */
