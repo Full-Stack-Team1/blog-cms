@@ -473,6 +473,7 @@ import type { DraftSaved } from "@api/posts";
 | --- | --- | --- |
 | 사진 올리기 | `POST /api/media/images` (multipart, 필드 `file`, `Idempotency-Key`, 편집한 사진은 글자 칸 `editedFrom`) | 201 `{ data: { id, width, height, editedFrom } }`(로그인 필요) |
 | 사진 보기 | `GET /api/media/:id` | 200 사진 바이트(`Content-Type`, 누구나 보는 사진은 오래 캐시). 비공개 글에만 쓰인 사진은 주인만, 남은 404 |
+| 휴대폰용 작은 사진 | `GET /api/media/:id?size=small` (#629) | 가로 800px 이하 WebP. 볼 수 있는 사람은 원본과 같다. 처음 볼 때 Cloudflare Images(`env.IMAGES`)가 한 번 만들고 R2 `small/<storage_key>.webp`에 둔다(`src/routes/media-small.ts`). 무료 한도(한 달 새 변환 5,000번)를 넘거나 만들지 못하면 원본을 1시간만 캐시하게 준다. 원본을 지울 때 함께 지운다. 다른 `size`는 400 |
 
 - **서버는 사진을 디코딩·변환하지 않습니다**(`sharp`는 Workers에서 안 되고 디코딩은 CPU를 많이 씀, 팀장님 2026-12-07 결정). 회전·크기 줄이기·WebP 변환과 사진 편집은 화면이 canvas로 하고 올립니다.
 - 서버는 파일 앞부분 바이트만 읽습니다: 형식(JPG·PNG·WebP), 10MB 이하, 머리의 가로·세로 1920 이하. 그 뒤 메타데이터 덩어리(JPEG `APP1`·`APP13`·`COM`, WebP `EXIF`·`XMP `, PNG `eXIf`·`tEXt`·`zTXt`·`iTXt`)를 바이트 단위로 잘라 내고 R2에 씁니다. JPEG 방향 값만 작은 EXIF로 남깁니다.
