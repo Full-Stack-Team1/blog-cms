@@ -1,5 +1,5 @@
 // 레지스트로 소식 관리 (#433, button_action.md 10-7). 운영자만 블로그 소식을 쓰고·고치고·지운다. 글마다 댓글 허용을 정한다
-// (Bambi-app 공지사항 게시판 규칙). [위에 고정]한 글은 목록 맨 위와 블로그 홈 맨 위 한 줄 소식에 나온다(#434). 서버 /api/admin/issues(utils/issues.ts). 회원 화면은 /blog/issue.
+// [위에 고정]한 글은 목록 맨 위와 블로그 홈 맨 위 한 줄 소식에 나온다(#434). 서버 /api/admin/issues(utils/issues.ts). 회원 화면은 /blog/issue.
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";

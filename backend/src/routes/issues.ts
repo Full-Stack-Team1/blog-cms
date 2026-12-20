@@ -1,4 +1,4 @@
-// blog's issue 게시판 (api/issues.ts, #433, button_action.md 8-18·10-7). Bambi-app 공지사항 게시판 규칙을 옮겼다:
+// blog's issue 게시판 (api/issues.ts, #433, button_action.md 8-18·10-7). 게시판 규칙:
 // 운영자만 쓰고, 글마다 댓글을 막을 수 있고, 회원은 읽고 허용된 글에만 댓글을 단다. 작성자는 화면에 "운영자"로만 보인다.
 // issuesRouter → /api/issues(읽기는 누구나), adminIssuesRouter → /api/admin/issues(관리자만).
 import { Router } from "express";
