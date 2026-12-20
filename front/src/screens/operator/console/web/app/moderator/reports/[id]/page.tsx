@@ -1,5 +1,5 @@
 // 신고 하나와 신고된 내용(글 제목, 댓글 원문,
-// 메시지 원문, 대화방)을 보고 사유를 적어 기각하거나 조치한다. 조치: 글 숨기기 · 댓글 지우기 · 대화방 막기.
+// 메시지 원문, 대화방)을 보고 사유를 적어 기각하거나 조치한다. 조치: 글 숨기기 · 댓글·의견 지우기 · 대화방 막기.
 // 대화 신고는 아래에 그 대화방의 대화를 읽기 전용으로 붙여(신고된 메시지는 표시) 앞뒤 맥락을 보고, 막은 방은 여기서 다시 풀 수 있다.
 // 서버 /api/admin/reports/:id(utils/admin-reports.ts), 대화는 /api/admin/dm/rooms/:id(utils/admin-dm.ts).
 import { useEffect, useState } from "react";
@@ -47,12 +47,13 @@ function TargetView({ detail }: { detail: AdminReportDetail }) {
         </p>
       </div>
     );
-  if (t.kind === "comment")
+  if (t.kind === "comment" || t.kind === "opinion")
     return (
       <div className="flex flex-col gap-2">
+        {t.kind === "opinion" ? <p className="text-muted-foreground text-xs">고른 문장: {t.quote ? <q>{t.quote}</q> : "지워진 문장"}</p> : null}
         <blockquote className="m-0 whitespace-pre-wrap rounded-lg border-l-4 bg-muted/50 px-3 py-2 text-sm">{t.text}</blockquote>
         <p className="text-muted-foreground text-xs">
-          {t.deleted ? "지워진 댓글 · " : ""}
+          {t.deleted ? (t.kind === "opinion" ? "지워진 의견 · " : "지워진 댓글 · ") : ""}
           글:{" "}
           <Link className="hover:underline" target="_blank" to={blogHref.post(t.postId)}>
             {t.postTitle ?? "지워진 글"}
@@ -291,7 +292,9 @@ export default function ModeratorReportDetailPage() {
               ? "글을 숨기면 비공개가 되고 작성자는 다시 공개할 수 없어요. 글 관리에서 숨김을 풀 수 있어요."
               : r.targetType === "comment"
                 ? "댓글을 지우면 글에서 보이지 않아요."
-                : "대화방을 막으면 두 사람 모두 그 방에 메시지를 보낼 수 없어요. 이 화면의 대화 아래에서 다시 풀 수 있어요."}
+                : r.targetType === "opinion"
+                  ? "의견을 지우면 글에서 보이지 않아요. 답글은 남아요."
+                  : "대화방을 막으면 두 사람 모두 그 방에 메시지를 보낼 수 없어요. 이 화면의 대화 아래에서 다시 풀 수 있어요."}
           </p>
         </section>
       ) : null}

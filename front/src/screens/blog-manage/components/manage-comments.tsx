@@ -1,7 +1,8 @@
 // 댓글 관리 · 댓글 휴지통 (Tistory /manage/comments, /comments/trash, measured 2026-11-20):
-// "댓글 관리 n"; toolbar ☐ · 변경 ⌄ · 보기 ⌄ (모든 댓글 보기 · 댓글 · 답글; 고정·응원은 그런 기능이 없어 뺐다, #266) · "댓글 휴지통 >" · 검색.
+// "댓글 관리 n"; toolbar ☐ · 변경 ⌄ · 보기 ⌄ (모든 댓글 보기 · 댓글 · 답글 · 문장 의견(#622); 고정·응원은 그런 기능이 없어 뺐다, #266) · "댓글 휴지통 >" · 검색.
 // The trash swaps the link for "댓글 관리 >". The row layout (name · text · post · date) and the 변경 choices
 // (휴지통으로 · 복구 · 영구 삭제) are ours (button_action.md 8-13).
+// 문장 의견 and their replies are in the same list and trash, with the sentence they hang on.
 // On the server (#266): GET /api/manage/comments?trash=&view=&q=&page= (20 a page), POST …/trash · …/restore, DELETE.
 // vite dev (local sign-in) keeps the dummy comments on screen only.
 import { useFirstPageOn, usePageParam } from "@/hooks/use-page-param";
@@ -13,22 +14,21 @@ import { COMMENTS, ME, POSTS, USERS } from "@/dummy/blog";
 import { blogHref } from "@/utils/blog-routes";
 import { dashDateTime } from "@/utils/blog-view";
 import { usesLocalAuth } from "@/utils/local-auth";
-import { changeManageComments, loadManageComments, type ManageCommentRow } from "@/utils/server-data";
+import { changeManageComments, loadManageComments, type ManageCommentRow, type ManageCommentView } from "@/utils/server-data";
 import { useBlogCtx } from "@/contexts/blog-context";
 import { ManageHead } from "./manage-head";
 import { ManageToolbar } from "./manage-toolbar";
 import { ManageEmpty } from "./manage-empty";
 
 type Action = "trash" | "restore" | "delete";
-type View = "all" | "comment" | "reply";
-const VIEWS: { label: string; value: View }[] = [{ label: "댓글", value: "comment" }, { label: "답글", value: "reply" }];
+const VIEWS: { label: string; value: ManageCommentView }[] = [{ label: "댓글", value: "comment" }, { label: "답글", value: "reply" }, { label: "문장 의견", value: "opinion" }];
 const DONE: Record<Action, string> = { trash: "휴지통으로 옮겼어요.", restore: "복구했어요.", delete: "영구 삭제했어요." };
 
 function dummyRows(): ManageCommentRow[] {
   const mine = new Map(POSTS.filter((p) => p.userId === ME).map((p) => [p.id, p.title]));
   return COMMENTS.filter((c) => mine.has(c.postId)).flatMap((c) => [
-    { id: c.id, postId: c.postId, postTitle: mine.get(c.postId) ?? "", reply: false, userId: c.userId, text: c.text, at: c.at, replyCount: c.replies.length },
-    ...c.replies.map((r) => ({ id: r.id, postId: r.postId, postTitle: mine.get(r.postId) ?? "", reply: true, userId: r.userId, text: r.text, at: r.at, replyCount: 0 })),
+    { id: c.id, postId: c.postId, postTitle: mine.get(c.postId) ?? "", reply: false, userId: c.userId, text: c.text, at: c.at, replyCount: c.replies.length, quote: null },
+    ...c.replies.map((r) => ({ id: r.id, postId: r.postId, postTitle: mine.get(r.postId) ?? "", reply: true, userId: r.userId, text: r.text, at: r.at, replyCount: 0, quote: null })),
   ]);
 }
 
@@ -37,7 +37,7 @@ export function ManageComments({ trash }: { trash: boolean }) {
   const local = usesLocalAuth();
   const [rows, setRows] = useState<ManageCommentRow[]>(() => (local && !trash ? dummyRows() : []));
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [view, setView] = useState<View>("all");
+  const [view, setView] = useState<ManageCommentView>("all");
   const [q, setQ] = useState("");
   const [page, setPage] = usePageParam();
   const [paging, setPaging] = useState({ total: 0, pages: 1, loading: !local });
@@ -67,7 +67,7 @@ export function ManageComments({ trash }: { trash: boolean }) {
     if (local) { setRows((rs) => rs.filter((r) => !ids.includes(r.id))); setPicked(new Set()); return; }
     void changeManageComments(action, ids).then((err) => { say(err ?? DONE[action]); if (!err) setAgain((n) => n + 1); });
   };
-  const shown = local ? rows.filter((r) => (view === "all" || (view === "reply") === r.reply) && (!q || r.text.includes(q))) : rows;
+  const shown = local ? rows.filter((r) => (view === "all" || (view !== "opinion" && (view === "reply") === r.reply)) && (!q || r.text.includes(q))) : rows;
   const other = trash ? blogHref.manage("comments") : blogHref.manage("comments/trash");
   return (
     <section className="bm-page">
@@ -88,10 +88,11 @@ export function ManageComments({ trash }: { trash: boolean }) {
                 const name = USERS[r.userId]?.name ?? r.userId;
                 return (
                   <li key={r.id} className="bm-row">
-                    <label className="bm-check"><input type="checkbox" checked={picked.has(r.id)} aria-label={`${name}의 댓글 선택`} onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(r.id); else n.delete(r.id); return n; })} /></label>
+                    <label className="bm-check"><input type="checkbox" checked={picked.has(r.id)} aria-label={`${name}의 ${r.quote === null ? "댓글" : "의견"} 선택`} onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(r.id); else n.delete(r.id); return n; })} /></label>
                     <div className="bm-row-text">
-                      <p className="bm-row-title">{r.reply && <em>답글 </em>}{r.text}</p>
-                      <p className="bm-row-meta"><Link to={blogHref.blog(r.userId)}>{name}</Link><Link to={blogHref.postComments(r.postId)}>{r.postTitle || "제목 없음"}</Link><span>{dashDateTime(r.at)}</span></p>
+                      <p className="bm-row-title">{r.quote !== null && <em>{r.reply ? "의견 답글 " : "의견 "}</em>}{r.quote === null && r.reply && <em>답글 </em>}{r.text}</p>
+                      {r.quote !== null && <q className="bm-row-quote">{r.quote}</q>}
+                      <p className="bm-row-meta"><Link to={blogHref.blog(r.userId)}>{name}</Link><Link to={r.quote === null ? blogHref.postComments(r.postId) : blogHref.post(r.postId)}>{r.postTitle || "제목 없음"}</Link><span>{dashDateTime(r.at)}</span></p>
                     </div>
                     <div className="bm-row-actions">
                       <button type="button" className="bm-box-button" onClick={() => run(trash ? "restore" : "trash", [r.id])}>{trash ? "복구" : "삭제"}</button>

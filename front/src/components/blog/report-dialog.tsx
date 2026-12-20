@@ -1,4 +1,4 @@
-// 신고하기 (docs/dm-chat-design.md R12·D12): one dialog for 글 · 대화방 (and 댓글 once comments reach the server).
+// 신고하기 (docs/dm-chat-design.md R12·D12): one dialog for 글 · 댓글 · 문장 의견 (#622) · 대화방.
 // Pick one reason; 기타 needs words. The person reported is not told. Server: POST /api/reports (button_action.md 10절).
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
