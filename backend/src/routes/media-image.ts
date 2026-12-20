@@ -174,6 +174,8 @@ function readJpeg(b: Uint8Array): { width: number; height: number; bytes: Uint8A
   }
   if (width === 0 || height === 0) throw new Broken();
   if (orientation !== undefined && orientation !== 1) parts.splice(orientationAt, 0, orientationSegment(orientation));
+  // Orientation 5 to 8 lies on its side in the file: the size is the one people see, so the screen keeps the right place (#624).
+  if (orientation !== undefined && orientation >= 5) [width, height] = [height, width];
   return { width, height, bytes: join(parts) };
 }
 

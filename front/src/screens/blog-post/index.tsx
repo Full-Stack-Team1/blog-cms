@@ -138,7 +138,7 @@ function PostView({ id }: { id: string }) {
       </header>
       {/* 단락 앞뒤 공백 (콘텐츠 설정, A20): 문단 사이를 넓힌다. */}
       <PhotoViewerArea>
-      {post.doc && isServerId(post.id) && !usesLocalAuth() ? <PostOpinions key={post.id} postId={post.id} doc={post.doc} title={post.title} say={say} className={`bl-post-body bl-rich${share?.paragraphSpace ? " is-spaced" : ""}`} />
+      {post.doc && isServerId(post.id) && !usesLocalAuth() ? <PostOpinions key={post.id} postId={post.id} doc={post.doc} photoSizes={post.photoSizes} title={post.title} say={say} className={`bl-post-body bl-rich${share?.paragraphSpace ? " is-spaced" : ""}`} />
       : post.doc ? <RichDocView doc={post.doc} title={post.title} className={`bl-post-body bl-rich${share?.paragraphSpace ? " is-spaced" : ""}`} /> : <div className={`bl-post-body${share?.paragraphSpace ? " is-spaced" : ""}`}>
         {[...body, ...rest.map((src, i) => ({ kind: "photo" as const, src, key: `r${i}` }))].map((part, i) => part.kind === "text"
           ? <p key={part.key}>{part.text}</p>

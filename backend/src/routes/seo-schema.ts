@@ -56,6 +56,42 @@ export function homeMetaTags(origin: string, description: string, shareImageId: 
   return [`<link rel="canonical" href="${escapeHtml(`${origin}/blog`)}" />`, ...tags.map(metaTag)].join("\n    ");
 }
 
+/** Characters of body text before a photo that still leave it on the first screen (#624). */
+export const TOP_PHOTO_TEXT_MAX = 400;
+
+/**
+ * The photo a reader sees on the first screen: the body's first photo, when little text comes before it. Same rule as
+ * topPhotoId in front/src/utils/rich-doc.ts, which loads that photo at once.
+ */
+export function topPhotoId(doc: string): string | null {
+  let left = TOP_PHOTO_TEXT_MAX;
+  let found: string | null = null;
+  // true = stop looking: the photo is found, or the text before it is already too long.
+  const visit = (node: DocNode, depth: number): boolean => {
+    if (!node || typeof node !== "object" || depth > SSR_MAX_DEPTH) return false;
+    if (node.type === "image") {
+      const src = str(node.attrs?.src);
+      const id = src.startsWith("photo:") ? src.slice(6) : "";
+      if (MEDIA_ID.test(id)) found = id;
+      return true;
+    }
+    left -= str(node.text).length;
+    return left < 0 || (Array.isArray(node.content) && (node.content as DocNode[]).some((c) => visit(c, depth + 1)));
+  };
+  try {
+    visit(JSON.parse(doc) as DocNode, 0);
+  } catch {
+    return null;
+  }
+  return found;
+}
+
+/** Fetch that photo with the page instead of after the screen has asked for the post (LCP, #624). */
+export function topPhotoPreload(doc: string): string {
+  const id = topPhotoId(doc);
+  return id ? `<link rel="preload" as="image" href="/api/media/${id}" fetchpriority="high" />\n    ` : "";
+}
+
 /** The tags put into <head> for one open post. With no cover photo, the site's share image (0036) is its og:image. */
 export function postMetaTags(origin: string, row: PageRow, shareImageId: string | null = null): string {
   const url = postUrlOf(origin, row.slug ?? row.id);

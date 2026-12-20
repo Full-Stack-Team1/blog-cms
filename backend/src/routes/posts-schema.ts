@@ -452,6 +452,18 @@ export function toPost(row: PostRow, tags: string[], forEdit = false): Post {
   };
 }
 
+export type PhotoSizeRow = { id: string; width: number; height: number };
+
+/** The sizes of a post's photos by id (#624); reads post_media, so it needs the post's own id only. */
+export const PHOTO_SIZES_SQL = `SELECT m.id, m.width, m.height FROM post_media pm JOIN media m ON m.id = pm.media_id
+  WHERE pm.post_id = ? AND m.kind = 'IMAGE' AND m.width IS NOT NULL AND m.height IS NOT NULL`;
+
+/** Put on a post only after the reader is known to be allowed to see it. */
+export function withPhotoSizes(post: Post, rows: PhotoSizeRow[]): Post {
+  if (!rows.length) return post;
+  return { ...post, photoSizes: Object.fromEntries(rows.map(({ id, width, height }) => [id, { width, height }])) };
+}
+
 // ---- 블로그 글 목록·글 관리 목록·일괄 변경 (#76) ----
 
 /** Posts per page of both lists. */

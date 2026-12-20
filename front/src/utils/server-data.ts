@@ -7,6 +7,7 @@ import { CATEGORIES, COMMENTS, DAILY_VIEWS, DEFAULT_AVATAR, DAILY_VISITORS, FEAT
 import { INFLOW_DETAIL, REFERRERS } from "@/dummy/blog-manage";
 import { api, askAhead, type ApiResult } from "@/utils/api";
 import type { JSONContent } from "@tiptap/core";
+import type { PhotoSizes } from "@/utils/rich-doc";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { loadHomeIssue } from "@/utils/issues";
 import { loadHomeLayout } from "@/utils/home-layout";
@@ -17,7 +18,7 @@ import { kindBody } from "@/utils/drafts";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; staff?: "admin" | "manager" | "user"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
-type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null; slug?: string | null; options?: Partial<PublishOptions>; isNotice?: boolean; categoryNotice?: CategoryNotice };
+type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null; slug?: string | null; options?: Partial<PublishOptions>; isNotice?: boolean; categoryNotice?: CategoryNotice; photoSizes?: PhotoSizes };
 /** 운영자가 지운 카테고리 안내: the server sends it to the author until [확인]. */
 export type CategoryNotice = { name: string; reason: string };
 type ProtectedPostPreview = { id: string; authorId: string; title: string; visibility: "protected"; protected: true; publishedAt: string };
@@ -332,6 +333,7 @@ function putServerPost(p: ServerPost) {
   post.files = fileList(p.doc);
   post.tags = p.tags;
   post.doc = p.doc;
+  post.photoSizes = p.photoSizes;
   post.category = categoryName(p.categoryId);
   post.allowShare = p.options?.share !== false;
   post.allowExternal = p.options?.external !== false;
