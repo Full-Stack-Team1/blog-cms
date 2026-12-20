@@ -24,9 +24,10 @@ describe("목록 입력(trash·view·q·page)", () => {
     expect(parseManageCommentsQuery({})).toEqual({ trash: false, view: "all", q: undefined, page: 1 });
   });
 
-  it("trash는 true·false만, view는 all·comment·reply만", () => {
+  it("trash는 true·false만, view는 all·comment·reply·opinion만", () => {
     expect(parseManageCommentsQuery({ trash: "true", view: "reply" })).toMatchObject({ trash: true, view: "reply" });
     expect(parseManageCommentsQuery({ trash: "false", view: "comment" })).toMatchObject({ trash: false, view: "comment" });
+    expect(parseManageCommentsQuery({ view: "opinion" }).view).toBe("opinion");
     for (const trash of ["1", "TRUE", "", "yes"]) expect(status(() => parseManageCommentsQuery({ trash }))).toBe(400);
     for (const view of ["pinned", "cheer", "ALL", ""]) expect(status(() => parseManageCommentsQuery({ view }))).toBe(400);
     expect(status(() => parseManageCommentsQuery({ trash: ["true", "false"] }))).toBe(400);
@@ -64,13 +65,13 @@ describe("ids 본문", () => {
 describe("줄 → 응답", () => {
   const row: ManageCommentRow = {
     id: "c1", post_id: "p1", post_title: "글", parent_id: null, user_id: "u1", nickname: null,
-    text: "안녕", created_at: "2026-12-10T01:00:00.000Z", deleted_at: null, reply_count: 2,
+    text: "안녕", created_at: "2026-12-10T01:00:00.000Z", deleted_at: null, reply_count: 2, quote: null,
   };
 
   it("첫 댓글은 replyCount 그대로, 답글은 0", () => {
     expect(toManageComment(row)).toEqual({
       id: "c1", postId: "p1", postTitle: "글", parentId: null, userId: "u1", nickname: null,
-      text: "안녕", at: "2026-12-10T01:00:00.000Z", deletedAt: null, replyCount: 2,
+      text: "안녕", at: "2026-12-10T01:00:00.000Z", deletedAt: null, replyCount: 2, quote: null,
     });
     expect(toManageComment({ ...row, parent_id: "c0", reply_count: 5, deleted_at: "2026-12-10T02:00:00.000Z" })).toMatchObject({
       parentId: "c0", replyCount: 0, deletedAt: "2026-12-10T02:00:00.000Z",

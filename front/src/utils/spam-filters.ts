@@ -22,6 +22,8 @@ export type BlockedComment = {
   at: string;
   deletedAt: string | null;
   replyCount: number;
+  /** 문장 의견이면 고른 문장, 댓글이면 null (#622). */
+  quote: string | null;
   spam: SpamField[];
 };
 export type BlockedPage = { items: BlockedComment[]; total: number; page: number; pageSize: number };

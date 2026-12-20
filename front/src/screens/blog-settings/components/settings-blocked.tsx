@@ -26,7 +26,7 @@ export function SettingsBlocked() {
     <section className="bs-page">
       <SettingsHead title="차단된 글목록" />
       <p className="bs-hint">
-        스팸 필터에 걸려 휴지통으로 간 댓글이에요. 복구하거나 영구 삭제하려면 <Link to={blogHref.manage("comments/trash")}>댓글 관리 → 휴지통</Link>으로 가세요.
+        스팸 필터에 걸려 휴지통으로 간 댓글과 문장 의견이에요. 복구하거나 영구 삭제하려면 <Link to={blogHref.manage("comments/trash")}>댓글 관리 → 휴지통</Link>으로 가세요.
       </p>
       {error ? <p className="bs-empty">{error}</p>
         : !data || data.items.length === 0 ? <p className="bs-empty">차단된 글이 없습니다.</p>
@@ -37,6 +37,7 @@ export function SettingsBlocked() {
                 <div>
                   <b>{c.nickname ?? "알 수 없음"}</b>
                   <Link to={blogHref.post(c.postId)}>{c.postTitle}</Link>
+                  {c.quote !== null && <small>문장 의견 <q>{c.quote}</q></small>}
                   <p>{c.text}</p>
                   <small>{dotDateTime(c.at)} · 걸린 필터: {c.spam.map((f) => SPAM_FIELD_LABEL[f]).join(" · ")}</small>
                 </div>
