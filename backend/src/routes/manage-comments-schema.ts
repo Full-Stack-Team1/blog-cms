@@ -11,9 +11,11 @@ export const MANAGE_COMMENT_IDS_MAX = 100;
 export const MANAGE_COMMENT_SEARCH_MAX = 100;
 
 const invalid = (message: string) => new ApiError(400, "VALIDATION_FAILED", message);
-export const reportPending = () => new ApiError(409, "CONFLICT", "신고 처리 중인 댓글은 영구 삭제할 수 없어요.");
+export const reportPending = () => new ApiError(409, "CONFLICT", "신고 처리 중인 댓글이나 의견은 영구 삭제할 수 없어요.");
 
-export type ManageCommentView = "all" | "comment" | "reply";
+/** all · comment 첫 댓글 · reply 댓글의 답글 · opinion 문장 의견과 그 답글 (#622). */
+const VIEWS = ["all", "comment", "reply", "opinion"] as const;
+export type ManageCommentView = (typeof VIEWS)[number];
 
 export interface ManageCommentsQuery {
   trash: boolean;
@@ -34,8 +36,9 @@ function oneValue(value: unknown, name: string): string | undefined {
 export function parseManageCommentsQuery(query: Record<string, unknown>): ManageCommentsQuery {
   const trash = oneValue(query.trash, "휴지통(trash)") ?? "false";
   if (trash !== "true" && trash !== "false") throw invalid("휴지통(trash)은 true·false로 보내 주세요.");
-  const view = oneValue(query.view, "보기(view)") ?? "all";
-  if (view !== "all" && view !== "comment" && view !== "reply") throw invalid("보기(view)는 all·comment·reply로 보내 주세요.");
+  const viewText = oneValue(query.view, "보기(view)") ?? "all";
+  const view = VIEWS.find((v) => v === viewText);
+  if (!view) throw invalid("보기(view)는 all·comment·reply·opinion으로 보내 주세요.");
   const pageText = oneValue(query.page, "페이지(page)") ?? "1";
   if (!/^[1-9]\d{0,5}$/.test(pageText)) throw invalid("페이지(page)는 1 이상의 숫자로 보내 주세요.");
   const q = oneValue(query.q, "검색어(q)")?.trim();
@@ -54,7 +57,7 @@ export const ManageCommentIdsBody = z.strictObject({
     .transform((ids) => [...new Set(ids)]),
 });
 
-/** A comments row of my posts, joined with the post's title and the writer's nickname. */
+/** A comments or post_opinions row of my posts (manage-comments-sql.ts), joined with the post's title and the writer's nickname. */
 export interface ManageCommentRow {
   id: string;
   post_id: string;
@@ -66,6 +69,7 @@ export interface ManageCommentRow {
   created_at: string;
   deleted_at: string | null;
   reply_count: number;
+  quote: string | null;
 }
 
 export function toManageComment(row: ManageCommentRow): ManageComment {
@@ -80,5 +84,6 @@ export function toManageComment(row: ManageCommentRow): ManageComment {
     at: row.created_at,
     deletedAt: row.deleted_at,
     replyCount: row.parent_id === null ? row.reply_count : 0,
+    quote: row.quote,
   };
 }

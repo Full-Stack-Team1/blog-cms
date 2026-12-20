@@ -27,14 +27,14 @@ const characters = (value: string) => [...value].length;
 const NO_NUL = (value: string) => !value.includes("\u0000");
 const NUL_MESSAGE = "쓸 수 없는 문자가 들어 있어요.";
 
-export const TARGET_TYPES = ["post", "comment", "dm_room", "dm_message"] as const satisfies readonly ReportTargetType[];
-/** 신고 목록 탭: 글 · 댓글 · 대화(대화방 신고와 메시지 신고를 함께). */
+export const TARGET_TYPES = ["post", "comment", "opinion", "dm_room", "dm_message"] as const satisfies readonly ReportTargetType[];
+/** 신고 목록 탭: 글 · 댓글(문장 의견 포함, #622) · 대화(대화방 신고와 메시지 신고를 함께). */
 export const REPORT_KINDS = ["post", "comment", "dm"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 /** The target types one tab shows. */
 export const KIND_TYPES: Record<ReportKind, readonly ReportTargetType[]> = {
   post: ["post"],
-  comment: ["comment"],
+  comment: ["comment", "opinion"],
   dm: ["dm_room", "dm_message"],
 };
 export const REASONS = ["spam", "abuse", "sexual", "privacy", "copyright", "illegal", "other"] as const satisfies readonly ReportReason[];
@@ -55,6 +55,7 @@ export const reportNotFound = () => new ApiError(404, "NOT_FOUND", "신고를 �
 const TARGET_WORDS: Record<ReportTargetType, { object: string; topic: string }> = {
   post: { object: "글을", topic: "글은" },
   comment: { object: "댓글을", topic: "댓글은" },
+  opinion: { object: "의견을", topic: "의견은" },
   dm_room: { object: "대화방을", topic: "대화방은" },
   dm_message: { object: "메시지를", topic: "메시지는" },
 };
@@ -128,21 +129,25 @@ export interface ReportRow {
 /**
  * Each report with who reported it and whose thing it is (owner: the post's or comment's writer, the message's sender,
  * or, for a room, the other person in it), a short look at what was reported, and the room of a 대화 report.
- * Use as `SELECT ${REPORT_COLUMNS} ${REPORT_FROM}`; the inner r keeps every reports column plus owner_id.
+ * Use as `SELECT ${REPORT_COLUMNS} ${REPORT_FROM}`; the inner r has the reports columns plus owner_id, and its target_type
+ * is the API's: a report on a 문장 의견 is stored as 'comment' with is_opinion = 1 (0047).
  */
 const OWNER_ID = `CASE r.target_type
     WHEN 'post' THEN (SELECT author_id FROM posts WHERE id = r.target_id)
-    WHEN 'comment' THEN (SELECT user_id FROM comments WHERE id = r.target_id)
+    WHEN 'comment' THEN
+      CASE r.is_opinion WHEN 1 THEN (SELECT user_id FROM post_opinions WHERE id = r.target_id) ELSE (SELECT user_id FROM comments WHERE id = r.target_id) END
     WHEN 'dm_message' THEN (SELECT sender_id FROM dm_messages WHERE id = r.target_id)
     ELSE (SELECT CASE WHEN user_a_id = r.reporter_id THEN user_b_id ELSE user_a_id END FROM dm_rooms WHERE id = r.target_id)
   END`;
-export const REPORT_FROM = `FROM (SELECT r.*, ${OWNER_ID} AS owner_id FROM reports r) r
+export const REPORT_FROM = `FROM (SELECT r.id, r.reporter_id, CASE r.is_opinion WHEN 1 THEN 'opinion' ELSE r.target_type END AS target_type, r.target_id, r.reason,
+    r.detail, r.status, r.resolved_by, r.resolved_at, r.resolve_reason, r.created_at, ${OWNER_ID} AS owner_id FROM reports r) r
   LEFT JOIN users ru ON ru.id = r.reporter_id LEFT JOIN users ou ON ou.id = r.owner_id`;
 export const REPORT_COLUMNS = `r.id, r.reporter_id, r.target_type, r.target_id, r.reason, r.detail, r.status, r.resolved_by, r.resolved_at,
   r.resolve_reason, r.created_at, ru.nickname AS reporter_name, r.owner_id, ou.nickname AS owner_name,
   CASE r.target_type
     WHEN 'post' THEN (SELECT title FROM posts WHERE id = r.target_id)
     WHEN 'comment' THEN (SELECT substr(text, 1, 100) FROM comments WHERE id = r.target_id)
+    WHEN 'opinion' THEN (SELECT substr(text, 1, 100) FROM post_opinions WHERE id = r.target_id)
     WHEN 'dm_message' THEN (SELECT CASE WHEN kind = 'post' THEN '(글 공유)' ELSE substr(body, 1, 100) END FROM dm_messages WHERE id = r.target_id)
   END AS preview,
   CASE r.target_type

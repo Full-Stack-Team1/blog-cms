@@ -5,11 +5,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { JSONContent } from "@tiptap/core";
 import { MessageSquarePlus } from "lucide-react";
 import type { Opinion, OpinionAnchor, OpinionPage, OpinionThread } from "@/utils/post-opinions";
+import { ReportDialog } from "@/components/blog/report-dialog";
 import { RichDocView } from "@/components/blog/rich-doc-view";
 import { icon } from "@/ui/theme";
 import { api } from "@/utils/api";
 import { anchorAt, blockTexts, findSpot, pickedSpot, QUOTE_MAX, withOpinions, type Placed, type Spot } from "@/utils/post-opinions";
-import { cleanNode } from "@/utils/rich-doc";
+import { cleanNode, type PhotoSizes } from "@/utils/rich-doc";
 import { OpinionBox } from "./components/opinion-box";
 import { OpinionThreads } from "./components/opinion-threads";
 
@@ -17,8 +18,8 @@ const keyOf = (s: Spot) => `${s.block}-${s.from}-${s.to}`;
 type Group = Spot & { key: string; anchor: OpinionAnchor; threads: OpinionThread[] };
 type Place = { top: number; left: number };
 
-export function PostOpinions({ postId, doc, title, className, loginHref, say }: {
-  postId: string; doc: JSONContent; title: string; className: string; loginHref?: string; say?: (text: string) => void;
+export function PostOpinions({ postId, doc, photoSizes, title, className, loginHref, say }: {
+  postId: string; doc: JSONContent; photoSizes?: PhotoSizes; title: string; className: string; loginHref?: string; say?: (text: string) => void;
 }) {
   const area = useRef<HTMLDivElement>(null);
   const [threads, setThreads] = useState<OpinionThread[]>([]);
@@ -27,6 +28,7 @@ export function PostOpinions({ postId, doc, title, className, loginHref, say }: 
   const [draft, setDraft] = useState<(Spot & { anchor: OpinionAnchor }) | null>(null);
   const [pick, setPick] = useState<(Spot & { at: Place }) | null>(null);
   const [boxAt, setBoxAt] = useState<Place | null>(null);
+  const [report, setReport] = useState<string | null>(null);
 
   const load = useCallback(async (live: () => boolean) => {
     const all: OpinionThread[] = [];
@@ -137,7 +139,7 @@ export function PostOpinions({ postId, doc, title, className, loginHref, say }: 
     if (!r.ok && r.status !== 404) { say?.(r.error ?? "의견을 지우지 못했어요."); return; }
     // The last one takes its ▼ away, so the box has nothing left to hang on.
     const left = threads
-      .map((t) => (t.id === id ? { ...t, deleted: true, author: null, text: "", canDelete: false } : { ...t, replies: t.replies.filter((x) => x.id !== id) }))
+      .map((t) => (t.id === id ? { ...t, deleted: true, author: null, text: "", canDelete: false, canReport: false } : { ...t, replies: t.replies.filter((x) => x.id !== id) }))
       .filter((t) => !t.deleted || t.replies.length > 0);
     setThreads(left);
     if (open && !left.some((t) => open.threads.some((o) => o.id === t.id))) close(false);
@@ -151,19 +153,19 @@ export function PostOpinions({ postId, doc, title, className, loginHref, say }: 
     setDraft(null);
     setOpenKey(m.dataset.opKey ?? null);
   };
-  const actions = { canWrite, onReply: (id: string, text: string) => write(text, { parentId: id }), onDelete: remove };
+  const actions = { canWrite, onReply: (id: string, text: string) => write(text, { parentId: id }), onDelete: remove, onReport: setReport };
 
   return (
     <>
       <div ref={area} className="bl-op-area" onClick={click}>
-        <RichDocView doc={doc} title={title} className={className} decorate={decorate} />
+        <RichDocView doc={doc} title={title} photoSizes={photoSizes} className={className} decorate={decorate} />
         {pick && (
           <button type="button" className="bl-op-add" style={{ top: pick.at.top, left: `max(${pick.at.left}px, var(--bl-op-add-w))` }} onPointerDown={(e) => e.preventDefault()} onClick={start}>
             <MessageSquarePlus size={icon.sm} aria-hidden /> 의견 달기
           </button>
         )}
         {open && boxAt && (
-          <OpinionBox key={open.key} at={boxAt} quote={blocks[open.block].slice(open.from, open.to)} threads={open.threads} writing={draft !== null} loginHref={loginHref} actions={actions} onWrite={(text) => write(text, { anchor: open.anchor })} onClose={close} />
+          <OpinionBox key={open.key} at={boxAt} quote={blocks[open.block].slice(open.from, open.to)} threads={open.threads} writing={draft !== null} paused={report !== null} loginHref={loginHref} actions={actions} onWrite={(text) => write(text, { anchor: open.anchor })} onClose={close} />
         )}
       </div>
       {lost.length > 0 && (
@@ -178,6 +180,7 @@ export function PostOpinions({ postId, doc, title, className, loginHref, say }: 
           ))}
         </section>
       )}
+      {report && <ReportDialog target="opinion" targetId={report} onClose={() => setReport(null)} />}
     </>
   );
 }

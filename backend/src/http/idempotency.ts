@@ -83,6 +83,16 @@ export async function saveOnce<T>(res: Response, writes: D1PreparedStatement[], 
   return true;
 }
 
+/**
+ * Put between two writes of one saveOnce when the earlier one must change something too: if it changed no row, this fails
+ * the way the key record does, so the whole batch is undone and saveOnce returns false. It never saves anything itself.
+ */
+export const mustHaveChanged = (): D1PreparedStatement =>
+  env.DB.prepare(
+    `INSERT INTO idempotency_keys (user_id, idem_key, request_hash, status, response, created_at)
+     SELECT '', '', '', NULL, '', ${NOW} WHERE changes() = 0`,
+  );
+
 /** Deletes keys older than 24 hours (공동작업규칙 4절 "중복 저장 키 정리"). Called by the hourly Cron Trigger. */
 export async function deleteExpiredKeys(db: D1Database): Promise<number> {
   const result = await db.prepare(`DELETE FROM idempotency_keys WHERE created_at <= ${CUTOFF}`).bind(IDEMPOTENCY_TTL_HOURS).run();

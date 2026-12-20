@@ -73,6 +73,9 @@ import {
   toBlogPostPage,
   toManageItem,
   type PostListRow,
+  PHOTO_SIZES_SQL,
+  withPhotoSizes,
+  type PhotoSizeRow,
 } from "./posts-schema";
 import { MEDIA_OK, mediaNotMine, mediaValues, replaceMediaWrites, type BodyMedia } from "./media";
 import { checkPassword, hashPassword } from "./auth-password";
@@ -519,7 +522,7 @@ postsRouter.get("/:id", async (req, res) => {
   if (req.query.for !== undefined && !forEdit) throw new ApiError(400, "VALIDATION_FAILED", "for는 edit만 보낼 수 있어요.");
   const me = forEdit ? requireUser(res) : optionalUser(res);
   const id = parsePostId(String(req.params.id), postNotFound);
-  const [post, tags, notices] = await env.DB.batch([
+  const [post, tags, notices, sizes] = await env.DB.batch([
     env.DB.prepare(
       `SELECT ${POST_COLUMNS}, ${neighborColumns("posts")} FROM posts WHERE id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL`,
     ).bind(me, me, id),
@@ -528,13 +531,14 @@ postsRouter.get("/:id", async (req, res) => {
     env.DB.prepare(
       "SELECT n.name, n.reason FROM post_category_notices n JOIN posts p ON p.id = n.post_id WHERE n.post_id = ? AND p.author_id = ? AND p.category_id IS NULL",
     ).bind(id, me),
+    env.DB.prepare(PHOTO_SIZES_SQL).bind(id),
   ]);
   const row = (post?.results as (PostRow & { revision: number })[] | undefined)?.[0];
   if (row && !forEdit && !canRead(row, me, false) && row.is_protected === 1 && row.admin_locked === 0) {
     return ok(res, toProtectedPreview(row));
   }
   if (!row || !canRead(row, me, forEdit)) throw postNotFound();
-  const data: Post = toPost(row, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag), forEdit);
+  const data: Post = withPhotoSizes(toPost(row, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag), forEdit), (sizes?.results ?? []) as PhotoSizeRow[]);
   const notice = notices?.results[0] as CategoryNotice | undefined;
   if (notice) data.categoryNotice = notice;
   ok(res, data, forEdit ? { revision: row.revision } : {});
@@ -551,19 +555,20 @@ postsRouter.post("/:id/unlock", async (req, res) => {
   const { password } = parseInput(UnlockBody, req.body);
   const { success } = await env.UNLOCK_RATE_LIMITER.limit({ key: `unlock:${me}` });
   if (!success) throw new ApiError(429, "TOO_MANY_REQUESTS", "비밀번호를 너무 많이 시도했어요. 1분 후 다시 시도해 주세요.");
-  const [post, tags] = await env.DB.batch([
+  const [post, tags, sizes] = await env.DB.batch([
     env.DB.prepare(
       `SELECT ${POST_COLUMNS}, password_hash FROM posts
         WHERE id = ? AND status = 'PUBLISHED' AND deleted_at IS NULL AND visibility = 'private' AND password_hash IS NOT NULL AND admin_locked = 0`,
     ).bind(id),
     env.DB.prepare("SELECT tag FROM post_tags WHERE post_id = ? ORDER BY rowid").bind(id),
+    env.DB.prepare(PHOTO_SIZES_SQL).bind(id),
   ]);
   const row = (post?.results as (PostRow & { password_hash: string })[] | undefined)?.[0];
   if (!row) throw postNotFound();
   // Over 72 bytes can never be a saved password, and bcrypt would compare only its first 72 bytes: wrong (#254).
   if (!fitsBcrypt(password) || !checkPassword(password, row.password_hash)) throw wrongPassword();
   const { password_hash: _hash, ...rest } = row;
-  const data: Post = toPost(rest, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag));
+  const data: Post = withPhotoSizes(toPost(rest, ((tags?.results ?? []) as { tag: string }[]).map((t) => t.tag)), (sizes?.results ?? []) as PhotoSizeRow[]);
   ok(res, data);
 });
 

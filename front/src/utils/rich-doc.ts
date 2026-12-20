@@ -143,3 +143,30 @@ export function applyLook(nodes: JSONContent[], look: Look): JSONContent[] {
   }
   return out;
 }
+
+/** The uploaded width and height of photos, by photo id (GET /api/posts/:id photoSizes, #624). */
+export type PhotoSizes = Record<string, { width: number; height: number }>;
+
+/** Characters of body text before a photo that still leave it on the first screen (#624). */
+export const TOP_PHOTO_TEXT_MAX = 400;
+
+/**
+ * The photo a reader sees on the first screen: the body's first photo, when little text comes before it. Same rule as
+ * topPhotoId in backend/src/routes/seo-schema.ts, which tells the browser to fetch that photo with the page.
+ */
+export function topPhotoId(doc: JSONContent): string | null {
+  let left = TOP_PHOTO_TEXT_MAX;
+  let found: string | null = null;
+  // true = stop looking: the photo is found, or the text before it is already too long.
+  const visit = (node: JSONContent): boolean => {
+    if (node.type === "image") {
+      const src: unknown = node.attrs?.src;
+      if (typeof src === "string" && src.startsWith("photo:")) found = src.slice(6);
+      return true;
+    }
+    left -= node.text?.length ?? 0;
+    return left < 0 || !!node.content?.some(visit);
+  };
+  visit(doc);
+  return found;
+}

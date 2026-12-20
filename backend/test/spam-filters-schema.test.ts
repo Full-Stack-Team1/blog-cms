@@ -116,11 +116,11 @@ describe("저장한 필터 읽기·차단 목록", () => {
   it("줄 = ManageComment + spam(알 수 없는 값은 버림)", () => {
     const row = {
       id: "c1", post_id: "p1", post_title: "글", parent_id: null, user_id: "u1", nickname: "s", text: "광고",
-      created_at: "2026-12-10T00:00:00.000Z", deleted_at: "2026-12-10T00:00:00.000Z", reply_count: 0, spam: '["body","x","name"]',
+      created_at: "2026-12-10T00:00:00.000Z", deleted_at: "2026-12-10T00:00:00.000Z", reply_count: 0, quote: null, spam: '["body","x","name"]',
     };
     expect(toBlockedComment(row)).toEqual({
       id: "c1", postId: "p1", postTitle: "글", parentId: null, userId: "u1", nickname: "s", text: "광고",
-      at: "2026-12-10T00:00:00.000Z", deletedAt: "2026-12-10T00:00:00.000Z", replyCount: 0, spam: ["body", "name"],
+      at: "2026-12-10T00:00:00.000Z", deletedAt: "2026-12-10T00:00:00.000Z", replyCount: 0, quote: null, spam: ["body", "name"],
     });
     expect(toBlockedComment({ ...row, spam: "{" }).spam).toEqual([]);
   });

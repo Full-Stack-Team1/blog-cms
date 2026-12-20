@@ -2,7 +2,7 @@
 // operator screens. Values match the server (api/reports.ts ReportReason / ReportTargetType).
 
 export type ReportReason = "spam" | "abuse" | "sexual" | "privacy" | "copyright" | "illegal" | "other";
-export type ReportTarget = "post" | "comment" | "dm_room" | "dm_message";
+export type ReportTarget = "post" | "comment" | "opinion" | "dm_room" | "dm_message";
 
 export const REPORT_REASONS: { id: ReportReason; label: string }[] = [
   { id: "spam", label: "스팸·광고" },
@@ -19,6 +19,7 @@ export const REPORT_REASON_LABELS = Object.fromEntries(REPORT_REASONS.map((r) =>
 export const REPORT_TARGET_LABELS: Record<ReportTarget, string> = {
   post: "글",
   comment: "댓글",
+  opinion: "의견",
   dm_room: "대화방",
   dm_message: "대화 메시지",
 };

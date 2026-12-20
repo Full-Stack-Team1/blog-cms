@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { render } from "./render";
 import { PostOpinions } from "@/components/blog/post-opinions";
+import { BlogContext, type BlogCtx } from "@/contexts/blog-context";
 import { anchorAt, blockTexts, findSpot, withOpinions, type OpinionThread } from "@/utils/post-opinions";
 
 const p = (...content: object[]) => ({ type: "paragraph", content });
@@ -46,7 +47,7 @@ describe("문장 다시 찾기", () => {
 });
 
 const thread = (id: string, quote: string, over: Partial<OpinionThread> = {}): OpinionThread => ({
-  id, author: { id: "u2", nickname: "독자" }, text: `의견 ${id}`, createdAt: "2026-12-20T00:00:00.000Z", deleted: false, canDelete: false, anchor: { quote, before: "", after: "" }, replies: [], ...over,
+  id, author: { id: "u2", nickname: "독자" }, text: `의견 ${id}`, createdAt: "2026-12-20T00:00:00.000Z", deleted: false, canDelete: false, canReport: false, anchor: { quote, before: "", after: "" }, replies: [], ...over,
 });
 const DOC = doc(p(t("첫 문장이에요. 둘째 문장이에요.")), p(t("다음 문단이에요.")));
 let page: { threads: OpinionThread[]; canWrite: boolean };
@@ -65,9 +66,12 @@ beforeEach(() => {
   }));
   reply = { status: 201, body: { data: { id: "new", author: { id: "me", nickname: "나" }, text: "새 글", createdAt: "2026-12-20T01:00:00.000Z", deleted: false, canDelete: true } } };
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const open = (loginHref?: string) => render(<PostOpinions postId="p1" doc={DOC} title="글" className="bl-post-body" loginHref={loginHref} say={say} />);
-const openBox = async () => { fireEvent.click(await screen.findByRole("button", { name: "이 문장의 의견 1개" })); return screen.findByRole("dialog", { name: "문장 의견" }); };
+/** Inside the app, where the report dialog can say the result; `api` sends it to the server. */
+const openInApp = () => { vi.stubEnv("VITE_AUTH_MODE", "api"); return render(<BlogContext.Provider value={{ b: { say } } as unknown as BlogCtx}><PostOpinions postId="p1" doc={DOC} title="글" className="bl-post-body" say={say} /></BlogContext.Provider>); };
+const openBoxOf = async (n: number) => { fireEvent.click(await screen.findByRole("button", { name: `이 문장의 의견 ${n}개` })); return screen.findByRole("dialog", { name: "문장 의견" }); };
+const openBox = () => openBoxOf(1);
 
 describe("의견 상자", () => {
   it("▼를 누르면 열리고 Esc로 닫히며 초점이 ▼로 돌아온다", async () => {
@@ -105,6 +109,24 @@ describe("의견 상자", () => {
     fireEvent.change(within(box).getByLabelText("의견 쓰기"), { target: { value: "" } });
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("남의 의견에만 [신고]가 있고, 신고 창에서 Esc를 눌러도 의견 상자는 남는다", async () => {
+    page.threads = [thread("a", "둘째 문장이에요.", { canReport: true, replies: [thread("r", "", { author: { id: "me", nickname: "나" } })] })];
+    openInApp();
+    const box = await openBoxOf(2);
+    expect(within(box).getAllByRole("button", { name: /의견 신고$/ })).toHaveLength(1);
+    fireEvent.click(within(box).getByRole("button", { name: "독자 의견 신고" }));
+    const ask = await screen.findByRole("dialog", { name: "의견 신고" });
+    fireEvent.pointerDown(ask);
+    fireEvent.keyDown(within(box).getByRole("button", { name: "독자 의견 신고" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "의견 신고" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "문장 의견" })).toBeTruthy();
+    fireEvent.click(within(box).getByRole("button", { name: "독자 의견 신고" }));
+    reply = { status: 201, body: { data: { id: "r1", status: "pending" } } };
+    fireEvent.click(await screen.findByLabelText("스팸·광고"));
+    fireEvent.click(screen.getByRole("button", { name: "신고하기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "의견 신고" })).toBeNull());
+    expect(sent.at(-1)).toEqual({ method: "POST", path: "/api/reports", body: { targetType: "opinion", targetId: "a", reason: "spam" } });
   });
   it("마지막 의견을 지우면 ▼와 상자가 사라진다", async () => {
     open();

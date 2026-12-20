@@ -94,6 +94,11 @@ describe("JPEG", () => {
     expect(exifOrientation(result.bytes.subarray(app1 + 4, app1 + 2 + ((result.bytes[app1 + 2]! << 8) | result.bytes[app1 + 3]!)))).toBe(6);
   });
 
+  it("옆으로 누운 사진(방향 5~8)은 사람이 보는 가로·세로를 준다 (#624)", () => {
+    for (const o of [5, 6, 7, 8]) expect(checkImage(jpeg(600, 800, [exifApp1(o)]))).toMatchObject({ width: 800, height: 600 });
+    for (const o of [1, 2, 3, 4]) expect(checkImage(jpeg(600, 800, [exifApp1(o)]))).toMatchObject({ width: 600, height: 800 });
+  });
+
   it("작은 EXIF는 빅 엔디안 TIFF이고 다시 읽으면 같은 방향", () => {
     for (const o of [2, 3, 6, 8]) expect(exifOrientation(orientationSegment(o).subarray(4))).toBe(o);
   });

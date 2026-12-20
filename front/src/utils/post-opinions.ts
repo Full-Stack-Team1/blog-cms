@@ -4,7 +4,7 @@ import type { JSONContent } from "@tiptap/core";
 
 /** The server's shapes (api/opinions.ts). */
 export type OpinionAnchor = { quote: string; before: string; after: string };
-export type Opinion = { id: string; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; canDelete: boolean };
+export type Opinion = { id: string; author: { id: string; nickname: string | null } | null; text: string; createdAt: string; deleted: boolean; canDelete: boolean; /** Signed in and not mine. */ canReport: boolean };
 export type OpinionThread = Opinion & { anchor: OpinionAnchor; replies: Opinion[] };
 export type OpinionPage = { threads: OpinionThread[]; canWrite: boolean };
 

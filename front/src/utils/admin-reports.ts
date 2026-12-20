@@ -1,5 +1,5 @@
 // 운영자 신고 (서버 api/reports.ts 관리자 부분, /api/admin/reports): 글·댓글·대화 신고를 한 목록에서 보고 기각하거나 조치한다.
-// 조치: 글 → 숨김(비공개 + 운영자 잠금), 댓글 → 지움, 대화(대화방·메시지) → 그 대화방을 운영자 차단.
+// 조치: 글 → 숨김(비공개 + 운영자 잠금), 댓글·문장 의견 → 지움, 대화(대화방·메시지) → 그 대화방을 운영자 차단.
 // 로컬 로그인 모드(vite dev, 서버 없음)는 더미 글·댓글·대화(dummy/blog.ts, dummy/chat.ts)에 건 더미 신고로 같은 화면을 써 볼
 // 수 있게 하고, 처리 결과는 이 탭이 열려 있는 동안만 기억한다.
 import { api } from "@/utils/api";
@@ -31,12 +31,13 @@ export type AdminReport = {
 export type AdminReportTarget =
   | { kind: "post"; postId: string; title: string; authorId: string; visibility: string; deleted: boolean }
   | { kind: "comment"; commentId: string; postId: string; postTitle: string | null; authorId: string; text: string; deleted: boolean }
+  | { kind: "opinion"; opinionId: string; postId: string; postTitle: string | null; authorId: string; quote: string | null; text: string; deleted: boolean }
   | { kind: "dm_message"; messageId: string; roomId: string; authorId: string; text: string; sharedPostId: string | null; sentAt: string }
   | { kind: "dm_room"; roomId: string; users: [string, string]; blocked: boolean }
   | { kind: "missing" };
 export type AdminReportDetail = { report: AdminReport; target: AdminReportTarget };
 
-/** 목록 탭: 전체 · 게시물 · 댓글 · 메시지(대화방 신고 포함). */
+/** 목록 탭: 전체 · 게시물 · 댓글(문장 의견 포함, #622) · 메시지(대화방 신고 포함). */
 export type ReportKindTab = "all" | "post" | "comment" | "dm";
 export const REPORT_KIND_TABS: { value: ReportKindTab; label: string }[] = [
   { value: "all", label: "전체" },
@@ -53,16 +54,16 @@ export const REPORT_STATUS_FILTERS: { value: ReportStatusFilter; label: string }
 ];
 export const REPORT_STATUS_LABEL: Record<ReportStatus, string> = { pending: "처리 전", resolved: "조치함", dismissed: "기각함" };
 /** 목록 배지: 대화방 신고와 메시지 신고는 "메시지" 탭에 함께 있지만 배지로 나눈다. */
-export const TARGET_BADGE: Record<ReportTarget, string> = { post: "게시물", comment: "댓글", dm_room: "대화방", dm_message: "메시지" };
+export const TARGET_BADGE: Record<ReportTarget, string> = { post: "게시물", comment: "댓글", opinion: "문장 의견", dm_room: "대화방", dm_message: "메시지" };
 /** 조치 버튼 이름. */
-export const ACT_LABEL: Record<ReportTarget, string> = { post: "글 숨기기", comment: "댓글 지우기", dm_room: "대화방 막기", dm_message: "대화방 막기" };
+export const ACT_LABEL: Record<ReportTarget, string> = { post: "글 숨기기", comment: "댓글 지우기", opinion: "의견 지우기", dm_room: "대화방 막기", dm_message: "대화방 막기" };
 
 export const RESOLVE_REASON_MIN = 2;
 export const RESOLVE_REASON_MAX = 500;
 
 export type Loaded<T> = { ok: true; data: T; nextCursor?: string | null } | { ok: false; error: string };
 
-const KIND_TYPES: Record<Exclude<ReportKindTab, "all">, ReportTarget[]> = { post: ["post"], comment: ["comment"], dm: ["dm_room", "dm_message"] };
+const KIND_TYPES: Record<Exclude<ReportKindTab, "all">, ReportTarget[]> = { post: ["post"], comment: ["comment", "opinion"], dm: ["dm_room", "dm_message"] };
 
 // ---- 로컬 로그인 모드: 더미 신고 ----
 const allComments = (list: BlogComment[] = COMMENTS): BlogComment[] => list.flatMap((c) => [c, ...allComments(c.replies)]);

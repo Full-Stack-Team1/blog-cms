@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { applyLook, cleanNode } from "@/utils/rich-doc";
+import { applyLook, cleanNode, type PhotoSizes } from "@/utils/rich-doc";
 import { toBlocks, toDoc } from "@/utils/editor-doc";
 import { newBlock, START_LOOK } from "@/utils/post-editor-config";
 import { RichDocView } from "@/components/blog/rich-doc-view";
@@ -195,5 +195,34 @@ describe("마크다운 인라인 코드 (#606)", () => {
     const editor = new Editor({ extensions: RICH_EXTENSIONS, content: { type: "doc", content: [para("색 코드", [{ type: "code" }, { type: "textStyle", attrs: { color: "#ff0000" } }])] } });
     expect(editor.getJSON().content?.[0].content?.[0].marks?.map((m) => m.type).sort()).toEqual(["code", "textStyle"]);
     editor.destroy();
+  });
+});
+
+describe("사진 자리와 글머리 사진 (#624)", () => {
+  const photo = (id: string, attrs = {}) => ({ type: "image", attrs: { src: `photo:${id}`, ...attrs } });
+  const draw = (content: object[], photoSizes?: PhotoSizes) => [...render(<RichDocView doc={{ type: "doc", content }} title="글" photoSizes={photoSizes} />).container.querySelectorAll("img")];
+  it("크기가 저장되지 않은 사진은 올린 크기로 자리를 잡고, 보이는 너비는 정하지 않는다", () => {
+    const [img] = draw([photo("p1")], { p1: { width: 1280, height: 846 } });
+    expect([img.getAttribute("width"), img.getAttribute("height"), img.style.width]).toEqual(["1280", "846", ""]);
+  });
+  it("편집기에서 고른 크기가 있으면 그 크기를 그대로 쓴다", () => {
+    const [img] = draw([photo("p1", { width: 300, height: 200 })], { p1: { width: 1280, height: 846 } });
+    expect([img.getAttribute("width"), img.getAttribute("height"), img.style.width]).toEqual(["300", "200", "300px"]);
+  });
+  it("너비만 저장된 사진은 비율을 올린 크기에서 가져온다", () => {
+    const [img] = draw([photo("p1", { width: 300 })], { p1: { width: 1280, height: 640 } });
+    expect([img.getAttribute("width"), img.getAttribute("height"), img.style.width]).toEqual(["1280", "640", "300px"]);
+  });
+  it("크기를 모르는 사진도 그린다", () => {
+    const [img] = draw([photo("p1")]);
+    expect([img.hasAttribute("width"), img.hasAttribute("height")]).toEqual([false, false]);
+  });
+  it("글머리의 첫 사진만 바로 받고 나머지는 지연 로딩한다", () => {
+    const all = draw([para("짧은 글"), photo("p1"), photo("p2")]);
+    expect(all.map((i) => [i.getAttribute("loading"), i.getAttribute("fetchpriority")])).toEqual([["eager", "high"], ["lazy", null]]);
+  });
+  it("사진 앞 글이 400자면 바로 받고 401자면 지연 로딩한다", () => {
+    expect(draw([para("가".repeat(400)), photo("p1")])[0].getAttribute("loading")).toBe("eager");
+    expect(draw([para("가".repeat(401)), photo("p1")])[0].getAttribute("loading")).toBe("lazy");
   });
 });

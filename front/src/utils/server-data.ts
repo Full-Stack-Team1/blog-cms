@@ -7,6 +7,7 @@ import { CATEGORIES, COMMENTS, DAILY_VIEWS, DEFAULT_AVATAR, DAILY_VISITORS, FEAT
 import { INFLOW_DETAIL, REFERRERS } from "@/dummy/blog-manage";
 import { api, askAhead, type ApiResult } from "@/utils/api";
 import type { JSONContent } from "@tiptap/core";
+import type { PhotoSizes } from "@/utils/rich-doc";
 import { usesLocalAuth } from "@/utils/local-auth";
 import { loadHomeIssue } from "@/utils/issues";
 import { loadHomeLayout } from "@/utils/home-layout";
@@ -17,7 +18,7 @@ import { kindBody } from "@/utils/drafts";
 
 export type SignedIn = { id: string; email: string; loginId: string | null; nickname: string | null; role: "user" | "admin"; staff?: "admin" | "manager" | "user"; theme: "light" | "dark" };
 type Node = { type: string; text?: string; attrs?: { src?: string; name?: string; size?: number }; content?: Node[] };
-type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null; slug?: string | null; options?: Partial<PublishOptions>; isNotice?: boolean; categoryNotice?: CategoryNotice };
+type ServerPost = { id: string; authorId: string; title: string; doc: Node; visibility: string; tags: string[]; publishedAt: string; categoryId?: string | null; slug?: string | null; options?: Partial<PublishOptions>; isNotice?: boolean; categoryNotice?: CategoryNotice; photoSizes?: PhotoSizes };
 /** 운영자가 지운 카테고리 안내: the server sends it to the author until [확인]. */
 export type CategoryNotice = { name: string; reason: string };
 type ProtectedPostPreview = { id: string; authorId: string; title: string; visibility: "protected"; protected: true; publishedAt: string };
@@ -332,6 +333,7 @@ function putServerPost(p: ServerPost) {
   post.files = fileList(p.doc);
   post.tags = p.tags;
   post.doc = p.doc;
+  post.photoSizes = p.photoSizes;
   post.category = categoryName(p.categoryId);
   post.allowShare = p.options?.share !== false;
   post.allowExternal = p.options?.external !== false;
@@ -1292,12 +1294,13 @@ export async function deleteManageKind(kind: ManageKind, ids: string[]): Promise
 
 // ---- 댓글 관리·휴지통 (#266, 8-13: /api/manage/comments) · 댓글 모음 (#263, 8-5: /api/me/comments) ----
 
-export type ManageCommentRow = { id: string; postId: string; postTitle: string; reply: boolean; userId: string; text: string; at: string; replyCount: number };
+export type ManageCommentRow = { id: string; postId: string; postTitle: string; reply: boolean; userId: string; text: string; at: string; replyCount: number; /** 문장 의견이면 고른 문장, 댓글이면 null (#622). */ quote: string | null };
+export type ManageCommentView = "all" | "comment" | "reply" | "opinion";
 export type ManageCommentList = { items: ManageCommentRow[]; total: number; page: number; pageSize: number };
-type ServerManageComment = { id: string; postId: string; postTitle: string; parentId: string | null; userId: string; nickname: string | null; text: string; at: string; replyCount: number };
+type ServerManageComment = { id: string; postId: string; postTitle: string; parentId: string | null; userId: string; nickname: string | null; text: string; at: string; replyCount: number; quote: string | null };
 
-/** One page (20) of comments on my posts, or of my comment trash. view: all · comment · reply; q searches the text. */
-export async function loadManageComments(trash: boolean, view: "all" | "comment" | "reply", q: string, page: number): Promise<ManageCommentList | { error: string }> {
+/** One page (20) of comments and 문장 의견 on my posts, or of my comment trash. q searches the text. */
+export async function loadManageComments(trash: boolean, view: ManageCommentView, q: string, page: number): Promise<ManageCommentList | { error: string }> {
   const params = new URLSearchParams({ trash: String(trash), view, page: String(page) });
   if (q.trim()) params.set("q", q.trim());
   const r = await api<{ items: ServerManageComment[]; total: number; page: number; pageSize: number }>("GET", `/api/manage/comments?${params}`);
@@ -1306,7 +1309,7 @@ export async function loadManageComments(trash: boolean, view: "all" | "comment"
     ...r.data,
     items: r.data.items.map((c) => {
       knowUser(c.userId, c.nickname);
-      return { id: c.id, postId: c.postId, postTitle: c.postTitle, reply: c.parentId !== null, userId: screenUser(c.userId), text: c.text, at: c.at, replyCount: c.replyCount };
+      return { id: c.id, postId: c.postId, postTitle: c.postTitle, reply: c.parentId !== null, userId: screenUser(c.userId), text: c.text, at: c.at, replyCount: c.replyCount, quote: c.quote };
     }),
   };
 }
