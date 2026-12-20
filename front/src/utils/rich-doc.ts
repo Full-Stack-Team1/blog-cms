@@ -147,6 +147,14 @@ export function applyLook(nodes: JSONContent[], look: Look): JSONContent[] {
 /** The uploaded width and height of photos, by photo id (GET /api/posts/:id photoSizes, #624). */
 export type PhotoSizes = Record<string, { width: number; height: number }>;
 
+/**
+ * Phones show the small copy of a photo (GET /api/media/:id?size=small, #629). The same width as PHONE_SCREEN in
+ * backend/src/routes/seo-schema.ts, whose preload must name the very photo the screen draws.
+ */
+export const PHONE_SCREEN = "(max-width: 30rem)";
+export const photoUrl = (id: string) => `/api/media/${encodeURIComponent(id)}`;
+export const smallPhotoUrl = (id: string) => `${photoUrl(id)}?size=small`;
+
 /** Characters of body text before a photo that still leave it on the first screen (#624). */
 export const TOP_PHOTO_TEXT_MAX = 400;
 

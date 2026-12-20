@@ -5,12 +5,14 @@ import { createContext, type ImgHTMLAttributes, type KeyboardEvent, type ReactNo
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { icon } from "@/ui/theme";
 
-type Photo = { src: string; alt: string; caption: string };
+/** first: the copy already on the page (a phone has the small one, #629), shown until src has arrived. */
+type Photo = { src: string; first: string; alt: string; caption: string };
 const OpenPhoto = createContext<((img: HTMLImageElement) => void) | null>(null);
 /** A finger has to move this far sideways (and more sideways than up or down) to change the photo. */
 const SWIPE_MIN = 40;
 
-export function ZoomPhoto(props: ImgHTMLAttributes<HTMLImageElement>) {
+/** data-full: the address of the full size photo, when src is the small copy (#629). */
+export function ZoomPhoto(props: ImgHTMLAttributes<HTMLImageElement> & { "data-full"?: string }) {
   const open = useContext(OpenPhoto);
   if (!open) return <img {...props} loading={props.loading} />;
   const key = (e: KeyboardEvent<HTMLImageElement>) => {
@@ -21,6 +23,19 @@ export function ZoomPhoto(props: ImgHTMLAttributes<HTMLImageElement>) {
   return <img {...props} loading={props.loading} data-zoom="" role="button" tabIndex={0} aria-label={`${props.alt || "사진"} 크게 보기`} onClick={(e) => open(e.currentTarget)} onKeyDown={key} />;
 }
 
+/** The photo in its full size. While that is on its way the copy from the page stands in, so the screen is never empty. */
+function FullPhoto({ photo }: { photo: Photo }) {
+  const [src, setSrc] = useState(photo.first);
+  useEffect(() => {
+    if (photo.first === photo.src) return;
+    const full = new Image();
+    full.onload = () => setSrc(photo.src);
+    full.src = photo.src;
+    return () => { full.onload = null; };
+  }, [photo]);
+  return <img src={src} alt={photo.alt} loading="eager" onClick={(e) => e.stopPropagation()} />;
+}
+
 export function PhotoViewerArea({ children }: { children: ReactNode }) {
   const area = useRef<HTMLDivElement>(null);
   const from = useRef<HTMLImageElement | null>(null);
@@ -29,7 +44,7 @@ export function PhotoViewerArea({ children }: { children: ReactNode }) {
     // The order on the page is the order in the viewer, whatever kind of block each photo sits in.
     const all = [...(area.current?.querySelectorAll<HTMLImageElement>("img[data-zoom]") ?? [])];
     from.current = img;
-    setView({ at: Math.max(0, all.indexOf(img)), photos: all.map((i) => ({ src: i.currentSrc || i.src, alt: i.alt, caption: i.closest("figure")?.querySelector("figcaption")?.textContent ?? "" })) });
+    setView({ at: Math.max(0, all.indexOf(img)), photos: all.map((i) => ({ src: i.dataset.full ?? i.src, first: i.getAttribute("src") ?? i.src, alt: i.alt, caption: i.closest("figure")?.querySelector("figcaption")?.textContent ?? "" })) });
   }, []);
   const close = useCallback(() => {
     setView(null);
@@ -93,7 +108,7 @@ function PhotoViewer({ photos, at, onMove, onClose }: { photos: Photo[]; at: num
         <span aria-live="polite">{many ? `${at + 1} / ${photos.length}` : ""}</span>
         <button type="button" aria-label="닫기" onClick={onClose}><X size={icon.xl} aria-hidden /></button>
       </div>
-      <img key={photo.src} src={photo.src} alt={photo.alt} loading="eager" onClick={(e) => e.stopPropagation()} />
+      <FullPhoto key={photo.src} photo={photo} />
       {photo.caption && <p onClick={(e) => e.stopPropagation()}>{photo.caption}</p>}
       {many && <button type="button" className="is-prev" aria-label="이전 사진" disabled={at === 0} onClick={(e) => { e.stopPropagation(); step(-1); }}><ChevronLeft size={icon.xl} aria-hidden /></button>}
       {many && <button type="button" className="is-next" aria-label="다음 사진" disabled={at === photos.length - 1} onClick={(e) => { e.stopPropagation(); step(1); }}><ChevronRight size={icon.xl} aria-hidden /></button>}
