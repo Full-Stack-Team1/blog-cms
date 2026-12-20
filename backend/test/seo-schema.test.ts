@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from "vitest";
 import {
-  DESCRIPTION_MAX, SSR_HEAD, describe, docToHtml, homeListHtml, homeMetaTags, postArticleHtml, postKey, postMetaTags, postUrlOf,
+  DESCRIPTION_MAX, SSR_HEAD, describe, docToHtml, homeListHtml, homeMetaTags, postArticleHtml, postKey, postMetaTags, postUrlOf, topPhotoId, topPhotoPreload,
 } from "../src/routes/seo-schema";
 
 const row = {
@@ -171,5 +171,26 @@ group("SSR 글·첫 화면 HTML", () => {
   it("JavaScript가 돌면 #ssr을 숨기는 head 조각", () => {
     expect(SSR_HEAD).toContain('classList.add("ssr-js")');
     expect(SSR_HEAD).toContain(".ssr-js #ssr{display:none}");
+  });
+});
+
+group("글머리 사진 미리 받기(topPhotoPreload, #624)", () => {
+  const doc = (...content: object[]) => JSON.stringify({ type: "doc", content });
+  const text = (n: number) => ({ type: "paragraph", content: [{ type: "text", text: "가".repeat(n) }] });
+  const photo = (src: unknown) => ({ type: "image", attrs: { src } });
+  it("본문의 첫 사진을 미리 받게 한다", () => {
+    const html = topPhotoPreload(doc(text(10), photo("photo:p1"), photo("photo:p2")));
+    expect(html).toContain('<link rel="preload" as="image" href="/api/media/p1" fetchpriority="high" />');
+    expect(html).not.toContain("p2");
+  });
+  it("앞 글이 400자면 미리 받고 401자면 받지 않는다", () => {
+    expect(topPhotoId(doc(text(400), photo("photo:p1")))).toBe("p1");
+    expect(topPhotoId(doc(text(401), photo("photo:p1")))).toBeNull();
+  });
+  it("묶음 안에 든 사진도 찾는다", () => {
+    expect(topPhotoId(doc({ type: "blockquote", content: [text(3), photo("photo:p1")] }))).toBe("p1");
+  });
+  it("사진이 없거나 주소가 이상하거나 본문이 깨졌으면 아무것도 넣지 않는다", () => {
+    for (const bad of [doc(text(5)), doc(), doc(photo('photo:"><script>')), doc(photo("https://x.test/a.png")), doc(photo(null)), "{", "null"]) expect(topPhotoPreload(bad)).toBe("");
   });
 });

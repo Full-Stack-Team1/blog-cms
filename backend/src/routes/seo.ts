@@ -11,7 +11,7 @@ import { optionalUser } from "../http/auth";
 import { ApiError } from "../http/errors";
 import { ok } from "../http/response";
 import {
-  KEY, OPEN_POST, SITE_NAME, SITEMAP_MAX, SSR_HEAD, SSR_HOME_MAX, describe, escapeHtml, homeListHtml, homeMetaTags, postArticleHtml, postMetaTags, postUrlOf,
+  KEY, OPEN_POST, SITE_NAME, SITEMAP_MAX, SSR_HEAD, SSR_HOME_MAX, describe, escapeHtml, homeListHtml, homeMetaTags, postArticleHtml, postMetaTags, topPhotoPreload, postUrlOf,
   type SsrListRow, type SsrPost,
 } from "./seo-schema";
 import { memo } from "../http/memo";
@@ -72,7 +72,7 @@ export async function postPageHtml(request: Request, key: string): Promise<Respo
   return new HTMLRewriter()
     .on("title", { element: (el) => void el.setInnerContent(title) })
     .on('meta[name="description"]', { element: (el) => void (description && el.setAttribute("content", description)) })
-    .on("head", { element: (el) => void el.append(`  ${postMetaTags(new URL(request.url).origin, row, shareImageId)}\n    ${SSR_HEAD}\n  `, { html: true }) })
+    .on("head", { element: (el) => void el.append(`  ${postMetaTags(new URL(request.url).origin, row, shareImageId)}\n    ${topPhotoPreload(row.doc)}${SSR_HEAD}\n  `, { html: true }) })
     // SSR (명세 (3)-선택2): the post as HTML for readers without JavaScript; hidden once the React screen runs.
     .on("#root", { element: (el) => void el.after(`\n    <div id="ssr">${postArticleHtml(row)}</div>`, { html: true }) })
     .transform(page);

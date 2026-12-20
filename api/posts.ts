@@ -192,11 +192,19 @@ export interface Post {
   updatedAt: string;
   /** 글 주소 낱말(0032: 제목 + id 앞 8자). 화면은 /blog/p/<slug>로 잇고 주소창도 이것으로 바꾼다(명세 (3)-필수2). */
   slug: string | null;
+  /**
+   * The uploaded width and height of the body's photos, by photo id (#624), so the screen can keep each photo's place
+   * before it arrives. A photo whose size is not known is left out; image.width in doc is still the size to show it at.
+   */
+  photoSizes?: Record<string, PhotoSize>;
   /** Only with ?for=edit: the post was made private by an admin (#190), so the editor must not offer "공개". */
   adminLocked?: boolean;
   /** Author only, until confirmed: an admin deleted this post's category (DELETE /api/posts/:id/category-notice). */
   categoryNotice?: CategoryNotice;
 }
+
+/** Pixels of the stored picture. */
+export interface PhotoSize { width: number; height: number }
 
 /**
  * GET /api/posts/:id → data when someone else opens a protected post (#254): no body until POST /api/posts/:id/unlock
