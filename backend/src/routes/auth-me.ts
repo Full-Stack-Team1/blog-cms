@@ -12,6 +12,7 @@ import { ME_COLUMNS, PatchMeBody, meFromRow, type MeRow } from "./auth-schema";
 import { idempotent } from "../http/idempotency";
 import { WITHDRAW_OPTIONAL_TABLES, WithdrawBody, withdrawStatements } from "./account-delete-schema";
 import { OPTIONAL_TABLES, chunks, resetStatements } from "./blog-reset-schema";
+import { withSmallKeys } from "./media-small";
 
 /**
  * The answer for a users row. The role comes from the table, not the JWT, because the JWT keeps the role it was
@@ -67,7 +68,7 @@ meRouter.delete("/", idempotent, async (req, res) => {
   ]);
   const present = new Set((tables.results as { name: string }[]).map((t) => t.name));
   await env.DB.batch([...resetStatements(present), ...withdrawStatements(present)].map((sql) => env.DB.prepare(sql).bind(me)));
-  for (const part of chunks((keys.results as { storage_key: string }[]).map((k) => k.storage_key))) {
+  for (const part of chunks(withSmallKeys((keys.results as { storage_key: string }[]).map((k) => k.storage_key)))) {
     try {
       await env.MEDIA.delete(part);
     } catch (error) {

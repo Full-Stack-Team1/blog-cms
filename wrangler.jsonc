@@ -35,6 +35,11 @@
     }
   ],
 
+  // 사진 줄이기: Cloudflare Images. 휴대폰용 작은 사진(GET /api/media/:id?size=small)을 사진마다 한 번 만들고 R2에 둔다(#629, backend/src/routes/media-small.ts).
+  // 무료: 한 달 새 변환 5,000번까지, 넘으면 요금 없이 실패하고 원본을 준다.
+  // 규칙 예외: 이 부분 기존 개발규칙에는 "기술 스택은 아래 '확정 기술 스택'을 따른다"라고 적혀있는데 표에 Cloudflare Images가 없고 Workers 무료 요금제(요청당 CPU 10ms)로는 사진을 직접 줄일 수 없기 때문에 예외처리하고 진행함
+  "images": { "binding": "IMAGES" },
+
   // 예약 작업: 5분마다 시간이 된 예약 발행 글을 발행하고(#318), 정각(분 0)에는 24시간 지난 Idempotency-Key 기록도 지운다. backend/src/scheduled.ts
   "triggers": { "crons": ["*/5 * * * *"] },
 

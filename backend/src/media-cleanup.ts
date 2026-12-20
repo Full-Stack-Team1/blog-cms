@@ -6,9 +6,11 @@
 // rows used again and marks rows it first sees unused. So the post API is not touched, and a photo taken out of a
 // body today gets 7 days (plus up to an hour) before it goes, however old the photo is.
 
+import { withSmallKeys } from "./routes/media-small";
+
 /** Days a row stays unused before it is deleted. */
 export const UNUSED_DAYS = 7;
-/** Rows deleted per round: under D1's limits, and R2 delete() takes up to 1000 keys. The rest go next hour. */
+/** Rows deleted per round: under D1's limits, and R2 delete() takes up to 1000 keys (each photo and its small copy). The rest go next hour. */
 export const CLEANUP_BATCH = 500;
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
@@ -56,7 +58,7 @@ export async function cleanUpMedia(db: D1Database, bucket: R2Bucket, usedOutside
     deleted += results.length;
     // D1 first, then R2: a row never points at a missing file. A failed R2 delete only leaves files without rows.
     try {
-      await bucket.delete(results.map((row) => row.storage_key));
+      await bucket.delete(withSmallKeys(results.map((row) => row.storage_key)));
     } catch (error) {
       console.error("media: R2 delete failed", error);
     }

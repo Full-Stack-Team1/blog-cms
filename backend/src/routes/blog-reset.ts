@@ -10,6 +10,7 @@ import { idempotent } from "../http/idempotency";
 import { ok } from "../http/response";
 import { parseInput } from "../http/validate";
 import { BlogResetBody, chunks, OPTIONAL_TABLES, resetStatements } from "./blog-reset-schema";
+import { withSmallKeys } from "./media-small";
 
 export const blogResetRouter = Router();
 
@@ -27,7 +28,7 @@ blogResetRouter.post("/reset", idempotent, async (req, res) => {
   ]);
   const present = new Set((tables.results as { name: string }[]).map((t) => t.name));
   await env.DB.batch(resetStatements(present).map((sql) => env.DB.prepare(sql).bind(me)));
-  for (const part of chunks((keys.results as { storage_key: string }[]).map((k) => k.storage_key))) {
+  for (const part of chunks(withSmallKeys((keys.results as { storage_key: string }[]).map((k) => k.storage_key)))) {
     try {
       await env.MEDIA.delete(part);
     } catch (error) {

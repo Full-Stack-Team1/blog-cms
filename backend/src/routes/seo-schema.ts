@@ -86,10 +86,18 @@ export function topPhotoId(doc: string): string | null {
   return found;
 }
 
-/** Fetch that photo with the page instead of after the screen has asked for the post (LCP, #624). */
+/** Phones show the small copy of a photo (#629). The same width as PHONE_SCREEN in front/src/utils/rich-doc.ts. */
+const PHONE_SCREEN = "(max-width: 30rem)";
+
+/**
+ * Fetch that photo with the page instead of after the screen has asked for the post (LCP, #624). One link per screen
+ * width, so a phone fetches only the small copy and a wider screen only the original.
+ */
 export function topPhotoPreload(doc: string): string {
   const id = topPhotoId(doc);
-  return id ? `<link rel="preload" as="image" href="/api/media/${id}" fetchpriority="high" />\n    ` : "";
+  if (!id) return "";
+  const link = (href: string, media: string) => `<link rel="preload" as="image" href="${href}" media="${media}" fetchpriority="high" />\n    `;
+  return link(`/api/media/${id}?size=small`, PHONE_SCREEN) + link(`/api/media/${id}`, `not all and ${PHONE_SCREEN}`);
 }
 
 /** The tags put into <head> for one open post. With no cover photo, the site's share image (0036) is its og:image. */

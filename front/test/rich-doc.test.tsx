@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // TipTap 본문: what is sent to the server (post-document.ts rules), reading it back, drawing it safely, and 마크다운.
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { applyLook, cleanNode, type PhotoSizes } from "@/utils/rich-doc";
 import { toBlocks, toDoc } from "@/utils/editor-doc";
 import { newBlock, START_LOOK } from "@/utils/post-editor-config";
@@ -212,6 +212,19 @@ describe("사진 자리와 글머리 사진 (#624)", () => {
   it("너비만 저장된 사진은 비율을 올린 크기에서 가져온다", () => {
     const [img] = draw([photo("p1", { width: 300 })], { p1: { width: 1280, height: 640 } });
     expect([img.getAttribute("width"), img.getAttribute("height"), img.style.width]).toEqual(["1280", "640", "300px"]);
+  });
+  it("휴대폰 너비에서는 작은 사진, 그보다 넓으면 원본을 받는다 (#629)", () => {
+    let phone = true;
+    let change = () => undefined as void;
+    const asked: string[] = [];
+    vi.stubGlobal("matchMedia", (q: string) => { asked.push(q); return { get matches() { return phone; }, addEventListener: (_: string, f: () => void) => { change = f; }, removeEventListener: () => undefined }; });
+    const [img] = draw([photo("p1")]);
+    expect(img.getAttribute("src")).toBe("/api/media/p1?size=small");
+    expect(new Set(asked)).toEqual(new Set(["(max-width: 30rem)"]));
+    phone = false;
+    act(() => change());
+    expect(img.getAttribute("src")).toBe("/api/media/p1");
+    vi.unstubAllGlobals();
   });
   it("크기를 모르는 사진도 그린다", () => {
     const [img] = draw([photo("p1")]);
